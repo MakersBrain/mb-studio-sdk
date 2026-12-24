@@ -130,9 +130,18 @@ jobs:
         run: python3 scripts/check_printer_core_revision.py
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
-      - run: cargo build -p mb-studio-wasm --target wasm32-unknown-unknown --release --locked
+      - name: Build the Studio module and the PDF module for wasm32
+        # The default features make the Studio module, import-pdf alone the PDF
+        # module (story E2-38).
+        run: |
+          cargo build -p mb-studio-wasm --target wasm32-unknown-unknown --release --locked
+          cargo build -p mb-studio-wasm --target wasm32-unknown-unknown --release --no-default-features --features import-pdf --locked
       - name: Lint the WebAssembly crate for wasm32, where its bindings build
-        run: cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+        # Each module's features, and both together, as the tests build them.
+        run: |
+          cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --no-default-features --features import-pdf --locked -- -D warnings
+          cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --all-features --locked -- -D warnings
       - name: Lint the Studio render crate for wasm32 with each feature set
         # No default features, model (the default), v5 and import-pdf: each
         # is a build a consumer can ask for.
