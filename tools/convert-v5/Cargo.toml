@@ -9,8 +9,8 @@ authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
-# A development tool, never released: phase 2 moves it to mb-studio-sdk, and it
-# is deleted once E3 has converted the team's files.
+# A development tool, never released: it is deleted once E3 has converted the
+# team's files.
 publish = false
 # CI and release.yml package the workspace without this crate (--exclude
 # convert-v5): it depends on mb-studio-render, and publish = false keeps that

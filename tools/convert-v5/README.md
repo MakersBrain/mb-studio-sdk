@@ -3,8 +3,8 @@
 
 The one-time converter of v5 label documents to Studio v6 documents (stories
 E1-11 to E1-18 in mb-studio's `docs/stories/e1-v6-schema.md`). Not published;
-it moves to mb-studio-sdk in phase 2 and is deleted once E3 has converted the
-team's files. Its rules are the rows of Appendix C there, each implemented
+it came to mb-studio-sdk from mb-printer-sdk with its history (story E2-13)
+and is deleted once E3 has converted the team's files. Its rules are the rows of Appendix C there, each implemented
 by the story the row names.
 
 ## Status
@@ -739,7 +739,7 @@ by mb-studio's `tools/convert-v5-corpus` with the editor's own code, and must
 not be edited here: change the script there, run
 
 ```sh
-npm run generate:v5-corpus -- --out ../mb-printer-sdk/tools/convert-v5/fixtures/v5
+npm run generate:v5-corpus -- --out ../mb-studio-sdk/tools/convert-v5/fixtures/v5
 ```
 
 in mb-studio and commit the result here. mb-studio's CI

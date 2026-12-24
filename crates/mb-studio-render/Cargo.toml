@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [package]
 name = "mb-studio-render"
-description = "Studio v6 document model and renderer; moves to mb-studio-sdk in phase 2"
+description = "Studio v6 document model and renderer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,8 +10,8 @@ repository.workspace = true
 homepage.workspace = true
 rust-version.workspace = true
 readme = "README.md"
-# Not released with the printer SDK: phase 2 moves this crate to mb-studio-sdk,
-# which versions and publishes it on its own.
+# Never published to crates.io (docs/studio-sdk-names.md): releases attach its
+# .crate archive to the GitHub release.
 publish = false
 # The catalogue test, tests/v5_render.rs, whose two head raster tests run end
 # to end through mb-printer-core, and the end-to-end plan records and

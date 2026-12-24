@@ -9,8 +9,7 @@ authors = ["Makers' Brain contributors"]
 repository = "https://github.com/MakersBrain/mb-studio-sdk"
 homepage = "https://github.com/MakersBrain/mb-studio-sdk"
 rust-version = "1.98"
-# A development tool: never published, and it moves to mb-studio-sdk in phase 2
-# with the crate whose types it writes.
+# A development tool: never published.
 publish = false
 
 # A workspace of its own, excluded from the repository's workspace, so that

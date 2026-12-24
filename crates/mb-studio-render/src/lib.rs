@@ -12,8 +12,8 @@
 //! records, the renderer, the exports, sheets and La Poste stamps. The
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
-//! This crate depends on no other crate of mb-printer-sdk, so phase 2 can move
-//! it to the `mb-studio-sdk` repository unchanged. It builds for native Rust
+//! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
+//! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
 //! and `wasm32-unknown-unknown`.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]

@@ -9,9 +9,9 @@ v5 code of `mb-studio-render`.
 
 These are the Studio functions of `@makersbrain/printer-sdk`, under the same
 names and with the same results and error texts (story E2-12). The printer
-package keeps them until story E2-22; built without its default `studio`
-feature it holds only the printer functions. The two packages never depend on
-each other.
+package of mb-printer-sdk keeps them until story E2-22; built without its
+default `studio` feature it holds only the printer functions. The two packages
+never depend on each other.
 
 Browser applications use the web export and initialise its WASM module:
 
@@ -50,7 +50,7 @@ The authoritative Draft 2020-12 document schema is published at
 `@makersbrain/studio-sdk/schema`.
 
 Within this repository, tests may use the stable generated entrypoint
-`mb-printer-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js` after running
+`mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js` after running
 `npm run build` in this package.
 
 ## Build identity
