@@ -228,11 +228,18 @@ jobs:
             .tools/wasm-bindgen
             .tools/binaryen
           key: wasm-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build_wasm_packages.sh') }}
+      # setup-node's own npm cache would also save from pull requests, so npm's
+      # download cache goes through restore and save like the others.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: crates/mb-studio-wasm/package-lock.json
+      - name: Restore the npm cache
+        id: npm_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('crates/mb-studio-wasm/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-node22-
       - name: Check that the wasm-bindgen-cli the build installs is the locked wasm-bindgen
         run: python3 ../../scripts/check_wasm_bindgen_version.py
       - name: Locate hosted-runner Chrome
@@ -250,6 +257,12 @@ jobs:
         env:
           CHROMIUM_BIN: ${{ steps.chrome.outputs.chrome-path }}
       - run: npm audit --omit=dev && npm pack --dry-run
+      - name: Save the npm cache
+        if: github.ref == 'refs/heads/main' && steps.npm_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm_cache.outputs.cache-primary-key }}
       - name: Save the WebAssembly tools
         if: github.ref == 'refs/heads/main' && steps.wasm_tools.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
