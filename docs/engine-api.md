@@ -251,12 +251,14 @@ The message is the same for every error of a code and holds no value from
 the request; `details` holds only indices and a JSON pointer built from
 indices (`/elements/3`). `validateDocument` and `buildInfo` do not fail:
 `validateDocument` returns the document's faults as its result, an array of
-the validation's texts, until `Engine.validate` (E2-40) returns them as
-`EngineError`s.
+the validation's texts, until E3 moves the editor to the v6 `Engine.validate`
+(E2-40), which returns them as `EngineError`s.
 
 `fixtures/engine-errors.json` holds every code of the Studio module with its
-message, and cases: each a request to an export, the wire error the export
-rejects with and the text it threw before. `tests/engine_errors.rs` runs
+message, the host codes below with theirs (`hostCodes`, which mb-studio's
+tests check its hosts and store against), and cases: each a request to an
+export, the wire error the export rejects with and the text it threw before
+(for `request.empty_batch`, a text of its own). `tests/engine_errors.rs` runs
 every case natively and checks that every code has a case, that no text
 stands for two codes and that no error holds the marker the requests carry;
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
@@ -265,7 +267,7 @@ E2-37) has the same form for the printer module. The codes:
 
 | Area | Codes |
 | --- | --- |
-| request | `request.too_large`, `request.invalid_json`, `request.document_count`, `request.too_many_documents` |
+| request | `request.too_large`, `request.invalid_json`, `request.empty_batch` (a batch PDF of no label), `request.too_many_documents` (more batch PDF labels, records or sheet labels than one call takes) |
 | document | `document.invalid`, `document.limit_exceeded` |
 | render and export | `render.too_large`, `render.resource`, `render.barcode`, `render.qr`, `render.font` |
 | templates | `template.unclosed`, `template.unknown_field`, `template.unknown_transform`, `template.too_large`, `template.invalid_value` |
@@ -282,6 +284,9 @@ fail to serialise (`request.encode_failed` and `internal.serialization`) as
 the output over the limits of the call (`materialize.limit_exceeded`,
 `sheet.limit_exceeded`); in the same way an export's raster or output over
 the limits is `render.too_large`, and a PDF import's `pdf.too_large`.
+`renderBatchPdf` threw one text for a batch of no label and for one over the
+limits; the first is now `request.empty_batch` and the second
+`request.too_many_documents`.
 
 The hosts and the store add codes of their own, which no export returns:
 
@@ -291,11 +296,13 @@ The hosts and the store add codes of their own, which no export returns:
 | `engine.unknown` | The engine failed with an error it did not describe. | the hosts, for any thrown or received value that is not an `EngineError` (E2-25) |
 | `engine.crashed` | The label engine stopped. Try again. | the page, for every call pending in a worker that stopped (E2-32) |
 | `resource.missing` | A resource the call refers to is not in the engine worker. | the worker's resource store, with the `field` of the element that names it (E2-31; the Rust store of E2-35) |
-| `resource.hash_mismatch` | | `putResource`, for bytes whose SHA-256 is not the one given (E2-35) |
-| `resource.too_large` | | `putResource`, for a resource over `DocumentLimits::max_resource_bytes` (E2-35) |
+| `resource.hash_mismatch` | The resource's bytes do not have the SHA-256 the call gives. | `putResource`, for bytes whose SHA-256 is not the one given (E2-35) |
+| `resource.too_large` | The resource is larger than the label engine stores. | `putResource`, for a resource over `DocumentLimits::max_resource_bytes` (E2-35) |
 
-E2-35 gives the two `putResource` codes their messages in `ErrorCode` and
-their cases in the fixture when the export arrives.
+The first four are the fixture's `hostCodes`. E2-35 moves the two
+`putResource` codes, with these messages, into `ErrorCode`, the fixture's
+codes and cases, and mb-studio's `STUDIO_ERROR_CODES` when the export
+arrives.
 
 ## Open for E2 and E4
 

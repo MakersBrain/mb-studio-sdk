@@ -3,7 +3,10 @@
 //! `fixtures/engine-errors.json` holds every code with its fixed English
 //! message, and cases that each give an export a request that fails with
 //! one of them: the wire error the export rejects with and the text it
-//! threw before story E2-36.
+//! threw before story E2-36. `hostCodes` holds the codes that no export
+//! returns but the hosts and the resource store of mb-studio add, with their
+//! messages; mb-studio's `tests/engine-errors.test.ts` checks its sources
+//! against them.
 //!
 //! A request's arguments are the export's, in its order, as JSON, with seven
 //! forms for what JSON cannot write:
@@ -202,6 +205,7 @@ fn written(file: &Value) -> String {
         spdx_license: &'a Value,
         description: &'a Value,
         codes: Vec<Code<'a>>,
+        host_codes: Vec<Code<'a>>,
         cases: Vec<Case<'a>>,
     }
     #[derive(Serialize)]
@@ -241,6 +245,15 @@ fn written(file: &Value) -> String {
         spdx_license: &file["spdxLicense"],
         description: &file["description"],
         codes: file["codes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|code| Code {
+                code: &code["code"],
+                message: &code["message"],
+            })
+            .collect(),
+        host_codes: file["hostCodes"]
             .as_array()
             .unwrap()
             .iter()
@@ -379,4 +392,50 @@ fn engine_errors_match_the_exports() {
         15,
         "every export that can fail has a case: {exports:?}"
     );
+}
+
+/// The host codes are wire codes with a message, none of them a code of
+/// `ErrorCode`, each once.
+#[test]
+fn host_codes_are_apart_from_the_exports() {
+    let file: Value =
+        serde_json::from_str(&fs::read_to_string(workspace().join(FILE)).unwrap()).unwrap();
+    let mut seen = BTreeSet::new();
+    let host = file["hostCodes"].as_array().unwrap();
+    assert!(!host.is_empty());
+    for entry in host {
+        let code = entry["code"].as_str().unwrap();
+        let message = entry["message"].as_str().unwrap();
+        assert!(seen.insert(code), "{code} listed twice");
+        assert!(
+            ErrorCode::ALL.iter().all(|known| known.as_str() != code),
+            "{code} is a code of the exports"
+        );
+        check_wire(
+            code,
+            &json!({ "version": 1, "code": code, "message": message }),
+            &BTreeMap::from([(code.to_owned(), message.to_owned())]),
+        );
+    }
+}
+
+/// The `StudioErrorCode` union of the package's type declarations lists
+/// `ErrorCode::ALL`, in its order.
+#[test]
+fn the_typescript_union_lists_every_code() {
+    let source =
+        fs::read_to_string(workspace().join("crates/mb-studio-wasm/src/wasm/error_types.rs"))
+            .unwrap();
+    let union = source
+        .split("export type StudioErrorCode =")
+        .nth(1)
+        .and_then(|rest| rest.split(';').next())
+        .expect("the StudioErrorCode union");
+    let listed: Vec<&str> = union
+        .split('|')
+        .map(|item| item.trim().trim_matches('"'))
+        .filter(|item| !item.is_empty())
+        .collect();
+    let codes: Vec<&str> = ErrorCode::ALL.iter().map(|code| code.as_str()).collect();
+    assert_eq!(listed, codes);
 }

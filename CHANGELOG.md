@@ -54,11 +54,17 @@ These changes make the first release, 0.1.0.
   the text and details of other keys (`count`, `element`, `index`, sizes);
   they keep their codes, except that three sheet codes and two serialisation
   codes no request could reach now read as `sheet.raster_too_large`,
-  `materialize.limit_exceeded` and `sheet.limit_exceeded`. In Rust, the
+  `materialize.limit_exceeded` and `sheet.limit_exceeded`. `renderBatchPdf`
+  of no label rejects with the new `request.empty_batch`, and of more labels
+  than one call takes with `request.too_many_documents`. In Rust, the
   functions of `mb-studio-wasm` return `StudioError` (with `ErrorCode` and
   `ErrorDetails`) instead of `String`, `SheetApiError` and
   `MaterializeApiError`; `StudioError::text` keeps the old text.
+  `mb_studio_render::v5::sheet::SheetError::code` is removed: the codes of
+  the sheet errors are those of `mb-studio-wasm`'s `ErrorCode`.
   `fixtures/engine-errors.json` lists the 44 codes with their messages and a
   request for each, which `tests/engine_errors.rs` runs natively and the
-  package's tests in Node and Chromium. `validateDocument` still returns the
-  validation's texts as its result.
+  package's tests in Node and Chromium, and the codes mb-studio's hosts add
+  (`hostCodes`). The package types add the `StudioErrorCode` union.
+  `validateDocument` still returns the validation's texts as its result,
+  until E3 moves the editor to the v6 `Engine.validate` (E2-40).
