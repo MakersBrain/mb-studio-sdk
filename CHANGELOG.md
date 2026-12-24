@@ -105,6 +105,27 @@ These changes make the first release, 0.1.0.
   of its bytes and frees what it does not keep, and the Node and Chromium
   tests that the module's memory grows by at most 1.05 times the bytes put
   into a fresh instance.
+- The resource store keeps only what the open documents use, under a
+  ceiling (story E2-47). `@makersbrain/studio-sdk` exports
+  `retainResources(keepJson)` (`retain_resources` in `mb-studio-wasm`, over
+  the new `ResourceStore::retain`), `Engine.retainResources`: it keeps the
+  resources whose SHA-256 is in the JSON array and drops the others, which a
+  later put stores again; text that is not a JSON array of strings, or a
+  string that is not 64 lower-case hex digits, rejects with
+  `request.invalid_json` and leaves the store as it was. A store holds at
+  most 256 MiB in all (`store::MAX_STORE_BYTES`): a put of a new resource
+  past that rejects with the new code `resource.store_full`, "The label
+  engine has no room for more images or fonts.", before it is hashed
+  (`StoreError::Full`; `ResourceStore::with_ceiling`, `held_bytes` and
+  `ceiling` are new). `fixtures/engine-errors.json` now lists 48 codes, with
+  a case for the new code and for each refusal of `retainResources`; a case
+  may name the feature it needs. The `small-store` feature, for test builds,
+  lowers the module store's ceiling to 1 KiB, in which the
+  `resource.store_full` case runs natively; the Node and Chromium tests of
+  the shipped build skip that case, and check that a retain keeps what it
+  lists, drops the rest, refuses bad text unchanged, and frees memory for
+  the next puts. `docs/engine-api.md` gives the rule in place of "The stores
+  live as long as the engine and evict nothing".
 - `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
   `Engine.evaluate`, which mb-studio's inline host calls synchronously
   (story E2-39). It evaluates a template as `evaluateTemplateContext` does,

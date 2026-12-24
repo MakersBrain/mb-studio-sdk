@@ -39,7 +39,7 @@ The Studio module (`@makersbrain/studio-sdk`, `/web` and `/node`) exports
 `evaluateTemplateContext`, `materializeRecord`, `planZoneBatch`,
 `materializeZoneBatch`, `renderPacked`, `renderPng`, `measureDocument`,
 `renderPdf`, `renderBatchPdf`, `planSheet`, `buildSheetPdf`, `renderMonoPage`,
-`buildInfo` and `putResource`. The PDF
+`buildInfo`, `putResource` and `retainResources`. The PDF
 module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
 `normalizePdf` and `extractLaPostePdf`. `docs/engine-api.md` maps each to the
 `Engine` method that replaces it.
@@ -70,12 +70,20 @@ data gives; one the store lacks rejects with the wire error
 `/1/resources/0/dataBase64` in a batch. `putResource` rejects bytes that do
 not have the hash with `resource.hash_mismatch` and more than 50 MiB with
 `resource.too_large`, and accepts a hash it holds again without hashing
-anything. `fixtures/engine-errors.json` has a case for each.
+anything. The store holds at most 256 MiB in all, and refuses a new resource
+past that with `resource.store_full` (story E2-47).
+`retainResources(keepJson)` keeps only the resources whose SHA-256 is in the
+JSON array `keepJson` and drops the others, which a later `putResource`
+stores again; text that is not a JSON array of 64-digit lower-case hex
+strings rejects with `request.invalid_json` and drops nothing.
+`fixtures/engine-errors.json` has a case for each.
 
 ```js
 putResource(sha256, "image/png", bytes);
 const stored = { ...document, resources: [{ ...resource, dataBase64: "" }] };
 const png = renderPng(JSON.stringify(stored));
+// The document is closed: keep only what the open ones use.
+retainResources(JSON.stringify([]));
 ```
 
 `evaluate(source, contextJson)` evaluates a template as

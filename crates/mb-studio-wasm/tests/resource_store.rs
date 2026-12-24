@@ -631,3 +631,88 @@ fn each_resource_is_hashed_once_however_often_its_documents_are_read() {
     let _ = mb_studio_wasm::validate_document_json(inline);
     assert!(mb_studio_wasm::resource_hash_count() - before > put);
 }
+
+#[test]
+fn retain_keeps_the_hashes_listed_and_leaves_the_store_as_it_was_on_a_refusal() {
+    // Story E2-47.
+    let (_, inline) = documents_with_resources().swap_remove(0);
+    let expected = mb_studio_wasm::render_packed(&inline).unwrap();
+    let (backed, stored) = store_backed(&inline);
+    assert!(!stored.is_empty(), "the fixture stores no resource");
+    let refused = [
+        r#"{"keep": []}"#.to_owned(),
+        "[1]".to_owned(),
+        "not json".to_owned(),
+        json!([stored[0], "A".repeat(64)]).to_string(),
+        json!([stored[0], "1".repeat(63)]).to_string(),
+        // A valid entry the store lacks before an invalid one: nothing is
+        // retained, so nothing the store holds is dropped.
+        json!([ABSENT, "A".repeat(64)]).to_string(),
+    ];
+    for keep in &refused {
+        let error = mb_studio_wasm::retain_resources(keep).unwrap_err();
+        assert_eq!(error.code(), ErrorCode::RequestInvalidJson, "{keep}");
+        assert_eq!(
+            mb_studio_wasm::render_packed(&backed).unwrap(),
+            expected,
+            "{keep} changed the store"
+        );
+    }
+    // A hash the store lacks changes nothing; the kept ones stay.
+    let mut keep = stored.clone();
+    keep.push(ABSENT.to_owned());
+    mb_studio_wasm::retain_resources(&json!(keep).to_string()).unwrap();
+    assert_eq!(mb_studio_wasm::render_packed(&backed).unwrap(), expected);
+    // Left out, a resource is dropped, and missing until it is put again.
+    mb_studio_wasm::retain_resources("[]").unwrap();
+    assert_eq!(
+        mb_studio_wasm::render_packed(&backed).unwrap_err().code(),
+        ErrorCode::ResourceMissing
+    );
+    let (again, stored_again) = store_backed(&inline);
+    assert_eq!((again.as_str(), &stored_again), (backed.as_str(), &stored));
+    assert_eq!(mb_studio_wasm::render_packed(&backed).unwrap(), expected);
+}
+
+#[cfg(feature = "small-store")]
+#[test]
+fn a_small_store_refuses_a_put_past_its_ceiling_until_a_retain_frees_room() {
+    // Story E2-47: the store of a `small-store` build holds 1 KiB.
+    assert_eq!(mb_studio_wasm::SMALL_STORE_BYTES, 1024);
+    mb_studio_wasm::with_small_store(|| {
+        let [first, second] = [[1u8; 600], [2u8; 600]].map(|bytes| (sha256_hex(&bytes), bytes));
+        mb_studio_wasm::put_resource(&first.0, "image/png", first.1.to_vec()).unwrap();
+        let full =
+            mb_studio_wasm::put_resource(&second.0, "image/png", second.1.to_vec()).unwrap_err();
+        assert_eq!(full.code(), ErrorCode::ResourceStoreFull);
+        assert_eq!(
+            full.message(),
+            "The label engine has no room for more images or fonts."
+        );
+        // A put of the hash held adds nothing, so it still succeeds.
+        mb_studio_wasm::put_resource(&first.0, "image/png", first.1.to_vec()).unwrap();
+        // Keeping the first frees nothing; dropping it frees room for the
+        // second.
+        mb_studio_wasm::retain_resources(&json!([first.0]).to_string()).unwrap();
+        let still = mb_studio_wasm::put_resource(&second.0, "image/png", second.1.to_vec());
+        assert_eq!(still.unwrap_err().code(), ErrorCode::ResourceStoreFull);
+        mb_studio_wasm::retain_resources(&json!([second.0]).to_string()).unwrap();
+        mb_studio_wasm::put_resource(&second.0, "image/png", second.1.to_vec()).unwrap();
+    });
+    // The thread's own store, of 256 MiB, is back.
+    let large = vec![3u8; 4096];
+    mb_studio_wasm::put_resource(&sha256_hex(&large), "image/png", large).unwrap();
+}
+
+#[cfg(feature = "small-store")]
+#[test]
+fn a_small_store_puts_the_threads_store_back_when_its_test_panics() {
+    // Story E2-47: a failing test leaves the next one on this thread the
+    // store of 256 MiB.
+    let unwound = std::panic::catch_unwind(|| {
+        mb_studio_wasm::with_small_store(|| panic!("a test that fails"));
+    });
+    assert!(unwound.is_err());
+    let large = vec![4u8; 4096];
+    mb_studio_wasm::put_resource(&sha256_hex(&large), "image/png", large).unwrap();
+}

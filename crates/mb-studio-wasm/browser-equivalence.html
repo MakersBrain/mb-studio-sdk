@@ -15,7 +15,7 @@ try {
   const info = JSON.parse(wasm.buildInfo());
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  if (exportCount !== 18 || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 19 || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   // One allocation per put (story E2-46): the module keeps the block the glue
@@ -90,6 +90,24 @@ try {
     if (wasm.validateDocument(backed) !== wasm.validateDocument(inline)) throw new Error(`store-backed validation ${test.name}`);
   }
   if (stored < 2) throw new Error(`only ${stored} resources stored`);
+  // retainResources (story E2-47): a refused keep-list leaves the store as it
+  // was; an empty one drops every resource, which is missing until put again.
+  {
+    const source = renderGoldens.cases.find(test => test.document.resources?.some(entry => entry.dataBase64)).document;
+    const document = {...source, version: 5};
+    const variant = structuredClone(document);
+    const resource = variant.resources.find(entry => entry.dataBase64);
+    resource.dataBase64 = "";
+    const backed = JSON.stringify(variant);
+    const expected = hex(wasm.renderPacked(JSON.stringify(document)));
+    let refused;
+    try { wasm.retainResources('["1"]'); } catch (error) { refused = error; }
+    if (refused?.code !== "request.invalid_json" || hex(wasm.renderPacked(backed)) !== expected) throw new Error("retainResources refusal");
+    wasm.retainResources("[]");
+    let dropped;
+    try { wasm.renderPacked(backed); } catch (error) { dropped = error; }
+    if (dropped?.code !== "resource.missing") throw new Error(`retainResources kept a dropped resource: ${JSON.stringify(dropped)}`);
+  }
   const missingDocument = {...structuredClone(fixture.document), version: 5};
   missingDocument.resources = [{id: "art", mediaType: "image/png", sha256: "1".repeat(64), dataBase64: ""}];
   let missing;
@@ -155,7 +173,9 @@ try {
   }
   // The PDF import's cases run in the PDF module (story E2-38).
   const pdfExportNames = ["normalizePdf", "extractLaPostePdf"];
+  // A case with a feature (resource.store_full, story E2-47) needs a test build with it: this shipped build skips it.
   for (const test of engineErrors.cases) {
+    if (test.feature !== undefined) continue;
     const module = pdfExportNames.includes(test.export) ? pdfModule : wasm;
     if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
     let caught;

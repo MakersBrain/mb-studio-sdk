@@ -40,6 +40,13 @@ import-pdf = ["mb-studio-render/import-pdf"]
 # tests that check each resource is hashed once (story E2-35). The package
 # never ships it.
 hash-count = ["mb-studio-render/hash-count"]
+# Test builds only: a module store whose ceiling is 1 KiB
+# (`SMALL_STORE_BYTES`) instead of 256 MiB, so that a test reaches
+# `resource.store_full` with small resources (story E2-47). In a WebAssembly
+# build it is the ceiling of the instance's store; natively only
+# `with_small_store` lowers it, so `cargo test --all-features` runs every
+# other test with the shipped ceiling. The package never ships it.
+small-store = []
 # The v6 validation (`model`, story E2-40) and the v5 document code; the PDF
 # import comes with `import-pdf`. No crate of mb-printer-sdk: the Studio side
 # never depends on the printer side (plan 3.2).
