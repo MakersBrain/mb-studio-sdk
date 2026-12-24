@@ -153,8 +153,12 @@ For every plan record of story E2-02, `plan` of the `renderMonoPage` pages
 gives the plan text, or the error text, of `renderProtocolPlanWithOptions`
 or, with `"batch": true`, of `renderProtocolBatchPlanWithOptions`, byte for
 byte (`tests/thermal_plan_records.rs` natively and
-`wasm-node-equivalence.cjs` in Node). Every document of the records renders,
-so each error text is the printer module's.
+`wasm-node-equivalence.cjs` in Node). One document of the records,
+`v5/image-crop-small`, does not render: its nine records hold the text
+`canvas is too large`, which `renderMonoPage` threw before story E2-36, and
+it now rejects with `render.too_large`, the code that the text stands for in
+`fixtures/engine-errors.json`, which the Node test checks. Every other error
+text of the records is the printer module's.
 
 ## Resource store
 
