@@ -21,10 +21,11 @@ publish = false
 workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
-# The v5 document code with the PDF import. No crate of mb-printer-sdk:
+# The v6 validation (`model`, story E2-40) and the v5 document code with the
+# PDF import. No crate of mb-printer-sdk:
 # the Studio side never depends on the printer side (plan 3.2).
 [dependencies]
-mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["v5", "import-pdf"] }
+mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["model", "v5", "import-pdf"] }
 serde_json.workspace = true
 serde.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]

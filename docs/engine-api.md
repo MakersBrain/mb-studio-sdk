@@ -63,7 +63,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` | `model::ResourceStore::put` (new in E2) |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
 | `Engine.measureText` | inline | `measure_text(document_json: &str, frame: &str) -> Result<String, JsValue>` | `layout::layout_frame` (new: parley, spike S2) |
-| `Engine.validate` | worker | `validate(json: &[u8], container: &str) -> Result<String, JsValue>` | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) |
+| `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
 | `Engine.measure` | worker | `measure(document_json: &str, options_json: &str) -> Result<String, JsValue>` | `layout::measure` (`mb_studio_render::v5::render::measure_with_limits`) |
 | `Engine.renderPage` | worker | `render_page(document_json: &str, page: &str, options_json: &str) -> Result<JsValue, JsValue>` | `scene` then `backend::raster` (`mb_studio_render::v5::render::render_with_limits`) |
 | `Engine.export` | worker | `export_document(document_json: &str, request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument`; the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize`, `scene`, `impose` for a label sheet, then `backend::pdf`, `svg`, `raster` or `cut` (`export::pdf_pages_physical_with_limits`, `sheet::pdf`, `export::png_with_limits`) |
@@ -97,7 +97,7 @@ E2-09 (below); `prepare` is new.
 | `PrinterClient.mediaPresets` | `media_presets(model: &str)` (exists) | `media::presets_for` |
 | `PrinterClient.matchMedia` | `match_media(model: &str, width_mm: f64, height_mm: f64)` (exists) | `media::match_media` |
 | `PrinterClient.prepare` | `prepare(pages: js_sys::Array, raster_json: &str) -> Result<js_sys::Array, JsValue>` | `raster::prepare` (dithering moves there in phase 4, plan 3.2) |
-| `PrinterClient.plan` | `plan(model: &str, pages: js_sys::Array, media_json: &str, options_json: &str) -> Result<JsValue, JsValue>` | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
+| `PrinterClient.plan` | `plan(model: &str, pages: js_sys::Array, options_json: &str) -> Result<JsValue, JsValue>` (exists in a first form since story E2-09, below), each page carrying its own media | `raster::prepare` for grey and colour pages, then `language::PageLanguage::plan` of the model's page language (`protocol::plan_with`, within `limits::PlanLimits`). `options_json` carries the operator's extra feed of a continuous job (`extraFeedBeforeUm`, `extraFeedAfterUm`, as `page::ContinuousJobOptions` requires today), which the model's `continuousMedia` bounds (`minimum_extra_feed_mm`, `maximum_extra_feed_mm`) |
 | `PrinterClient.statusPlan` | `status_plan(model: &str)` (exists) | `PageLanguage::status_plan` (`protocol::status_plan`) |
 | `PrinterClient.parseStatus` | `parse_status(model: &str, frames: js_sys::Array) -> Result<String, JsValue>` | `PageLanguage::parse_status` (`protocol::brother_parse_status`, `protocol::phomemo_parse_status`), then `media::match_media` to name the media |
 | `PrinterClient.execute` | `execute_plan(plan, transport, timing, signal, on_progress)` (exists, `executePlan`) | `mb_printer_executor::execute_with_options` |
@@ -181,6 +181,47 @@ text of the records is the printer module's.
   document uses, and a cap on the store's total size, are E2's to measure
   against X2 (a 20-page document with 50 MB of images on a mid-range phone).
 
+## Validation
+
+`validate(json, optionsJson)` is exported since story E2-40, for E3, which
+moves the editor to it; no call site uses it before then. `json` is the
+document's bytes, a flat `.mbs.json` file or a package's `document.json`,
+and `optionsJson` the JSON of `ValidateOptions`, `{"container": "flat"}` or
+`{"container": "package"}`. It returns the JSON of `ValidationResult`:
+
+- `{"valid": true, "document": ...}` for a document `model::validate`
+  accepts: the document as the model types write it, so with the schema's
+  defaults filled in (`"opacity": 1000`, `"locked": false`, ...), which
+  `validate` accepts again and returns unchanged;
+- `{"valid": false, "errors": [...]}` for one it refuses: at most 100 wire
+  errors of the codes of `mb_studio_render::model::ErrorCode`
+  (`document.schema`, `document.reference`, `document.too_large`, ...),
+  each with the fixed message of its fault, which can differ between faults
+  of one code (rule 7 has three), and `details.page` and `details.field`, a
+  JSON pointer of schema names and indices, cut to the 256 characters
+  `isEngineError` takes at a segment.
+
+A refused document is a result, as `EngineError`s in `errors`, and not a
+rejection: an input over the 16 MiB of a document is the result
+`document.too_large`, whose message tells a flat file from a package. The
+call rejects only for its options, with the codes of the exports:
+`request.too_large` over the encoded input limit and `request.invalid_json`
+for options that do not parse, name another container or have another key.
+The worker passes the result on as it is.
+
+`fixtures/engine-errors.json` holds the rejections among its cases and, in
+`validationCases`, the result of every v6 fixture of story E1-05
+(`fixtures/v6/`): every valid fixture is accepted as a flat file and, without
+the `dataBase64` of its resources, as a package's `document.json`; every
+fixture of `invalid/` is refused with `document.schema`; every fixture of
+`invalid-semantic/` is refused, read as the container that
+`mb-studio-render`'s `tests/validate.rs` reads it as, with the codes that
+test expects; and no error holds the fixtures' marker `USERDATA-7f3a`.
+`tests/engine_errors.rs` runs them natively, `wasm-node-equivalence.cjs`
+and `browser-equivalence.html` in Node and Chromium. The Studio module
+carries the `model` feature of `mb-studio-render` for it, without
+`jsonschema` (see "Two modules, three places").
+
 ## Synchronous calls on the inline host
 
 `evaluate` and `measureText` are the only synchronous methods. They run in the
@@ -217,7 +258,7 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | Bytes | Direction | Today |
 | --- | --- | --- |
 | a resource (`putResource`) | page to both hosts | inline base64 in the document JSON |
-| the document file (`validate`) | page to worker | a JSON string |
+| the document file (`validate`) | page to worker | `validate` takes it as `Uint8Array` since story E2-40; `validateDocument` takes a JSON string |
 | a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | PNG bytes, or a JSON array of grey pixels (`normalizePdf`); the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
 | a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: JSON arrays of grey pixels |
@@ -263,8 +304,8 @@ The message is the same for every error of a code and holds no value from
 the request; `details` holds only indices and a JSON pointer built from
 indices (`/elements/3`). `validateDocument` and `buildInfo` do not fail:
 `validateDocument` returns the document's faults as its result, an array of
-the validation's texts, until E3 moves the editor to the v6 `Engine.validate`
-(E2-40), which returns them as `EngineError`s.
+the validation's texts, until E3 moves the editor to the v6 `validate`
+(story E2-40, "Validation" above), which returns them as `EngineError`s.
 
 `fixtures/engine-errors.json` holds every code of the Studio module with its
 message, the host codes below with theirs (`hostCodes`, which mb-studio's
@@ -399,10 +440,11 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 18 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 19 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12), in the order of that file, and the `Engine` methods
 that replace it. They are the Studio functions of the table above, under the
-same names, with the same results, and `evaluate` (story E2-39), in the
+same names, with the same results, `evaluate` (story E2-39) and `validate`
+(story E2-40), in the
 package `@makersbrain/studio-sdk`, whose `buildInfo` names `mb-studio-wasm`
 and has no `protocolSourceCommit`. They threw the same error texts until
 story E2-36, which gave them the wire errors of "Errors" above.
@@ -416,6 +458,7 @@ story E2-18 on.
 | Function | Becomes |
 | --- | --- |
 | `validateDocument` | `Engine.validate` |
+| `validate` | `Engine.validate`, which the worker host calls |
 | `buildInfo` | `Engine.buildInfo` |
 | `evaluateTemplate` | `Engine.evaluate`, with a context of the record only |
 | `evaluateTemplateContext` | `Engine.evaluate` |
