@@ -22,7 +22,9 @@ private.
 
 The crate came to `mb-studio-sdk` from mb-printer-sdk with its history in
 phase 2 of the universal editor plan (story E2-13). It is never published to
-crates.io (`publish = false`); it carries the workspace version. It depends on
+crates.io (`publish = false`); it carries the lockstep version of
+`VERSIONING.md`, and each release attaches its `.crate` archive to the GitHub
+release. It depends on
 no other crate of this workspace; `mb-studio-wasm` and `tools/convert-v5`
 depend on it for the v5 code. Its tests alone use mb-printer-core, a dev-dependency
 that the `.crate` archive leaves out with the tests that need it: `tests/catalogue.rs` checks

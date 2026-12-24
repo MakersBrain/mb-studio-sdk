@@ -33,8 +33,11 @@ never depend on each other (`docs/studio-sdk-names.md`).
 copies; keep both in step. `fixtures/thermal-plan/` has no copy: the tests
 read it at the root.
 
-Nothing here is published to crates.io (`publish = false`), and the npm
-package is private until the SDK's own release.
+Nothing here is published to crates.io (`publish = false`) or npm (the package
+is private). A `v<version>` tag makes a GitHub release with the
+`mb-studio-render` crate archive and the npm tarball;
+[`VERSIONING.md`](VERSIONING.md) gives the version policy and
+[`CHANGELOG.md`](CHANGELOG.md) the changes.
 
 ## Tests and mb-printer-core
 
