@@ -10,7 +10,7 @@
 
 use mb_studio_render::store::sha256_hex;
 use mb_studio_render::v5::document::Resource;
-use mb_studio_wasm::{CallError, MissingResource};
+use mb_studio_wasm::{ErrorCode, ErrorDetails, StudioError};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -127,27 +127,38 @@ fn without_stored(value: &mut Value, stored: &[String]) {
     }
 }
 
-fn text<T>(result: Result<T, CallError>) -> Result<T, String> {
-    result.map_err(|error| match error {
-        CallError::Text(text) => text,
-        CallError::Missing(missing) => panic!("missing {}", missing.field),
+/// A call's result, which must not be a resource the store lacks.
+fn text<T>(result: Result<T, StudioError>) -> Result<T, StudioError> {
+    if let Err(error) = &result {
+        assert_ne!(
+            error.code(),
+            ErrorCode::ResourceMissing,
+            "missing {:?}",
+            error.details().field
+        );
+    }
+    result
+}
+
+/// An error's code, message, details and text.
+fn error_value(error: &StudioError) -> Value {
+    json!({
+        "code": error.code().as_str(), "message": error.message(),
+        "details": error.details(), "text": error.text(),
     })
 }
 
-/// The JSON a materialization gives, or its error's code, message and details.
-fn materialized(result: Result<String, mb_studio_wasm::MaterializeApiError>) -> Value {
+/// The JSON a materialization gives, or its error's code, message, details
+/// and text.
+fn materialized(result: Result<String, StudioError>) -> Value {
     match result {
         Ok(text) => serde_json::from_str(&text).unwrap(),
-        Err(error) => {
-            json!({"code": error.code, "message": error.message, "details": error.details})
-        }
+        Err(error) => error_value(&error),
     }
 }
 
-fn sheet(result: Result<Vec<u8>, mb_studio_wasm::SheetApiError>) -> Result<Vec<u8>, Value> {
-    result.map_err(
-        |error| json!({"code": error.code, "message": error.message, "details": error.details}),
-    )
+fn sheet(result: Result<Vec<u8>, StudioError>) -> Result<Vec<u8>, Value> {
+    result.map_err(|error| error_value(&error))
 }
 
 /// A one-slot sheet of the document's own size.
@@ -315,16 +326,19 @@ fn naming_in(version: u8, sha256: &str) -> String {
 fn a_resource_the_store_lacks_fails_with_its_field() {
     let document = naming(ABSENT);
     let missing = |field: &str| {
-        CallError::Missing(MissingResource {
-            field: field.to_owned(),
+        StudioError::new(
+            ErrorCode::ResourceMissing,
+            format!("resource missing from the store: {field}"),
+        )
+        .with_details(ErrorDetails {
+            field: Some(field.to_owned()),
+            ..ErrorDetails::default()
         })
     };
     let single = "/resources/0/dataBase64";
     assert_eq!(
         mb_studio_wasm::validate_document_json(&document),
-        Err(MissingResource {
-            field: single.into()
-        })
+        Err(missing(single))
     );
     assert_eq!(
         mb_studio_wasm::render_packed(&document),
@@ -345,19 +359,13 @@ fn a_resource_the_store_lacks_fails_with_its_field() {
         mb_studio_wasm::render_batch_pdf(&format!("[{plain},{document}]")),
         Err(missing("/1/resources/0/dataBase64"))
     );
-    let error = mb_studio_wasm::build_sheet_pdf_json(
-        &format!("[{document}]"),
-        &sheet_layout(&document),
-        r#"{"firstSlot":0,"dpi":100}"#,
-    )
-    .unwrap_err();
     assert_eq!(
-        (error.code, error.message.as_str(), error.details),
-        (
-            "resource.missing",
-            MissingResource::MESSAGE,
-            json!({"field": "/0/resources/0/dataBase64"})
-        )
+        mb_studio_wasm::build_sheet_pdf_json(
+            &format!("[{document}]"),
+            &sheet_layout(&document),
+            r#"{"firstSlot":0,"dpi":100}"#,
+        ),
+        Err(missing("/0/resources/0/dataBase64"))
     );
     for error in [
         mb_studio_wasm::materialize_record_json(&document, "{}", "{}").unwrap_err(),
@@ -366,20 +374,7 @@ fn a_resource_the_store_lacks_fails_with_its_field() {
         mb_studio_wasm::materialize_zone_batch_json(&document, "[]", r#"{"zoneIds":["z"]}"#)
             .unwrap_err(),
     ] {
-        assert_eq!(
-            (
-                error.version,
-                error.code,
-                error.message.as_str(),
-                error.details
-            ),
-            (
-                1,
-                "resource.missing",
-                MissingResource::MESSAGE,
-                json!({"field": single})
-            )
-        );
+        assert_eq!(error, missing(single));
     }
 }
 
@@ -403,8 +398,9 @@ fn a_resource_without_data_that_names_no_stored_bytes_is_read_as_before() {
     );
     assert_eq!(
         mb_studio_wasm::render_png(&naming("not-a-hash")),
-        Err(CallError::Text(
-            "resource hash mismatch: art; resource hash mismatch: art".into()
+        Err(StudioError::new(
+            ErrorCode::DocumentInvalid,
+            "resource hash mismatch: art; resource hash mismatch: art"
         ))
     );
     // A version 4 document never reads from the store: its resource without
@@ -421,7 +417,10 @@ fn a_resource_without_data_that_names_no_stored_bytes_is_read_as_before() {
         );
         assert_eq!(
             mb_studio_wasm::render_png(&version_4),
-            Err(CallError::Text("resource hash mismatch: art".into()))
+            Err(StudioError::new(
+                ErrorCode::DocumentInvalid,
+                "resource hash mismatch: art"
+            ))
         );
     }
 }
@@ -433,16 +432,16 @@ fn put_refuses_a_mismatch_and_too_many_bytes_and_accepts_a_hash_twice() {
     mb_studio_wasm::put_resource(&sha256, "image/svg+xml", bytes).unwrap();
     mb_studio_wasm::put_resource(&sha256, "image/svg+xml", bytes).unwrap();
     let error = mb_studio_wasm::put_resource(&sha256, "image/svg+xml", b"other").unwrap_err();
-    assert_eq!(error.code(), "resource.hash_mismatch");
+    assert_eq!(error.code(), ErrorCode::ResourceHashMismatch);
     let error = mb_studio_wasm::put_resource(ABSENT, "image/svg+xml", bytes).unwrap_err();
-    assert_eq!(error.code(), "resource.hash_mismatch");
+    assert_eq!(error.code(), ErrorCode::ResourceHashMismatch);
     let error = mb_studio_wasm::put_resource(
         ABSENT,
         "image/png",
         &vec![0; mb_studio_render::store::MAX_RESOURCE_BYTES + 1],
     )
     .unwrap_err();
-    assert_eq!(error.code(), "resource.too_large");
+    assert_eq!(error.code(), ErrorCode::ResourceTooLarge);
 }
 
 #[test]
@@ -471,10 +470,7 @@ fn the_limits_reach_the_same_verdict_on_a_store_backed_document() {
             mb_studio_wasm::validate_document_json(&inline).unwrap(),
             "{len}"
         );
-        let error = |result: Result<String, mb_studio_wasm::MaterializeApiError>| {
-            let error = result.unwrap_err();
-            (error.code, error.message)
-        };
+        let error = |result: Result<String, StudioError>| error_value(&result.unwrap_err());
         assert_eq!(
             error(mb_studio_wasm::materialize_record_json(
                 &stored_text,
@@ -539,7 +535,7 @@ fn a_store_backed_batch_or_sheet_over_the_input_limit_fails_as_its_data_would() 
     assert_eq!(stored.len(), 1);
     let batch = |text: &str| format!("[{text},{text},{text}]");
     let expected = text(mb_studio_wasm::render_batch_pdf(&batch(&inline))).unwrap_err();
-    assert_eq!(expected, "request exceeds encoded input limit");
+    assert_eq!(expected.text(), "request exceeds encoded input limit");
     assert_eq!(
         text(mb_studio_wasm::render_batch_pdf(&batch(&stored_text))).unwrap_err(),
         expected
@@ -550,7 +546,7 @@ fn a_store_backed_batch_or_sheet_over_the_input_limit_fails_as_its_data_would() 
     let many = |count: usize| format!("[{}]", vec![stored_text.as_str(); count].join(","));
     assert_eq!(
         text(mb_studio_wasm::render_batch_pdf(&many(101))).unwrap_err(),
-        "request exceeds encoded input limit"
+        expected
     );
     let layout = sheet_layout(&inline);
     let options = r#"{"firstSlot":0,"dpi":100}"#;

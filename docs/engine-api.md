@@ -153,7 +153,12 @@ For every plan record of story E2-02, `plan` of the `renderMonoPage` pages
 gives the plan text, or the error text, of `renderProtocolPlanWithOptions`
 or, with `"batch": true`, of `renderProtocolBatchPlanWithOptions`, byte for
 byte (`tests/thermal_plan_records.rs` natively and
-`wasm-node-equivalence.cjs` in Node).
+`wasm-node-equivalence.cjs` in Node). One document of the records,
+`v5/image-crop-small`, does not render: its nine records hold the text
+`canvas is too large`, which `renderMonoPage` threw before story E2-36, and
+it now rejects with `render.too_large`, the code that the text stands for in
+`fixtures/engine-errors.json`, which the Node test checks. Every other error
+text of the records is the printer module's.
 
 ## Resource store
 
@@ -165,7 +170,7 @@ byte (`tests/thermal_plan_records.rs` natively and
   hashing. Storing the same hash again hashes nothing and succeeds when the
   bytes are the ones held; other bytes cannot have that hash and are refused
   as a mismatch. So callers may put a resource whenever they are unsure, and
-  each resource is hashed once. The errors are plain objects as in "Errors"
+  each resource is hashed once. The errors are wire errors as in "Errors"
   below, without `details`.
 - A document names a stored resource by its `sha256` and an empty data
   field: in a v5 document an empty `dataBase64`, which the v5 schema allows.
@@ -177,8 +182,8 @@ byte (`tests/thermal_plan_records.rs` natively and
   whose `sha256` is the hash of zero bytes (`e3b0c442...b855`) and that has
   no data is a real empty resource, and one whose `sha256` is not 64
   lower-case hex digits can be in no store: both are read as before. A
-  store-backed document gives every result and every error text of the same
-  document with its data: the 16 MiB input limit counts the base64 the store
+  store-backed document gives every result and every error of the same
+  document with its data, and the same error text: the 16 MiB input limit counts the base64 the store
   stands in for, before any other check of the request, and the v5 limits and
   the output limits of materialization count each stored resource as its
   base64, so a v5 render keeps its 8 MiB limit per resource until E4. One
@@ -192,10 +197,10 @@ byte (`tests/thermal_plan_records.rs` natively and
 - A method that reads a resource the store does not hold rejects with
   `resource.missing`, before it reads anything else, and the field of the
   empty data in its input, such as `/resources/0/dataBase64`, or
-  `/1/resources/0/dataBase64` for the second document of a batch. In the
-  Studio module today every document function rejects so,
-  `validateDocument` included, whatever error shape the function has
-  otherwise. The engine never fetches resources.
+  `/1/resources/0/dataBase64` for the second document of a batch. Every
+  document function of the Studio module rejects so, `validateDocument`
+  included, which rejects with nothing else. The engine never fetches
+  resources.
 - Each host keeps its own store, in its own instance's memory. The inline host
   keeps only what its calls read, the fonts: the resources whose `mediaType`,
   which `putResource` is given, is `font/*`. The worker
@@ -255,9 +260,9 @@ cancellation check into Rust, as `executePlan` takes an `AbortSignal` today.
 
 ## Errors
 
-Every export returns `Result<_, JsValue>` whose error is the wire error of
-section 8.2 of the architecture review plan, built by the bindings as a plain
-object:
+Every export that can fail returns `Result<_, JsValue>` whose error is the
+wire error of section 8.2 of the architecture review plan, built by the
+bindings as a plain object:
 
 ```json
 { "version": 1, "code": "document.reference", "message": "A reference names nothing of the kind it must name.", "details": { "page": 0, "field": "/pages/0/elements/3/resource" } }
@@ -269,15 +274,77 @@ characters, a message of at most 1,024, and details limited to `item`, `page`
 and `action` (non-negative integers) and `field` (a JSON pointer of at most
 256 characters). `mb_studio_render::model::ModelError`, which E1-05 adds,
 has this shape (`code`, a fixed `message`, `details.page` and
-`details.field`). Today only
-five functions return structured errors (`materializeRecord`, `planZoneBatch`,
-`materializeZoneBatch`, `planSheet`, `buildSheetPdf`) and `executePlan` an
-`Error` with a `code`; 24 throw the Rust error's text as a string, which can
-hold document data. E2 replaces those. Codes the contract itself uses:
-`resource.hash_mismatch`, `resource.too_large`, `resource.missing`, and
-`engine.cancelled` for a call whose `AbortSignal` fired. The page reports a
-value that fails the guard as an unknown error and never shows or logs it as
-is.
+`details.field`). The page reports a value that fails the guard as an unknown
+error and never shows or logs it as is.
+
+Since story E2-36, every export of the Studio module rejects so: before it,
+five functions returned structured errors (`materializeRecord`,
+`planZoneBatch`, `materializeZoneBatch`, `planSheet`, `buildSheetPdf`), with
+keys the guard refuses, and the others threw the Rust error's text, which can
+hold document data. The functions of `mb-studio-wasm` return a `StudioError`
+(`src/error.rs`): an `ErrorCode`, its fixed English message, `ErrorDetails`,
+and the text the function returned before, which never leaves WebAssembly.
+The message is the same for every error of a code and holds no value from
+the request; `details` holds only indices and a JSON pointer built from
+indices (`/elements/3`). `buildInfo` does not fail, and `validateDocument`
+fails only with `resource.missing` (story E2-35): it returns the document's
+faults as its result, an array of the validation's texts, until E3 moves the editor to the v6 `Engine.validate`
+(E2-40), which returns them as `EngineError`s.
+
+`fixtures/engine-errors.json` holds every code of the Studio module with its
+message, the host codes below with theirs (`hostCodes`, which mb-studio's
+tests check its hosts and store against), and cases: each a request to an
+export, the wire error the export rejects with and the text it threw before
+(for `request.empty_batch`, a text of its own). `tests/engine_errors.rs` runs
+every case natively and checks that every code has a case, that no text
+stands for two codes and that no error holds the marker the requests carry;
+`wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
+Node and Chromium. mb-printer-sdk's `fixtures/printer-errors.json` (story
+E2-37) has the same form for the printer module. The codes:
+
+| Area | Codes |
+| --- | --- |
+| request | `request.too_large`, `request.invalid_json`, `request.empty_batch` (a batch PDF of no label), `request.too_many_documents` (more batch PDF labels, records or sheet labels than one call takes) |
+| document | `document.invalid`, `document.limit_exceeded` |
+| render and export | `render.too_large`, `render.resource`, `render.barcode`, `render.qr`, `render.font` |
+| templates | `template.unclosed`, `template.unknown_field`, `template.unknown_transform`, `template.too_large`, `template.invalid_value` |
+| records and zone batches | `materialize.invalid_document`, `materialize.template` (`details.field`, the element), `materialize.limit_exceeded`, `batch.no_zones`, `batch.duplicate_zone` and `batch.unknown_zone` (`details.item`, the zone selection) |
+| label sheets | `sheet.invalid_dpi`, `sheet.empty_job`, `sheet.empty_layout`, `sheet.invalid_layout_id`, `sheet.invalid_paper`, `sheet.invalid_grid`, `sheet.slot_outside_paper`, `sheet.overlapping_slots`, `sheet.invalid_first_slot`, `sheet.label_size_mismatch` (`details.item`), `sheet.raster_too_large`, `sheet.limit_exceeded`, `sheet.geometry_overflow`, `sheet.invalid_document` and `sheet.render_failed` (`details.item`, the label) |
+| PDF import | `pdf.too_large`, `pdf.encrypted`, `pdf.invalid`, `pdf.empty` |
+| La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
+| resource store (E2-35) | `resource.missing` (`details.field`, the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch), `resource.hash_mismatch` and `resource.too_large` (`putResource`) |
+
+The materialization, zone batch and sheet codes are those the five structured
+functions returned before. Three sheet codes that no request could reach
+(`sheet.output_too_large`, `sheet.raster_failed` and `sheet.export_failed`)
+now read as `sheet.raster_too_large`, and the two codes of results that cannot
+fail to serialise (`request.encode_failed` and `internal.serialization`) as
+the output over the limits of the call (`materialize.limit_exceeded`,
+`sheet.limit_exceeded`); in the same way an export's raster or output over
+the limits is `render.too_large`, and a PDF import's `pdf.too_large`.
+`renderBatchPdf` threw one text for a batch of no label and for one over the
+limits; the first is now `request.empty_batch` and the second
+`request.too_many_documents`.
+
+The hosts and the store add codes of their own, which no export returns:
+
+| Code | Message | Who |
+| --- | --- | --- |
+| `engine.cancelled` | The call was cancelled. | the worker host, for a call whose `AbortSignal` fired (mb-studio `engine/host.ts`, E2-25) |
+| `engine.unknown` | The engine failed with an error it did not describe. | the hosts, for any thrown or received value that is not an `EngineError` (E2-25) |
+| `engine.crashed` | The label engine stopped. Try again. | the page, for every call pending in a worker that stopped (E2-32) |
+
+These three are the fixture's `hostCodes`. The worker's own resource store
+in mb-studio (E2-31) also rejects with `resource.missing`, with the module's
+message, "A resource the call refers to is not in the label engine.", and the
+`field` of the data it lacks in the call's arguments; it was a host code
+until E2-35 gave the module the three resource codes, with these messages:
+
+| Code | Message |
+| --- | --- |
+| `resource.missing` | A resource the call refers to is not in the label engine. |
+| `resource.hash_mismatch` | The resource's bytes do not have the SHA-256 the call gives. |
+| `resource.too_large` | The resource is larger than the label engine stores. |
 
 ## Open for E2 and E4
 
@@ -295,7 +362,9 @@ is.
   printer module. Measure a 1,000-record batch; if it stalls the page, run the
   printer module in the worker too and keep only `execute` on the page.
 - **Error fixtures.** As section 8.2 of the architecture review plan asks,
-  contract fixtures cover every error code the exports return.
+  contract fixtures cover every error code the exports return: the Studio
+  module's since story E2-36 (`fixtures/engine-errors.json`, "Errors"
+  above), the printer module's in story E2-37.
 - **`EvaluationContext`.** `engine.ts` takes it from mb-studio's
   `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes; the
   type moves before that file goes.
@@ -363,12 +432,13 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 Each of the 18 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12; `putResource` since story E2-35), in the order of that
 file, and the `Engine` methods that replace it. Seventeen are the Studio
-functions of the table above, under the same names, with the same results
-and error texts, in the package `@makersbrain/studio-sdk`, whose `buildInfo`
-names `mb-studio-wasm` and has no `protocolSourceCommit`; each also reads
-resources from the module's store and may reject with `resource.missing`
-("Resource store" above). `putResource` is new: the printer module never had
-a store. `renderMonoPage` returns the `MonoPage` that the
+functions of the table above, under the same names, with the same results,
+in the package `@makersbrain/studio-sdk`, whose `buildInfo` names
+`mb-studio-wasm` and has no `protocolSourceCommit`. They threw the same error
+texts until story E2-36, which gave them the wire errors of "Errors" above.
+Each also reads resources from the module's store and may reject with
+`resource.missing` ("Resource store" above). `putResource` is new: the
+printer module never had a store. `renderMonoPage` returns the `MonoPage` that the
 printer module's `plan` takes. `extractLaPoste` is not carried over: nobody
 calls it. Until story E2-22 the printer module keeps these functions too,
 behind its default feature `studio`; built without it, the printer module

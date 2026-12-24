@@ -1,0 +1,441 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The error codes of the Studio module (story E2-36):
+//! `fixtures/engine-errors.json` holds every code with its fixed English
+//! message, and cases that each give an export a request that fails with
+//! one of them: the wire error the export rejects with and the text it
+//! threw before story E2-36. `hostCodes` holds the codes that no export
+//! returns but the hosts of mb-studio add, with their messages; mb-studio's `tests/engine-errors.test.ts` checks its sources
+//! against them.
+//!
+//! A request's arguments are the export's, in its order, as JSON, with seven
+//! forms for what JSON cannot write:
+//!
+//! - `{"$bytes": "<hex>"}` is a `Uint8Array` of those bytes;
+//! - `{"$zeros": <n>}` is a `Uint8Array` of `n` zero bytes;
+//! - `{"$utf8": "<text>"}` is a `Uint8Array` of the text's UTF-8 bytes;
+//! - `{"$pdf": <document>}` is the `Uint8Array` that `renderPdf` returns for
+//!   the document;
+//! - `{"$string": "<text>", "$times": <n>}` is the text `n` times over;
+//! - `{"$repeat": <value>, "$times": <n>}` is an array of `n` such values;
+//! - `{"$json": <value>}` is the JSON text of the value, with the forms in
+//!   it read first.
+//!
+//! The forms are those of mb-printer-sdk's `fixtures/printer-errors.json`
+//! (story E2-37), with `$utf8`, `$pdf` and `$json` added. Every case is
+//! `native`: this test runs it through the Rust function the export wraps,
+//! and `wasm-node-equivalence.cjs` through the Node build.
+//!
+//! Run with `UPDATE_ENGINE_ERRORS=1` to rewrite the codes and the cases'
+//! texts and errors after a change that is meant to change them.
+use mb_studio_wasm::{ErrorCode, StudioError};
+use serde::Serialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+};
+
+const FILE: &str = "fixtures/engine-errors.json";
+const UPDATE: &str = "UPDATE_ENGINE_ERRORS";
+/// The string the requests put where a request value could reach a
+/// message: document names, element ids and data, template fields and
+/// transforms, record values, zone ids, sheet layout ids and the La Poste
+/// format.
+const MARKER: &str = "e2-36-marker";
+/// The cases whose arguments cannot carry the marker: an empty batch, and
+/// PDF bytes over a limit, which are zeros.
+const UNMARKED: [&str; 3] = [
+    "a batch PDF of no label",
+    "PDF bytes over the encoded input limit",
+    "a PDF over the import limit",
+];
+
+fn workspace() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// A value with the forms in it read: `$string` as its text, `$repeat` as
+/// its array and `$json` as its JSON text, at any depth.
+fn read(value: &Value) -> Value {
+    match value {
+        Value::Array(items) => items.iter().map(read).collect(),
+        Value::Object(object) if object.contains_key("$string") => string(value).into(),
+        Value::Object(object) if object.contains_key("$repeat") => {
+            let item = read(&object["$repeat"]);
+            vec![item; object["$times"].as_u64().unwrap() as usize].into()
+        }
+        Value::Object(object) if object.contains_key("$json") => {
+            serde_json::to_string(&read(&object["$json"]))
+                .unwrap()
+                .into()
+        }
+        Value::Object(object) => object
+            .iter()
+            .map(|(key, value)| (key.clone(), read(value)))
+            .collect::<serde_json::Map<_, _>>()
+            .into(),
+        _ => value.clone(),
+    }
+}
+
+/// An argument as bytes: `$bytes`, `$zeros`, `$utf8` or `$pdf`.
+fn bytes(value: &Value) -> Vec<u8> {
+    if let Some(hex) = value["$bytes"].as_str() {
+        return (0..hex.len())
+            .step_by(2)
+            .map(|index| u8::from_str_radix(&hex[index..index + 2], 16).unwrap())
+            .collect();
+    }
+    if let Some(text) = value["$utf8"].as_str() {
+        return text.as_bytes().to_vec();
+    }
+    if let Some(document) = value.get("$pdf") {
+        let json = serde_json::to_string(&read(document)).unwrap();
+        return mb_studio_wasm::render_pdf(&json).expect("the $pdf document renders");
+    }
+    let zeros = value["$zeros"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("not bytes: {value}"));
+    vec![0; zeros as usize]
+}
+
+/// An argument as a string: a JSON string, `$string` or `$json`.
+fn string(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        _ if value.get("$json").is_some() => read(value).as_str().unwrap().to_owned(),
+        _ => value["$string"]
+            .as_str()
+            .unwrap_or_else(|| panic!("not a string: {value}"))
+            .repeat(value["$times"].as_u64().unwrap() as usize),
+    }
+}
+
+fn number(value: &Value) -> u16 {
+    u16::try_from(value.as_u64().unwrap()).unwrap()
+}
+
+/// The export of a case, run through the Rust function it wraps: its error,
+/// or a panic when it succeeds.
+fn run(export: &str, args: &[Value]) -> StudioError {
+    let text = |index: usize| string(&args[index]);
+    let result = match export {
+        "evaluateTemplate" => mb_studio_wasm::evaluate_template_json(&text(0), &text(1)).map(drop),
+        "evaluateTemplateContext" => {
+            mb_studio_wasm::evaluate_template_context_json(&text(0), &text(1), &text(2), &text(3))
+                .map(drop)
+        }
+        "materializeRecord" => {
+            mb_studio_wasm::materialize_record_json(&text(0), &text(1), &text(2)).map(drop)
+        }
+        "planZoneBatch" => mb_studio_wasm::plan_zone_batch_json(&text(0), &text(1)).map(drop),
+        "materializeZoneBatch" => {
+            mb_studio_wasm::materialize_zone_batch_json(&text(0), &text(1), &text(2)).map(drop)
+        }
+        "renderPacked" => mb_studio_wasm::render_packed(&text(0)).map(drop),
+        "renderPng" => mb_studio_wasm::render_png(&text(0)).map(drop),
+        "measureDocument" => mb_studio_wasm::measure_document_json(&text(0)).map(drop),
+        "renderPdf" => mb_studio_wasm::render_pdf(&text(0)).map(drop),
+        "renderBatchPdf" => mb_studio_wasm::render_batch_pdf(&text(0)).map(drop),
+        "planSheet" => mb_studio_wasm::plan_sheet_json(&text(0), &text(1), &text(2)).map(drop),
+        "buildSheetPdf" => {
+            mb_studio_wasm::build_sheet_pdf_json(&text(0), &text(1), &text(2)).map(drop)
+        }
+        "normalizePdf" => mb_studio_wasm::normalize_pdf_json(
+            bytes(&args[0]),
+            number(&args[1]),
+            args[2].as_bool().unwrap(),
+        )
+        .map(drop),
+        "extractLaPostePdf" => {
+            mb_studio_wasm::extract_laposte_pdf_json(&text(0), bytes(&args[1]), number(&args[2]))
+                .map(drop)
+        }
+        "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
+        "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), &bytes(&args[2])),
+        _ => panic!("no native function for {export}"),
+    };
+    result.expect_err("the request succeeded")
+}
+
+/// Whether `error` is a wire error of 8.2: version 1, a code and message of
+/// the codes, and details of indices and a pointer only.
+fn check_wire(name: &str, error: &Value, messages: &BTreeMap<String, String>) {
+    let object = error
+        .as_object()
+        .unwrap_or_else(|| panic!("{name}: {error}"));
+    assert!(
+        object
+            .keys()
+            .all(|key| ["version", "code", "message", "details"].contains(&key.as_str())),
+        "{name}: {error}"
+    );
+    assert_eq!(error["version"], 1, "{name}");
+    let code = error["code"].as_str().unwrap();
+    assert_eq!(
+        messages.get(code).map(String::as_str),
+        error["message"].as_str(),
+        "{name}: the message of {code}"
+    );
+    if let Some(details) = error.get("details") {
+        let details = details.as_object().unwrap();
+        assert!(!details.is_empty(), "{name}: empty details");
+        for (key, value) in details {
+            match key.as_str() {
+                "item" | "page" | "action" => assert!(value.is_u64(), "{name}: {key}"),
+                "field" => assert!(
+                    value.as_str().is_some_and(|field| field.starts_with('/')
+                        && !field.ends_with('/')
+                        && field.len() <= 256),
+                    "{name}: {value}"
+                ),
+                _ => panic!("{name}: detail {key}"),
+            }
+        }
+    }
+}
+
+/// The file as the update writes it: each object's keys in the order the
+/// description gives them, the arguments as they are.
+fn written(file: &Value) -> String {
+    #[derive(Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct File<'a> {
+        spdx_license: &'a Value,
+        description: &'a Value,
+        codes: Vec<Code<'a>>,
+        host_codes: Vec<Code<'a>>,
+        cases: Vec<Case<'a>>,
+    }
+    #[derive(Serialize)]
+    struct Code<'a> {
+        code: &'a Value,
+        message: &'a Value,
+    }
+    #[derive(Serialize)]
+    struct Case<'a> {
+        name: &'a Value,
+        export: &'a Value,
+        args: &'a Value,
+        native: &'a Value,
+        text: &'a Value,
+        error: Wire<'a>,
+    }
+    #[derive(Serialize)]
+    struct Wire<'a> {
+        version: &'a Value,
+        code: &'a Value,
+        message: &'a Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        details: Option<Details<'a>>,
+    }
+    #[derive(Serialize)]
+    struct Details<'a> {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        item: Option<&'a Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        page: Option<&'a Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        action: Option<&'a Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        field: Option<&'a Value>,
+    }
+    let ordered = File {
+        spdx_license: &file["spdxLicense"],
+        description: &file["description"],
+        codes: file["codes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|code| Code {
+                code: &code["code"],
+                message: &code["message"],
+            })
+            .collect(),
+        host_codes: file["hostCodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|code| Code {
+                code: &code["code"],
+                message: &code["message"],
+            })
+            .collect(),
+        cases: file["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|case| {
+                let error = &case["error"];
+                Case {
+                    name: &case["name"],
+                    export: &case["export"],
+                    args: &case["args"],
+                    native: &case["native"],
+                    text: &case["text"],
+                    error: Wire {
+                        version: &error["version"],
+                        code: &error["code"],
+                        message: &error["message"],
+                        details: error.get("details").map(|details| Details {
+                            item: details.get("item"),
+                            page: details.get("page"),
+                            action: details.get("action"),
+                            field: details.get("field"),
+                        }),
+                    },
+                }
+            })
+            .collect(),
+    };
+    serde_json::to_string_pretty(&ordered).unwrap() + "\n"
+}
+
+/// Every code with its message, every case with a known code and message,
+/// every code in a case, a text never standing for two codes, every request
+/// but the unmarked ones holding the marker, no message or detail holding
+/// it, and each case failing with its recorded error and text. With
+/// `UPDATE_ENGINE_ERRORS=1` the test writes the codes and the cases' texts
+/// and errors instead.
+#[test]
+fn engine_errors_match_the_exports() {
+    let path = workspace().join(FILE);
+    let mut file: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let update = std::env::var_os(UPDATE).is_some();
+    let codes: Vec<Value> = ErrorCode::ALL
+        .iter()
+        .map(|code| json!({ "code": code.as_str(), "message": code.message() }))
+        .collect();
+    if update {
+        file["codes"] = codes.clone().into();
+    }
+    assert_eq!(
+        file["codes"],
+        Value::from(codes),
+        "the codes and messages of ErrorCode"
+    );
+    let messages: BTreeMap<String, String> = ErrorCode::ALL
+        .iter()
+        .map(|code| (code.as_str().to_owned(), code.message().to_owned()))
+        .collect();
+    let mut problems = Vec::new();
+    for case in file["cases"].as_array_mut().unwrap() {
+        let name = case["name"].as_str().unwrap().to_owned();
+        assert_eq!(case["native"], true, "{name}: every case runs natively");
+        let args = case["args"].as_array().unwrap().clone();
+        let error = run(case["export"].as_str().unwrap(), &args);
+        let wire: Value = serde_json::from_str(&error.wire_json()).unwrap();
+        if update {
+            case["error"] = wire;
+            case["text"] = error.text().into();
+            continue;
+        }
+        if case["error"] != wire {
+            problems.push(format!("{name}: rejects with {wire}"));
+        }
+        if case["text"] != error.text() {
+            problems.push(format!("{name}: the text is {:?}", error.text()));
+        }
+    }
+    if update {
+        fs::write(&path, written(&file)).unwrap();
+    }
+    assert!(
+        problems.is_empty(),
+        "{}\nRun with {UPDATE}=1 to rewrite the cases if the change is intended.",
+        problems.join("\n")
+    );
+    let mut seen = BTreeSet::new();
+    let mut texts: BTreeMap<String, String> = BTreeMap::new();
+    let mut names = BTreeSet::new();
+    for case in file["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        assert!(names.insert(name), "{name}: listed twice");
+        let error = &case["error"];
+        check_wire(name, error, &messages);
+        let code = error["code"].as_str().unwrap();
+        seen.insert(code.to_owned());
+        assert_eq!(
+            case["args"].to_string().contains(MARKER),
+            !UNMARKED.contains(&name),
+            "{name}: the marker in the request"
+        );
+        assert!(
+            !error.to_string().contains(MARKER),
+            "{name}: the error holds request data"
+        );
+        let text = case["text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{name}: no text"));
+        if let Some(other) = texts.insert(text.to_owned(), code.to_owned()) {
+            assert_eq!(
+                other, code,
+                "{name}: the text {text:?} stands for two codes"
+            );
+        }
+    }
+    let missing: Vec<&str> = messages
+        .keys()
+        .map(String::as_str)
+        .filter(|code| !seen.contains(*code))
+        .collect();
+    assert!(missing.is_empty(), "codes without a case: {missing:?}");
+    let exports: BTreeSet<&str> = file["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| case["export"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        exports.len(),
+        16,
+        "every export that can fail has a case: {exports:?}"
+    );
+}
+
+/// The host codes are wire codes with a message, none of them a code of
+/// `ErrorCode`, each once.
+#[test]
+fn host_codes_are_apart_from_the_exports() {
+    let file: Value =
+        serde_json::from_str(&fs::read_to_string(workspace().join(FILE)).unwrap()).unwrap();
+    let mut seen = BTreeSet::new();
+    let host = file["hostCodes"].as_array().unwrap();
+    assert!(!host.is_empty());
+    for entry in host {
+        let code = entry["code"].as_str().unwrap();
+        let message = entry["message"].as_str().unwrap();
+        assert!(seen.insert(code), "{code} listed twice");
+        assert!(
+            ErrorCode::ALL.iter().all(|known| known.as_str() != code),
+            "{code} is a code of the exports"
+        );
+        check_wire(
+            code,
+            &json!({ "version": 1, "code": code, "message": message }),
+            &BTreeMap::from([(code.to_owned(), message.to_owned())]),
+        );
+    }
+}
+
+/// The `StudioErrorCode` union of the package's type declarations lists
+/// `ErrorCode::ALL`, in its order.
+#[test]
+fn the_typescript_union_lists_every_code() {
+    let source =
+        fs::read_to_string(workspace().join("crates/mb-studio-wasm/src/wasm/error_types.rs"))
+            .unwrap();
+    let union = source
+        .split("export type StudioErrorCode =")
+        .nth(1)
+        .and_then(|rest| rest.split(';').next())
+        .expect("the StudioErrorCode union");
+    let listed: Vec<&str> = union
+        .split('|')
+        .map(|item| item.trim().trim_matches('"'))
+        .filter(|item| !item.is_empty())
+        .collect();
+    let codes: Vec<&str> = ErrorCode::ALL.iter().map(|code| code.as_str()).collect();
+    assert_eq!(listed, codes);
+}

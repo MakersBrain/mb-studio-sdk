@@ -42,19 +42,50 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- Every export of `@makersbrain/studio-sdk` that can fail throws the wire
+  error of section 8.2 of mb-studio's architecture review plan (story
+  E2-36): a plain object `{ version: 1, code, message, details? }`, typed
+  `StudioError` in the package types. The message is the code's fixed
+  English sentence and `details` holds only indices and a JSON pointer, so no
+  error holds a value from the request. Before, ten exports threw the Rust
+  error's text as a string, which could quote the document, and the five
+  structured ones (`materializeRecord`, `planZoneBatch`,
+  `materializeZoneBatch`, `planSheet`, `buildSheetPdf`) threw `Error`s with
+  the text and details of other keys (`count`, `element`, `index`, sizes);
+  they keep their codes, except that three sheet codes and two serialisation
+  codes no request could reach now read as `sheet.raster_too_large`,
+  `materialize.limit_exceeded` and `sheet.limit_exceeded`. `renderBatchPdf`
+  of no label rejects with the new `request.empty_batch`, and of more labels
+  than one call takes with `request.too_many_documents`. In Rust, the
+  functions of `mb-studio-wasm` return `StudioError` (with `ErrorCode` and
+  `ErrorDetails`) instead of `String`, `SheetApiError` and
+  `MaterializeApiError`; `StudioError::text` keeps the old text.
+  `mb_studio_render::v5::sheet::SheetError::code` is removed: the codes of
+  the sheet errors are those of `mb-studio-wasm`'s `ErrorCode`.
+  `fixtures/engine-errors.json` lists the 44 codes with their messages and a
+  request for each, which `tests/engine_errors.rs` runs natively and the
+  package's tests in Node and Chromium, and the codes mb-studio's hosts add
+  (`hostCodes`). The package types add the `StudioErrorCode` union.
+  `validateDocument` still returns the validation's texts as its result,
+  until E3 moves the editor to the v6 `Engine.validate` (E2-40).
 - The Studio module keeps resources in a store by hash (story E2-35).
   `putResource(sha256, mediaType, bytes)` (`put_resource` in
   `mb-studio-wasm`, over the new `mb_studio_render::store::ResourceStore`)
-  hashes the bytes once and refuses a mismatch with `resource.hash_mismatch`
+  hashes the bytes once and rejects a mismatch with `resource.hash_mismatch`
   and more than 50 MiB with `resource.too_large`; putting a hash again
   succeeds without hashing. A resource with an empty `dataBase64` in a
   version 5 document (not a version 4 one) is read from the store
   (`v5::Document::resolve_resources`, `Resource::stored`), and validation
   no longer hashes it; the hash of zero bytes keeps meaning a real empty
   resource. Every document function gives a store-backed document the
-  results and error texts of the document with its data, input and output
-  limits included, except the column of a JSON syntax error that follows an
-  emptied resource; it rejects a resource the store lacks with
-  `resource.missing` and the field of its data. `validateDocument` can now
-  reject. The `hash-count` feature, for test
-  builds, counts the resources hashed.
+  results and errors of the document with its data, input and output limits
+  included (only the column of a JSON syntax error after an emptied
+  resource, in the error's text, differs), and rejects a resource the store
+  lacks with `resource.missing` and the field of its data, such as
+  `/1/resources/0/dataBase64` in a batch. The three codes join `ErrorCode`
+  and `fixtures/engine-errors.json`, which now lists 47 codes;
+  `resource.missing` leaves its `hostCodes`, and its message is now "A
+  resource the call refers to is not in the label engine." for the module
+  and the hosts alike. `validateDocument` can now reject, with
+  `resource.missing` only. The `hash-count` feature, for test builds,
+  counts the resources hashed.

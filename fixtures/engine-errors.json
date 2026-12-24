@@ -1,0 +1,3429 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes and the cases' texts and errors.",
+  "codes": [
+    {
+      "code": "request.too_large",
+      "message": "The request is larger than the label engine accepts."
+    },
+    {
+      "code": "request.invalid_json",
+      "message": "The request is not JSON of the form the label engine reads."
+    },
+    {
+      "code": "request.empty_batch",
+      "message": "The request holds no label."
+    },
+    {
+      "code": "request.too_many_documents",
+      "message": "The request holds more labels or records than the label engine takes in one call."
+    },
+    {
+      "code": "document.invalid",
+      "message": "The label document is invalid."
+    },
+    {
+      "code": "document.limit_exceeded",
+      "message": "The label holds more elements, images or data than the label engine accepts."
+    },
+    {
+      "code": "render.too_large",
+      "message": "The label is too large to render."
+    },
+    {
+      "code": "render.resource",
+      "message": "An image in the label cannot be read."
+    },
+    {
+      "code": "render.barcode",
+      "message": "A barcode's data cannot be encoded in its barcode type."
+    },
+    {
+      "code": "render.qr",
+      "message": "A QR code's data is not valid or is too long."
+    },
+    {
+      "code": "render.font",
+      "message": "An embedded font cannot be read."
+    },
+    {
+      "code": "template.unclosed",
+      "message": "A template expression is not closed."
+    },
+    {
+      "code": "template.unknown_field",
+      "message": "A template expression names a field that the record does not have."
+    },
+    {
+      "code": "template.unknown_transform",
+      "message": "A template expression uses a transform that the label engine does not know."
+    },
+    {
+      "code": "template.too_large",
+      "message": "A template or its result is longer than the label engine accepts."
+    },
+    {
+      "code": "template.invalid_value",
+      "message": "A template value is not a number or date that its transform can read."
+    },
+    {
+      "code": "materialize.invalid_document",
+      "message": "The label document is invalid."
+    },
+    {
+      "code": "materialize.template",
+      "message": "A template expression could not be evaluated."
+    },
+    {
+      "code": "materialize.limit_exceeded",
+      "message": "The materialized output exceeds the safe processing limits."
+    },
+    {
+      "code": "batch.no_zones",
+      "message": "Batch layout requires at least one zone."
+    },
+    {
+      "code": "batch.duplicate_zone",
+      "message": "A batch zone was selected more than once."
+    },
+    {
+      "code": "batch.unknown_zone",
+      "message": "A selected batch zone no longer exists."
+    },
+    {
+      "code": "sheet.invalid_dpi",
+      "message": "The sheet resolution must be positive."
+    },
+    {
+      "code": "sheet.empty_job",
+      "message": "A sheet needs at least one label."
+    },
+    {
+      "code": "sheet.empty_layout",
+      "message": "The sheet layout has no slot."
+    },
+    {
+      "code": "sheet.invalid_layout_id",
+      "message": "The sheet layout's identifier is empty or too long."
+    },
+    {
+      "code": "sheet.invalid_paper",
+      "message": "The sheet's paper size must be positive."
+    },
+    {
+      "code": "sheet.invalid_grid",
+      "message": "The sheet layout's grid is not valid."
+    },
+    {
+      "code": "sheet.slot_outside_paper",
+      "message": "A slot of the sheet layout is outside the paper."
+    },
+    {
+      "code": "sheet.overlapping_slots",
+      "message": "Two slots of the sheet layout overlap."
+    },
+    {
+      "code": "sheet.invalid_first_slot",
+      "message": "The first slot is outside the sheet layout."
+    },
+    {
+      "code": "sheet.label_size_mismatch",
+      "message": "A label's size is not the size of the sheet's slots."
+    },
+    {
+      "code": "sheet.raster_too_large",
+      "message": "The sheet is too large to render."
+    },
+    {
+      "code": "sheet.limit_exceeded",
+      "message": "The sheet has more slots, labels or pages than the label engine accepts."
+    },
+    {
+      "code": "sheet.geometry_overflow",
+      "message": "The sheet's dimensions are too large to compute."
+    },
+    {
+      "code": "sheet.invalid_document",
+      "message": "A label of the sheet is invalid."
+    },
+    {
+      "code": "sheet.render_failed",
+      "message": "A label of the sheet could not be rendered."
+    },
+    {
+      "code": "pdf.too_large",
+      "message": "The PDF is larger than the label engine imports."
+    },
+    {
+      "code": "pdf.encrypted",
+      "message": "Encrypted or password-protected PDFs cannot be imported."
+    },
+    {
+      "code": "pdf.invalid",
+      "message": "The PDF is malformed or not supported."
+    },
+    {
+      "code": "pdf.empty",
+      "message": "The PDF has no page."
+    },
+    {
+      "code": "laposte.unknown_format",
+      "message": "The La Poste sheet format is not one the label engine knows."
+    },
+    {
+      "code": "laposte.not_a4",
+      "message": "A page of the La Poste PDF is not A4."
+    },
+    {
+      "code": "laposte.no_stamps",
+      "message": "The La Poste PDF holds no stamp."
+    },
+    {
+      "code": "resource.missing",
+      "message": "A resource the call refers to is not in the label engine."
+    },
+    {
+      "code": "resource.hash_mismatch",
+      "message": "The resource's bytes do not have the SHA-256 the call gives."
+    },
+    {
+      "code": "resource.too_large",
+      "message": "The resource is larger than the label engine stores."
+    }
+  ],
+  "hostCodes": [
+    {
+      "code": "engine.cancelled",
+      "message": "The call was cancelled."
+    },
+    {
+      "code": "engine.unknown",
+      "message": "The engine failed with an error it did not describe."
+    },
+    {
+      "code": "engine.crashed",
+      "message": "The label engine stopped. Try again."
+    }
+  ],
+  "cases": [
+    {
+      "name": "a document over the encoded input limit",
+      "export": "renderPng",
+      "args": [
+        {
+          "$string": "e2-36-marker",
+          "$times": 1398102
+        }
+      ],
+      "native": true,
+      "text": "request exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "a record over the materialization input limit",
+      "export": "materializeRecord",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$string": "e2-36-marker",
+          "$times": 1398102
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "en"
+          }
+        }
+      ],
+      "native": true,
+      "text": "materialization request exceeds the encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "a layout over the sheet input limit",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$string": "e2-36-marker",
+          "$times": 1398102
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet request exceeds the encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "PDF bytes over the encoded input limit",
+      "export": "normalizePdf",
+      "args": [
+        {
+          "$zeros": 16777217
+        },
+        203,
+        true
+      ],
+      "native": true,
+      "text": "PDF input exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "a page document over the encoded input limit",
+      "export": "renderMonoPage",
+      "args": [
+        {
+          "$string": "e2-36-marker",
+          "$times": 1398102
+        }
+      ],
+      "native": true,
+      "text": "request exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "a document that is not JSON",
+      "export": "renderPng",
+      "args": [
+        "e2-36-marker"
+      ],
+      "native": true,
+      "text": "expected value at line 1 column 1",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "an element of an unknown type",
+      "export": "renderPacked",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "r",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "e2-36-marker",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown variant `e2-36-marker`, expected one of `text`, `image`, `svg`, `line`, `rectangle`, `ellipse`, `triangle`, `barcode`, `qr-code`, `group` at line 1 column 228",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a record value that is not a string",
+      "export": "materializeRecord",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "e2-36-marker": 1
+          }
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "en"
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid type: integer `1`, expected a string at line 1 column 17",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "an unknown sheet layout field",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "e2-36-marker": true,
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown field `e2-36-marker`",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "template fields that are not JSON",
+      "export": "evaluateTemplate",
+      "args": [
+        "{{name}}",
+        "e2-36-marker"
+      ],
+      "native": true,
+      "text": "expected value at line 1 column 1",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a batch PDF of no label",
+      "export": "renderBatchPdf",
+      "args": [
+        "[]"
+      ],
+      "native": true,
+      "text": "batch PDF request contains no document",
+      "error": {
+        "version": 1,
+        "code": "request.empty_batch",
+        "message": "The request holds no label."
+      }
+    },
+    {
+      "name": "a batch PDF of 101 labels",
+      "export": "renderBatchPdf",
+      "args": [
+        {
+          "$json": {
+            "$repeat": {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            },
+            "$times": 101
+          }
+        }
+      ],
+      "native": true,
+      "text": "batch document count exceeds processing limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_many_documents",
+        "message": "The request holds more labels or records than the label engine takes in one call."
+      }
+    },
+    {
+      "name": "a zone batch of 1,001 records",
+      "export": "planZoneBatch",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{name}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000,
+              "zones": [
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "id": "e2-36-marker"
+                },
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 5000,
+                    "y": 0
+                  },
+                  "id": "right"
+                }
+              ]
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "recordCount": 1001,
+            "zoneIds": [
+              "e2-36-marker"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "zone batch request contains too many records",
+      "error": {
+        "version": 1,
+        "code": "request.too_many_documents",
+        "message": "The request holds more labels or records than the label engine takes in one call."
+      }
+    },
+    {
+      "name": "a zone batch materialization of 1,001 records",
+      "export": "materializeZoneBatch",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{name}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000,
+              "zones": [
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "id": "e2-36-marker"
+                },
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 5000,
+                    "y": 0
+                  },
+                  "id": "right"
+                }
+              ]
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "$repeat": {
+              "name": "e2-36-marker"
+            },
+            "$times": 1001
+          }
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "en",
+            "zoneIds": [
+              "e2-36-marker"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "materialization request contains too many records",
+      "error": {
+        "version": 1,
+        "code": "request.too_many_documents",
+        "message": "The request holds more labels or records than the label engine takes in one call."
+      }
+    },
+    {
+      "name": "a sheet plan of 1,001 items",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1001,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet request contains too many items",
+      "error": {
+        "version": 1,
+        "code": "request.too_many_documents",
+        "message": "The request holds more labels or records than the label engine takes in one call."
+      }
+    },
+    {
+      "name": "a sheet PDF of 1,001 labels",
+      "export": "buildSheetPdf",
+      "args": [
+        {
+          "$json": {
+            "$repeat": {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            },
+            "$times": 1001
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet request contains too many documents",
+      "error": {
+        "version": 1,
+        "code": "request.too_many_documents",
+        "message": "The request holds more labels or records than the label engine takes in one call."
+      }
+    },
+    {
+      "name": "a duplicate element id",
+      "export": "renderPng",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              },
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 1
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "duplicate or empty identifier: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid."
+      }
+    },
+    {
+      "name": "a duplicate element id to measure",
+      "export": "measureDocument",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              },
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 1
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "duplicate or empty identifier: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid."
+      }
+    },
+    {
+      "name": "a duplicate element id in a batch PDF",
+      "export": "renderBatchPdf",
+      "args": [
+        {
+          "$json": [
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            },
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                },
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 1
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            }
+          ]
+        }
+      ],
+      "native": true,
+      "text": "duplicate or empty identifier: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid."
+      }
+    },
+    {
+      "name": "more than 10,000 elements",
+      "export": "renderPng",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": {
+              "$repeat": {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              },
+              "$times": 10001
+            },
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "document exceeds processing limit: elements",
+      "error": {
+        "version": 1,
+        "code": "document.limit_exceeded",
+        "message": "The label holds more elements, images or data than the label engine accepts."
+      }
+    },
+    {
+      "name": "a canvas over the pixel limit",
+      "export": "renderPng",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 600,
+              "height": 5000000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 5000000,
+                "width": 5000000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 5000000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "canvas is too large",
+      "error": {
+        "version": 1,
+        "code": "render.too_large",
+        "message": "The label is too large to render."
+      }
+    },
+    {
+      "name": "a page canvas over the pixel limit",
+      "export": "renderMonoPage",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 600,
+              "height": 5000000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 5000000,
+                "width": 5000000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 5000000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "canvas is too large",
+      "error": {
+        "version": 1,
+        "code": "render.too_large",
+        "message": "The label is too large to render."
+      }
+    },
+    {
+      "name": "an image resource that is not an image",
+      "export": "renderPng",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "id": "e2-36-marker",
+                "resource": "e2-36-marker-image",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "image",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [
+              {
+                "dataBase64": "ZTItMzYtbWFya2Vy",
+                "id": "e2-36-marker-image",
+                "mediaType": "image/png",
+                "sha256": "810449068e13e819572747dd37a6e8738c690933b2de7ee16f4e7db9affaea84"
+              }
+            ],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "unsupported resource element: image decode failed: The image format could not be determined",
+      "error": {
+        "version": 1,
+        "code": "render.resource",
+        "message": "An image in the label cannot be read."
+      }
+    },
+    {
+      "name": "barcode data its symbology cannot encode",
+      "export": "renderPacked",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "data": "e2-36-marker",
+                "id": "e2-36-marker",
+                "symbology": "ean13",
+                "transform": {
+                  "height": 3500,
+                  "width": 9000,
+                  "x": 500,
+                  "y": 500
+                },
+                "type": "barcode",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid barcode data: expected 13 digits",
+      "error": {
+        "version": 1,
+        "code": "render.barcode",
+        "message": "A barcode's data cannot be encoded in its barcode type."
+      }
+    },
+    {
+      "name": "QR code data that is too long",
+      "export": "renderPdf",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "data": "e2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-marker",
+                "errorCorrection": "H",
+                "id": "e2-36-marker",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "qr-code",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "QR data is invalid or too large",
+      "error": {
+        "version": 1,
+        "code": "render.qr",
+        "message": "A QR code's data is not valid or is too long."
+      }
+    },
+    {
+      "name": "an embedded font that is not a font",
+      "export": "renderPng",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontResource": "e2-36-marker-font",
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "e2-36-marker",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [
+              {
+                "dataBase64": "ZTItMzYtbWFya2Vy",
+                "id": "e2-36-marker-font",
+                "mediaType": "font/ttf",
+                "sha256": "810449068e13e819572747dd37a6e8738c690933b2de7ee16f4e7db9affaea84"
+              }
+            ],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "embedded font is invalid: cannot parse OpenType face",
+      "error": {
+        "version": 1,
+        "code": "render.font",
+        "message": "An embedded font cannot be read."
+      }
+    },
+    {
+      "name": "an unclosed expression",
+      "export": "evaluateTemplate",
+      "args": [
+        "{{e2-36-marker",
+        "{}"
+      ],
+      "native": true,
+      "text": "unclosed expression",
+      "error": {
+        "version": 1,
+        "code": "template.unclosed",
+        "message": "A template expression is not closed."
+      }
+    },
+    {
+      "name": "an unknown field",
+      "export": "evaluateTemplate",
+      "args": [
+        "{{e2-36-marker}}",
+        "{}"
+      ],
+      "native": true,
+      "text": "unknown field: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_field",
+        "message": "A template expression names a field that the record does not have."
+      }
+    },
+    {
+      "name": "an unknown transform",
+      "export": "evaluateTemplateContext",
+      "args": [
+        "{{name|e2-36-marker}}",
+        {
+          "$json": {
+            "name": "e2-36-marker"
+          }
+        },
+        "en",
+        "2026-12-24"
+      ],
+      "native": true,
+      "text": "unknown transform: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_transform",
+        "message": "A template expression uses a transform that the label engine does not know."
+      }
+    },
+    {
+      "name": "a template over 1,000,000 bytes",
+      "export": "evaluateTemplate",
+      "args": [
+        {
+          "$string": "e2-36-marker",
+          "$times": 83334
+        },
+        "{}"
+      ],
+      "native": true,
+      "text": "template limit exceeded",
+      "error": {
+        "version": 1,
+        "code": "template.too_large",
+        "message": "A template or its result is longer than the label engine accepts."
+      }
+    },
+    {
+      "name": "a value a numeric transform cannot read",
+      "export": "evaluateTemplateContext",
+      "args": [
+        "{{amount|decimals:2}}",
+        {
+          "$json": {
+            "amount": "e2-36-marker"
+          }
+        },
+        "en",
+        "2026-12-24"
+      ],
+      "native": true,
+      "text": "invalid numeric/date value: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.invalid_value",
+        "message": "A template value is not a number or date that its transform can read."
+      }
+    },
+    {
+      "name": "an invalid template document",
+      "export": "materializeRecord",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              },
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 1
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {}
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "en"
+          }
+        }
+      ],
+      "native": true,
+      "text": "document is invalid (1 validation errors)",
+      "error": {
+        "version": 1,
+        "code": "materialize.invalid_document",
+        "message": "The label document is invalid."
+      }
+    },
+    {
+      "name": "an element whose template names an unknown field",
+      "export": "materializeRecord",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{e2-36-marker}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {}
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "en"
+          }
+        }
+      ],
+      "native": true,
+      "text": "template evaluation failed at element 0",
+      "error": {
+        "version": 1,
+        "code": "materialize.template",
+        "message": "A template expression could not be evaluated.",
+        "details": {
+          "field": "/elements/0"
+        }
+      }
+    },
+    {
+      "name": "a zone batch of more pages than one call takes",
+      "export": "planZoneBatch",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{name}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000,
+              "zones": [
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "id": "e2-36-marker"
+                },
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 5000,
+                    "y": 0
+                  },
+                  "id": "right"
+                }
+              ]
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "recordCount": 101,
+            "zoneIds": [
+              "e2-36-marker"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "materialization exceeds configured limits",
+      "error": {
+        "version": 1,
+        "code": "materialize.limit_exceeded",
+        "message": "The materialized output exceeds the safe processing limits."
+      }
+    },
+    {
+      "name": "a zone batch without a zone",
+      "export": "planZoneBatch",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{name}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000,
+              "zones": [
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "id": "e2-36-marker"
+                },
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 5000,
+                    "y": 0
+                  },
+                  "id": "right"
+                }
+              ]
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "recordCount": 1,
+            "zoneIds": []
+          }
+        }
+      ],
+      "native": true,
+      "text": "zone batch requires at least one zone",
+      "error": {
+        "version": 1,
+        "code": "batch.no_zones",
+        "message": "Batch layout requires at least one zone."
+      }
+    },
+    {
+      "name": "a zone selected twice",
+      "export": "planZoneBatch",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{name}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000,
+              "zones": [
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "id": "e2-36-marker"
+                },
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 5000,
+                    "y": 0
+                  },
+                  "id": "right"
+                }
+              ]
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "recordCount": 1,
+            "zoneIds": [
+              "e2-36-marker",
+              "e2-36-marker"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "zone selection 1 is duplicated",
+      "error": {
+        "version": 1,
+        "code": "batch.duplicate_zone",
+        "message": "A batch zone was selected more than once.",
+        "details": {
+          "item": 1
+        }
+      }
+    },
+    {
+      "name": "an unknown zone",
+      "export": "materializeZoneBatch",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fontSize": 1200,
+                "horizontalAlign": "left",
+                "id": "e2-36-marker",
+                "overflow": "clip",
+                "text": "{{name}}",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000,
+              "zones": [
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  "id": "e2-36-marker"
+                },
+                {
+                  "bounds": {
+                    "height": 10000,
+                    "width": 5000,
+                    "x": 5000,
+                    "y": 0
+                  },
+                  "id": "right"
+                }
+              ]
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": [
+            {
+              "name": "e2-36-marker"
+            }
+          ]
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "en",
+            "zoneIds": [
+              "right",
+              "e2-36-marker-unknown"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "zone selection 1 does not exist in the document",
+      "error": {
+        "version": 1,
+        "code": "batch.unknown_zone",
+        "message": "A selected batch zone no longer exists.",
+        "details": {
+          "item": 1
+        }
+      }
+    },
+    {
+      "name": "a sheet resolution of zero",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 0,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet DPI must be positive",
+      "error": {
+        "version": 1,
+        "code": "sheet.invalid_dpi",
+        "message": "The sheet resolution must be positive."
+      }
+    },
+    {
+      "name": "a sheet of no label",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 0,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet jobs require at least one item",
+      "error": {
+        "version": 1,
+        "code": "sheet.empty_job",
+        "message": "A sheet needs at least one label."
+      }
+    },
+    {
+      "name": "a sheet layout without a slot",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": []
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet layout contains no slots",
+      "error": {
+        "version": 1,
+        "code": "sheet.empty_layout",
+        "message": "The sheet layout has no slot."
+      }
+    },
+    {
+      "name": "a sheet layout id over 128 bytes",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-markere2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet layout identifier is empty or too long",
+      "error": {
+        "version": 1,
+        "code": "sheet.invalid_layout_id",
+        "message": "The sheet layout's identifier is empty or too long."
+      }
+    },
+    {
+      "name": "a paper width of zero",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 0,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid paper dimensions: 0 x 30000 micrometres",
+      "error": {
+        "version": 1,
+        "code": "sheet.invalid_paper",
+        "message": "The sheet's paper size must be positive."
+      }
+    },
+    {
+      "name": "a grid without rows",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "columns": 1,
+            "fillOrder": "row-major",
+            "gapXUm": 0,
+            "gapYUm": 0,
+            "id": "e2-36-marker",
+            "kind": "grid",
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000,
+            "marginLeftUm": 1000,
+            "marginTopUm": 1000,
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "rows": 0
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid sheet grid",
+      "error": {
+        "version": 1,
+        "code": "sheet.invalid_grid",
+        "message": "The sheet layout's grid is not valid."
+      }
+    },
+    {
+      "name": "a slot outside the paper",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 25000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "slot 0 is outside the paper",
+      "error": {
+        "version": 1,
+        "code": "sheet.slot_outside_paper",
+        "message": "A slot of the sheet layout is outside the paper."
+      }
+    },
+    {
+      "name": "two overlapping slots",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              },
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 5000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "slots 0 and 1 overlap",
+      "error": {
+        "version": 1,
+        "code": "sheet.overlapping_slots",
+        "message": "Two slots of the sheet layout overlap."
+      }
+    },
+    {
+      "name": "a first slot outside the layout",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 5
+          }
+        }
+      ],
+      "native": true,
+      "text": "first slot 5 is outside the layout",
+      "error": {
+        "version": 1,
+        "code": "sheet.invalid_first_slot",
+        "message": "The first slot is outside the sheet layout."
+      }
+    },
+    {
+      "name": "a label that is not the slot's size",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 9000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "label 0 has dimensions 9000 x 10000; slot expects 10000 x 10000 micrometres",
+      "error": {
+        "version": 1,
+        "code": "sheet.label_size_mismatch",
+        "message": "A label's size is not the size of the sheet's slots.",
+        "details": {
+          "item": 0
+        }
+      }
+    },
+    {
+      "name": "a sheet page over the pixel limit",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 1000000,
+            "paperWidthUm": 1000000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 600,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet raster exceeds the configured allocation limit",
+      "error": {
+        "version": 1,
+        "code": "sheet.raster_too_large",
+        "message": "The sheet is too large to render."
+      }
+    },
+    {
+      "name": "a sheet layout of 1,001 slots",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": {
+              "$repeat": {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              },
+              "$times": 1001
+            }
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet job exceeds configured limits",
+      "error": {
+        "version": 1,
+        "code": "sheet.limit_exceeded",
+        "message": "The sheet has more slots, labels or pages than the label engine accepts."
+      }
+    },
+    {
+      "name": "a paper too large to compute in dots",
+      "export": "planSheet",
+      "args": [
+        {
+          "$json": {
+            "itemCount": 1,
+            "labelHeightUm": 10000,
+            "labelWidthUm": 10000
+          }
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 1000000000000000,
+            "paperWidthUm": 1000000000000000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "sheet geometry overflowed",
+      "error": {
+        "version": 1,
+        "code": "sheet.geometry_overflow",
+        "message": "The sheet's dimensions are too large to compute."
+      }
+    },
+    {
+      "name": "an invalid label of a sheet",
+      "export": "buildSheetPdf",
+      "args": [
+        {
+          "$json": [
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            },
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                },
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 1
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            }
+          ]
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "label 1 is invalid",
+      "error": {
+        "version": 1,
+        "code": "sheet.invalid_document",
+        "message": "A label of the sheet is invalid.",
+        "details": {
+          "item": 1
+        }
+      }
+    },
+    {
+      "name": "a label of a sheet that does not render",
+      "export": "buildSheetPdf",
+      "args": [
+        {
+          "$json": [
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "data": "e2-36-marker",
+                  "id": "e2-36-marker",
+                  "symbology": "ean13",
+                  "transform": {
+                    "height": 3500,
+                    "width": 9000,
+                    "x": 500,
+                    "y": 500
+                  },
+                  "type": "barcode",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            }
+          ]
+        },
+        {
+          "$json": {
+            "id": "e2-36-marker",
+            "kind": "explicit",
+            "paperHeightUm": 30000,
+            "paperWidthUm": 30000,
+            "slots": [
+              {
+                "heightUm": 10000,
+                "widthUm": 10000,
+                "xUm": 1000,
+                "yUm": 1000
+              }
+            ]
+          }
+        },
+        {
+          "$json": {
+            "dpi": 100,
+            "firstSlot": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "label 0 could not be rendered",
+      "error": {
+        "version": 1,
+        "code": "sheet.render_failed",
+        "message": "A label of the sheet could not be rendered.",
+        "details": {
+          "item": 0
+        }
+      }
+    },
+    {
+      "name": "a PDF over the import limit",
+      "export": "normalizePdf",
+      "args": [
+        {
+          "$zeros": 8388609
+        },
+        203,
+        true
+      ],
+      "native": true,
+      "text": "PDF exceeds normalization limits",
+      "error": {
+        "version": 1,
+        "code": "pdf.too_large",
+        "message": "The PDF is larger than the label engine imports."
+      }
+    },
+    {
+      "name": "a PDF import at zero dpi",
+      "export": "normalizePdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4 e2-36-marker"
+        },
+        0,
+        true
+      ],
+      "native": true,
+      "text": "PDF exceeds normalization limits",
+      "error": {
+        "version": 1,
+        "code": "pdf.too_large",
+        "message": "The PDF is larger than the label engine imports."
+      }
+    },
+    {
+      "name": "an encrypted PDF",
+      "export": "normalizePdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4 /Encrypt e2-36-marker"
+        },
+        203,
+        true
+      ],
+      "native": true,
+      "text": "encrypted/password-protected PDFs are unsupported",
+      "error": {
+        "version": 1,
+        "code": "pdf.encrypted",
+        "message": "Encrypted or password-protected PDFs cannot be imported."
+      }
+    },
+    {
+      "name": "bytes that are not a PDF",
+      "export": "normalizePdf",
+      "args": [
+        {
+          "$utf8": "e2-36-marker"
+        },
+        72,
+        true
+      ],
+      "native": true,
+      "text": "PDF is malformed or unsupported",
+      "error": {
+        "version": 1,
+        "code": "pdf.invalid",
+        "message": "The PDF is malformed or not supported."
+      }
+    },
+    {
+      "name": "a PDF without a page",
+      "export": "normalizePdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%e2-36-marker\n%%EOF\n"
+        },
+        72,
+        false
+      ],
+      "native": true,
+      "text": "PDF contains no pages",
+      "error": {
+        "version": 1,
+        "code": "pdf.empty",
+        "message": "The PDF has no page."
+      }
+    },
+    {
+      "name": "La Poste bytes that are not a PDF",
+      "export": "extractLaPostePdf",
+      "args": [
+        "L24A",
+        {
+          "$utf8": "e2-36-marker"
+        },
+        36
+      ],
+      "native": true,
+      "text": "PDF is malformed or unsupported",
+      "error": {
+        "version": 1,
+        "code": "pdf.invalid",
+        "message": "The PDF is malformed or not supported."
+      }
+    },
+    {
+      "name": "an unknown La Poste format",
+      "export": "extractLaPostePdf",
+      "args": [
+        "e2-36-marker",
+        {
+          "$pdf": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 36,
+              "height": 297000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 297000,
+                "width": 210000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 210000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        36
+      ],
+      "native": true,
+      "text": "unknown La Poste format: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "laposte.unknown_format",
+        "message": "The La Poste sheet format is not one the label engine knows."
+      }
+    },
+    {
+      "name": "a La Poste page that is not A4",
+      "export": "extractLaPostePdf",
+      "args": [
+        "L24A",
+        {
+          "$pdf": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        36
+      ],
+      "native": true,
+      "text": "page 1 is not A4: 10000x10000 um",
+      "error": {
+        "version": 1,
+        "code": "laposte.not_a4",
+        "message": "A page of the La Poste PDF is not A4.",
+        "details": {
+          "page": 0
+        }
+      }
+    },
+    {
+      "name": "a La Poste sheet without a stamp",
+      "export": "extractLaPostePdf",
+      "args": [
+        "L24A",
+        {
+          "$pdf": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 36,
+              "height": 297000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 297000,
+                "width": 210000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 210000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        36
+      ],
+      "native": true,
+      "text": "no occupied stamps found",
+      "error": {
+        "version": 1,
+        "code": "laposte.no_stamps",
+        "message": "The La Poste PDF holds no stamp."
+      }
+    },
+    {
+      "name": "a version 5 document naming a resource the store lacks",
+      "export": "renderPng",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "id": "e2-36-marker",
+                "resource": "e2-36-marker-image",
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "image",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [
+              {
+                "dataBase64": "",
+                "id": "e2-36-marker-image",
+                "mediaType": "image/png",
+                "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+              }
+            ],
+            "version": 5
+          }
+        }
+      ],
+      "native": true,
+      "text": "resource missing from the store: /resources/0/dataBase64",
+      "error": {
+        "version": 1,
+        "code": "resource.missing",
+        "message": "A resource the call refers to is not in the label engine.",
+        "details": {
+          "field": "/resources/0/dataBase64"
+        }
+      }
+    },
+    {
+      "name": "a batch PDF whose second label names a resource the store lacks",
+      "export": "renderBatchPdf",
+      "args": [
+        {
+          "$json": [
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "fill": false,
+                  "id": "e2-36-marker",
+                  "strokeWidth": 250,
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "rectangle",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [],
+              "version": 4
+            },
+            {
+              "coordinateSystem": {
+                "origin": "top-left",
+                "rounding": "half-away-from-zero",
+                "unit": "micrometre"
+              },
+              "elements": [
+                {
+                  "id": "e2-36-marker",
+                  "resource": "e2-36-marker-image",
+                  "transform": {
+                    "height": 8000,
+                    "width": 8000,
+                    "x": 1000,
+                    "y": 1000
+                  },
+                  "type": "image",
+                  "zOrder": 0
+                }
+              ],
+              "extensions": {},
+              "fields": [],
+              "media": {
+                "dpi": 203,
+                "height": 10000,
+                "orientation": "portrait",
+                "printableBounds": {
+                  "height": 10000,
+                  "width": 10000,
+                  "x": 0,
+                  "y": 0
+                },
+                "shape": "rectangle",
+                "unit": "micrometre",
+                "width": 10000
+              },
+              "name": "e2-36-marker",
+              "resources": [
+                {
+                  "dataBase64": "",
+                  "id": "e2-36-marker-image",
+                  "mediaType": "image/png",
+                  "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+                }
+              ],
+              "version": 5
+            }
+          ]
+        }
+      ],
+      "native": true,
+      "text": "resource missing from the store: /1/resources/0/dataBase64",
+      "error": {
+        "version": 1,
+        "code": "resource.missing",
+        "message": "A resource the call refers to is not in the label engine.",
+        "details": {
+          "field": "/1/resources/0/dataBase64"
+        }
+      }
+    },
+    {
+      "name": "resource bytes that do not have the SHA-256 given",
+      "export": "putResource",
+      "args": [
+        "3333333333333333333333333333333333333333333333333333333333333333",
+        "e2-36-marker",
+        {
+          "$utf8": "e2-36-marker"
+        }
+      ],
+      "native": true,
+      "text": "The resource's bytes do not have the SHA-256 it was given.",
+      "error": {
+        "version": 1,
+        "code": "resource.hash_mismatch",
+        "message": "The resource's bytes do not have the SHA-256 the call gives."
+      }
+    },
+    {
+      "name": "resource bytes over 50 MiB",
+      "export": "putResource",
+      "args": [
+        "4444444444444444444444444444444444444444444444444444444444444444",
+        "e2-36-marker",
+        {
+          "$zeros": 52428801
+        }
+      ],
+      "native": true,
+      "text": "The resource is larger than the engine accepts.",
+      "error": {
+        "version": 1,
+        "code": "resource.too_large",
+        "message": "The resource is larger than the label engine stores."
+      }
+    }
+  ]
+}

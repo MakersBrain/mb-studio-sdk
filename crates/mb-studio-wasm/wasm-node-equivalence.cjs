@@ -45,12 +45,17 @@ for (const test of renderGoldens.cases) {
   if (bytes.length !== test.expectedPackedLength || sha256(bytes) !== test.expectedPackedSha256) throw new Error(`WASM broad render golden diverged: ${test.name}`);
 }
 if (wasm.evaluateTemplate("{{name|trim|upper}}", '{"name":" mb "}') !== "MB") throw new Error("WASM template diverged");
+// The corpus keeps the text a failing template gave before story E2-36; the
+// error cases name the code each text now stands for, by the text before its
+// first colon.
+const engineErrors = readJson("fixtures/engine-errors.json");
+const codeOfText = new Map(engineErrors.cases.map(test => [test.text.split(":")[0], test.error.code]));
 for (const test of readJson("fixtures/template/corpus.json").cases) {
   try {
     const actual = wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date);
     if (test.error || actual !== test.output) throw new Error(`${test.name}: ${actual}`);
   } catch (error) {
-    if (!test.error || !String(error).includes(test.error)) throw error;
+    if (!test.error || error?.code === undefined || error.code !== codeOfText.get(test.error.split(":")[0])) throw error;
   }
 }
 const materializeFixture = readJson("crates/mb-studio-render/fixtures/materialize/parity.json");
@@ -68,7 +73,7 @@ const zonePages = JSON.parse(wasm.materializeZoneBatch(materializeDocument, JSON
 if (JSON.stringify(zonePages.map(page => page.name)) !== JSON.stringify(materializeFixture.expected.pageNames)) throw new Error("WASM zone batch materialization diverged");
 let materializeError;
 try { wasm.planZoneBatch(materializeDocument, JSON.stringify({recordCount: 1, zoneIds: ["missing"]})); } catch (error) { materializeError = error; }
-if (!materializeError || materializeError.version !== 1 || materializeError.code !== "batch.unknown_zone" || materializeError.details.index !== 0) throw new Error("WASM materialization error is not structured");
+if (JSON.stringify(materializeError) !== JSON.stringify({version: 1, code: "batch.unknown_zone", message: "A selected batch zone no longer exists.", details: {item: 0}})) throw new Error("WASM materialization error is not structured");
 if (!Buffer.from(wasm.renderPng(documentJson)).subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) throw new Error("WASM PNG diverged");
 if (!Buffer.from(wasm.renderPdf(documentJson)).subarray(0, 8).equals(Buffer.from("%PDF-1.4"))) throw new Error("WASM PDF diverged");
 const measurement = JSON.parse(wasm.measureDocument(documentJson));
@@ -87,7 +92,7 @@ if (sheetPlan.pageCount !== 1 || sheetPlan.layout.slots[0].xUm !== 1000) throw n
 if (!Buffer.from(wasm.buildSheetPdf(JSON.stringify([fixture.document]),sheetLayout,sheetOptions)).subarray(0,8).equals(Buffer.from("%PDF-1.4"))) throw new Error("WASM sheet PDF diverged");
 let sheetError;
 try { wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}),sheetLayout,JSON.stringify({firstSlot:0,dpi:0})); } catch (error) { sheetError = error; }
-if (!sheetError || sheetError.code !== "sheet.invalid_dpi" || typeof sheetError.details !== "object") throw new Error("WASM sheet error is not structured");
+if (JSON.stringify(sheetError) !== JSON.stringify({version: 1, code: "sheet.invalid_dpi", message: "The sheet resolution must be positive."})) throw new Error("WASM sheet error is not structured");
 const a4 = structuredClone(fixture.document);
 a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"portrait",printableBounds:{x:0,y:0,width:210000,height:297000},shape:"rectangle"};
 a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
@@ -96,7 +101,7 @@ if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 |
 
 // renderMonoPage: the page each document of the E2-02 records prints from is
 // its render packed, as renderPacked gives it, with its dpi and media, and a
-// document that does not render fails with renderPacked's text.
+// document that does not render fails with renderPacked's error.
 const planRecords = readJson("fixtures/thermal-plan/records.json").records;
 const planDocument = id => {
   const [set, name] = id.split("/");
@@ -115,8 +120,8 @@ for (const id of new Set(planRecords.flatMap(record => record.documents))) {
   const text = planDocument(id);
   const media = JSON.parse(text).media;
   let page, error, packedBytes, packedError;
-  try { page = wasm.renderMonoPage(text); } catch (caught) { error = String(caught); }
-  try { packedBytes = wasm.renderPacked(text); } catch (caught) { packedError = String(caught); }
+  try { page = wasm.renderMonoPage(text); } catch (caught) { error = JSON.stringify(caught); }
+  try { packedBytes = wasm.renderPacked(text); } catch (caught) { packedError = JSON.stringify(caught); }
   if (error !== undefined) {
     if (error !== packedError) throw new Error(`renderMonoPage error diverged: ${id}: ${error} != ${packedError}`);
     pages.set(id, {error});
@@ -131,9 +136,40 @@ try {
   wasm.renderMonoPage(" ".repeat(16 * 1024 * 1024 + 1));
   throw new Error("renderMonoPage accepted an oversized document");
 } catch (error) {
-  if (String(error) !== "request exceeds encoded input limit") throw error;
+  if (error?.code !== "request.too_large") throw error;
 }
 
+// The error cases (story E2-36): each export rejects with the plain wire
+// error the case records, of a code with its message, and no error holds the
+// marker the requests carry.
+const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+const MARKER = "e2-36-marker";
+const messages = new Map(engineErrors.codes.map(({code, message}) => [code, message]));
+const readForms = value => {
+  if (Array.isArray(value)) return value.map(readForms);
+  if (!isPlainObject(value)) return value;
+  if ("$string" in value) return value.$string.repeat(value.$times);
+  if ("$repeat" in value) return Array.from({length: value.$times}, () => readForms(value.$repeat));
+  if ("$json" in value) return JSON.stringify(readForms(value.$json));
+  if ("$bytes" in value) return Uint8Array.from(Buffer.from(value.$bytes, "hex"));
+  if ("$zeros" in value) return new Uint8Array(value.$zeros);
+  if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
+  if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
+};
+const errorCodes = new Set();
+for (const test of engineErrors.cases) {
+  let caught;
+  try { wasm[test.export](...readForms(test.args)); } catch (error) { caught = error; }
+  if (caught === undefined) throw new Error(`error case ${test.name}: the request succeeded`);
+  if (!isPlainObject(caught) || Object.keys(caught).some(key => !["version", "code", "message", "details"].includes(key))) throw new Error(`error case ${test.name}: not a plain wire error`);
+  if (caught.version !== 1 || messages.get(caught.code) !== caught.message) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);
+  if (JSON.stringify(caught) !== JSON.stringify(test.error)) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)} != ${JSON.stringify(test.error)}`);
+  if (JSON.stringify(caught).includes(MARKER)) throw new Error(`error case ${test.name}: the error holds request data`);
+  errorCodes.add(caught.code);
+}
+if (errorCodes.size !== messages.size) throw new Error(`codes without an error case: ${[...messages.keys()].filter(code => !errorCodes.has(code)).join(", ")}`);
+console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCodes.size} codes`);
 // Store-backed variants (story E2-35): each fixture document, read as version 5
 // (only a version 5 document reads from the store), with every resource put
 // once into the module's store and its dataBase64 emptied gives the result, or
@@ -206,7 +242,7 @@ missingDocument.resources = [{id: "art", mediaType: "image/png", sha256: "1".rep
 for (const [call, run] of [["renderPng", json => wasm.renderPng(json)], ["validateDocument", json => wasm.validateDocument(json)], ["materializeRecord", json => wasm.materializeRecord(json, "{}", "{}")]]) {
   let missing;
   try { run(JSON.stringify(missingDocument)); } catch (error) { missing = error; }
-  if (JSON.stringify(missing) !== JSON.stringify({version: 1, code: "resource.missing", message: "A resource the document names is not in the engine's store.", details: {field: "/resources/0/dataBase64"}})) throw new Error(`${call} resource.missing diverged: ${JSON.stringify(missing)}`);
+  if (JSON.stringify(missing) !== JSON.stringify({version: 1, code: "resource.missing", message: messages.get("resource.missing"), details: {field: "/resources/0/dataBase64"}})) throw new Error(`${call} resource.missing diverged: ${JSON.stringify(missing)}`);
 }
 let mismatch;
 try { wasm.putResource("1".repeat(64), "image/png", Uint8Array.from([1])); } catch (error) { mismatch = error; }
@@ -217,15 +253,20 @@ if (wasm.validateDocument(JSON.stringify({...missingDocument, version: 4})) !== 
 console.log(`Store-backed fixtures: ${storeFixtures.length} documents, ${storedResources} resources stored`);
 
 // Across the split, with the printer module: renderMonoPage here, then plan
-// there, gives every record its plan text or error text.
+// there, gives every record its plan text or error text, or for a document
+// that does not render the code its text stands for.
 if (printer) {
   let planned = 0;
   for (const record of planRecords) {
     let actual;
     const rendered = record.documents.map(id => pages.get(id));
     const failed = rendered.find(entry => entry.error !== undefined);
-    if (failed) actual = {error: failed.error};
-    else {
+    if (failed) {
+      // A document that does not render fails with the code that the
+      // recorded text stands for (story E2-36).
+      const code = JSON.parse(failed.error).code;
+      actual = {error: record.plan.error !== undefined && codeOfText.get(record.plan.error.split(":")[0]) === code ? record.plan.error : failed.error};
+    } else {
       const options = record.call === "batch" ? JSON.stringify({...JSON.parse(record.options), batch: true}) : record.options;
       try {
         const text = printer.plan(record.model, rendered.map(entry => entry.page), options);
