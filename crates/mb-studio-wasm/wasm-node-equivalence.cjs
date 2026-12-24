@@ -94,7 +94,7 @@ if (!(normalizedBatch[0].pixels instanceof Uint8Array) || normalizedBatch[0].pix
 if (pdf.normalizePdf(batchPdf, 254, true).length !== 1) throw new Error("WASM first-page PDF normalization diverged");
 let malformedError;
 try { pdf.normalizePdf(Uint8Array.from([1, 2, 3]), 72, true); } catch (error) { malformedError = error; }
-if (malformedError !== "PDF is malformed or unsupported") throw new Error(`WASM malformed PDF error diverged: ${malformedError}`);
+if (JSON.stringify(malformedError) !== JSON.stringify({version: 1, code: "pdf.invalid", message: engineErrors.codes.find(({code}) => code === "pdf.invalid").message})) throw new Error(`WASM malformed PDF error diverged: ${JSON.stringify(malformedError)}`);
 const sheetLayout = JSON.stringify({kind:"explicit",id:"node-sheet",paperWidthUm:20000,paperHeightUm:10000,slots:[{xUm:1000,yUm:1000,widthUm:8000,heightUm:1000}]});
 const sheetOptions = JSON.stringify({firstSlot:0,dpi:254});
 const sheetPlan = JSON.parse(wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}),sheetLayout,sheetOptions));
@@ -191,10 +191,15 @@ const readForms = value => {
   if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
 };
+// The PDF import's cases run in the PDF module (story E2-38), every other
+// case in the Studio module; a $pdf form is still the Studio module's PDF.
+const PDF_EXPORTS = ["normalizePdf", "extractLaPostePdf"];
 const errorCodes = new Set();
 for (const test of engineErrors.cases) {
+  const module = PDF_EXPORTS.includes(test.export) ? pdf : wasm;
+  if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
   let caught;
-  try { wasm[test.export](...readForms(test.args)); } catch (error) { caught = error; }
+  try { module[test.export](...readForms(test.args)); } catch (error) { caught = error; }
   if (caught === undefined) throw new Error(`error case ${test.name}: the request succeeded`);
   if (!isPlainObject(caught) || Object.keys(caught).some(key => !["version", "code", "message", "details"].includes(key))) throw new Error(`error case ${test.name}: not a plain wire error`);
   if (caught.version !== 1 || messages.get(caught.code) !== caught.message) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);

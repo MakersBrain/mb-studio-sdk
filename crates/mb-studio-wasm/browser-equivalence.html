@@ -51,7 +51,7 @@ try {
   if (pages.length !== 2 || pages[0].rasterWidth !== 80 || pages[0].sourcePage !== 1 || pages[1].sourcePage !== 2 || !(pages[0].pixels instanceof Uint8Array)) throw new Error("multipage PDF provenance");
   let malformed;
   try { pdfModule.normalizePdf(Uint8Array.from([1, 2, 3]), 72, true); } catch (error) { malformed = error; }
-  if (malformed !== "PDF is malformed or unsupported") throw new Error(`malformed PDF: ${malformed}`);
+  if (malformed?.code !== "pdf.invalid" || malformed?.version !== 1) throw new Error(`malformed PDF: ${JSON.stringify(malformed)}`);
   const a4 = structuredClone(fixture.document);
   a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"portrait",printableBounds:{x:0,y:0,width:210000,height:297000},shape:"rectangle"};
   a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
@@ -90,9 +90,13 @@ try {
     if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
   };
+  // The PDF import's cases run in the PDF module (story E2-38).
+  const pdfExportNames = ["normalizePdf", "extractLaPostePdf"];
   for (const test of engineErrors.cases) {
+    const module = pdfExportNames.includes(test.export) ? pdfModule : wasm;
+    if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
     let caught;
-    try { wasm[test.export](...readForms(test.args)); } catch (error) { caught = error; }
+    try { module[test.export](...readForms(test.args)); } catch (error) { caught = error; }
     if (!isPlainObject(caught) || JSON.stringify(caught) !== JSON.stringify(test.error)) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);
   }
   result.textContent = "MB_WASM_BROWSER_PASS";
