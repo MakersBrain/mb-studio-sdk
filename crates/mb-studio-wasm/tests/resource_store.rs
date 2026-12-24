@@ -487,6 +487,100 @@ fn the_limits_reach_the_same_verdict_on_a_store_backed_document() {
     }
 }
 
+#[test]
+fn a_store_backed_zone_batch_reaches_the_output_limit_its_data_would() {
+    // 4 MiB of bytes, 5.3 MiB of base64: within v5's 8 MiB per resource, but
+    // 30 pages of it are over the 128 MiB output limit.
+    let bytes: Vec<u8> = (0..4 * 1024 * 1024)
+        .map(|index| (index % 251) as u8)
+        .collect();
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../mb-studio-render/fixtures/materialize/parity.json"
+    ))
+    .unwrap();
+    let mut document = fixture["document"].clone();
+    document["version"] = json!(5);
+    document["resources"] = json!([{
+        "id": "blob", "mediaType": "application/octet-stream",
+        "sha256": sha256_hex(&bytes), "dataBase64": base64(&bytes),
+    }]);
+    let inline = document.to_string();
+    let (stored_text, stored) = store_backed(&inline);
+    assert_eq!(stored.len(), 1);
+    let record = fixture["records"][0].clone();
+    let records = Value::Array(vec![record; 60]).to_string();
+    let options = json!({"zoneIds": fixture["zoneIds"]}).to_string();
+    assert_eq!(fixture["zoneIds"].as_array().unwrap().len(), 2);
+    let expected = materialized(mb_studio_wasm::materialize_zone_batch_json(
+        &inline, &records, &options,
+    ));
+    assert_eq!(expected["code"], "materialize.limit_exceeded", "{expected}");
+    assert_eq!(
+        materialized(mb_studio_wasm::materialize_zone_batch_json(
+            &stored_text,
+            &records,
+            &options
+        )),
+        expected
+    );
+}
+
+#[test]
+fn a_store_backed_batch_or_sheet_over_the_input_limit_fails_as_its_data_would() {
+    // Three documents of 5.3 MiB of base64 each: each within the limits, the
+    // request over the 16 MiB input limit.
+    let bytes: Vec<u8> = (0..4 * 1024 * 1024)
+        .map(|index| (index % 241) as u8)
+        .collect();
+    let mut document: Value = serde_json::from_str(&naming(&sha256_hex(&bytes))).unwrap();
+    document["resources"][0]["dataBase64"] = json!(base64(&bytes));
+    let inline = document.to_string();
+    let (stored_text, stored) = store_backed(&inline);
+    assert_eq!(stored.len(), 1);
+    let batch = |text: &str| format!("[{text},{text},{text}]");
+    let expected = text(mb_studio_wasm::render_batch_pdf(&batch(&inline))).unwrap_err();
+    assert_eq!(expected, "request exceeds encoded input limit");
+    assert_eq!(
+        text(mb_studio_wasm::render_batch_pdf(&batch(&stored_text))).unwrap_err(),
+        expected
+    );
+    // Too many documents for a batch (100) or a sheet request (1,000): the
+    // input limit comes first, as for the documents with their data, whose
+    // first check is the input limit.
+    let many = |count: usize| format!("[{}]", vec![stored_text.as_str(); count].join(","));
+    assert_eq!(
+        text(mb_studio_wasm::render_batch_pdf(&many(101))).unwrap_err(),
+        "request exceeds encoded input limit"
+    );
+    let layout = sheet_layout(&inline);
+    let options = r#"{"firstSlot":0,"dpi":100}"#;
+    let expected = sheet(mb_studio_wasm::build_sheet_pdf_json(
+        &batch(&inline),
+        &layout,
+        options,
+    ))
+    .unwrap_err();
+    assert_eq!(expected["code"], "request.too_large", "{expected}");
+    assert_eq!(
+        sheet(mb_studio_wasm::build_sheet_pdf_json(
+            &batch(&stored_text),
+            &layout,
+            options
+        ))
+        .unwrap_err(),
+        expected
+    );
+    assert_eq!(
+        sheet(mb_studio_wasm::build_sheet_pdf_json(
+            &many(1_001),
+            &layout,
+            options
+        ))
+        .unwrap_err(),
+        expected
+    );
+}
+
 /// The canonical base64 of `bytes`, without a base64 crate.
 fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

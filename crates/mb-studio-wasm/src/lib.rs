@@ -15,8 +15,10 @@
 //! ([`Document::resolve_resources`]), or fails with [`MissingResource`]. A
 //! store-backed document gives every result, and every error text, that the
 //! same document with its data gives: the input limit counts the data the
-//! store stands in for, and the document limits count each resource's
-//! base64 length.
+//! store stands in for, before any other check, and the document and output
+//! limits count each resource's base64 length. The one exception is the
+//! column of a JSON syntax error after an emptied resource, which counts the
+//! shorter text the module was given.
 #![forbid(unsafe_code)]
 use mb_studio_render::store::{ResourceStore, StoreError};
 use mb_studio_render::v5::{
@@ -625,6 +627,10 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, CallError> {
     enforce_json_wire(&[input])?;
     let limits = processing_limits();
     let mut documents: Vec<Document> = serde_json::from_str(input).map_err(|e| e.to_string())?;
+    // The stored base64 counts towards the input limit before anything else is checked, as the
+    // data would have (story E2-35).
+    let stored = resolve_all(&mut documents)?;
+    enforce_json_wire_with(&[input], stored)?;
     if documents.is_empty()
         || documents.len() > usize::try_from(limits.max_pages).unwrap_or(usize::MAX)
         || documents.len()
@@ -634,8 +640,6 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, CallError> {
             .to_owned()
             .into());
     }
-    let stored = resolve_all(&mut documents)?;
-    enforce_json_wire_with(&[input], stored)?;
     let mut rasters = Vec::with_capacity(documents.len());
     let mut total_pixels = 0u64;
     for document in &documents {
@@ -709,6 +713,14 @@ pub fn build_sheet_pdf_json(
     enforce_wire(&[documents_json, layout_json, options_json], wire_limits)?;
     let mut documents: Vec<Document> = serde_json::from_str(documents_json)
         .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
+    // The stored base64 counts towards the input limit before anything else is checked, as the
+    // data would have (story E2-35).
+    let stored = resolve_all(&mut documents).map_err(SheetApiError::missing)?;
+    enforce_wire_with(
+        &[documents_json, layout_json, options_json],
+        stored,
+        wire_limits,
+    )?;
     if documents.len()
         > usize::try_from(wire_limits.max_request_documents).map_err(|_| {
             SheetApiError::request("request.too_many_documents", "invalid document limit")
@@ -719,12 +731,6 @@ pub fn build_sheet_pdf_json(
             "sheet request contains too many documents",
         ));
     }
-    let stored = resolve_all(&mut documents).map_err(SheetApiError::missing)?;
-    enforce_wire_with(
-        &[documents_json, layout_json, options_json],
-        stored,
-        wire_limits,
-    )?;
     let definition: mb_studio_render::v5::sheet::SheetDefinition =
         serde_json::from_str(layout_json)
             .map_err(|error| SheetApiError::request("request.invalid_json", error.to_string()))?;
