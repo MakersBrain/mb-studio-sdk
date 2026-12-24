@@ -30,15 +30,17 @@ try {
       if (!test.error || error?.code === undefined || error.code !== codeOfText.get(test.error.split(":")[0])) throw error;
     }
   }
-  // evaluate (story E2-39): what evaluateTemplateContext gives, from one JSON context.
+  // evaluate (story E2-39): what evaluateTemplateContext gives, from one JSON
+  // context: the corpus output, or the wire error of the corpus text's code.
   const outcome = run => {
-    try { return {value: run()}; } catch (error) { return {error: `${String(error)} ${JSON.stringify(error)}`}; }
+    try { return {value: run()}; } catch (error) { return {error}; }
   };
   for (const test of templateCorpus.cases) {
     const context = JSON.stringify({record: test.fields, locale: test.locale, currentDate: test.date});
     const actual = outcome(() => wasm.evaluate(test.template, context));
     const before = outcome(() => wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date));
-    if (JSON.stringify(actual) !== JSON.stringify(before) || (!test.error && actual.value !== test.output)) throw new Error(`evaluate ${test.name}`);
+    const expected = test.error ? actual.error?.code === codeOfText.get(test.error.split(":")[0]) : actual.value === test.output;
+    if (!expected || JSON.stringify(actual) !== JSON.stringify(before)) throw new Error(`evaluate ${test.name}`);
   }
   const packed = [...wasm.renderPacked(documentJson)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   if (packed !== fixture.expectedPackedHex) throw new Error("render bytes");

@@ -58,15 +58,17 @@ for (const test of readJson("fixtures/template/corpus.json").cases) {
   }
 }
 // evaluate (story E2-39) gives every case what evaluateTemplateContext gives,
-// its result or its error, from one JSON context, and the corpus output.
+// from one JSON context: the corpus output, or the wire error of the code the
+// corpus's text stands for.
 const outcome = run => {
-  try { return {value: run()}; } catch (error) { return {error: `${String(error)} ${JSON.stringify(error)}`}; }
+  try { return {value: run()}; } catch (error) { return {error}; }
 };
 for (const test of readJson("fixtures/template/corpus.json").cases) {
   const context = JSON.stringify({record: test.fields, locale: test.locale, currentDate: test.date});
   const actual = outcome(() => wasm.evaluate(test.template, context));
   const before = outcome(() => wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date));
-  if (JSON.stringify(actual) !== JSON.stringify(before) || (!test.error && actual.value !== test.output)) throw new Error(`WASM evaluate diverged: ${test.name}: ${JSON.stringify(actual)}`);
+  const expected = test.error ? actual.error?.code === codeOfText.get(test.error.split(":")[0]) : actual.value === test.output;
+  if (!expected || JSON.stringify(actual) !== JSON.stringify(before)) throw new Error(`WASM evaluate diverged: ${test.name}: ${JSON.stringify(actual)}`);
 }
 if (wasm.evaluate("{{n|number:1}} {{@date}}", '{"record":{"n":"1.25"}}') !== "1.3 1970-01-01") throw new Error("WASM evaluate defaults diverged");
 const materializeFixture = readJson("crates/mb-studio-render/fixtures/materialize/parity.json");
