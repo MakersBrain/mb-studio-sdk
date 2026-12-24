@@ -123,6 +123,7 @@ fn run(export: &str, args: &[Value]) -> StudioError {
     let text = |index: usize| string(&args[index]);
     let result = match export {
         "evaluateTemplate" => mb_studio_wasm::evaluate_template_json(&text(0), &text(1)).map(drop),
+        "evaluate" => mb_studio_wasm::evaluate_json(&text(0), &text(1)).map(drop),
         "evaluateTemplateContext" => {
             mb_studio_wasm::evaluate_template_context_json(&text(0), &text(1), &text(2), &text(3))
                 .map(drop)
@@ -389,7 +390,8 @@ fn engine_errors_match_the_exports() {
         .collect();
     assert_eq!(
         exports.len(),
-        15,
+        // The 15 of story E2-36 and `evaluate` (story E2-39).
+        16,
         "every export that can fail has a case: {exports:?}"
     );
 }

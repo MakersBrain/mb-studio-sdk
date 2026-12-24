@@ -68,3 +68,10 @@ These changes make the first release, 0.1.0.
   (`hostCodes`). The package types add the `StudioErrorCode` union.
   `validateDocument` still returns the validation's texts as its result,
   until E3 moves the editor to the v6 `Engine.validate` (E2-40).
+- `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
+  `Engine.evaluate`, which mb-studio's inline host calls synchronously
+  (story E2-39). It evaluates a template as `evaluateTemplateContext` does,
+  with the same results and the same template error codes, from one JSON
+  context: `record`, and `locale` and `currentDate`, which default to `en`
+  and `1970-01-01`; any other key is refused with `request.invalid_json`.
+  `docs/engine-api.md` describes the context.

@@ -391,6 +391,49 @@ fn materialized_json<T: serde::Serialize>(value: &T) -> Result<String, StudioErr
         .map_err(|error| StudioError::new(ErrorCode::MaterializeLimitExceeded, error.to_string()))
 }
 
+/// The context `evaluate` takes, as JSON: `EvaluationContext` of mb-studio's
+/// engine contract without `now`, which the page maps to `currentDate`
+/// (story E2-39). `locale` and `currentDate` default as in
+/// `template::evaluate`.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct EvaluationContextWire {
+    record: BTreeMap<String, String>,
+    #[serde(default = "default_locale")]
+    locale: String,
+    #[serde(default = "default_current_date")]
+    current_date: String,
+}
+
+fn default_locale() -> String {
+    "en".into()
+}
+
+fn default_current_date() -> String {
+    "1970-01-01".into()
+}
+
+/// `Engine.evaluate` (story E2-39): `template::evaluate_with_context`, as
+/// `evaluate_template_context_json` calls it, with the record, the locale and
+/// the date in one JSON context, `{ "record": { ... }, "locale": "fr",
+/// "currentDate": "2026-12-24" }`. The results and errors are those of
+/// `evaluate_template_context_json`; a context that does not parse, or has
+/// another key, is `request.invalid_json`.
+pub fn evaluate_json(source: &str, context_json: &str) -> Result<String, StudioError> {
+    enforce_json_wire(&[source, context_json])?;
+    let context: EvaluationContextWire =
+        serde_json::from_str(context_json).map_err(invalid_json)?;
+    template::evaluate_with_context(
+        source,
+        template::Context {
+            fields: &context.record,
+            locale: &context.locale,
+            current_date: &context.current_date,
+        },
+    )
+    .map_err(template_error)
+}
+
 pub fn materialize_record_json(
     document_json: &str,
     record_json: &str,
