@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "PDF import results (story E2-38): each case's PDF, call and arguments, and the rasters it gives, each with the SHA-256 of its grey pixels. Recorded from the Studio module's normalizePdf and extractLaPostePdf before E2-38 moved them to the PDF module, so the PDF module's results are byte for byte those. wasm-node-equivalence.cjs and browser-equivalence.html check them; UPDATE_PDF_IMPORT=1 npm run test:wasm-node rewrites the rasters.",
+  "description": "PDF import results (story E2-38): each case's PDF, call and arguments, and the rasters it gives, each with the SHA-256 of its grey pixels. Recorded from the Studio module's normalizePdf and extractLaPostePdf before E2-38 moved them to the PDF module, so the PDF module's results are byte for byte those. wasm-node-equivalence.cjs and browser-equivalence.html check them; UPDATE_PDF_IMPORT=1 npm run test:wasm-node records the rasters again from the PDF module, after which they no longer record the module before E2-38 (README.md).",
   "cases": [
     {
       "name": "every page of vector-a4.pdf at 72 dpi",

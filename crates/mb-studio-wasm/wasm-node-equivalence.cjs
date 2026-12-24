@@ -10,8 +10,9 @@
 //
 // The PDF module's bindings (story E2-38), mb_studio_pdf.cjs, are read beside
 // the Studio module's, and its imports are checked against
-// fixtures/pdf-import/records.json; UPDATE_PDF_IMPORT=1 rewrites the rasters
-// of those records instead.
+// fixtures/pdf-import/records.json, which the Studio module recorded before
+// E2-38. UPDATE_PDF_IMPORT=1 records the rasters again from the PDF module
+// instead, which gives up that origin (fixtures/pdf-import/README.md).
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
