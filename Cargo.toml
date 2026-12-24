@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[workspace]
+members = ["crates/mb-studio-render", "crates/mb-studio-wasm", "tools/convert-v5"]
+# tools/generate-types is a workspace of its own, with its own Cargo.lock: its
+# typify dependency tree would otherwise join this lockfile and turn on
+# serde_json features, such as float_roundtrip, for every crate here.
+exclude = ["tools/generate-types"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+authors = ["Makers' Brain contributors"]
+repository = "https://github.com/MakersBrain/mb-studio-sdk"
+homepage = "https://github.com/MakersBrain/mb-studio-sdk"
+rust-version = "1.98"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.10"
+tracing = "0.1"
+
+# The WebAssembly package, as scripts/build_wasm_packages.sh builds it: spike
+# S3 measured this profile plus wasm-opt -Oz at 38 % less raw and 14 % less
+# brotli than the release profile, compiling 36 % faster in the browser. A
+# profile of its own leaves the native release builds as they are.
+[profile.wasm-release]
+inherits = "release"
+lto = true
+codegen-units = 1
+opt-level = "s"
+
+[workspace.lints.rust]
+future-incompatible = "warn"
+nonstandard-style = "deny"
+unsafe-op-in-unsafe-fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"

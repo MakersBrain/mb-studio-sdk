@@ -107,11 +107,13 @@ jsonschema = { version = "0.33", default-features = false, optional = true }
 # the rendered pages of the E2-02 records, and for tests/dither_copies.rs, which
 # holds the two copies of raster.rs to the same dithering (story E2-12) (plan
 # 3.2 allows a dev-dependency for tests; neither crate depends on the other
-# otherwise). It is a path without a version, which `cargo package` drops from
-# the archive's manifest and lock file, so the archive never names
-# mb-printer-core; `exclude` above leaves out the tests that would need it.
+# otherwise). It is a git revision of mb-printer-sdk's main (story E2-13,
+# question 5); tools/convert-v5 names the same revision. A git dependency
+# without a version is dropped by `cargo package` from the archive's manifest
+# and lock file, so the archive never names mb-printer-core; `exclude` above
+# leaves out the tests that would need it.
 [dev-dependencies]
-mb-printer-core = { path = "../mb-printer-core" }
+mb-printer-core = { git = "https://github.com/MakersBrain/mb-printer-sdk", rev = "fb3c2e75cca1dab7671970ac9bef6485986e2df0" }
 serde_json.workspace = true
 # The `.mbs` package contract test (tests/package_contract.rs) and the
 # generator of its fixtures (examples/write_package_fixtures.rs): `zip` opens

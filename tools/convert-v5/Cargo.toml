@@ -44,6 +44,7 @@ wuff = "=0.2.9"
 
 # tests/output.rs checks each output's printer model and media preset with
 # mb-studio-render's tests/support/catalogue.rs, which reads them from
-# mb-printer-core's catalogue.
+# mb-printer-core's catalogue: the git revision of mb-printer-sdk's main that
+# crates/mb-studio-render's tests name (story E2-13, question 5).
 [dev-dependencies]
-mb-printer-core = { path = "../../crates/mb-printer-core" }
+mb-printer-core = { git = "https://github.com/MakersBrain/mb-printer-sdk", rev = "fb3c2e75cca1dab7671970ac9bef6485986e2df0" }
