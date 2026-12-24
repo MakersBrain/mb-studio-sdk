@@ -89,6 +89,22 @@ These changes make the first release, 0.1.0.
   and the hosts alike. `validateDocument` can now reject, with
   `resource.missing` only. The `hash-count` feature, for test builds,
   counts the resources hashed.
+- A put into the resource store takes the memory of its bytes once (story
+  E2-46). `put_resource` and `ResourceStore::put` take `bytes: Vec<u8>`
+  instead of `&[u8]`, and the store keeps that vector:
+  `store::StoredBytes` holds an `Arc<Vec<u8>>` instead of an `Arc<[u8]>`, so
+  in the Studio module the block wasm-bindgen copies the `Uint8Array` into
+  is the block the store holds, instead of a second copy beside a freed
+  argument. A put of a hash the store holds still compares the bytes, and
+  frees the argument. With the E2-42 harness, 50,000,000 bytes put in five
+  orders grow the module's memory by 1.000 to 1.022 times the bytes held
+  when put directly and 1.004 to 1.026 times through mb-studio's worker,
+  where they grew it by 1.033 to 2.024 and 1.041 to 2.032 times. The
+  JavaScript `putResource(sha256, mediaType, bytes)` does not change.
+  `tests/put_allocation.rs` checks natively that a put allocates no copy
+  of its bytes and frees what it does not keep, and the Node and Chromium
+  tests that the module's memory grows by at most 1.05 times the bytes put
+  into a fresh instance.
 - `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
   `Engine.evaluate`, which mb-studio's inline host calls synchronously
   (story E2-39). It evaluates a template as `evaluateTemplateContext` does,

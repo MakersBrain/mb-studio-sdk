@@ -9,7 +9,7 @@ const result = document.querySelector("#result");
 const sha256 = async (bytes) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(byte => byte.toString(16).padStart(2, "0")).join("");
 try {
   const wasm = await import("./pkg/web/mb_studio_wasm.js");
-  await wasm.default();
+  const instance = await wasm.default();
   const pdfModule = await import("./pkg/web/mb_studio_pdf.js");
   await pdfModule.default();
   const info = JSON.parse(wasm.buildInfo());
@@ -18,6 +18,16 @@ try {
   if (exportCount !== 18 || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
+  // One allocation per put (story E2-46): the module keeps the block the glue
+  // copies a Uint8Array into, so putting 32 MiB first, before any call leaves
+  // a free block that large, grows the memory by at most 1.05 times that,
+  // where a second copy grew it twice.
+  const large = new Uint8Array(32 * 1024 * 1024);
+  for (let index = 0; index < large.length; index += 1) large[index] = (index * 31 + 7) & 255;
+  const before = instance.memory.buffer.byteLength;
+  wasm.putResource(await sha256(large), "image/png", large);
+  const growth = instance.memory.buffer.byteLength - before;
+  if (growth > 1.05 * large.length) throw new Error(`putting ${large.length} bytes grew the memory by ${growth} bytes`);
   const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
   const documentJson = JSON.stringify(fixture.document);
   if (wasm.validateDocument(documentJson) !== "[]") throw new Error("validation");

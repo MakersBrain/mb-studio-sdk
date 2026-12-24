@@ -54,9 +54,12 @@ pub fn validate_document(input: &str) -> Result<String, JsValue> {
     super::validate_document_json(input).map_err(wire)
 }
 /// Keeps a resource's bytes in the module's store under their SHA-256, for
-/// documents that name it with an empty `dataBase64` (story E2-35).
+/// documents that name it with an empty `dataBase64` (story E2-35). `bytes`
+/// is a `Vec<u8>`, so the block the glue copies the `Uint8Array` into is
+/// the block the store keeps, and a put takes the memory of its bytes once
+/// (story E2-46).
 #[wasm_bindgen(js_name=putResource)]
-pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue> {
+pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
     super::put_resource(sha256, media_type, bytes).map_err(wire)
 }
 /// `Engine.validate`, which the worker host calls (story E2-40): a v6
