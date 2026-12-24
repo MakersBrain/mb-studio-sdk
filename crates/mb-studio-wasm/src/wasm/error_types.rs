@@ -66,7 +66,10 @@ export type StudioErrorCode =
     | "pdf.empty"
     | "laposte.unknown_format"
     | "laposte.not_a4"
-    | "laposte.no_stamps";
+    | "laposte.no_stamps"
+    | "resource.missing"
+    | "resource.hash_mismatch"
+    | "resource.too_large";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

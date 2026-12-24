@@ -62,6 +62,9 @@ v5 = [
 # The PDF import of v5, `v5::pdf_import`, with hayro, the largest part of
 # the renderer's WebAssembly module.
 import-pdf = ["v5", "dep:hayro"]
+# Test builds only: `store::hash_count`, how many resources this thread has
+# hashed, for the tests that check each resource is hashed once (story E2-35).
+hash-count = []
 
 # The crates the generated types in src/model/generated.rs name: serde for the
 # derives, serde_json for the values of `extensions`, regress for the string
@@ -171,6 +174,10 @@ required-features = ["v5"]
 
 [[test]]
 name = "v5_semantic"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_store"
 required-features = ["v5"]
 
 [[test]]

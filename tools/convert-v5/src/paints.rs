@@ -924,6 +924,7 @@ pub(crate) fn state_font_bytes(font: &FontResource) -> Option<Vec<u8>> {
         media_type: font.mime_type.clone(),
         sha256: String::new(),
         data_base64: font.data.clone(),
+        stored: None,
     }
     .decoded_bytes()
     .filter(|bytes| !bytes.is_empty())

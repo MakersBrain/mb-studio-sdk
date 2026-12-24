@@ -68,6 +68,27 @@ These changes make the first release, 0.1.0.
   (`hostCodes`). The package types add the `StudioErrorCode` union.
   `validateDocument` still returns the validation's texts as its result,
   until E3 moves the editor to the v6 `Engine.validate` (E2-40).
+- The Studio module keeps resources in a store by hash (story E2-35).
+  `putResource(sha256, mediaType, bytes)` (`put_resource` in
+  `mb-studio-wasm`, over the new `mb_studio_render::store::ResourceStore`)
+  hashes the bytes once and rejects a mismatch with `resource.hash_mismatch`
+  and more than 50 MiB with `resource.too_large`; putting a hash again
+  succeeds without hashing. A resource with an empty `dataBase64` in a
+  version 5 document (not a version 4 one) is read from the store
+  (`v5::Document::resolve_resources`, `Resource::stored`), and validation
+  no longer hashes it; the hash of zero bytes keeps meaning a real empty
+  resource. Every document function gives a store-backed document the
+  results and errors of the document with its data, input and output limits
+  included (only the column of a JSON syntax error after an emptied
+  resource, in the error's text, differs), and rejects a resource the store
+  lacks with `resource.missing` and the field of its data, such as
+  `/1/resources/0/dataBase64` in a batch. The three codes join `ErrorCode`
+  and `fixtures/engine-errors.json`, which now lists 47 codes;
+  `resource.missing` leaves its `hostCodes`, and its message is now "A
+  resource the call refers to is not in the label engine." for the module
+  and the hosts alike. `validateDocument` can now reject, with
+  `resource.missing` only. The `hash-count` feature, for test builds,
+  counts the resources hashed.
 - `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
   `Engine.evaluate`, which mb-studio's inline host calls synchronously
   (story E2-39). It evaluates a template as `evaluateTemplateContext` does,

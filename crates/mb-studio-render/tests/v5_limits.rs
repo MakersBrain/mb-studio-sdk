@@ -28,6 +28,7 @@ fn validation_rejects_collection_and_encoded_resource_limits() {
         media_type: "image/png".into(),
         sha256: String::new(),
         data_base64: "AAAA".into(),
+        stored: None,
     });
     limits.max_elements = 1;
     limits.max_resource_bytes = 3;
@@ -47,6 +48,7 @@ fn resource_decode_and_normalization_are_bounded_before_raster_allocation() {
         media_type: "image/png".into(),
         sha256: String::new(),
         data_base64: "AAAA".into(),
+        stored: None,
     };
     let limits = ProcessingLimits {
         max_resource_bytes: 3,
