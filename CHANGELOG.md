@@ -75,3 +75,14 @@ These changes make the first release, 0.1.0.
   context: `record`, and `locale` and `currentDate`, which default to `en`
   and `1970-01-01`; any other key is refused with `request.invalid_json`.
   `docs/engine-api.md` describes the context.
+- `@makersbrain/studio-sdk` exports `validate(json, optionsJson)`, the v6
+  `Engine.validate` (story E2-40): `mb_studio_render::model::validate` of a
+  document's bytes as a flat file or a package's `document.json`, returning
+  `{ valid: true, document }` or `{ valid: false, errors }`, the errors wire
+  errors of the v6 validation's `document.*` codes. It throws only for its
+  options, with `request.too_large` or `request.invalid_json`.
+  `mb-studio-wasm` now builds `mb-studio-render` with its `model` feature
+  (`validate_json` in Rust), which takes the module from about 1.91 MB to
+  about 2.09 MB brotli (5.65 MB to 6.68 MB raw).
+  `fixtures/engine-errors.json` gains the options cases and
+  `validationCases`, the result of every v6 fixture.

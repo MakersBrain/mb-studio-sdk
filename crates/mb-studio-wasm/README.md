@@ -31,7 +31,7 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 
 ## Exports
 
-`validateDocument`, `evaluate`, `evaluateTemplate`, `evaluateTemplateContext`,
+`validateDocument`, `validate`, `evaluate`, `evaluateTemplate`, `evaluateTemplateContext`,
 `materializeRecord`, `planZoneBatch`, `materializeZoneBatch`, `renderPacked`,
 `renderPng`, `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
 `buildSheetPdf`, `normalizePdf`, `extractLaPostePdf`, `renderMonoPage` and
@@ -45,6 +45,15 @@ one JSON context, `{"record": {...}, "locale": "fr", "currentDate":
 and any other key is refused with `request.invalid_json`. It is
 `Engine.evaluate`, which the editor's inline host calls synchronously (story
 E2-39).
+
+`validate(json, optionsJson)` validates a v6 document's bytes (a
+`Uint8Array`) with `mb_studio_render::model::validate`, as a flat
+`.mbs.json` file or a package's `document.json`: `optionsJson` is
+`{"container": "flat"}` or `{"container": "package"}`. It returns JSON,
+`{"valid": true, "document": {...}}` with the document as the model types
+write it, or `{"valid": false, "errors": [...]}` with at most 100 errors of
+the form below, of the `document.*` codes of the v6 validation. It throws
+only for its options (story E2-40); `docs/engine-api.md` describes it.
 
 ## Errors
 
