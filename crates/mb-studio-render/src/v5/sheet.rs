@@ -166,31 +166,6 @@ pub enum SheetError {
     Export(#[from] ExportError),
 }
 
-impl SheetError {
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::EmptyJob => "sheet.empty_job",
-            Self::EmptyLayout => "sheet.empty_layout",
-            Self::InvalidLayoutId => "sheet.invalid_layout_id",
-            Self::InvalidPaper { .. } => "sheet.invalid_paper",
-            Self::InvalidGrid => "sheet.invalid_grid",
-            Self::SlotOutsidePaper { .. } => "sheet.slot_outside_paper",
-            Self::OverlappingSlots { .. } => "sheet.overlapping_slots",
-            Self::InvalidFirstSlot { .. } => "sheet.invalid_first_slot",
-            Self::LabelSizeMismatch { .. } => "sheet.label_size_mismatch",
-            Self::RasterTooLarge => "sheet.raster_too_large",
-            Self::OutputTooLarge { .. } => "sheet.output_too_large",
-            Self::LimitExceeded => "sheet.limit_exceeded",
-            Self::GeometryOverflow => "sheet.geometry_overflow",
-            Self::InvalidDocument { .. } => "sheet.invalid_document",
-            Self::Render { .. } => "sheet.render_failed",
-            Self::Raster(_) => "sheet.raster_failed",
-            Self::Export(ExportError::OutputTooLarge { .. }) => "sheet.output_too_large",
-            Self::Export(_) => "sheet.export_failed",
-        }
-    }
-}
-
 pub fn normalize_layout(definition: &SheetDefinition) -> Result<SheetLayout, SheetError> {
     normalize_layout_with_limits(definition, &ProcessingLimits::default())
 }

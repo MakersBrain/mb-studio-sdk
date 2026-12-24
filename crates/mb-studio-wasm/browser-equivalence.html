@@ -16,13 +16,18 @@ try {
   const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
   const documentJson = JSON.stringify(fixture.document);
   if (wasm.validateDocument(documentJson) !== "[]") throw new Error("validation");
+  // The corpus keeps the text a failing template gave before story E2-36; the
+  // error cases name the code each text now stands for, by the text before its
+  // first colon.
+  const engineErrors = await fetch("../../fixtures/engine-errors.json").then(response => response.json());
+  const codeOfText = new Map(engineErrors.cases.map(test => [test.text.split(":")[0], test.error.code]));
   const templateCorpus = await fetch("../../fixtures/template/corpus.json").then(response => response.json());
   for (const test of templateCorpus.cases) {
     try {
       const actual = wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date);
       if (test.error || actual !== test.output) throw new Error(`template ${test.name}: ${actual}`);
     } catch (error) {
-      if (!test.error || !String(error).includes(test.error)) throw error;
+      if (!test.error || error?.code === undefined || error.code !== codeOfText.get(test.error.split(":")[0])) throw error;
     }
   }
   const packed = [...wasm.renderPacked(documentJson)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -53,6 +58,27 @@ try {
   let sheetError;
   try { wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}), sheetLayout, JSON.stringify({firstSlot:0,dpi:0})); } catch (error) { sheetError = error; }
   if (sheetError?.code !== "sheet.invalid_dpi") throw new Error("structured sheet error");
+  // The error cases (story E2-36): each export rejects with the plain wire
+  // error the case records.
+  const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
+  const hex = text => Uint8Array.from(text.match(/../g) ?? [], pair => parseInt(pair, 16));
+  const readForms = value => {
+    if (Array.isArray(value)) return value.map(readForms);
+    if (!isPlainObject(value)) return value;
+    if ("$string" in value) return value.$string.repeat(value.$times);
+    if ("$repeat" in value) return Array.from({length: value.$times}, () => readForms(value.$repeat));
+    if ("$json" in value) return JSON.stringify(readForms(value.$json));
+    if ("$bytes" in value) return hex(value.$bytes);
+    if ("$zeros" in value) return new Uint8Array(value.$zeros);
+    if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
+    if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
+  };
+  for (const test of engineErrors.cases) {
+    let caught;
+    try { wasm[test.export](...readForms(test.args)); } catch (error) { caught = error; }
+    if (!isPlainObject(caught) || JSON.stringify(caught) !== JSON.stringify(test.error)) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);
+  }
   result.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {
   result.textContent = `MB_WASM_BROWSER_FAIL: ${error?.stack ?? error}`;

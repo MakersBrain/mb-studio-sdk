@@ -20,7 +20,8 @@ either.
 
 The public contracts are the Rust API of `mb-studio-render` (its `model`,
 `v5`, `import-pdf` and `schema` features), the JavaScript exports and types of
-`@makersbrain/studio-sdk`, with their results and error texts, and the
+`@makersbrain/studio-sdk`, with their results and their errors (the codes,
+messages and details of `fixtures/engine-errors.json`), and the
 semantics of the v4 and v5 label schemas. While the version is 0.x, as Cargo
 and npm read it, a change that breaks one of them raises the minor version and
 any other change the patch version. From 1.0.0 on, a breaking change requires
