@@ -645,6 +645,9 @@ fn retain_keeps_the_hashes_listed_and_leaves_the_store_as_it_was_on_a_refusal() 
         "not json".to_owned(),
         json!([stored[0], "A".repeat(64)]).to_string(),
         json!([stored[0], "1".repeat(63)]).to_string(),
+        // A valid entry the store lacks before an invalid one: nothing is
+        // retained, so nothing the store holds is dropped.
+        json!([ABSENT, "A".repeat(64)]).to_string(),
     ];
     for keep in &refused {
         let error = mb_studio_wasm::retain_resources(keep).unwrap_err();
@@ -698,5 +701,18 @@ fn a_small_store_refuses_a_put_past_its_ceiling_until_a_retain_frees_room() {
     });
     // The thread's own store, of 256 MiB, is back.
     let large = vec![3u8; 4096];
+    mb_studio_wasm::put_resource(&sha256_hex(&large), "image/png", large).unwrap();
+}
+
+#[cfg(feature = "small-store")]
+#[test]
+fn a_small_store_puts_the_threads_store_back_when_its_test_panics() {
+    // Story E2-47: a failing test leaves the next one on this thread the
+    // store of 256 MiB.
+    let unwound = std::panic::catch_unwind(|| {
+        mb_studio_wasm::with_small_store(|| panic!("a test that fails"));
+    });
+    assert!(unwound.is_err());
+    let large = vec![4u8; 4096];
     mb_studio_wasm::put_resource(&sha256_hex(&large), "image/png", large).unwrap();
 }

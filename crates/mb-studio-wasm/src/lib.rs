@@ -82,15 +82,25 @@ fn module_store() -> ResourceStore {
 }
 
 /// Runs `run` with this thread's store replaced by an empty one of
-/// [`SMALL_STORE_BYTES`], then puts the thread's store back (test builds
-/// only, natively, with the `small-store` feature): the `resource.store_full`
-/// case of `fixtures/engine-errors.json` runs in it.
+/// [`SMALL_STORE_BYTES`], then puts the thread's store back, also when `run`
+/// panics (test builds only, natively, with the `small-store` feature): the
+/// `resource.store_full` case of `fixtures/engine-errors.json` runs in it.
 #[cfg(all(feature = "small-store", not(target_arch = "wasm32")))]
 pub fn with_small_store<T>(run: impl FnOnce() -> T) -> T {
-    let earlier = STORE.with(|store| store.replace(ResourceStore::with_ceiling(SMALL_STORE_BYTES)));
-    let result = run();
-    STORE.with(|store| store.replace(earlier));
-    result
+    /// Puts the thread's store back when dropped, as a panic unwinds too.
+    struct Restore(Option<ResourceStore>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if let Some(earlier) = self.0.take() {
+                STORE.with(|store| store.replace(earlier));
+            }
+        }
+    }
+    let _restore =
+        Restore(Some(STORE.with(|store| {
+            store.replace(ResourceStore::with_ceiling(SMALL_STORE_BYTES))
+        })));
+    run()
 }
 
 /// Stores the bytes of one resource under their SHA-256, for the documents

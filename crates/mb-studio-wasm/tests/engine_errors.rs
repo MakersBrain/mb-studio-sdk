@@ -30,9 +30,10 @@
 //! needs `small-store`, whose store holds 1 KiB, since no request of JSON
 //! arguments can carry the 256 MiB of the shipped store: this test runs it
 //! in such a store (`with_small_store`) when built with the feature, as
-//! `cargo test --all-features` builds it, and checks only its recorded error
-//! otherwise; the Node and Chromium runs, which load the shipped build, skip
-//! it.
+//! `cargo test --all-features` builds it. Built without it, the case does not
+//! run: only its recorded error is checked, as every case's is, against its
+//! code's message and the marker. The Node and Chromium runs, which load the
+//! shipped build, skip it.
 //!
 //! `validationCases` (story E2-40) give `validate` a v6 document and its
 //! options, and record what it returns: `{"valid": true}` for a document it
