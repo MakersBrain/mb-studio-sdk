@@ -31,7 +31,7 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 
 ## Exports
 
-`validateDocument`, `evaluateTemplate`, `evaluateTemplateContext`,
+`validateDocument`, `evaluate`, `evaluateTemplate`, `evaluateTemplateContext`,
 `materializeRecord`, `planZoneBatch`, `materializeZoneBatch`, `renderPacked`,
 `renderPng`, `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
 `buildSheetPdf`, `normalizePdf`, `extractLaPostePdf`, `renderMonoPage`,
@@ -55,6 +55,14 @@ putResource(sha256, "image/png", bytes);
 const stored = { ...document, resources: [{ ...resource, dataBase64: "" }] };
 const png = renderPng(JSON.stringify(stored));
 ```
+
+`evaluate(source, contextJson)` evaluates a template as
+`evaluateTemplateContext` does, with the record, the locale and the date in
+one JSON context, `{"record": {...}, "locale": "fr", "currentDate":
+"2026-12-24"}`; `locale` defaults to `en` and `currentDate` to `1970-01-01`,
+and any other key is refused with `request.invalid_json`. It is
+`Engine.evaluate`, which the editor's inline host calls synchronously (story
+E2-39).
 
 ## Errors
 

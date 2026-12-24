@@ -70,6 +70,92 @@ fn templates_evaluate_with_and_without_a_context() {
     );
 }
 
+/// `evaluate` (story E2-39) gives every case of the shared template corpus
+/// what `evaluateTemplateContext` gives, from one JSON context: the corpus
+/// output, or the error whose code the corpus's text stands for. The corpus
+/// keeps the texts the exports threw before story E2-36, and
+/// `fixtures/engine-errors.json` gives each text's code, by the text before
+/// its first colon.
+#[test]
+fn evaluate_matches_the_template_corpus_with_a_json_context() {
+    let corpus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../mb-studio-render/fixtures/template/corpus.json"
+    ))
+    .unwrap();
+    let errors: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/engine-errors.json")).unwrap();
+    let code_of_text: BTreeMap<&str, &str> = errors["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| {
+            let text = case["text"].as_str().unwrap();
+            (
+                text.split(':').next().unwrap(),
+                case["error"]["code"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let cases = corpus["cases"].as_array().unwrap();
+    assert!(!cases.is_empty());
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let template = case["template"].as_str().unwrap();
+        let context = serde_json::json!({
+            "record": case["fields"],
+            "locale": case["locale"],
+            "currentDate": case["date"],
+        });
+        let actual = mb_studio_wasm::evaluate_json(template, &context.to_string());
+        let before = mb_studio_wasm::evaluate_template_context_json(
+            template,
+            &case["fields"].to_string(),
+            case["locale"].as_str().unwrap(),
+            case["date"].as_str().unwrap(),
+        );
+        assert_eq!(actual, before, "{name}");
+        match case["error"].as_str() {
+            Some(text) => assert_eq!(
+                actual.unwrap_err().code().as_str(),
+                code_of_text[text.split(':').next().unwrap()],
+                "{name}"
+            ),
+            None => assert_eq!(actual.unwrap(), case["output"].as_str().unwrap(), "{name}"),
+        }
+    }
+}
+
+#[test]
+fn evaluate_defaults_the_locale_and_date_and_refuses_other_contexts() {
+    let evaluate = mb_studio_wasm::evaluate_json;
+    assert_eq!(
+        evaluate("{{n|number:1}} {{@date}}", r#"{"record":{"n":"1.25"}}"#).unwrap(),
+        "1.3 1970-01-01"
+    );
+    assert_eq!(
+        evaluate(
+            "{{n|number:1}} {{@date}}",
+            r#"{"record":{"n":"1.25"},"locale":"fr-FR","currentDate":"2026-12-24"}"#
+        )
+        .unwrap(),
+        "1,3 2026-12-24"
+    );
+    // The page maps `now` to `currentDate`, and the record is required.
+    for context in [
+        r#"{"record":{},"now":"2026-12-24T00:00:00.000Z"}"#,
+        r#"{"locale":"en"}"#,
+        r#"{"record":{"n":1}}"#,
+        "[]",
+    ] {
+        let error = evaluate("x", context).unwrap_err();
+        assert_eq!(error.code().as_str(), "request.invalid_json", "{context}");
+    }
+    let oversized = "x".repeat(WireLimits::default().max_input_bytes);
+    let error = evaluate(&oversized, r#"{"record":{}}"#).unwrap_err();
+    assert_eq!(error.code().as_str(), "request.too_large");
+    assert_eq!(error.text(), "request exceeds encoded input limit");
+}
+
 #[test]
 fn sheet_facade_plans_and_exports_with_structured_errors() {
     let definition = r#"{"kind":"grid","id":"one","paperWidthUm":30000,"paperHeightUm":20000,"rows":1,"columns":1,"labelWidthUm":10000,"labelHeightUm":10000,"marginLeftUm":5000,"marginTopUm":5000,"gapXUm":0,"gapYUm":0,"fillOrder":"row-major"}"#;

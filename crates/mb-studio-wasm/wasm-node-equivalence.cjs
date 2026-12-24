@@ -16,10 +16,10 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 17 Studio functions and putResource (story E2-35),
+// The module exports the 18 Studio functions and putResource (story E2-35),
 // and nothing of the printer side.
 const studioExports = [
-  "buildInfo", "buildSheetPdf", "evaluateTemplate", "evaluateTemplateContext", "extractLaPostePdf",
+  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "extractLaPostePdf",
   "materializeRecord", "materializeZoneBatch", "measureDocument", "normalizePdf", "planSheet", "planZoneBatch",
   "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validateDocument",
 ];
@@ -58,6 +58,20 @@ for (const test of readJson("fixtures/template/corpus.json").cases) {
     if (!test.error || error?.code === undefined || error.code !== codeOfText.get(test.error.split(":")[0])) throw error;
   }
 }
+// evaluate (story E2-39) gives every case what evaluateTemplateContext gives,
+// from one JSON context: the corpus output, or the wire error of the code the
+// corpus's text stands for.
+const outcome = run => {
+  try { return {value: run()}; } catch (error) { return {error}; }
+};
+for (const test of readJson("fixtures/template/corpus.json").cases) {
+  const context = JSON.stringify({record: test.fields, locale: test.locale, currentDate: test.date});
+  const actual = outcome(() => wasm.evaluate(test.template, context));
+  const before = outcome(() => wasm.evaluateTemplateContext(test.template, JSON.stringify(test.fields), test.locale, test.date));
+  const expected = test.error ? actual.error?.code === codeOfText.get(test.error.split(":")[0]) : actual.value === test.output;
+  if (!expected || JSON.stringify(actual) !== JSON.stringify(before)) throw new Error(`WASM evaluate diverged: ${test.name}: ${JSON.stringify(actual)}`);
+}
+if (wasm.evaluate("{{n|number:1}} {{@date}}", '{"record":{"n":"1.25"}}') !== "1.3 1970-01-01") throw new Error("WASM evaluate defaults diverged");
 const materializeFixture = readJson("crates/mb-studio-render/fixtures/materialize/parity.json");
 const materializeDocument = JSON.stringify(materializeFixture.document);
 const materialized = JSON.parse(wasm.materializeRecord(
@@ -189,7 +203,7 @@ const storeBacked = document => {
   }
   return {variant, stored};
 };
-const outcome = call => {
+const storeOutcome = call => {
   try {
     const value = call();
     if (value instanceof Uint8Array) return `bytes:${sha256(value)}`;
@@ -230,10 +244,10 @@ for (const [name, source] of storeFixtures) {
     buildSheetPdf: json => wasm.buildSheetPdf(`[${json}]`, layout, JSON.stringify({firstSlot: 0, dpi: 100})),
   };
   for (const [call, run] of Object.entries(calls)) {
-    const [expected, actual] = [outcome(() => run(inline)), outcome(() => run(backed))];
+    const [expected, actual] = [storeOutcome(() => run(inline)), storeOutcome(() => run(backed))];
     if (actual !== expected) throw new Error(`store-backed ${call} diverged: ${name}: ${actual.slice(0, 200)} != ${expected.slice(0, 200)}`);
   }
-  const materialize = json => outcome(() => JSON.stringify(withoutStored(JSON.parse(wasm.materializeRecord(json, "{}", JSON.stringify(materializeFixture.options))), stored)));
+  const materialize = json => storeOutcome(() => JSON.stringify(withoutStored(JSON.parse(wasm.materializeRecord(json, "{}", JSON.stringify(materializeFixture.options))), stored)));
   if (materialize(backed) !== materialize(inline)) throw new Error(`store-backed materializeRecord diverged: ${name}`);
 }
 if (storedResources < 10) throw new Error(`only ${storedResources} resources stored`);
