@@ -4,13 +4,12 @@
 //! exported until then under the same names. Each returns its rasters as
 //! plain objects whose grey pixels are a `Uint8Array`, where the Studio
 //! module returned JSON text with the pixels as an array of numbers; the
-//! other fields and the error texts are unchanged. `tests/engine_api.rs`
-//! reads them.
+//! other fields are unchanged. Each throws its `StudioError` as the wire
+//! error, as the Studio module's exports do (`wire.rs`). The
+//! `#[wasm_bindgen]` items here are all exported functions:
+//! `tests/engine_api.rs` reads them.
+use crate::wire::{set, wire};
 use wasm_bindgen::prelude::*;
-
-fn set(object: &js_sys::Object, name: &str, value: &JsValue) {
-    let _ = js_sys::Reflect::set(object, &JsValue::from_str(name), value);
-}
 
 /// A grey raster as a `PdfPage` or a `LaPosteStamp` of `pdf_types.rs`: its
 /// page, given twice as `page` and `sourcePage` as the JSON results gave it,
@@ -48,10 +47,11 @@ fn raster_value(
     value.into()
 }
 
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=normalizePdf, unchecked_return_type = "PdfPage[]")]
 pub fn normalize_pdf(bytes: Vec<u8>, dpi: u16, first_page_only: bool) -> Result<JsValue, JsValue> {
-    let pages =
-        super::normalize_pdf(bytes, dpi, first_page_only).map_err(|e| JsValue::from_str(&e))?;
+    let pages = super::normalize_pdf(bytes, dpi, first_page_only).map_err(wire)?;
     let values = js_sys::Array::new();
     for page in &pages {
         values.push(&raster_value(
@@ -64,9 +64,11 @@ pub fn normalize_pdf(bytes: Vec<u8>, dpi: u16, first_page_only: bool) -> Result<
     }
     Ok(values.into())
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=extractLaPostePdf, unchecked_return_type = "LaPosteStamp[]")]
 pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<JsValue, JsValue> {
-    let stamps = super::extract_laposte_pdf(code, bytes, dpi).map_err(|e| JsValue::from_str(&e))?;
+    let stamps = super::extract_laposte_pdf(code, bytes, dpi).map_err(wire)?;
     let values = js_sys::Array::new();
     for stamp in &stamps {
         values.push(&raster_value(

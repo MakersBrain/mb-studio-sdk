@@ -42,15 +42,44 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- Every export of `@makersbrain/studio-sdk` that can fail throws the wire
+  error of section 8.2 of mb-studio's architecture review plan (story
+  E2-36): a plain object `{ version: 1, code, message, details? }`, typed
+  `StudioError` in the package types. The message is the code's fixed
+  English sentence and `details` holds only indices and a JSON pointer, so no
+  error holds a value from the request. Before, ten exports threw the Rust
+  error's text as a string, which could quote the document, and the five
+  structured ones (`materializeRecord`, `planZoneBatch`,
+  `materializeZoneBatch`, `planSheet`, `buildSheetPdf`) threw `Error`s with
+  the text and details of other keys (`count`, `element`, `index`, sizes);
+  they keep their codes, except that three sheet codes and two serialisation
+  codes no request could reach now read as `sheet.raster_too_large`,
+  `materialize.limit_exceeded` and `sheet.limit_exceeded`. `renderBatchPdf`
+  of no label rejects with the new `request.empty_batch`, and of more labels
+  than one call takes with `request.too_many_documents`. In Rust, the
+  functions of `mb-studio-wasm` return `StudioError` (with `ErrorCode` and
+  `ErrorDetails`) instead of `String`, `SheetApiError` and
+  `MaterializeApiError`; `StudioError::text` keeps the old text.
+  `mb_studio_render::v5::sheet::SheetError::code` is removed: the codes of
+  the sheet errors are those of `mb-studio-wasm`'s `ErrorCode`.
+  `fixtures/engine-errors.json` lists the 44 codes with their messages and a
+  request for each, which `tests/engine_errors.rs` runs natively and the
+  package's tests in Node and Chromium, and the codes mb-studio's hosts add
+  (`hostCodes`). The package types add the `StudioErrorCode` union.
+  `validateDocument` still returns the validation's texts as its result,
+  until E3 moves the editor to the v6 `Engine.validate` (E2-40).
 - PDF import is a WebAssembly module of its own, the package export
   `@makersbrain/studio-sdk/pdf` (with `/pdf/web` and `/pdf/node`), built from
   `mb-studio-wasm`'s new `import-pdf` feature without its new default feature
   `studio` (story E2-38). `normalizePdf` and `extractLaPostePdf` moved there
   from the Studio module, which exports the other 15 functions, holds no PDF
-  reader (hayro) and is 1,124,556 bytes smaller after brotli (774,771
-  against 1,899,327). Both functions keep their parameters and error texts
-  and return an array of objects with the same fields instead of JSON text,
-  the grey pixels as a `Uint8Array` instead of an array of numbers
+  reader (hayro) and is 1,125,559 bytes smaller after brotli (775,137
+  against 1,900,696). Both functions keep their parameters and throw the
+  wire errors of `fixtures/engine-errors.json`, as the Studio module's
+  exports do: the PDF module's types declare `StudioError` too, and the
+  tests run those cases in the PDF module. They return an array of objects
+  with the same fields instead of JSON text, the grey pixels as a
+  `Uint8Array` instead of an array of numbers
   (`PdfPage` and `LaPosteStamp`); the pixels are byte for byte the same,
   which `fixtures/pdf-import/records.json` records and the Node and browser
   tests check. A PDF whose results came close to the JSON output limit,

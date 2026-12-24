@@ -75,15 +75,14 @@ fn imports_exported_pdfs_as_the_v5_code_does() {
             .len(),
         1
     );
-    assert_eq!(
-        mb_studio_wasm::normalize_pdf(vec![1, 2, 3], 72, true).unwrap_err(),
-        "PDF is malformed or unsupported"
-    );
-    assert_eq!(
+    // The errors are wire errors of the codes of the Studio module (E2-36).
+    let malformed = mb_studio_wasm::normalize_pdf(vec![1, 2, 3], 72, true).unwrap_err();
+    assert_eq!(malformed.code().as_str(), "pdf.invalid");
+    assert!(malformed.details().is_empty());
+    let oversized =
         mb_studio_wasm::normalize_pdf(vec![0; WireLimits::default().max_input_bytes + 1], 72, true)
-            .unwrap_err(),
-        "PDF input exceeds encoded input limit"
-    );
+            .unwrap_err();
+    assert_eq!(oversized.code().as_str(), "request.too_large");
 
     let a4 = DOC
         .replace(
@@ -109,10 +108,9 @@ fn imports_exported_pdfs_as_the_v5_code_does() {
     assert_eq!(stamps.len(), 24);
     assert_eq!((stamps[0].page, stamps[0].slot), (1, 1));
     assert_eq!(stamps[23].slot, 24);
-    assert_eq!(
-        mb_studio_wasm::extract_laposte_pdf("L99Z", pdf, 36).unwrap_err(),
-        "unknown La Poste format: L99Z"
-    );
+    let unknown = mb_studio_wasm::extract_laposte_pdf("L99Z", pdf, 36).unwrap_err();
+    assert_eq!(unknown.code().as_str(), "laposte.unknown_format");
+    assert!(!unknown.wire_json().contains("L99Z"));
 }
 
 #[test]
@@ -158,7 +156,7 @@ fn sheet_facade_plans_and_exports_with_structured_errors() {
         r#"{"firstSlot":0,"dpi":0}"#,
     )
     .unwrap_err();
-    assert_eq!(error.code, "sheet.invalid_dpi");
+    assert_eq!(error.code().as_str(), "sheet.invalid_dpi");
 
     let unknown_layout =
         definition.replace("\"kind\":\"grid\"", "\"kind\":\"grid\",\"bogus\":true");
@@ -168,7 +166,7 @@ fn sheet_facade_plans_and_exports_with_structured_errors() {
         options,
     )
     .unwrap_err();
-    assert_eq!(error.code, "request.invalid_json");
+    assert_eq!(error.code().as_str(), "request.invalid_json");
 }
 
 #[test]
@@ -231,10 +229,16 @@ fn materialization_facade_matches_the_v5_code_and_preserves_structured_errors() 
         r#"{"recordCount":1,"zoneIds":["missing"]}"#,
     )
     .unwrap_err();
-    assert_eq!(error.version, 1);
-    assert_eq!(error.code, "batch.unknown_zone");
-    assert_eq!(error.details, serde_json::json!({ "index": 0 }));
-    assert!(!error.message.contains("missing"));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&error.wire_json()).unwrap(),
+        serde_json::json!({
+            "version": 1,
+            "code": "batch.unknown_zone",
+            "message": "A selected batch zone no longer exists.",
+            "details": { "item": 0 }
+        })
+    );
+    assert!(!error.wire_json().contains("missing"));
 }
 
 #[test]
@@ -251,13 +255,13 @@ fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
         r#"{"zoneIds":["left"]}"#,
     )
     .unwrap_err();
-    assert_eq!(error.code, "request.too_many_documents");
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
     let error = mb_studio_wasm::plan_zone_batch_json(
         &document_json,
         r#"{"recordCount":1001,"zoneIds":["left"]}"#,
     )
     .unwrap_err();
-    assert_eq!(error.code, "request.too_many_documents");
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
 }
 
 #[test]
@@ -266,20 +270,22 @@ fn wasm_facade_rejects_oversized_wire_and_batch_requests() {
     let validation: Vec<String> =
         serde_json::from_str(&mb_studio_wasm::validate_document_json(&oversized)).unwrap();
     assert!(validation[0].contains("encoded input limit"));
-    assert_eq!(
-        mb_studio_wasm::render_mono_page(&oversized).unwrap_err(),
-        "request exceeds encoded input limit"
-    );
+    let error = mb_studio_wasm::render_mono_page(&oversized).unwrap_err();
+    assert_eq!(error.code().as_str(), "request.too_large");
+    assert_eq!(error.text(), "request exceeds encoded input limit");
 
     let documents = format!(
         "[{}]",
         std::iter::repeat_n(DOC, 101).collect::<Vec<_>>().join(",")
     );
-    assert!(
-        mb_studio_wasm::render_batch_pdf(&documents)
-            .unwrap_err()
-            .contains("document count")
+    let error = mb_studio_wasm::render_batch_pdf(&documents).unwrap_err();
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
+    assert_eq!(
+        error.text(),
+        "batch document count exceeds processing limit"
     );
+    let error = mb_studio_wasm::render_batch_pdf("[]").unwrap_err();
+    assert_eq!(error.code().as_str(), "request.empty_batch");
 }
 
 #[test]
