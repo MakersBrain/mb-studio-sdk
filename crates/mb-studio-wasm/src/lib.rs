@@ -751,7 +751,10 @@ mod pdf_bindings;
 #[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
 #[path = "wasm/pdf_types.rs"]
 mod pdf_types;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(
+    target_arch = "wasm32",
+    any(feature = "studio", feature = "import-pdf")
+))]
 #[path = "wasm/wire.rs"]
 mod wire;
 
