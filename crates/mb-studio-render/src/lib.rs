@@ -13,8 +13,10 @@
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
 //! The `store` module, with either feature, holds the resource store by hash
-//! that the engine reads resources from (story E2-35). The `hash-count`
-//! feature, for test builds only, counts the resources it hashes.
+//! that the engine reads resources from (story E2-35), which keeps what a
+//! keep-list names, within a ceiling of 256 MiB (story E2-47). The
+//! `hash-count` feature, for test builds only, counts the resources it
+//! hashes.
 //!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust

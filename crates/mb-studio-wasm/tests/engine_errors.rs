@@ -25,6 +25,15 @@
 //! `native`: this test runs it through the Rust function the export wraps,
 //! and `wasm-node-equivalence.cjs` through the Node build.
 //!
+//! A case with a `feature` runs only in a build with that feature of
+//! `mb-studio-wasm`. The one such case, `resource.store_full` (story E2-47),
+//! needs `small-store`, whose store holds 1 KiB, since no request of JSON
+//! arguments can carry the 256 MiB of the shipped store: this test runs it
+//! in such a store (`with_small_store`) when built with the feature, as
+//! `cargo test --all-features` builds it, and checks only its recorded error
+//! otherwise; the Node and Chromium runs, which load the shipped build, skip
+//! it.
+//!
 //! `validationCases` (story E2-40) give `validate` a v6 document and its
 //! options, and record what it returns: `{"valid": true}` for a document it
 //! accepts, which it returns as the model types write it, or the wire errors
@@ -65,6 +74,8 @@ use std::{
 };
 
 const FILE: &str = "fixtures/engine-errors.json";
+/// The feature of the cases that need a store of 1 KiB (story E2-47).
+const SMALL_STORE: &str = "small-store";
 const UPDATE: &str = "UPDATE_ENGINE_ERRORS";
 /// The string the requests put where a request value could reach a
 /// message: document names, element ids and data, template fields and
@@ -218,6 +229,7 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
         "validate" => mb_studio_wasm::validate_json(&bytes(&args[0]), &text(1)).map(drop),
         "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), bytes(&args[2])),
+        "retainResources" => mb_studio_wasm::retain_resources(&text(0)),
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
@@ -298,6 +310,8 @@ fn written(file: &Value) -> String {
         export: &'a Value,
         args: &'a Value,
         native: &'a Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        feature: Option<&'a Value>,
         text: &'a Value,
         error: Wire<'a>,
     }
@@ -363,6 +377,7 @@ fn written(file: &Value) -> String {
                 export: &case["export"],
                 args: &case["args"],
                 native: &case["native"],
+                feature: case.get("feature"),
                 text: &case["text"],
                 error: wire(&case["error"]),
             })
@@ -418,7 +433,16 @@ fn engine_errors_match_the_exports() {
         let name = case["name"].as_str().unwrap().to_owned();
         assert_eq!(case["native"], true, "{name}: every case runs natively");
         let args = case["args"].as_array().unwrap().clone();
-        let Some(error) = run(case["export"].as_str().unwrap(), &args) else {
+        let export = case["export"].as_str().unwrap().to_owned();
+        let outcome = match case.get("feature").map(|feature| feature.as_str().unwrap()) {
+            None => run(&export, &args),
+            #[cfg(feature = "small-store")]
+            Some(SMALL_STORE) => mb_studio_wasm::with_small_store(|| run(&export, &args)),
+            #[cfg(not(feature = "small-store"))]
+            Some(SMALL_STORE) => None,
+            Some(other) => panic!("{name}: no feature {other}"),
+        };
+        let Some(error) = outcome else {
             continue;
         };
         let wire: Value = serde_json::from_str(&error.wire_json()).unwrap();
@@ -490,9 +514,9 @@ fn engine_errors_match_the_exports() {
     assert_eq!(
         studio.len(),
         // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
-        // (story E2-39), `putResource` (story E2-35) and `validate` (story
-        // E2-40).
-        16,
+        // (story E2-39), `putResource` (story E2-35), `validate` (story
+        // E2-40) and `retainResources` (story E2-47).
+        17,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]

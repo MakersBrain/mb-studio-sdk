@@ -37,7 +37,7 @@
 //! text only, which never leaves WebAssembly.
 #![forbid(unsafe_code)]
 use mb_studio_render::model;
-use mb_studio_render::store::{ResourceStore, StoreError};
+use mb_studio_render::store::{ResourceStore, StoreError, is_sha256};
 use mb_studio_render::v5::{
     Document, ValidationError, export,
     limits::{ProcessingLimits, WireLimits},
@@ -46,7 +46,7 @@ use mb_studio_render::v5::{
 #[cfg(feature = "import-pdf")]
 use mb_studio_render::v5::{laposte, pdf_import};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU16;
 
 mod error;
@@ -55,7 +55,42 @@ pub use error::{ErrorCode, ErrorDetails, StudioError};
 thread_local! {
     /// The module's resource store. A WebAssembly instance runs one thread,
     /// so it is the instance's store; natively each thread has its own.
-    static STORE: RefCell<ResourceStore> = RefCell::new(ResourceStore::new());
+    static STORE: RefCell<ResourceStore> = RefCell::new(module_store());
+}
+
+/// The ceiling of the module's store in a test build with the `small-store`
+/// feature: 1 KiB, which a test reaches with small resources, where no
+/// request of JSON arguments can carry the 256 MiB of
+/// [`MAX_STORE_BYTES`](mb_studio_render::store::MAX_STORE_BYTES) (story
+/// E2-47). The package never ships it.
+#[cfg(feature = "small-store")]
+pub const SMALL_STORE_BYTES: usize = 1024;
+
+/// A new store for the module: one of 256 MiB, or of [`SMALL_STORE_BYTES`] in
+/// a WebAssembly build with the `small-store` feature. Natively, where
+/// `cargo test --all-features` builds every test with the feature, a thread's
+/// store keeps the 256 MiB of the shipped module, and only
+/// [`with_small_store`] lowers it, so the tests that put more than 1 KiB run
+/// as they do without it.
+#[cfg(all(feature = "small-store", target_arch = "wasm32"))]
+fn module_store() -> ResourceStore {
+    ResourceStore::with_ceiling(SMALL_STORE_BYTES)
+}
+#[cfg(not(all(feature = "small-store", target_arch = "wasm32")))]
+fn module_store() -> ResourceStore {
+    ResourceStore::new()
+}
+
+/// Runs `run` with this thread's store replaced by an empty one of
+/// [`SMALL_STORE_BYTES`], then puts the thread's store back (test builds
+/// only, natively, with the `small-store` feature): the `resource.store_full`
+/// case of `fixtures/engine-errors.json` runs in it.
+#[cfg(all(feature = "small-store", not(target_arch = "wasm32")))]
+pub fn with_small_store<T>(run: impl FnOnce() -> T) -> T {
+    let earlier = STORE.with(|store| store.replace(ResourceStore::with_ceiling(SMALL_STORE_BYTES)));
+    let result = run();
+    STORE.with(|store| store.replace(earlier));
+    result
 }
 
 /// Stores the bytes of one resource under their SHA-256, for the documents
@@ -64,11 +99,17 @@ thread_local! {
 /// bytes are the ones held. The store keeps the vector it is given without
 /// copying it, and drops one it does not keep (story E2-46).
 ///
+/// The store keeps the resource until [`retain_resources`] leaves its hash
+/// out, and refuses one whose bytes would take it over the 256 MiB it holds
+/// at most (story E2-47).
+///
 /// # Errors
 ///
 /// `resource.too_large` for more than 50 MiB; `resource.hash_mismatch` when
 /// `sha256` is not the SHA-256 of `bytes`, written as 64 lower-case hex
-/// digits, or names other bytes than the store holds.
+/// digits, or names other bytes than the store holds; `resource.store_full`
+/// when the store does not hold `sha256` and the bytes would take it over
+/// its ceiling, checked before they are hashed.
 pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), StudioError> {
     STORE
         .with(|store| store.borrow_mut().put(sha256, media_type, bytes))
@@ -76,9 +117,35 @@ pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<()
             let code = match error {
                 StoreError::HashMismatch => ErrorCode::ResourceHashMismatch,
                 StoreError::TooLarge => ErrorCode::ResourceTooLarge,
+                StoreError::Full => ErrorCode::ResourceStoreFull,
             };
             StudioError::new(code, error.message())
         })
+}
+
+/// Keeps in the module's store only the resources whose SHA-256 is in
+/// `keep_json`, a JSON array of SHA-256s each written as 64 lower-case hex
+/// digits, and drops the others (story E2-47). The editor sends the hashes
+/// its open documents and running jobs use. A hash the store does not hold
+/// changes nothing; a later put of a dropped hash stores it again. Calls run
+/// one at a time, so no running call reads bytes it drops.
+///
+/// # Errors
+///
+/// `request.invalid_json` for text that is not a JSON array of strings, or
+/// a string in it that is not 64 lower-case hex digits; the store is then
+/// left as it was.
+pub fn retain_resources(keep_json: &str) -> Result<(), StudioError> {
+    let keep: Vec<String> = serde_json::from_str(keep_json).map_err(invalid_json)?;
+    if let Some(index) = keep.iter().position(|sha256| !is_sha256(sha256)) {
+        return Err(StudioError::new(
+            ErrorCode::RequestInvalidJson,
+            format!("keep-list entry {index} is not a SHA-256 of 64 lower-case hex digits"),
+        ));
+    }
+    let keep: HashSet<String> = keep.into_iter().collect();
+    STORE.with(|store| store.borrow_mut().retain(&keep));
+    Ok(())
 }
 
 /// How many resources this thread has hashed: the store's puts and the hash

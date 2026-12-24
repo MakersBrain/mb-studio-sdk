@@ -23,13 +23,15 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 18 Studio functions, putResource (story E2-35) and
-// validate (story E2-40) among them, and nothing of the printer side or the
-// PDF import, and the PDF module the PDF import alone (story E2-38).
+// The module exports the 19 Studio functions, putResource (story E2-35),
+// validate (story E2-40) and retainResources (story E2-47) among them, and
+// nothing of the printer side or the PDF import, and the PDF module the PDF
+// import alone (story E2-38).
 const studioExports = [
   "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext",
   "materializeRecord", "materializeZoneBatch", "measureDocument", "planSheet", "planZoneBatch",
-  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validate", "validateDocument",
+  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "retainResources",
+  "validate", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(studioExports)) throw new Error(`Studio exports diverged: ${exported.join(", ")}`);
@@ -190,7 +192,9 @@ try {
 
 // The error cases (story E2-36): each export rejects with the plain wire
 // error the case records, of a code with its message, and no error holds the
-// marker the requests carry.
+// marker the requests carry. A case with a feature needs a test build with it
+// (resource.store_full, story E2-47, a store of 1 KiB): this shipped build
+// skips it, and its code counts as the case records it.
 const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const MARKER = "e2-36-marker";
 const messages = new Map(engineErrors.codes.map(({code, message}) => [code, message]));
@@ -220,6 +224,10 @@ const readForms = value => {
 const PDF_EXPORTS = ["normalizePdf", "extractLaPostePdf"];
 const errorCodes = new Set();
 for (const test of engineErrors.cases) {
+  if (test.feature !== undefined) {
+    errorCodes.add(test.error.code);
+    continue;
+  }
   const module = PDF_EXPORTS.includes(test.export) ? pdf : wasm;
   if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
   let caught;
@@ -310,6 +318,33 @@ for (const [call, run] of [["renderPng", json => wasm.renderPng(json)], ["valida
 let mismatch;
 try { wasm.putResource("1".repeat(64), "image/png", Uint8Array.from([1])); } catch (error) { mismatch = error; }
 if (mismatch?.version !== 1 || mismatch.code !== "resource.hash_mismatch" || "details" in mismatch) throw new Error(`putResource mismatch diverged: ${JSON.stringify(mismatch)}`);
+// retainResources (story E2-47): the store keeps only the hashes listed. A
+// keep-list it refuses leaves the store as it was; a dropped resource is
+// resource.missing until it is put again.
+{
+  const source = renderGoldens.cases.find(test => test.document.resources?.some(resource => resource.dataBase64)).document;
+  const document = {...source, version: 5};
+  const {variant, stored} = storeBacked(document);
+  const [inline, backed] = [JSON.stringify(document), JSON.stringify(variant)];
+  const expected = storeOutcome(() => wasm.renderPacked(inline));
+  const kept = [...stored];
+  if (!kept.length) throw new Error("retainResources: the fixture stores no resource");
+  for (const keep of ['{"keep": []}', '["1"]', `[${JSON.stringify(kept[0])}, "${"A".repeat(64)}"]`]) {
+    let refused;
+    try { wasm.retainResources(keep); } catch (error) { refused = error; }
+    if (JSON.stringify(refused) !== JSON.stringify({version: 1, code: "request.invalid_json", message: messages.get("request.invalid_json")})) throw new Error(`retainResources accepted ${keep}: ${JSON.stringify(refused)}`);
+    if (storeOutcome(() => wasm.renderPacked(backed)) !== expected) throw new Error(`retainResources ${keep} changed the store`);
+  }
+  wasm.retainResources(JSON.stringify([...kept, "2".repeat(64)]));
+  if (storeOutcome(() => wasm.renderPacked(backed)) !== expected) throw new Error("retainResources dropped a kept resource");
+  wasm.retainResources("[]");
+  let dropped;
+  try { wasm.renderPacked(backed); } catch (error) { dropped = error; }
+  if (dropped?.code !== "resource.missing") throw new Error(`retainResources kept a dropped resource: ${JSON.stringify(dropped)}`);
+  storeBacked(document);
+  if (storeOutcome(() => wasm.renderPacked(backed)) !== expected) throw new Error("a dropped resource put again diverged");
+  console.log(`retainResources: ${kept.length} resources kept, dropped and put again`);
+}
 // A version 4 document never reads from the store: its empty resource fails
 // validation, as before.
 if (wasm.validateDocument(JSON.stringify({...missingDocument, version: 4})) !== '["resource hash mismatch: art"]') throw new Error("version 4 document read from the store");
@@ -376,6 +411,17 @@ const onePutOneBlock = async () => {
   const growth = instance.memory.buffer.byteLength - before;
   if (growth > 1.05 * held) throw new Error(`putting ${held} bytes grew the memory by ${growth} bytes`);
   console.log(`One allocation per put: ${held} bytes put, memory grew ${growth} bytes (${(growth / held).toFixed(3)} times)`);
+  // retainResources (story E2-47) frees what it drops: after an empty
+  // keep-list, 16 MiB of other bytes fit in the freed blocks, so the memory
+  // grows by at most 5 % of them. (Freed blocks are reused only by puts that
+  // fit them, so another order of sizes can still grow it.)
+  glue.retainResources("[]");
+  const other = new Uint8Array(16 * 1024 * 1024);
+  for (let index = 0; index < other.length; index += 1) other[index] = (index * 37 + 1) & 255;
+  glue.putResource(sha256(other), "image/png", other);
+  const again = instance.memory.buffer.byteLength - before - growth;
+  if (again > 0.05 * other.length) throw new Error(`after a retain, putting ${other.length} bytes grew the memory by ${again} more bytes`);
+  console.log(`Retain then put: ${other.length} other bytes put, memory grew ${again} more bytes`);
 };
 onePutOneBlock().then(
   () => console.log("Node/WASM Studio fixture equivalence passed"),

@@ -62,6 +62,14 @@ pub fn validate_document(input: &str) -> Result<String, JsValue> {
 pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
     super::put_resource(sha256, media_type, bytes).map_err(wire)
 }
+/// `Engine.retainResources` (story E2-47): keeps in the module's store only
+/// the resources whose SHA-256 is in `keepJson`, a JSON array of 64-digit
+/// lower-case hex strings, and drops the others. Throws a `StudioError`,
+/// `request.invalid_json`, for other text, and then drops nothing.
+#[wasm_bindgen(js_name=retainResources)]
+pub fn retain_resources(keep_json: &str) -> Result<(), JsValue> {
+    super::retain_resources(keep_json).map_err(wire)
+}
 /// `Engine.validate`, which the worker host calls (story E2-40): a v6
 /// document's bytes against `mb_studio_render::model::validate`, with
 /// `optionsJson` `{"container": "flat"}` or `{"container": "package"}`.

@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -189,6 +189,10 @@
     {
       "code": "resource.too_large",
       "message": "The resource is larger than the label engine stores."
+    },
+    {
+      "code": "resource.store_full",
+      "message": "The label engine has no room for more images or fonts."
     }
   ],
   "hostCodes": [
@@ -3582,6 +3586,61 @@
         "version": 1,
         "code": "resource.too_large",
         "message": "The resource is larger than the label engine stores."
+      }
+    },
+    {
+      "name": "resource bytes past the store's ceiling",
+      "export": "putResource",
+      "args": [
+        "c55b90509b8cb9bac53fbdddfc93d4e572685c509f1218423c43a5d6013bbd48",
+        "e2-36-marker",
+        {
+          "$zeros": 1025
+        }
+      ],
+      "native": true,
+      "feature": "small-store",
+      "text": "The resource store has no room for the resource's bytes.",
+      "error": {
+        "version": 1,
+        "code": "resource.store_full",
+        "message": "The label engine has no room for more images or fonts."
+      }
+    },
+    {
+      "name": "a keep-list that is not a JSON array of strings",
+      "export": "retainResources",
+      "args": [
+        {
+          "$json": {
+            "keep": "e2-36-marker"
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid type: map, expected a sequence at line 1 column 0",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a keep-list entry that is not a SHA-256",
+      "export": "retainResources",
+      "args": [
+        {
+          "$json": [
+            "e2-36-marker"
+          ]
+        }
+      ],
+      "native": true,
+      "text": "keep-list entry 0 is not a SHA-256 of 64 lower-case hex digits",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
       }
     },
     {

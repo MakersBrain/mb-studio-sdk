@@ -69,7 +69,8 @@ export type StudioErrorCode =
     | "laposte.no_stamps"
     | "resource.missing"
     | "resource.hash_mismatch"
-    | "resource.too_large";
+    | "resource.too_large"
+    | "resource.store_full";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

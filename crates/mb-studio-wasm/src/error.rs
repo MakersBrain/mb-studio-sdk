@@ -140,11 +140,14 @@ pub enum ErrorCode {
     /// `resource.too_large`: `putResource` bytes over the 50 MiB of a
     /// resource.
     ResourceTooLarge,
+    /// `resource.store_full`: `putResource` bytes that would take the store
+    /// over the bytes it holds at most, 256 MiB (story E2-47).
+    ResourceStoreFull,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 47] = [
+    pub const ALL: [Self; 48] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -192,6 +195,7 @@ impl ErrorCode {
         Self::ResourceMissing,
         Self::ResourceHashMismatch,
         Self::ResourceTooLarge,
+        Self::ResourceStoreFull,
     ];
 
     /// The dotted lower-case code.
@@ -244,6 +248,7 @@ impl ErrorCode {
             Self::ResourceMissing => "resource.missing",
             Self::ResourceHashMismatch => "resource.hash_mismatch",
             Self::ResourceTooLarge => "resource.too_large",
+            Self::ResourceStoreFull => "resource.store_full",
         }
     }
 
@@ -321,6 +326,7 @@ impl ErrorCode {
                 "The resource's bytes do not have the SHA-256 the call gives."
             }
             Self::ResourceTooLarge => "The resource is larger than the label engine stores.",
+            Self::ResourceStoreFull => "The label engine has no room for more images or fonts.",
         }
     }
 }
@@ -548,6 +554,7 @@ mod tests {
                 ErrorCode::ResourceMissing => 44,
                 ErrorCode::ResourceHashMismatch => 45,
                 ErrorCode::ResourceTooLarge => 46,
+                ErrorCode::ResourceStoreFull => 47,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

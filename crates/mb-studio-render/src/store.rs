@@ -7,11 +7,17 @@
 //! that hash. A document then names a resource by its `sha256` and leaves
 //! its data out: in a v5 document, an empty `dataBase64`, which
 //! [`Document::resolve_resources`](crate::v5::Document::resolve_resources)
-//! reads from the store. The store lives as long as its owner; it evicts
-//! nothing (story E2-42 decides the eviction rule).
+//! reads from the store.
+//!
+//! The store keeps a resource until [`ResourceStore::retain`] leaves its hash
+//! out (story E2-47): the editor sends the hashes its open documents and
+//! running jobs use, and the store drops the others. It also holds at most
+//! [`MAX_STORE_BYTES`] in all, and refuses a put that would take it over
+//! them, so that open documents with many large images cannot grow the
+//! engine's memory until it fails.
 
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -20,6 +26,15 @@ use std::sync::Arc;
 /// of the `model` feature). A v5 render still refuses a resource over its
 /// own 8 MiB limit.
 pub const MAX_RESOURCE_BYTES: usize = 50 * 1024 * 1024;
+
+/// The most bytes a store made by [`ResourceStore::new`] holds in all:
+/// 256 MiB (story E2-47, the ceiling of decision D3 of the E2-42 record). A
+/// put that would take the bytes held over it is refused with
+/// [`StoreError::Full`]. It counts the resources' bytes, not the memory they
+/// take: WebAssembly memory never shrinks, and freed blocks are reused only
+/// by puts that fit them, so the memory can reach about twice the bytes
+/// held.
+pub const MAX_STORE_BYTES: usize = 256 * 1024 * 1024;
 
 /// The SHA-256 of zero bytes. A resource with this hash and no data is a
 /// real empty resource, never one to read from the store.
@@ -101,6 +116,9 @@ pub enum StoreError {
     HashMismatch,
     /// More than [`MAX_RESOURCE_BYTES`].
     TooLarge,
+    /// The bytes would take the store over its ceiling ([`MAX_STORE_BYTES`]
+    /// for a store made by [`ResourceStore::new`]).
+    Full,
 }
 
 impl StoreError {
@@ -110,6 +128,7 @@ impl StoreError {
         match self {
             Self::HashMismatch => "resource.hash_mismatch",
             Self::TooLarge => "resource.too_large",
+            Self::Full => "resource.store_full",
         }
     }
 
@@ -119,6 +138,7 @@ impl StoreError {
         match self {
             Self::HashMismatch => "The resource's bytes do not have the SHA-256 it was given.",
             Self::TooLarge => "The resource is larger than the engine accepts.",
+            Self::Full => "The resource store has no room for the resource's bytes.",
         }
     }
 }
@@ -131,17 +151,39 @@ impl fmt::Display for StoreError {
 
 impl std::error::Error for StoreError {}
 
-/// The resources an engine holds, by SHA-256.
-#[derive(Debug, Default, Clone)]
+/// The resources an engine holds, by SHA-256, within a ceiling on the bytes
+/// held in all.
+#[derive(Debug, Clone)]
 pub struct ResourceStore {
     entries: HashMap<String, StoredResource>,
+    /// The bytes of every resource held.
+    held: usize,
+    /// The most bytes the store holds in all.
+    ceiling: usize,
+}
+
+impl Default for ResourceStore {
+    fn default() -> Self {
+        Self::with_ceiling(MAX_STORE_BYTES)
+    }
 }
 
 impl ResourceStore {
-    /// An empty store.
+    /// An empty store that holds at most [`MAX_STORE_BYTES`].
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An empty store that holds at most `ceiling` bytes in all: for tests
+    /// and test builds that reach the ceiling with small resources.
+    #[must_use]
+    pub fn with_ceiling(ceiling: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            held: 0,
+            ceiling,
+        }
     }
 
     /// Stores `bytes` under `sha256`, with their media type.
@@ -161,11 +203,18 @@ impl ResourceStore {
     /// refused as a mismatch without being hashed. So callers may put a
     /// resource whenever they are unsure the store holds it.
     ///
+    /// A new resource whose bytes would take the bytes held over the
+    /// store's ceiling is refused before it is hashed (story E2-47). A put
+    /// of a hash the store holds adds no bytes, so the ceiling never refuses
+    /// it. [`ResourceStore::retain`] frees room.
+    ///
     /// # Errors
     ///
     /// [`StoreError::TooLarge`] for more than [`MAX_RESOURCE_BYTES`], checked
     /// first; [`StoreError::HashMismatch`] when `sha256` is not 64
-    /// lower-case hex digits or is not the SHA-256 of `bytes`.
+    /// lower-case hex digits or is not the SHA-256 of `bytes`;
+    /// [`StoreError::Full`] when the store does not hold `sha256` and the
+    /// bytes would take it over its ceiling, checked before the hash.
     pub fn put(
         &mut self,
         sha256: &str,
@@ -185,10 +234,14 @@ impl ResourceStore {
                 Err(StoreError::HashMismatch)
             };
         }
+        if bytes.len() > self.ceiling.saturating_sub(self.held) {
+            return Err(StoreError::Full);
+        }
         if sha256_hex(&bytes) != sha256 {
             return Err(StoreError::HashMismatch);
         }
         bytes.shrink_to_fit();
+        self.held += bytes.len();
         self.entries.insert(
             sha256.to_owned(),
             StoredResource {
@@ -197,6 +250,34 @@ impl ResourceStore {
             },
         );
         Ok(())
+    }
+
+    /// Keeps only the resources whose SHA-256 is in `keep`, and drops the
+    /// others (story E2-47). A dropped resource's bytes are freed once no
+    /// document that read them holds them any more; a later put of its hash
+    /// stores it again. A hash in `keep` that the store does not hold changes
+    /// nothing.
+    pub fn retain(&mut self, keep: &HashSet<String>) {
+        let held = &mut self.held;
+        self.entries.retain(|sha256, resource| {
+            let kept = keep.contains(sha256);
+            if !kept {
+                *held -= resource.bytes.len();
+            }
+            kept
+        });
+    }
+
+    /// The bytes of every resource the store holds.
+    #[must_use]
+    pub fn held_bytes(&self) -> usize {
+        self.held
+    }
+
+    /// The most bytes the store holds in all.
+    #[must_use]
+    pub fn ceiling(&self) -> usize {
+        self.ceiling
     }
 
     /// The resource stored under `sha256`, if any.
@@ -284,6 +365,77 @@ mod tests {
         assert!(store.is_empty());
         assert_eq!(StoreError::TooLarge.code(), "resource.too_large");
         assert_eq!(StoreError::HashMismatch.code(), "resource.hash_mismatch");
+        assert_eq!(StoreError::Full.code(), "resource.store_full");
+    }
+
+    /// The bytes of `seed` repeated `length` times, and their hash.
+    fn resource(seed: u8, length: usize) -> (String, Vec<u8>) {
+        let bytes = vec![seed; length];
+        (sha256_hex(&bytes), bytes)
+    }
+
+    #[test]
+    fn a_new_store_holds_at_most_two_hundred_and_fifty_six_mebibytes() {
+        assert_eq!(MAX_STORE_BYTES, 256 * 1024 * 1024);
+        assert_eq!(ResourceStore::new().ceiling(), MAX_STORE_BYTES);
+        assert_eq!(ResourceStore::default().ceiling(), MAX_STORE_BYTES);
+        assert_eq!(ResourceStore::new().held_bytes(), 0);
+    }
+
+    #[test]
+    fn refuses_a_put_over_the_ceiling_until_a_retain_frees_room() {
+        let mut store = ResourceStore::with_ceiling(1024);
+        let (first, first_bytes) = resource(1, 600);
+        let (second, second_bytes) = resource(2, 424);
+        let (third, third_bytes) = resource(3, 425);
+        store.put(&first, "image/png", first_bytes.clone()).unwrap();
+        store.put(&second, "image/png", second_bytes).unwrap();
+        // Exactly at the ceiling: 600 + 424 = 1024.
+        assert_eq!(store.held_bytes(), 1024);
+        assert_eq!(
+            store.put(&third, "image/png", third_bytes.clone()),
+            Err(StoreError::Full)
+        );
+        // A put of a hash held adds nothing, so a full store accepts it.
+        store.put(&first, "image/png", first_bytes).unwrap();
+        // The ceiling is checked before the hash: the refusal hashes nothing.
+        assert_eq!(
+            store.put(ABC, "image/png", vec![0; 1]),
+            Err(StoreError::Full)
+        );
+        assert_eq!((store.len(), store.held_bytes()), (2, 1024));
+        // Dropping the second frees its 424 bytes, which still leaves no
+        // room for 425 more; dropping the first too does.
+        store.retain(&HashSet::from([first.clone(), third.clone()]));
+        assert_eq!((store.len(), store.held_bytes()), (1, 600));
+        assert!(store.contains(&first) && !store.contains(&second));
+        assert_eq!(
+            store.put(&third, "image/png", third_bytes.clone()),
+            Err(StoreError::Full)
+        );
+        store.retain(&HashSet::new());
+        assert!(store.is_empty());
+        assert_eq!(store.held_bytes(), 0);
+        store.put(&third, "image/png", third_bytes).unwrap();
+        assert_eq!(store.held_bytes(), 425);
+    }
+
+    #[test]
+    fn retain_keeps_the_hashes_listed_and_ignores_others() {
+        let mut store = ResourceStore::new();
+        store.put(ABC, "image/png", b"abc".to_vec()).unwrap();
+        let shared = store.get(ABC).unwrap().bytes.clone();
+        // A hash the store lacks changes nothing.
+        store.retain(&HashSet::from([ABC.to_owned(), EMPTY_SHA256.to_owned()]));
+        assert_eq!((store.len(), store.held_bytes()), (1, 3));
+        store.retain(&HashSet::from([EMPTY_SHA256.to_owned()]));
+        assert!(store.is_empty() && !store.contains(ABC));
+        assert_eq!(store.held_bytes(), 0);
+        // A document that read the bytes still holds them.
+        assert_eq!(&*shared, b"abc");
+        // Put again, the resource is stored and hashed again.
+        store.put(ABC, "image/png", b"abc".to_vec()).unwrap();
+        assert_eq!(store.held_bytes(), 3);
     }
 
     #[cfg(feature = "hash-count")]
