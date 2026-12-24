@@ -12,26 +12,39 @@ on:
 concurrency:
   group: release-${{ github.ref_name }}
   cancel-in-progress: false
+# Read-only by default; only the package job, which attests and creates the
+# release, gets write access.
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 jobs:
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: sh scripts/check_release_version.sh "${{ github.ref_name }}"
+  # The release builds deliberately without a cargo or npm cache, so that no
+  # state restored from another run can feed the artifacts. This departs from
+  # shared criterion 5 of the E2 stories (actions/cache restore and save),
+  # which fits CI, not releases; mb-printer-sdk's release workflow has no
+  # cache either.
   package:
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c
         with:
           toolchain: 1.98.0
@@ -40,8 +53,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: crates/mb-studio-wasm/package-lock.json
       - name: Locate hosted-runner Chrome
         id: chrome
         shell: bash
