@@ -89,10 +89,14 @@ pub fn validate_document(input: &str) -> String {
 pub fn build_info() -> String {
     super::build_info_json()
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=evaluateTemplate)]
 pub fn evaluate_template(input: &str, fields_json: &str) -> Result<String, JsValue> {
     super::evaluate_template_json(input, fields_json).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=evaluateTemplateContext)]
 pub fn evaluate_template_context(
     input: &str,
@@ -102,6 +106,8 @@ pub fn evaluate_template_context(
 ) -> Result<String, JsValue> {
     super::evaluate_template_context_json(input, fields_json, locale, current_date).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=materializeRecord)]
 pub fn materialize_record(
     document_json: &str,
@@ -110,10 +116,14 @@ pub fn materialize_record(
 ) -> Result<String, JsValue> {
     super::materialize_record_json(document_json, record_json, options_json).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=planZoneBatch)]
 pub fn plan_zone_batch(document_json: &str, input_json: &str) -> Result<String, JsValue> {
     super::plan_zone_batch_json(document_json, input_json).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=materializeZoneBatch)]
 pub fn materialize_zone_batch(
     document_json: &str,
@@ -122,26 +132,38 @@ pub fn materialize_zone_batch(
 ) -> Result<String, JsValue> {
     super::materialize_zone_batch_json(document_json, records_json, options_json).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=renderPacked)]
 pub fn render_packed(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_packed(input).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=renderPng)]
 pub fn render_png(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_png(input).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=measureDocument)]
 pub fn measure_document(input: &str) -> Result<String, JsValue> {
     super::measure_document_json(input).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=renderPdf)]
 pub fn render_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_pdf(input).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=renderBatchPdf)]
 pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, JsValue> {
     super::render_batch_pdf(input).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=planSheet)]
 pub fn plan_sheet(
     plan_input_json: &str,
@@ -150,6 +172,8 @@ pub fn plan_sheet(
 ) -> Result<String, JsValue> {
     super::plan_sheet_json(plan_input_json, layout_json, options_json).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=buildSheetPdf)]
 pub fn build_sheet_pdf(
     documents_json: &str,
@@ -158,14 +182,20 @@ pub fn build_sheet_pdf(
 ) -> Result<Vec<u8>, JsValue> {
     super::build_sheet_pdf_json(documents_json, layout_json, options_json).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=normalizePdf)]
 pub fn normalize_pdf(bytes: Vec<u8>, dpi: u16, first_page_only: bool) -> Result<String, JsValue> {
     super::normalize_pdf_json(bytes, dpi, first_page_only).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=extractLaPostePdf)]
 pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, JsValue> {
     super::extract_laposte_pdf_json(code, bytes, dpi).map_err(wire)
 }
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=renderMonoPage, unchecked_return_type = "MonoPage")]
 pub fn render_mono_page(input: &str) -> Result<JsValue, JsValue> {
     let page = super::render_mono_page(input).map_err(wire)?;
