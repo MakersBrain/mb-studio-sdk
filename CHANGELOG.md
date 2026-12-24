@@ -42,3 +42,23 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- Every export of `@makersbrain/studio-sdk` that can fail throws the wire
+  error of section 8.2 of mb-studio's architecture review plan (story
+  E2-36): a plain object `{ version: 1, code, message, details? }`, typed
+  `StudioError` in the package types. The message is the code's fixed
+  English sentence and `details` holds only indices and a JSON pointer, so no
+  error holds a value from the request. Before, ten exports threw the Rust
+  error's text as a string, which could quote the document, and the five
+  structured ones (`materializeRecord`, `planZoneBatch`,
+  `materializeZoneBatch`, `planSheet`, `buildSheetPdf`) threw `Error`s with
+  the text and details of other keys (`count`, `element`, `index`, sizes);
+  they keep their codes, except that three sheet codes and two serialisation
+  codes no request could reach now read as `sheet.raster_too_large`,
+  `materialize.limit_exceeded` and `sheet.limit_exceeded`. In Rust, the
+  functions of `mb-studio-wasm` return `StudioError` (with `ErrorCode` and
+  `ErrorDetails`) instead of `String`, `SheetApiError` and
+  `MaterializeApiError`; `StudioError::text` keeps the old text.
+  `fixtures/engine-errors.json` lists the 44 codes with their messages and a
+  request for each, which `tests/engine_errors.rs` runs natively and the
+  package's tests in Node and Chromium. `validateDocument` still returns the
+  validation's texts as its result.

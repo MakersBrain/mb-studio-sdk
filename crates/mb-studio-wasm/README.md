@@ -8,7 +8,7 @@ The npm package is built from the Rust crate `mb-studio-wasm`, which wraps the
 v5 code of `mb-studio-render`.
 
 These are the Studio functions of `@makersbrain/printer-sdk`, under the same
-names and with the same results and error texts (story E2-12). The printer
+names and with the same results (story E2-12). The printer
 package of mb-printer-sdk keeps them until story E2-22; built without its
 default `studio` feature it holds only the printer functions. The two packages
 never depend on each other.
@@ -37,6 +37,25 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 `buildSheetPdf`, `normalizePdf`, `extractLaPostePdf`, `renderMonoPage` and
 `buildInfo`. `docs/engine-api.md` maps each to the `Engine` method that
 replaces it.
+
+## Errors
+
+Every export that can fail throws a plain object, the `StudioError` of the
+package types: `{ version: 1, code, message, details? }`. `code` is a dotted
+lower-case code such as `render.barcode`, `message` the code's fixed English
+sentence, and `details` holds only indices (`item`, `page`) and a JSON pointer
+into the document (`field`, such as `/elements/3`). No error holds a value
+from the request, such as a document's name or an element's text (story
+E2-36). `fixtures/engine-errors.json` lists every code with its message and a
+request that triggers it; `docs/engine-api.md` describes them.
+
+```js
+try {
+  renderPacked(documentJson);
+} catch (error) {
+  console.log(error.code, error.message); // "render.barcode", "A barcode's data cannot be encoded in its barcode type."
+}
+```
 
 `renderMonoPage(documentJson)` returns the page a thermal print plans from, a
 `MonoPage`: `kind: "mono"`, `width`, `height`, `dpi`, the dots packed most
