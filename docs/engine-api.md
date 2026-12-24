@@ -60,7 +60,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | Method | Host | Rust export | Wraps |
 | --- | --- | --- | --- |
 | `Engine.buildInfo` | both | `build_info() -> String` | the crate's `BUILD_INFO`, as `mb-printer-wasm` has today; read once when the engine starts |
-| `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` (story E2-35) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
+| `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue>` (story E2-35; `Vec<u8>` since story E2-46, so the block wasm-bindgen copies the `Uint8Array` into is the block the store keeps) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
 | `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (new: parley, spike S2), after `template::materialize`'s evaluation of the story where the request gives a record |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
@@ -172,6 +172,12 @@ text of the records is the printer module's.
   as a mismatch. So callers may put a resource whenever they are unsure, and
   each resource is hashed once. The errors are wire errors as in "Errors"
   below, without `details`.
+- A put takes the module's memory of its bytes once (story E2-46): the
+  module keeps the block the glue copies the `Uint8Array` into, with no
+  second copy, and frees it before returning when the store already holds
+  the hash or refuses the put. WebAssembly memory never shrinks, so a re-put
+  still grows it by the bytes when no free block is large enough; a host
+  that knows the store holds a hash can skip the put.
 - A document names a stored resource by its `sha256` and an empty data
   field: in a v5 document an empty `dataBase64`, which the v5 schema allows.
   Every function that reads a v5 document reads such a resource from the
