@@ -130,11 +130,21 @@ pub enum ErrorCode {
     LaPosteNotA4,
     /// `laposte.no_stamps`: a La Poste PDF without a stamp.
     LaPosteNoStamps,
+    /// `resource.missing`: a resource a version 5 document names with an
+    /// empty `dataBase64` that the store does not hold; `details.field` is
+    /// the pointer of that data in the request (story E2-35).
+    ResourceMissing,
+    /// `resource.hash_mismatch`: `putResource` bytes whose SHA-256 is not
+    /// the one given.
+    ResourceHashMismatch,
+    /// `resource.too_large`: `putResource` bytes over the 50 MiB of a
+    /// resource.
+    ResourceTooLarge,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 47] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -179,6 +189,9 @@ impl ErrorCode {
         Self::LaPosteUnknownFormat,
         Self::LaPosteNotA4,
         Self::LaPosteNoStamps,
+        Self::ResourceMissing,
+        Self::ResourceHashMismatch,
+        Self::ResourceTooLarge,
     ];
 
     /// The dotted lower-case code.
@@ -228,6 +241,9 @@ impl ErrorCode {
             Self::LaPosteUnknownFormat => "laposte.unknown_format",
             Self::LaPosteNotA4 => "laposte.not_a4",
             Self::LaPosteNoStamps => "laposte.no_stamps",
+            Self::ResourceMissing => "resource.missing",
+            Self::ResourceHashMismatch => "resource.hash_mismatch",
+            Self::ResourceTooLarge => "resource.too_large",
         }
     }
 
@@ -300,6 +316,11 @@ impl ErrorCode {
             }
             Self::LaPosteNotA4 => "A page of the La Poste PDF is not A4.",
             Self::LaPosteNoStamps => "The La Poste PDF holds no stamp.",
+            Self::ResourceMissing => "A resource the call refers to is not in the label engine.",
+            Self::ResourceHashMismatch => {
+                "The resource's bytes do not have the SHA-256 the call gives."
+            }
+            Self::ResourceTooLarge => "The resource is larger than the label engine stores.",
         }
     }
 }
@@ -524,6 +545,9 @@ mod tests {
                 ErrorCode::LaPosteUnknownFormat => 41,
                 ErrorCode::LaPosteNotA4 => 42,
                 ErrorCode::LaPosteNoStamps => 43,
+                ErrorCode::ResourceMissing => 44,
+                ErrorCode::ResourceHashMismatch => 45,
+                ErrorCode::ResourceTooLarge => 46,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

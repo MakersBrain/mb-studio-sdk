@@ -4,8 +4,7 @@
 //! message, and cases that each give an export a request that fails with
 //! one of them: the wire error the export rejects with and the text it
 //! threw before story E2-36. `hostCodes` holds the codes that no export
-//! returns but the hosts and the resource store of mb-studio add, with their
-//! messages; mb-studio's `tests/engine-errors.test.ts` checks its sources
+//! returns but the hosts of mb-studio add, with their messages; mb-studio's `tests/engine-errors.test.ts` checks its sources
 //! against them.
 //!
 //! A request's arguments are the export's, in its order, as JSON, with seven
@@ -87,9 +86,7 @@ fn read(value: &Value) -> Value {
     }
 }
 
-/// An argument as bytes: `$bytes`, `$zeros`, `$utf8` or `$pdf`. Only the
-/// PDF module's exports take bytes.
-#[cfg(feature = "import-pdf")]
+/// An argument as bytes: `$bytes`, `$zeros`, `$utf8` or `$pdf`.
 fn bytes(value: &Value) -> Vec<u8> {
     if let Some(hex) = value["$bytes"].as_str() {
         return (0..hex.len())
@@ -171,6 +168,7 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
                 .map(drop)
         }
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
+        "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), &bytes(&args[2])),
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
@@ -413,9 +411,9 @@ fn engine_errors_match_the_exports() {
         .partition(|export| PDF_EXPORTS.contains(export));
     assert_eq!(
         studio.len(),
-        // The 13 of story E2-36 that stayed in the Studio module, and
-        // `evaluate` (story E2-39).
-        14,
+        // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
+        // (story E2-39) and `putResource` (story E2-35).
+        15,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]

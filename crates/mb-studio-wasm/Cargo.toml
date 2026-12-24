@@ -35,6 +35,11 @@ crate-type = ["cdylib", "rlib"]
 default = ["studio"]
 studio = []
 import-pdf = ["mb-studio-render/import-pdf"]
+# Test builds only: `resource_hash_count` (and, in the Studio module,
+# `resourceHashCount`), how many resources the module has hashed, for the
+# tests that check each resource is hashed once (story E2-35). The package
+# never ships it.
+hash-count = ["mb-studio-render/hash-count"]
 # The v5 document code; the PDF import comes with `import-pdf`. No crate of
 # mb-printer-sdk: the Studio side never depends on the printer side (plan
 # 3.2).

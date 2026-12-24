@@ -15,7 +15,7 @@ try {
   const info = JSON.parse(wasm.buildInfo());
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  if (exportCount !== 16 || "plan" in wasm || "normalizePdf" in wasm) throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 17 || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
@@ -57,6 +57,35 @@ try {
     const page = wasm.renderMonoPage(JSON.stringify(test.document));
     if (page.kind !== "mono" || !(page.pixels instanceof Uint8Array) || page.pixels.join() !== bytes.join() || page.dpi !== test.document.media.dpi || page.media.widthUm !== test.document.media.width) throw new Error(`renderMonoPage ${test.name}`);
   }
+  // Store-backed variants (story E2-35): each fixture, read as version 5 (only
+  // a version 5 document reads from the store), with its resources put once
+  // and its data emptied gives the same bytes and answers.
+  const hex = bytes => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  let stored = 0;
+  for (const test of [{name: "equivalence", document: fixture.document}, ...renderGoldens.cases]) {
+    const document = {...test.document, version: 5};
+    const variant = structuredClone(document);
+    for (const resource of variant.resources ?? []) {
+      if (!resource.dataBase64) continue;
+      wasm.putResource(resource.sha256, resource.mediaType, Uint8Array.from(atob(resource.dataBase64), character => character.charCodeAt(0)));
+      resource.dataBase64 = "";
+      stored += 1;
+    }
+    const [inline, backed] = [JSON.stringify(document), JSON.stringify(variant)];
+    if (hex(wasm.renderPacked(backed)) !== hex(wasm.renderPacked(inline))) throw new Error(`store-backed render ${test.name}`);
+    if (hex(wasm.renderPng(backed)) !== hex(wasm.renderPng(inline))) throw new Error(`store-backed PNG ${test.name}`);
+    if (hex(wasm.renderPdf(backed)) !== hex(wasm.renderPdf(inline))) throw new Error(`store-backed PDF ${test.name}`);
+    if (wasm.measureDocument(backed) !== wasm.measureDocument(inline)) throw new Error(`store-backed measurement ${test.name}`);
+    if (hex(wasm.renderMonoPage(backed).pixels) !== hex(wasm.renderMonoPage(inline).pixels)) throw new Error(`store-backed renderMonoPage ${test.name}`);
+    if (wasm.validateDocument(backed) !== wasm.validateDocument(inline)) throw new Error(`store-backed validation ${test.name}`);
+  }
+  if (stored < 2) throw new Error(`only ${stored} resources stored`);
+  const missingDocument = {...structuredClone(fixture.document), version: 5};
+  missingDocument.resources = [{id: "art", mediaType: "image/png", sha256: "1".repeat(64), dataBase64: ""}];
+  let missing;
+  try { wasm.renderPng(JSON.stringify(missingDocument)); } catch (error) { missing = error; }
+  if (JSON.stringify(missing) !== JSON.stringify({version: 1, code: "resource.missing", message: engineErrors.codes.find(({code}) => code === "resource.missing").message, details: {field: "/resources/0/dataBase64"}})) throw new Error("resource.missing");
+  if (wasm.validateDocument(JSON.stringify({...missingDocument, version: 4})) !== '["resource hash mismatch: art"]') throw new Error("version 4 document read from the store");
   if (!wasm.renderPng(documentJson).slice(0, 4).every((byte, index) => byte === [0x89, 0x50, 0x4e, 0x47][index])) throw new Error("PNG");
   const pdf = wasm.renderBatchPdf(JSON.stringify([fixture.document, fixture.document]));
   const pages = pdfModule.normalizePdf(pdf, 254, false);
@@ -89,14 +118,14 @@ try {
   // The error cases (story E2-36): each export rejects with the plain wire
   // error the case records.
   const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
-  const hex = text => Uint8Array.from(text.match(/../g) ?? [], pair => parseInt(pair, 16));
+  const fromHex = text => Uint8Array.from(text.match(/../g) ?? [], pair => parseInt(pair, 16));
   const readForms = value => {
     if (Array.isArray(value)) return value.map(readForms);
     if (!isPlainObject(value)) return value;
     if ("$string" in value) return value.$string.repeat(value.$times);
     if ("$repeat" in value) return Array.from({length: value.$times}, () => readForms(value.$repeat));
     if ("$json" in value) return JSON.stringify(readForms(value.$json));
-    if ("$bytes" in value) return hex(value.$bytes);
+    if ("$bytes" in value) return fromHex(value.$bytes);
     if ("$zeros" in value) return new Uint8Array(value.$zeros);
     if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
     if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));

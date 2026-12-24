@@ -20,7 +20,20 @@
 //! stamps (`normalize_pdf`, `extract_laposte_pdf`) and hayro, so that the
 //! Studio module every session loads holds no PDF reader. Both throw the
 //! same wire error.
+//!
+//! The Studio module keeps a resource store by hash (story E2-35): [`put_resource`]
+//! stores a resource's bytes once, and every function that reads a version 5
+//! document reads a resource whose `dataBase64` is empty from the store
+//! ([`Document::resolve_resources`]), or fails with `resource.missing` and
+//! the field of that data. A store-backed document gives every result, and
+//! every error, that the same document with its data gives: the input limit
+//! counts the data the store stands in for, before any other check, and the
+//! document and output limits count each resource's base64 length. The one
+//! exception is the column of a JSON syntax error after an emptied resource,
+//! which counts the shorter text the module was given; it is in the error's
+//! text only, which never leaves WebAssembly.
 #![forbid(unsafe_code)]
+use mb_studio_render::store::{ResourceStore, StoreError};
 use mb_studio_render::v5::{
     Document, ValidationError, export,
     limits::{ProcessingLimits, WireLimits},
@@ -28,11 +41,80 @@ use mb_studio_render::v5::{
 };
 #[cfg(feature = "import-pdf")]
 use mb_studio_render::v5::{laposte, pdf_import};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 
 mod error;
 pub use error::{ErrorCode, ErrorDetails, StudioError};
+
+thread_local! {
+    /// The module's resource store. A WebAssembly instance runs one thread,
+    /// so it is the instance's store; natively each thread has its own.
+    static STORE: RefCell<ResourceStore> = RefCell::new(ResourceStore::new());
+}
+
+/// Stores the bytes of one resource under their SHA-256, for the documents
+/// that name it with an empty `dataBase64` (story E2-35). The bytes are
+/// hashed once: storing a hash again hashes nothing and succeeds when the
+/// bytes are the ones held.
+///
+/// # Errors
+///
+/// `resource.too_large` for more than 50 MiB; `resource.hash_mismatch` when
+/// `sha256` is not the SHA-256 of `bytes`, written as 64 lower-case hex
+/// digits, or names other bytes than the store holds.
+pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StudioError> {
+    STORE
+        .with(|store| store.borrow_mut().put(sha256, media_type, bytes))
+        .map_err(|error| {
+            let code = match error {
+                StoreError::HashMismatch => ErrorCode::ResourceHashMismatch,
+                StoreError::TooLarge => ErrorCode::ResourceTooLarge,
+            };
+            StudioError::new(code, error.message())
+        })
+}
+
+/// How many resources this thread has hashed: the store's puts and the hash
+/// checks of document validation (test builds only).
+#[cfg(feature = "hash-count")]
+#[must_use]
+pub fn resource_hash_count() -> u64 {
+    mb_studio_render::store::hash_count()
+}
+
+/// Reads the resources `document` takes from the store, and returns the base64
+/// length they stand for. `prefix` is the JSON pointer of the document in the
+/// call's input: a resource the store lacks is `resource.missing` with the
+/// field of its empty data, such as `/1/resources/0/dataBase64`.
+fn resolve(document: &mut Document, prefix: &str) -> Result<usize, StudioError> {
+    STORE.with(|store| {
+        document
+            .resolve_resources(&store.borrow())
+            .map_err(|missing| {
+                let field = missing.field(prefix);
+                StudioError::new(
+                    ErrorCode::ResourceMissing,
+                    format!("resource missing from the store: {field}"),
+                )
+                .with_details(ErrorDetails {
+                    field: Some(field),
+                    ..ErrorDetails::default()
+                })
+            })
+    })
+}
+
+/// `resolve` for each document of a request that is an array of them.
+fn resolve_all(documents: &mut [Document]) -> Result<usize, StudioError> {
+    documents
+        .iter_mut()
+        .enumerate()
+        .try_fold(0usize, |total, (index, document)| {
+            Ok(total.saturating_add(resolve(document, &format!("/{index}"))?))
+        })
+}
 
 /// A JSON argument that does not parse, or not as the export reads it.
 fn invalid_json(error: serde_json::Error) -> StudioError {
@@ -252,13 +334,14 @@ impl TryFrom<SheetOptionsWire> for sheet::SheetOptions {
     }
 }
 
-/// The encoded input limit of a call, over all its JSON arguments together:
+/// The encoded input limit of a call, over all its JSON arguments together
+/// and the `stored` bytes of base64 that the resource store stands in for:
 /// `request.too_large` with `text`, the text the export threw before.
-fn enforce_wire(inputs: &[&str], text: &str) -> Result<(), StudioError> {
+fn enforce_wire(inputs: &[&str], stored: usize, text: &str) -> Result<(), StudioError> {
     let limit = WireLimits::default().max_input_bytes;
     let total = inputs
         .iter()
-        .try_fold(0usize, |total, input| total.checked_add(input.len()));
+        .try_fold(stored, |total, input| total.checked_add(input.len()));
     if total.is_none_or(|bytes| bytes > limit) {
         Err(StudioError::new(ErrorCode::RequestTooLarge, text))
     } else {
@@ -268,7 +351,12 @@ fn enforce_wire(inputs: &[&str], text: &str) -> Result<(), StudioError> {
 
 /// The encoded input limit of the document calls.
 fn enforce_json_wire(inputs: &[&str]) -> Result<(), StudioError> {
-    enforce_wire(inputs, "request exceeds encoded input limit")
+    enforce_json_wire_with(inputs, 0)
+}
+
+/// `enforce_json_wire`, counting also `stored` bytes of stored base64.
+fn enforce_json_wire_with(inputs: &[&str], stored: usize) -> Result<(), StudioError> {
+    enforce_wire(inputs, stored, "request exceeds encoded input limit")
 }
 
 fn document_render_options(document: &Document) -> render::RenderOptions {
@@ -303,7 +391,9 @@ fn bounded_json<T: serde::Serialize>(
 
 fn parse_document(input: &str, limits: &ProcessingLimits) -> Result<Document, StudioError> {
     enforce_json_wire(&[input])?;
-    let document = Document::from_json(input).map_err(invalid_json)?;
+    let mut document = Document::from_json(input).map_err(invalid_json)?;
+    let stored = resolve(&mut document, "")?;
+    enforce_json_wire_with(&[input], stored)?;
     document
         .validate_with_limits(limits)
         .map_err(|errors| invalid_document(&errors))?;
@@ -311,23 +401,33 @@ fn parse_document(input: &str, limits: &ProcessingLimits) -> Result<Document, St
 }
 
 /// The faults of a document as JSON text: an array of strings, empty for a
-/// valid document. They are the result of the call, not an error: the
-/// export never fails, and an input over the encoded input limit is one
-/// fault.
-pub fn validate_document_json(input: &str) -> String {
+/// valid document. They are the result of the call, not an error, and an
+/// input over the encoded input limit is one fault.
+///
+/// # Errors
+///
+/// Only `resource.missing`, for a resource the store does not hold (story
+/// E2-35): every other fault is in the list.
+pub fn validate_document_json(input: &str) -> Result<String, StudioError> {
     if let Err(error) = enforce_json_wire(&[input]) {
-        return serialize_validation_errors(&[error.text().to_owned()]);
+        return Ok(serialize_validation_errors(&[error.text().to_owned()]));
     }
     let limits = processing_limits();
-    match Document::from_json(input) {
-        Ok(d) => match d.validate_with_limits(&limits) {
-            Ok(()) => "[]".into(),
-            Err(e) => {
-                serialize_validation_errors(&e.iter().map(ToString::to_string).collect::<Vec<_>>())
+    Ok(match Document::from_json(input) {
+        Ok(mut d) => {
+            let stored = resolve(&mut d, "")?;
+            if let Err(error) = enforce_json_wire_with(&[input], stored) {
+                return Ok(serialize_validation_errors(&[error.text().to_owned()]));
             }
-        },
+            match d.validate_with_limits(&limits) {
+                Ok(()) => "[]".into(),
+                Err(e) => serialize_validation_errors(
+                    &e.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                ),
+            }
+        }
         Err(e) => serialize_validation_errors(&[e.to_string()]),
-    }
+    })
 }
 
 fn serialize_validation_errors(errors: &[String]) -> String {
@@ -386,10 +486,12 @@ pub fn evaluate_template_context_json(
     .map_err(template_error)
 }
 
-/// The encoded input limit of the materialization calls.
-fn enforce_materialize_wire(inputs: &[&str]) -> Result<(), StudioError> {
+/// The encoded input limit of the materialization calls, counting also
+/// `stored` bytes of stored base64.
+fn enforce_materialize_wire(inputs: &[&str], stored: usize) -> Result<(), StudioError> {
     enforce_wire(
         inputs,
+        stored,
         "materialization request exceeds the encoded input limit",
     )
 }
@@ -450,8 +552,10 @@ pub fn materialize_record_json(
     record_json: &str,
     options_json: &str,
 ) -> Result<String, StudioError> {
-    enforce_materialize_wire(&[document_json, record_json, options_json])?;
-    let document: Document = serde_json::from_str(document_json).map_err(invalid_json)?;
+    enforce_materialize_wire(&[document_json, record_json, options_json], 0)?;
+    let mut document: Document = serde_json::from_str(document_json).map_err(invalid_json)?;
+    let stored = resolve(&mut document, "")?;
+    enforce_materialize_wire(&[document_json, record_json, options_json], stored)?;
     let record: BTreeMap<String, String> =
         serde_json::from_str(record_json).map_err(invalid_json)?;
     let options: MaterializeOptionsWire =
@@ -469,8 +573,10 @@ pub fn materialize_record_json(
 }
 
 pub fn plan_zone_batch_json(document_json: &str, input_json: &str) -> Result<String, StudioError> {
-    enforce_materialize_wire(&[document_json, input_json])?;
-    let document: Document = serde_json::from_str(document_json).map_err(invalid_json)?;
+    enforce_materialize_wire(&[document_json, input_json], 0)?;
+    let mut document: Document = serde_json::from_str(document_json).map_err(invalid_json)?;
+    let stored = resolve(&mut document, "")?;
+    enforce_materialize_wire(&[document_json, input_json], stored)?;
     let input: ZoneBatchInputWire = serde_json::from_str(input_json).map_err(invalid_json)?;
     if input.record_count > WireLimits::default().max_request_documents {
         return Err(StudioError::new(
@@ -488,8 +594,10 @@ pub fn materialize_zone_batch_json(
     records_json: &str,
     options_json: &str,
 ) -> Result<String, StudioError> {
-    enforce_materialize_wire(&[document_json, records_json, options_json])?;
-    let document: Document = serde_json::from_str(document_json).map_err(invalid_json)?;
+    enforce_materialize_wire(&[document_json, records_json, options_json], 0)?;
+    let mut document: Document = serde_json::from_str(document_json).map_err(invalid_json)?;
+    let stored = resolve(&mut document, "")?;
+    enforce_materialize_wire(&[document_json, records_json, options_json], stored)?;
     let records: Vec<BTreeMap<String, String>> =
         serde_json::from_str(records_json).map_err(invalid_json)?;
     let options: ZoneBatchOptionsWire = serde_json::from_str(options_json).map_err(invalid_json)?;
@@ -552,7 +660,11 @@ pub fn render_pdf(input: &str) -> Result<Vec<u8>, StudioError> {
 pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, StudioError> {
     enforce_json_wire(&[input])?;
     let limits = processing_limits();
-    let documents: Vec<Document> = serde_json::from_str(input).map_err(invalid_json)?;
+    let mut documents: Vec<Document> = serde_json::from_str(input).map_err(invalid_json)?;
+    // The stored base64 counts towards the input limit before anything else is
+    // checked, as the data would have (story E2-35).
+    let stored = resolve_all(&mut documents)?;
+    enforce_json_wire_with(&[input], stored)?;
     if documents.is_empty() {
         return Err(StudioError::new(
             ErrorCode::RequestEmptyBatch,
@@ -597,9 +709,14 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, StudioError> {
     export::pdf_pages_physical_with_limits(&pages, &limits).map_err(export_error)
 }
 
-/// The encoded input limit of the sheet calls.
-fn enforce_sheet_wire(inputs: &[&str]) -> Result<(), StudioError> {
-    enforce_wire(inputs, "sheet request exceeds the encoded input limit")
+/// The encoded input limit of the sheet calls, counting also `stored` bytes
+/// of stored base64.
+fn enforce_sheet_wire(inputs: &[&str], stored: usize) -> Result<(), StudioError> {
+    enforce_wire(
+        inputs,
+        stored,
+        "sheet request exceeds the encoded input limit",
+    )
 }
 
 pub fn plan_sheet_json(
@@ -608,7 +725,7 @@ pub fn plan_sheet_json(
     options_json: &str,
 ) -> Result<String, StudioError> {
     let wire_limits = WireLimits::default();
-    enforce_sheet_wire(&[plan_input_json, layout_json, options_json])?;
+    enforce_sheet_wire(&[plan_input_json, layout_json, options_json], 0)?;
     let input: sheet::SheetPlanInput =
         serde_json::from_str(plan_input_json).map_err(invalid_json)?;
     if input.item_count > wire_limits.max_request_documents {
@@ -638,8 +755,13 @@ pub fn build_sheet_pdf_json(
     options_json: &str,
 ) -> Result<Vec<u8>, StudioError> {
     let wire_limits = WireLimits::default();
-    enforce_sheet_wire(&[documents_json, layout_json, options_json])?;
-    let documents: Vec<Document> = serde_json::from_str(documents_json).map_err(invalid_json)?;
+    enforce_sheet_wire(&[documents_json, layout_json, options_json], 0)?;
+    let mut documents: Vec<Document> =
+        serde_json::from_str(documents_json).map_err(invalid_json)?;
+    // The stored base64 counts towards the input limit before anything else is
+    // checked, as the data would have (story E2-35).
+    let stored = resolve_all(&mut documents)?;
+    enforce_sheet_wire(&[documents_json, layout_json, options_json], stored)?;
     if documents.len() > usize::try_from(wire_limits.max_request_documents).unwrap_or(usize::MAX) {
         return Err(StudioError::new(
             ErrorCode::RequestTooManyDocuments,
@@ -785,6 +907,9 @@ mod bindings;
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/error_types.rs"]
 mod error_types;
+#[cfg(all(target_arch = "wasm32", feature = "studio", feature = "hash-count"))]
+#[path = "wasm/hash_count.rs"]
+mod hash_count;
 #[cfg(all(target_arch = "wasm32", feature = "studio"))]
 #[path = "wasm/page_types.rs"]
 mod page_types;
