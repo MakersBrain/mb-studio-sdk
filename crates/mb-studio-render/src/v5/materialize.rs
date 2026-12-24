@@ -393,7 +393,7 @@ fn validate_document(
     }
     let mut total_resource_bytes = 0usize;
     for resource in &document.resources {
-        let encoded = resource.data_base64.len();
+        let encoded = resource.encoded_len();
         let decoded = encoded
             .checked_add(3)
             .and_then(|bytes| bytes.checked_div(4))

@@ -470,7 +470,7 @@ fn validate_document_limits(
         return Err(SheetError::LimitExceeded);
     }
     for resource in &document.resources {
-        let encoded = resource.data_base64.len();
+        let encoded = resource.encoded_len();
         if encoded > limits.max_resource_bytes {
             return Err(SheetError::LimitExceeded);
         }

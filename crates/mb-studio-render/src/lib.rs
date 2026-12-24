@@ -12,6 +12,10 @@
 //! records, the renderer, the exports, sheets and La Poste stamps. The
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
+//! The `store` module, with either feature, holds the resource store by hash
+//! that the engine reads resources from (story E2-35). The `hash-count`
+//! feature, for test builds only, counts the resources it hashes.
+//!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
 //! and `wasm32-unknown-unknown`.
@@ -20,5 +24,7 @@
 
 #[cfg(feature = "model")]
 pub mod model;
+#[cfg(any(feature = "model", feature = "v5"))]
+pub mod store;
 #[cfg(feature = "v5")]
 pub mod v5;

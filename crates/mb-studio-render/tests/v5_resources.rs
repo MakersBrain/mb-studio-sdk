@@ -8,6 +8,7 @@ fn resource(media: &str, bytes: &[u8]) -> Resource {
         media_type: media.into(),
         sha256: String::new(),
         data_base64: STANDARD.encode(bytes),
+        stored: None,
     }
 }
 #[test]

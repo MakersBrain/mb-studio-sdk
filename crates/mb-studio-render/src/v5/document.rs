@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use crate::store::{EMPTY_SHA256, ResourceStore, StoredBytes, is_sha256, sha256_hex};
 use crate::v5::limits::ProcessingLimits;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
 
@@ -355,33 +355,86 @@ pub struct Resource {
     pub media_type: String,
     pub sha256: String,
     pub data_base64: String,
+    /// The bytes [`Document::resolve_resources`] read from a resource store for an empty
+    /// `dataBase64` (story E2-35). They are never written: such a resource serialises with its
+    /// empty `dataBase64`, as it came.
+    #[serde(skip)]
+    pub stored: Option<StoredBytes>,
 }
 impl Resource {
+    /// Whether this resource is to be read from a resource store: its `dataBase64` is empty and
+    /// its `sha256` is a SHA-256 other than that of zero bytes. A resource with the hash of zero
+    /// bytes and no data is a real empty resource, and one whose `sha256` is malformed can be in
+    /// no store, so both are read as they are, as before stores existed. Only a version 5
+    /// document reads its resources from a store ([`Document::resolve_resources`]).
+    pub fn reads_store(&self) -> bool {
+        self.data_base64.is_empty() && self.sha256 != EMPTY_SHA256 && is_sha256(&self.sha256)
+    }
+
+    /// The length of the base64 text of this resource: its `dataBase64`, or, for bytes read from
+    /// a store, the canonical base64 of those bytes, which is what the document would have
+    /// carried. The limits read this length, so a document reaches the same verdict either way.
+    pub fn encoded_len(&self) -> usize {
+        match &self.stored {
+            Some(bytes) => bytes.len().div_ceil(3).saturating_mul(4),
+            None => self.data_base64.len(),
+        }
+    }
+
+    /// The decoded length the limits estimate from the encoded one, as `encoded_len` gives it.
+    fn estimated_decoded_len(&self) -> Option<usize> {
+        match &self.stored {
+            Some(_) => estimated_decoded_len_of(self.encoded_len()),
+            None => estimated_decoded_len(base64_payload(&self.data_base64)),
+        }
+    }
+
     pub fn decoded_bytes(&self) -> Option<Vec<u8>> {
-        decode_base64(&self.data_base64)
+        match &self.stored {
+            Some(bytes) => Some(bytes.to_vec()),
+            None => decode_base64(&self.data_base64),
+        }
     }
 
     pub fn decoded_bytes_with_limits(
         &self,
         limits: &ProcessingLimits,
     ) -> Result<Vec<u8>, ResourceDecodeError> {
-        let encoded = self.data_base64.len();
+        let encoded = self.encoded_len();
         if encoded > limits.max_resource_bytes {
             return Err(ResourceDecodeError::EncodedTooLarge);
         }
-        let payload = base64_payload(&self.data_base64);
-        let estimated =
-            estimated_decoded_len(payload).ok_or(ResourceDecodeError::DecodedTooLarge)?;
+        let estimated = self
+            .estimated_decoded_len()
+            .ok_or(ResourceDecodeError::DecodedTooLarge)?;
         if estimated > limits.max_decoded_resource_bytes {
             return Err(ResourceDecodeError::DecodedTooLarge);
         }
-        let decoded = base64::engine::general_purpose::STANDARD
-            .decode(payload)
-            .map_err(|_| ResourceDecodeError::Invalid)?;
+        let decoded = match &self.stored {
+            Some(bytes) => bytes.to_vec(),
+            None => base64::engine::general_purpose::STANDARD
+                .decode(base64_payload(&self.data_base64))
+                .map_err(|_| ResourceDecodeError::Invalid)?,
+        };
         if decoded.len() > limits.max_decoded_resource_bytes {
             return Err(ResourceDecodeError::DecodedTooLarge);
         }
         Ok(decoded)
+    }
+}
+
+/// A resource that [`Document::resolve_resources`] found in no store: its index in
+/// `resources`, whose `dataBase64` is empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MissingResource {
+    pub index: usize,
+}
+
+impl MissingResource {
+    /// The JSON pointer of the empty data in the document, after `prefix` (the pointer of the
+    /// document in a request, empty for a request that is the document).
+    pub fn field(&self, prefix: &str) -> String {
+        format!("{prefix}/resources/{}/dataBase64", self.index)
     }
 }
 
@@ -439,6 +492,36 @@ impl Document {
     pub fn from_json(input: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(input)
     }
+
+    /// Reads the bytes of each resource that [`Resource::reads_store`] from `store` (story E2-35),
+    /// and returns the base64 length they stand for: the length of the data the document would
+    /// have carried, which a host adds to its input limit. Validation, rendering and the exports
+    /// then read those bytes, and validation does not hash them again: the store hashed them once.
+    /// A resource read before is left as it is. Only a version 5 document reads from a store: a
+    /// version 4 document is read as it always was, so its empty `dataBase64` is an empty
+    /// resource, whatever its `sha256`.
+    ///
+    /// # Errors
+    ///
+    /// The first resource to read that `store` does not hold.
+    pub fn resolve_resources(&mut self, store: &ResourceStore) -> Result<usize, MissingResource> {
+        if self.version < 5 {
+            return Ok(0);
+        }
+        let mut stored = 0usize;
+        for (index, resource) in self.resources.iter_mut().enumerate() {
+            if resource.stored.is_none() && resource.reads_store() {
+                let held = store
+                    .get(&resource.sha256)
+                    .ok_or(MissingResource { index })?;
+                resource.stored = Some(held.bytes.clone());
+            }
+            if resource.stored.is_some() {
+                stored = stored.saturating_add(resource.encoded_len());
+            }
+        }
+        Ok(stored)
+    }
     pub fn validate(&self) -> Result<(), Vec<ValidationError>> {
         self.validate_with_limits(&ProcessingLimits::default())
     }
@@ -466,14 +549,14 @@ impl Document {
         let mut total_encoded = 0usize;
         let mut total_decoded = 0usize;
         for resource in &self.resources {
-            total_encoded = match total_encoded.checked_add(resource.data_base64.len()) {
+            total_encoded = match total_encoded.checked_add(resource.encoded_len()) {
                 Some(value) => value,
                 None => {
                     e.push(ValidationError::Limit("total encoded resource bytes"));
                     break;
                 }
             };
-            let Some(decoded) = estimated_decoded_len(base64_payload(&resource.data_base64)) else {
+            let Some(decoded) = resource.estimated_decoded_len() else {
                 e.push(ValidationError::Limit("total decoded resource bytes"));
                 break;
             };
@@ -484,7 +567,7 @@ impl Document {
                     break;
                 }
             };
-            if resource.data_base64.len() > limits.max_resource_bytes {
+            if resource.encoded_len() > limits.max_resource_bytes {
                 e.push(ValidationError::Limit("encoded resource bytes"));
             }
             if decoded > limits.max_decoded_resource_bytes {
@@ -536,18 +619,16 @@ impl Document {
             if r.id.is_empty() || !ids.insert(r.id.clone()) {
                 e.push(ValidationError::DuplicateId(r.id.clone()))
             };
-            if r.sha256.len() != 64
-                || !r
-                    .sha256
-                    .bytes()
-                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-            {
+            if !is_sha256(&r.sha256) {
                 e.push(ValidationError::ResourceHash(r.id.clone()))
+            }
+            // Bytes read from a store were hashed when they were put, under this `sha256`.
+            if r.stored.is_some() {
+                continue;
             }
             match r.decoded_bytes_with_limits(limits) {
                 Ok(bytes) => {
-                    let actual = format!("{:x}", Sha256::digest(bytes));
-                    if actual != r.sha256 {
+                    if sha256_hex(&bytes) != r.sha256 {
                         e.push(ValidationError::ResourceHash(r.id.clone()))
                     }
                 }
@@ -993,5 +1074,9 @@ fn base64_payload(s: &str) -> &str {
 }
 
 fn estimated_decoded_len(payload: &str) -> Option<usize> {
-    payload.len().checked_add(3)?.checked_div(4)?.checked_mul(3)
+    estimated_decoded_len_of(payload.len())
+}
+
+fn estimated_decoded_len_of(encoded: usize) -> Option<usize> {
+    encoded.checked_add(3)?.checked_div(4)?.checked_mul(3)
 }
