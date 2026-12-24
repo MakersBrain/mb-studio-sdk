@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones in two, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -3886,6 +3886,33 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/box3d-depth-out-of-range.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/box3d-depth-out-of-range.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/4/generator/depth"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/box3d-vanishing-micrometres.json as a flat file",
       "args": [
         {
@@ -3894,6 +3921,33 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/4/generator/vanishing/0/x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/box3d-vanishing-micrometres.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/box3d-vanishing-micrometres.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -3939,6 +3993,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/builtin-dejavu.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/builtin-dejavu.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value matches none of the forms the schema allows.",
+            "details": {
+              "field": "/fonts/0/source"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/constraint-min-width.json as a flat file",
       "args": [
         {
@@ -3947,6 +4027,33 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/1/constraints"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/constraint-min-width.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/constraint-min-width.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -3992,6 +4099,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/css-colour-name.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/css-colour-name.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A text does not have the required form.",
+            "details": {
+              "field": "/stories/0/runs/1/color"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/device-in-profile.json as a flat file",
       "args": [
         {
@@ -4018,6 +4151,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/device-in-profile.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/device-in-profile.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "field": "/outputs/0/printer"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/dippen-fixation-out-of-range.json as a flat file",
       "args": [
         {
@@ -4026,6 +4185,33 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/generator/fixation"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/dippen-fixation-out-of-range.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/dippen-fixation-out-of-range.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4072,6 +4258,33 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/dippen-mass-unscaled.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/dippen-mass-unscaled.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/generator/mass"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/dippen-negative-thinning.json as a flat file",
       "args": [
         {
@@ -4080,6 +4293,33 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/generator/thinning"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/dippen-negative-thinning.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/dippen-negative-thinning.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4126,6 +4366,33 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/fractional-micrometre.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/fractional-micrometre.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value has the wrong type.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/transform/x"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/gradient-stop-opacity.json as a flat file",
       "args": [
         {
@@ -4134,6 +4401,33 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/0/fill/stops/0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/gradient-stop-opacity.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/gradient-stop-opacity.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4179,6 +4473,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/makersbrain-extension.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/makersbrain-extension.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An extension name is not namespaced, or uses the reserved makersbrain namespace.",
+            "details": {
+              "field": "/extensions"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/no-output-profile.json as a flat file",
       "args": [
         {
@@ -4187,6 +4507,32 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A list has too few or too many items.",
+            "details": {
+              "field": "/outputs"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/no-output-profile.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/no-output-profile.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4231,6 +4577,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/output-empty-pages.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/output-empty-pages.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A list has too few or too many items.",
+            "details": {
+              "field": "/outputs/0/pages"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/raster-invert-in-profile.json as a flat file",
       "args": [
         {
@@ -4239,6 +4611,32 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "field": "/outputs/0/raster"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/raster-invert-in-profile.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/raster-invert-in-profile.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4283,6 +4681,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/raster-threshold-out-of-range.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/raster-threshold-out-of-range.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "field": "/outputs/0/raster/threshold"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/raster-unknown-dither.json as a flat file",
       "args": [
         {
@@ -4291,6 +4715,32 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value is not one of the allowed values.",
+            "details": {
+              "field": "/outputs/0/raster/dither"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/raster-unknown-dither.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/raster-unknown-dither.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4335,6 +4785,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/story-without-font.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/story-without-font.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A required property is missing.",
+            "details": {
+              "field": "/stories/0/defaults/font"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/swatch-with-alpha.json as a flat file",
       "args": [
         {
@@ -4343,6 +4819,32 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A text does not have the required form.",
+            "details": {
+              "field": "/swatches/0/color"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/swatch-with-alpha.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/swatch-with-alpha.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4387,6 +4889,32 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/thermal-in-colour.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/thermal-in-colour.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value is not one of the allowed values.",
+            "details": {
+              "field": "/outputs/0/colour/space"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/thermal-without-dpi.json as a flat file",
       "args": [
         {
@@ -4395,6 +4923,32 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A required property is missing.",
+            "details": {
+              "field": "/outputs/0/dpi"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/thermal-without-dpi.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/thermal-without-dpi.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],
@@ -4440,6 +4994,33 @@
       }
     },
     {
+      "name": "fixtures/v6/invalid/v5-style-shape-field.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/v5-style-shape-field.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/0"
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "fixtures/v6/invalid/wrong-version.json as a flat file",
       "args": [
         {
@@ -4448,6 +5029,32 @@
         {
           "$json": {
             "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value is not one of the allowed values.",
+            "details": {
+              "field": "/version"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/wrong-version.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/invalid/wrong-version.json"
+        },
+        {
+          "$json": {
+            "container": "package"
           }
         }
       ],

@@ -27,8 +27,8 @@
 //!
 //! `validationCases` (story E2-40) give `validate` a v6 document and its
 //! options, and record what it returns: `{"valid": true}` for a document it
-//! accepts, which it returns as the model types write it, or the wire errors of the
-//! codes of `mb_studio_render::model::ErrorCode` it refuses one with. The
+//! accepts, which it returns as the model types write it, or the wire errors
+//! of the codes of `mb_studio_render::model::ErrorCode` it refuses one with. The
 //! documents are the v6 fixtures of story E1-05, in two more forms:
 //!
 //! - `{"$file": "<path>"}` is a `Uint8Array` of the bytes of the file at
@@ -38,10 +38,11 @@
 //!   `document.json` of a package holds it.
 //!
 //! Every valid fixture is accepted as a flat file and as a package's
-//! `document.json`, every invalid one refused, each of
-//! `fixtures/v6/invalid-semantic/` read as the container that
-//! `mb-studio-render`'s `tests/validate.rs` reads it as, and no error holds
-//! the marker of the fixtures (`USERDATA-7f3a`) or of the requests.
+//! `document.json`, every fixture of `fixtures/v6/invalid/` refused read
+//! either way, each of `fixtures/v6/invalid-semantic/` refused read as the
+//! container, and with the codes, of `SEMANTIC` in `mb-studio-render`'s
+//! `tests/validate.rs`, and no error holds the marker of the fixtures
+//! (`USERDATA-7f3a`) or of the requests.
 //!
 //! Run with `UPDATE_ENGINE_ERRORS=1` to rewrite the codes, the cases' texts
 //! and errors, and the validation results after a change that is meant to
@@ -543,8 +544,9 @@ fn mb_studio_render_codes() -> Vec<&'static str> {
 }
 
 /// The validation cases: each returns its recorded result, every fixture of
-/// `fixtures/v6/` is in one (the valid ones twice, as a flat file and as a
-/// package), the valid fixtures are accepted and the others refused, and no
+/// `fixtures/v6/` is in one (the valid and the invalid ones twice, as a flat
+/// file and as a package), the valid fixtures are accepted and the others
+/// refused, the semantic ones as `SEMANTIC` expects, and no
 /// error holds a marker. With `update`, the results are written instead.
 fn validation_cases(file: &mut Value, update: bool, problems: &mut Vec<String>) {
     let mut names = BTreeSet::new();
@@ -586,7 +588,7 @@ fn validation_cases(file: &mut Value, update: bool, problems: &mut Vec<String>) 
     }
     for (path, kind) in &on_disk {
         let forms = files.remove(path).unwrap_or_default();
-        let expected: &[&str] = if matches!(*kind, "valid" | "marked") {
+        let expected: &[&str] = if matches!(*kind, "valid" | "marked" | "invalid") {
             &["$file", "$packaged"]
         } else {
             &["$file"]
@@ -597,6 +599,7 @@ fn validation_cases(file: &mut Value, update: bool, problems: &mut Vec<String>) 
         files.is_empty(),
         "cases of files that are not v6 fixtures: {files:?}"
     );
+    semantic_agrees(file);
     for case in file["validationCases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let path = case["args"][0]["$file"]
@@ -613,6 +616,89 @@ fn validation_cases(file: &mut Value, update: bool, problems: &mut Vec<String>) 
             );
         }
     }
+}
+
+/// Each case of `fixtures/v6/invalid-semantic/` reads its fixture as the
+/// container that `SEMANTIC` in `mb-studio-render`'s `tests/validate.rs`
+/// names, and is refused with the codes it lists, so a run with
+/// `UPDATE_ENGINE_ERRORS=1` cannot record another container or code. The
+/// table is read from that file's text: a test cannot import another
+/// crate's test.
+fn semantic_agrees(file: &Value) {
+    let rows = semantic_rows();
+    let mut seen = BTreeSet::new();
+    for case in file["validationCases"].as_array().unwrap() {
+        let Some(path) = case["args"][0]["$file"].as_str() else {
+            continue;
+        };
+        let Some(fixture) = path.strip_prefix("fixtures/v6/invalid-semantic/") else {
+            continue;
+        };
+        let name = case["name"].as_str().unwrap();
+        let (container, expected) = rows
+            .get(fixture)
+            .unwrap_or_else(|| panic!("{name}: no row in SEMANTIC"));
+        assert_eq!(
+            case["args"][1]["$json"]["container"].as_str(),
+            Some(container.as_str()),
+            "{name}: SEMANTIC reads it as another container"
+        );
+        let codes: BTreeSet<&str> = case["result"]["errors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|error| error["code"].as_str().unwrap())
+            .collect();
+        let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
+        assert_eq!(codes, expected, "{name}: SEMANTIC expects other codes");
+        seen.insert(fixture.to_owned());
+    }
+    let listed: BTreeSet<String> = rows.into_keys().collect();
+    assert_eq!(seen, listed, "the invalid-semantic cases and SEMANTIC");
+}
+
+/// `SEMANTIC` of `crates/mb-studio-render/tests/validate.rs`: for each
+/// fixture, the container (`flat` or `package`) and the wire codes.
+fn semantic_rows() -> BTreeMap<String, (String, Vec<String>)> {
+    let text =
+        fs::read_to_string(workspace().join("crates/mb-studio-render/tests/validate.rs")).unwrap();
+    let start = text
+        .find("const SEMANTIC:")
+        .expect("tests/validate.rs has SEMANTIC");
+    let table = &text[start..];
+    let table = &table[table.find("= &[").unwrap() + 4..table.find("\n];").unwrap()];
+    let codes: BTreeMap<String, &str> = mb_studio_render::model::ErrorCode::ALL
+        .iter()
+        .map(|code| (format!("{code:?}"), code.as_str()))
+        .collect();
+    let mut rows = BTreeMap::new();
+    for row in table.split("\n    (").skip(1) {
+        let strings: Vec<&str> = row.split('"').skip(1).step_by(2).collect();
+        let container = if row.contains("Container::Flat") {
+            "flat"
+        } else if row.contains("Container::Package") {
+            "package"
+        } else {
+            panic!("a SEMANTIC row without a container: {row}");
+        };
+        let list = &row[row.find("&[").unwrap() + 2..];
+        let list = &list[..list.find(']').unwrap()];
+        let row_codes = list
+            .split(',')
+            .map(str::trim)
+            .filter(|code| !code.is_empty())
+            .map(|code| {
+                codes
+                    .get(code)
+                    .unwrap_or_else(|| panic!("SEMANTIC names {code}, not a code"))
+                    .to_string()
+            })
+            .collect();
+        let previous = rows.insert(strings[0].to_owned(), (container.to_owned(), row_codes));
+        assert!(previous.is_none(), "{}: twice in SEMANTIC", strings[0]);
+    }
+    assert!(rows.len() > 40, "SEMANTIC read as {} rows", rows.len());
+    rows
 }
 
 /// The host codes are wire codes with a message, none of them a code of
