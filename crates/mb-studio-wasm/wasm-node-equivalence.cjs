@@ -356,4 +356,28 @@ if (printer) {
   }
   console.log(`Studio pages planned by the printer module: ${planRecords.length} records, ${planned} plans`);
 }
-console.log("Node/WASM Studio fixture equivalence passed");
+// One allocation per put (story E2-46): the module keeps the block the glue
+// copies each Uint8Array into, so a fresh instance, made by the web glue, grows
+// its memory by at most 1.05 times the bytes put. Smallest first is the order
+// that grew it twice the bytes when each put kept a second copy.
+const onePutOneBlock = async () => {
+  const web = path.join(path.dirname(path.resolve(process.argv[2])), "../web");
+  const glue = await import(require("node:url").pathToFileURL(path.join(web, "mb_studio_wasm.js")).href);
+  const instance = glue.initSync({module: fs.readFileSync(path.join(web, "mb_studio_wasm_bg.wasm"))});
+  glue.buildInfo();
+  const before = instance.memory.buffer.byteLength;
+  let held = 0;
+  for (const size of [2, 4, 8, 16].map(mebibytes => mebibytes * 1024 * 1024)) {
+    const bytes = new Uint8Array(size);
+    for (let index = 0; index < size; index += 1) bytes[index] = (index * 31 + size / 1024) & 255;
+    glue.putResource(sha256(bytes), "image/png", bytes);
+    held += size;
+  }
+  const growth = instance.memory.buffer.byteLength - before;
+  if (growth > 1.05 * held) throw new Error(`putting ${held} bytes grew the memory by ${growth} bytes`);
+  console.log(`One allocation per put: ${held} bytes put, memory grew ${growth} bytes (${(growth / held).toFixed(3)} times)`);
+};
+onePutOneBlock().then(
+  () => console.log("Node/WASM Studio fixture equivalence passed"),
+  error => { console.error(error); process.exit(1); },
+);

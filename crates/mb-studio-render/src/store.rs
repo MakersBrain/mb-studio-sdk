@@ -61,8 +61,12 @@ pub fn hash_count() -> u64 {
 
 /// The bytes of a stored resource, shared by the store and every document
 /// that reads them: cloning copies no byte.
+///
+/// They are the vector given to [`ResourceStore::put`], kept as it is: an
+/// `Arc<Vec<u8>>` rather than an `Arc<[u8]>`, because making an `Arc<[u8]>`
+/// from a vector copies its bytes into a new block (story E2-46).
 #[derive(Clone, PartialEq, Eq)]
-pub struct StoredBytes(Arc<[u8]>);
+pub struct StoredBytes(Arc<Vec<u8>>);
 
 impl std::ops::Deref for StoredBytes {
     type Target = [u8];
@@ -142,6 +146,15 @@ impl ResourceStore {
 
     /// Stores `bytes` under `sha256`, with their media type.
     ///
+    /// The store keeps the vector it is given, without copying its bytes
+    /// (story E2-46): in the WebAssembly module, the block wasm-bindgen copies
+    /// the caller's array into is the block the store holds, so a put takes
+    /// the memory of its bytes once. A vector with spare capacity is first
+    /// shrunk to its length, which may move it; one made by wasm-bindgen,
+    /// `to_vec` or `vec!` has none. A vector the store does not keep, because
+    /// it holds the hash already or refuses the put, is dropped before `put`
+    /// returns.
+    ///
     /// The bytes are hashed once: putting a hash the store already holds
     /// hashes nothing, and succeeds when the bytes are the ones it holds.
     /// Bytes that differ from them cannot have that hash, so they are
@@ -153,7 +166,12 @@ impl ResourceStore {
     /// [`StoreError::TooLarge`] for more than [`MAX_RESOURCE_BYTES`], checked
     /// first; [`StoreError::HashMismatch`] when `sha256` is not 64
     /// lower-case hex digits or is not the SHA-256 of `bytes`.
-    pub fn put(&mut self, sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StoreError> {
+    pub fn put(
+        &mut self,
+        sha256: &str,
+        media_type: &str,
+        mut bytes: Vec<u8>,
+    ) -> Result<(), StoreError> {
         if bytes.len() > MAX_RESOURCE_BYTES {
             return Err(StoreError::TooLarge);
         }
@@ -167,14 +185,15 @@ impl ResourceStore {
                 Err(StoreError::HashMismatch)
             };
         }
-        if sha256_hex(bytes) != sha256 {
+        if sha256_hex(&bytes) != sha256 {
             return Err(StoreError::HashMismatch);
         }
+        bytes.shrink_to_fit();
         self.entries.insert(
             sha256.to_owned(),
             StoredResource {
                 media_type: media_type.to_owned(),
-                bytes: StoredBytes(Arc::from(bytes)),
+                bytes: StoredBytes(Arc::new(bytes)),
             },
         );
         Ok(())
@@ -216,23 +235,23 @@ mod tests {
         let mut store = ResourceStore::new();
         assert_eq!(sha256_hex(b""), EMPTY_SHA256);
         assert_eq!(
-            store.put(EMPTY_SHA256, "image/png", b"abc"),
+            store.put(EMPTY_SHA256, "image/png", b"abc".to_vec()),
             Err(StoreError::HashMismatch)
         );
         assert_eq!(
-            store.put("not a hash", "image/png", b"abc"),
+            store.put("not a hash", "image/png", b"abc".to_vec()),
             Err(StoreError::HashMismatch)
         );
         assert_eq!(
-            store.put(&ABC.to_uppercase(), "image/png", b"abc"),
+            store.put(&ABC.to_uppercase(), "image/png", b"abc".to_vec()),
             Err(StoreError::HashMismatch)
         );
         assert!(store.is_empty());
-        store.put(ABC, "image/png", b"abc").unwrap();
+        store.put(ABC, "image/png", b"abc".to_vec()).unwrap();
         // Twice succeeds; other bytes under the same hash do not.
-        store.put(ABC, "font/ttf", b"abc").unwrap();
+        store.put(ABC, "font/ttf", b"abc".to_vec()).unwrap();
         assert_eq!(
-            store.put(ABC, "image/png", b"abd"),
+            store.put(ABC, "image/png", b"abd".to_vec()),
             Err(StoreError::HashMismatch)
         );
         assert_eq!(store.len(), 1);
@@ -250,12 +269,16 @@ mod tests {
         let mut store = ResourceStore::new();
         let bytes = vec![0; MAX_RESOURCE_BYTES + 1];
         assert_eq!(
-            store.put(EMPTY_SHA256, "image/png", &bytes),
+            store.put(EMPTY_SHA256, "image/png", bytes.clone()),
             Err(StoreError::TooLarge)
         );
         // At the limit the size passes and the hash is checked.
         assert_eq!(
-            store.put("not a hash", "image/png", &bytes[..MAX_RESOURCE_BYTES]),
+            store.put(
+                "not a hash",
+                "image/png",
+                bytes[..MAX_RESOURCE_BYTES].to_vec()
+            ),
             Err(StoreError::HashMismatch)
         );
         assert!(store.is_empty());
@@ -268,10 +291,30 @@ mod tests {
     fn hashes_each_resource_once() {
         let mut store = ResourceStore::new();
         let before = hash_count();
-        store.put(ABC, "image/png", b"abc").unwrap();
-        store.put(ABC, "image/png", b"abc").unwrap();
-        let _ = store.put(ABC, "image/png", b"abd");
-        let _ = store.put(EMPTY_SHA256, "image/png", &vec![0; MAX_RESOURCE_BYTES + 1]);
+        store.put(ABC, "image/png", b"abc".to_vec()).unwrap();
+        store.put(ABC, "image/png", b"abc".to_vec()).unwrap();
+        let _ = store.put(ABC, "image/png", b"abd".to_vec());
+        let _ = store.put(EMPTY_SHA256, "image/png", vec![0; MAX_RESOURCE_BYTES + 1]);
         assert_eq!(hash_count() - before, 1);
+    }
+
+    #[test]
+    fn keeps_the_vector_it_is_given_without_copying_it() {
+        let mut store = ResourceStore::new();
+        let bytes = b"abc".to_vec();
+        let block = bytes.as_ptr();
+        store.put(ABC, "image/png", bytes).unwrap();
+        // The stored bytes are the argument's block, not a copy of it.
+        assert_eq!(store.get(ABC).unwrap().bytes.as_ptr(), block);
+        // A put of the hash held compares, keeps the first block, and drops
+        // its own.
+        let again = b"abc".to_vec();
+        let other_block = again.as_ptr();
+        assert_ne!(other_block, block);
+        store.put(ABC, "image/png", again).unwrap();
+        assert_eq!(store.get(ABC).unwrap().bytes.as_ptr(), block);
+        // A document's clone of the bytes shares the block too.
+        let shared = store.get(ABC).unwrap().bytes.clone();
+        assert_eq!(shared.as_ptr(), block);
     }
 }

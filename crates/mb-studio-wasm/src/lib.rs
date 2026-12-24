@@ -61,14 +61,15 @@ thread_local! {
 /// Stores the bytes of one resource under their SHA-256, for the documents
 /// that name it with an empty `dataBase64` (story E2-35). The bytes are
 /// hashed once: storing a hash again hashes nothing and succeeds when the
-/// bytes are the ones held.
+/// bytes are the ones held. The store keeps the vector it is given without
+/// copying it, and drops one it does not keep (story E2-46).
 ///
 /// # Errors
 ///
 /// `resource.too_large` for more than 50 MiB; `resource.hash_mismatch` when
 /// `sha256` is not the SHA-256 of `bytes`, written as 64 lower-case hex
 /// digits, or names other bytes than the store holds.
-pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), StudioError> {
+pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), StudioError> {
     STORE
         .with(|store| store.borrow_mut().put(sha256, media_type, bytes))
         .map_err(|error| {

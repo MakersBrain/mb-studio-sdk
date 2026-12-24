@@ -89,7 +89,7 @@ fn store_backed(text: &str) -> (String, Vec<String>) {
         }
         .decoded_bytes();
         if let Some(bytes) = bytes.filter(|_| !data.is_empty())
-            && mb_studio_wasm::put_resource(&sha256, &media_type, &bytes).is_ok()
+            && mb_studio_wasm::put_resource(&sha256, &media_type, bytes).is_ok()
         {
             resource["dataBase64"] = json!("");
             stored.push(sha256);
@@ -408,7 +408,7 @@ fn a_resource_without_data_that_names_no_stored_bytes_is_read_as_before() {
     // even where the store holds that hash.
     let bytes = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"1\"/>";
     let held = sha256_hex(bytes);
-    mb_studio_wasm::put_resource(&held, "image/svg+xml", bytes).unwrap();
+    mb_studio_wasm::put_resource(&held, "image/svg+xml", bytes.to_vec()).unwrap();
     for sha256 in [ABSENT, held.as_str()] {
         let version_4 = naming_in(4, sha256);
         assert_eq!(
@@ -429,16 +429,17 @@ fn a_resource_without_data_that_names_no_stored_bytes_is_read_as_before() {
 fn put_refuses_a_mismatch_and_too_many_bytes_and_accepts_a_hash_twice() {
     let bytes = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"/>";
     let sha256 = sha256_hex(bytes);
-    mb_studio_wasm::put_resource(&sha256, "image/svg+xml", bytes).unwrap();
-    mb_studio_wasm::put_resource(&sha256, "image/svg+xml", bytes).unwrap();
-    let error = mb_studio_wasm::put_resource(&sha256, "image/svg+xml", b"other").unwrap_err();
+    mb_studio_wasm::put_resource(&sha256, "image/svg+xml", bytes.to_vec()).unwrap();
+    mb_studio_wasm::put_resource(&sha256, "image/svg+xml", bytes.to_vec()).unwrap();
+    let error =
+        mb_studio_wasm::put_resource(&sha256, "image/svg+xml", b"other".to_vec()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::ResourceHashMismatch);
-    let error = mb_studio_wasm::put_resource(ABSENT, "image/svg+xml", bytes).unwrap_err();
+    let error = mb_studio_wasm::put_resource(ABSENT, "image/svg+xml", bytes.to_vec()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::ResourceHashMismatch);
     let error = mb_studio_wasm::put_resource(
         ABSENT,
         "image/png",
-        &vec![0; mb_studio_render::store::MAX_RESOURCE_BYTES + 1],
+        vec![0; mb_studio_render::store::MAX_RESOURCE_BYTES + 1],
     )
     .unwrap_err();
     assert_eq!(error.code(), ErrorCode::ResourceTooLarge);

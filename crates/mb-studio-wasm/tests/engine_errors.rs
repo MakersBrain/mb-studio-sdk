@@ -217,7 +217,7 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         }
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
         "validate" => mb_studio_wasm::validate_json(&bytes(&args[0]), &text(1)).map(drop),
-        "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), &bytes(&args[2])),
+        "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), bytes(&args[2])),
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
