@@ -8,8 +8,8 @@ lockstep SemVer version. It is recorded in the workspace manifest
 manifest and lock file (`crates/mb-studio-wasm/package.json` and
 `package-lock.json`) and in `VERSION`. `scripts/check_release_version.sh`
 fails when they differ, and, given a tag, unless the tag is exactly
-`v<version>`; the release workflow runs it before it builds anything.
-`buildInfo().version` of the package reports this version.
+`v<version>`; the release workflow runs it before it builds anything. The
+`version` field of the JSON that `buildInfo()` returns reports this version.
 
 This version line is the Studio SDK's own and does not follow mb-printer-sdk's:
 it starts at 0.1.0, the version the code already carried when it was extracted

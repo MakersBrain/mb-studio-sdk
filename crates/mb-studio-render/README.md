@@ -24,18 +24,18 @@ The crate came to `mb-studio-sdk` from mb-printer-sdk with its history in
 phase 2 of the universal editor plan (story E2-13). It is never published to
 crates.io (`publish = false`); it carries the lockstep version of
 `VERSIONING.md`, and each release attaches its `.crate` archive to the GitHub
-release. It depends on
-no other crate of this workspace; `mb-studio-wasm` and `tools/convert-v5`
-depend on it for the v5 code. Its tests alone use mb-printer-core, a dev-dependency
-that the `.crate` archive leaves out with the tests that need it: `tests/catalogue.rs` checks
-the printer models and media presets of the fixtures against
-mb-printer-core's catalogue (`schema/studio-output-profile.md`), two
-tests of `tests/v5_render.rs` render a document and fit it to a printer's head
-end to end, `tests/thermal_plan.rs` checks every E2-02 document record of
-`fixtures/thermal-plan/records.json` by rendering here and planning with
-mb-printer-core's `page::plan_pages` (story E2-12), and `tests/dither_copies.rs`
-that this crate's `v5::raster` and mb-printer-core's `raster` dither the render
-goldens to the same bits. The names are recorded in `docs/studio-sdk-names.md`.
+release. It depends on no other crate of this workspace; `mb-studio-wasm` and
+`tools/convert-v5` depend on it for the v5 code. Its tests alone use
+mb-printer-core, a dev-dependency that the `.crate` archive leaves out with
+the tests that need it: `tests/catalogue.rs` checks the printer models and
+media presets of the fixtures against mb-printer-core's catalogue
+(`schema/studio-output-profile.md`), two tests of `tests/v5_render.rs` render
+a document and fit it to a printer's head end to end, `tests/thermal_plan.rs`
+checks every E2-02 document record of `fixtures/thermal-plan/records.json` by
+rendering here and planning with mb-printer-core's `page::plan_pages` (story
+E2-12), and `tests/dither_copies.rs` that this crate's `v5::raster` and
+mb-printer-core's `raster` dither the render goldens to the same bits. The
+names are recorded in `docs/studio-sdk-names.md`.
 
 The `v5` feature adds the `v5` module: the v5 document code the editor opens,
 renders, exports and prints today, which story E2-11 moved here from
