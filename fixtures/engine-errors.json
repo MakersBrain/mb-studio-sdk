@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes, and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36. A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes and the cases' texts and errors.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts and resource store add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes and the cases' texts and errors.",
   "codes": [
     {
       "code": "request.too_large",
@@ -11,8 +11,8 @@
       "message": "The request is not JSON of the form the label engine reads."
     },
     {
-      "code": "request.document_count",
-      "message": "The request holds no label, or more labels than the label engine takes in one call."
+      "code": "request.empty_batch",
+      "message": "The request holds no label."
     },
     {
       "code": "request.too_many_documents",
@@ -177,6 +177,24 @@
     {
       "code": "laposte.no_stamps",
       "message": "The La Poste PDF holds no stamp."
+    }
+  ],
+  "hostCodes": [
+    {
+      "code": "engine.cancelled",
+      "message": "The call was cancelled."
+    },
+    {
+      "code": "engine.unknown",
+      "message": "The engine failed with an error it did not describe."
+    },
+    {
+      "code": "engine.crashed",
+      "message": "The label engine stopped. Try again."
+    },
+    {
+      "code": "resource.missing",
+      "message": "A resource the call refers to is not in the engine worker."
     }
   ],
   "cases": [
@@ -530,11 +548,11 @@
         "[]"
       ],
       "native": true,
-      "text": "batch document count exceeds processing limit",
+      "text": "batch PDF request contains no document",
       "error": {
         "version": 1,
-        "code": "request.document_count",
-        "message": "The request holds no label, or more labels than the label engine takes in one call."
+        "code": "request.empty_batch",
+        "message": "The request holds no label."
       }
     },
     {
@@ -592,8 +610,8 @@
       "text": "batch document count exceeds processing limit",
       "error": {
         "version": 1,
-        "code": "request.document_count",
-        "message": "The request holds no label, or more labels than the label engine takes in one call."
+        "code": "request.too_many_documents",
+        "message": "The request holds more labels or records than the label engine takes in one call."
       }
     },
     {

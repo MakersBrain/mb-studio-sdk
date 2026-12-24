@@ -217,8 +217,13 @@ fn wasm_facade_rejects_oversized_wire_and_batch_requests() {
         std::iter::repeat_n(DOC, 101).collect::<Vec<_>>().join(",")
     );
     let error = mb_studio_wasm::render_batch_pdf(&documents).unwrap_err();
-    assert_eq!(error.code().as_str(), "request.document_count");
-    assert!(error.text().contains("document count"));
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
+    assert_eq!(
+        error.text(),
+        "batch document count exceeds processing limit"
+    );
+    let error = mb_studio_wasm::render_batch_pdf("[]").unwrap_err();
+    assert_eq!(error.code().as_str(), "request.empty_batch");
 }
 
 #[test]

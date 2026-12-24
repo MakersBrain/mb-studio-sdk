@@ -112,7 +112,7 @@ fn materialize_error(error: materialize::MaterializeError) -> StudioError {
 /// A sheet plan or sheet PDF that fails, with the label at fault. A raster
 /// or export fault of a planned sheet, and its PDF over the output limit,
 /// cannot happen within the plan's raster limits, and read as the sheet too
-/// large to render.
+/// large to render. This is the only table of the sheet errors' codes.
 fn sheet_error(error: sheet::SheetError) -> StudioError {
     use sheet::SheetError;
     let (code, details) = match &error {
@@ -499,13 +499,18 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, StudioError> {
     enforce_json_wire(&[input])?;
     let limits = processing_limits();
     let documents: Vec<Document> = serde_json::from_str(input).map_err(invalid_json)?;
-    if documents.is_empty()
-        || documents.len() > usize::try_from(limits.max_pages).unwrap_or(usize::MAX)
+    if documents.is_empty() {
+        return Err(StudioError::new(
+            ErrorCode::RequestEmptyBatch,
+            "batch PDF request contains no document",
+        ));
+    }
+    if documents.len() > usize::try_from(limits.max_pages).unwrap_or(usize::MAX)
         || documents.len()
             > usize::try_from(WireLimits::default().max_request_documents).unwrap_or(usize::MAX)
     {
         return Err(StudioError::new(
-            ErrorCode::RequestDocumentCount,
+            ErrorCode::RequestTooManyDocuments,
             "batch document count exceeds processing limit",
         ));
     }
@@ -674,8 +679,10 @@ pub struct MonoPage {
 /// byte, most significant bit first, with the document's dpi and media.
 ///
 /// The printer module's `plan` plans such pages; the two together give the
-/// plan of the printer module's `renderProtocolPlanWithOptions`, error texts
-/// included.
+/// plan of the printer module's `renderProtocolPlanWithOptions`, and its
+/// error texts where the plan fails. A document that does not render fails
+/// here instead, with a [`StudioError`] whose code is the one that
+/// function's text stands for (story E2-36).
 ///
 /// # Errors
 ///

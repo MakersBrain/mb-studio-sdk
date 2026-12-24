@@ -28,11 +28,10 @@ pub enum ErrorCode {
     /// `request.invalid_json`: a JSON argument that does not parse, or not
     /// as the export reads it: a document, a record, options or a layout.
     RequestInvalidJson,
-    /// `request.document_count`: a batch PDF of no document, or of more than
-    /// one call takes.
-    RequestDocumentCount,
-    /// `request.too_many_documents`: more records or sheet labels than one
-    /// call takes.
+    /// `request.empty_batch`: a batch PDF of no document.
+    RequestEmptyBatch,
+    /// `request.too_many_documents`: more batch PDF documents, records or
+    /// sheet labels than one call takes.
     RequestTooManyDocuments,
     /// `document.invalid`: a document that fails the v5 validation.
     DocumentInvalid,
@@ -138,7 +137,7 @@ impl ErrorCode {
     pub const ALL: [Self; 44] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
-        Self::RequestDocumentCount,
+        Self::RequestEmptyBatch,
         Self::RequestTooManyDocuments,
         Self::DocumentInvalid,
         Self::DocumentLimitExceeded,
@@ -187,7 +186,7 @@ impl ErrorCode {
         match self {
             Self::RequestTooLarge => "request.too_large",
             Self::RequestInvalidJson => "request.invalid_json",
-            Self::RequestDocumentCount => "request.document_count",
+            Self::RequestEmptyBatch => "request.empty_batch",
             Self::RequestTooManyDocuments => "request.too_many_documents",
             Self::DocumentInvalid => "document.invalid",
             Self::DocumentLimitExceeded => "document.limit_exceeded",
@@ -241,9 +240,7 @@ impl ErrorCode {
             Self::RequestInvalidJson => {
                 "The request is not JSON of the form the label engine reads."
             }
-            Self::RequestDocumentCount => {
-                "The request holds no label, or more labels than the label engine takes in one call."
-            }
+            Self::RequestEmptyBatch => "The request holds no label.",
             Self::RequestTooManyDocuments => {
                 "The request holds more labels or records than the label engine takes in one call."
             }
@@ -473,6 +470,64 @@ mod tests {
                 message.starts_with(|c: char| c.is_ascii_uppercase()),
                 "{text}"
             );
+        }
+    }
+
+    /// `ALL` lists every variant at its own index: the match in `index` is
+    /// exhaustive, so a new variant fails to compile until it has an index,
+    /// and a variant left out of `ALL`, or listed out of place, fails here.
+    #[test]
+    fn all_lists_every_code_in_order() {
+        const fn index(code: ErrorCode) -> usize {
+            match code {
+                ErrorCode::RequestTooLarge => 0,
+                ErrorCode::RequestInvalidJson => 1,
+                ErrorCode::RequestEmptyBatch => 2,
+                ErrorCode::RequestTooManyDocuments => 3,
+                ErrorCode::DocumentInvalid => 4,
+                ErrorCode::DocumentLimitExceeded => 5,
+                ErrorCode::RenderTooLarge => 6,
+                ErrorCode::RenderResource => 7,
+                ErrorCode::RenderBarcode => 8,
+                ErrorCode::RenderQr => 9,
+                ErrorCode::RenderFont => 10,
+                ErrorCode::TemplateUnclosed => 11,
+                ErrorCode::TemplateUnknownField => 12,
+                ErrorCode::TemplateUnknownTransform => 13,
+                ErrorCode::TemplateTooLarge => 14,
+                ErrorCode::TemplateInvalidValue => 15,
+                ErrorCode::MaterializeInvalidDocument => 16,
+                ErrorCode::MaterializeTemplate => 17,
+                ErrorCode::MaterializeLimitExceeded => 18,
+                ErrorCode::BatchNoZones => 19,
+                ErrorCode::BatchDuplicateZone => 20,
+                ErrorCode::BatchUnknownZone => 21,
+                ErrorCode::SheetInvalidDpi => 22,
+                ErrorCode::SheetEmptyJob => 23,
+                ErrorCode::SheetEmptyLayout => 24,
+                ErrorCode::SheetInvalidLayoutId => 25,
+                ErrorCode::SheetInvalidPaper => 26,
+                ErrorCode::SheetInvalidGrid => 27,
+                ErrorCode::SheetSlotOutsidePaper => 28,
+                ErrorCode::SheetOverlappingSlots => 29,
+                ErrorCode::SheetInvalidFirstSlot => 30,
+                ErrorCode::SheetLabelSizeMismatch => 31,
+                ErrorCode::SheetRasterTooLarge => 32,
+                ErrorCode::SheetLimitExceeded => 33,
+                ErrorCode::SheetGeometryOverflow => 34,
+                ErrorCode::SheetInvalidDocument => 35,
+                ErrorCode::SheetRenderFailed => 36,
+                ErrorCode::PdfTooLarge => 37,
+                ErrorCode::PdfEncrypted => 38,
+                ErrorCode::PdfInvalid => 39,
+                ErrorCode::PdfEmpty => 40,
+                ErrorCode::LaPosteUnknownFormat => 41,
+                ErrorCode::LaPosteNotA4 => 42,
+                ErrorCode::LaPosteNoStamps => 43,
+            }
+        }
+        for (position, code) in ErrorCode::ALL.into_iter().enumerate() {
+            assert_eq!(index(code), position, "{}", code.as_str());
         }
     }
 
