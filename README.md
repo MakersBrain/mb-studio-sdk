@@ -17,9 +17,10 @@ never depend on each other (`docs/studio-sdk-names.md`).
   [`fixtures/v6/`](fixtures/v6/); the `.mbs` package that carries a v6
   document is described in [`schema/studio-package.md`](schema/studio-package.md),
   with fixtures in [`fixtures/package/`](fixtures/package/).
-- `crates/mb-studio-wasm` is the WebAssembly module, built into the npm
-  package `@makersbrain/studio-sdk` (see its
-  [README](crates/mb-studio-wasm/README.md)). The API it offers the editor is
+- `crates/mb-studio-wasm` makes the two WebAssembly modules of the npm
+  package `@makersbrain/studio-sdk`: the Studio module and, from its
+  `import-pdf` feature, the PDF module, `@makersbrain/studio-sdk/pdf` (see its
+  [README](crates/mb-studio-wasm/README.md)). The API they offer the editor is
   in [`docs/engine-api.md`](docs/engine-api.md).
 - `tools/convert-v5` is the one-time converter of v5 label files to v6. It is
   not published and is deleted once the team's files are converted.
@@ -30,8 +31,8 @@ never depend on each other (`docs/studio-sdk-names.md`).
 
 `schema/` and the fixture folders `v4`, `v5`, `v6`, `package`, `template` and
 `wasm` are mirrored in `crates/mb-studio-render`, whose tests read the
-copies; keep both in step. `fixtures/thermal-plan/` has no copy: the tests
-read it at the root.
+copies; keep both in step. `fixtures/thermal-plan/` and
+`fixtures/pdf-import/` have no copy: the tests read them at the root.
 
 Nothing here is published to crates.io (`publish = false`) or npm (the package
 is private). A `v<version>` tag makes a GitHub release with the

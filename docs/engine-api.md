@@ -30,7 +30,7 @@ whose rows name `Engine` methods only.
 | Client | WASM crate, npm package | Runs |
 | --- | --- | --- |
 | `Engine` | `mb-studio-wasm`, `@makersbrain/studio-sdk` (C1, `docs/studio-sdk-names.md`) | inline on the page for `evaluate` and `measureText`; in a worker for everything else |
-| `Engine`, PDF import | a second module of `mb-studio-wasm`, built with the `import-pdf` feature of `mb-studio-render` | in the worker only, loaded when the user first imports a PDF |
+| `Engine`, PDF import | the PDF module, a second module of `mb-studio-wasm`, built from its `import-pdf` feature alone (which turns on `mb-studio-render`'s), `@makersbrain/studio-sdk/pdf` (story E2-38) | in the worker only, loaded when the user first imports a PDF |
 | `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
 
 The Studio module is one module with two hosts (spike S3 in mb-studio's
@@ -200,7 +200,8 @@ text of the records is the printer module's.
   `/1/resources/0/dataBase64` for the second document of a batch. Every
   document function of the Studio module rejects so, `validateDocument`
   included, which rejects with nothing else. The engine never fetches
-  resources.
+  resources. The PDF module (story E2-38) reads no document and has no
+  store: its functions take the PDF's bytes.
 - Each host keeps its own store, in its own instance's memory. The inline host
   keeps only what its calls read, the fonts: the resources whose `mediaType`,
   which `putResource` is given, is `font/*`. The worker
@@ -255,9 +256,9 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | --- | --- | --- |
 | a resource (`putResource`) | page to both hosts | inline base64 in the document JSON |
 | the document file (`validate`) | page to worker | a JSON string |
-| a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | PNG bytes, or a JSON array of grey pixels (`normalizePdf`); the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
+| a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
-| a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: JSON arrays of grey pixels |
+| a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: the PDF module's pages and stamps, whose grey pixels are already a `Uint8Array` (story E2-38) |
 | status frames (`parseStatus`) | page to printer module | Brother: `Uint8Array`; Phomemo: a JSON array of arrays (`parsePhomemoStatus`); `parseStatus` already takes `Uint8Array`s |
 | plan writes (`plan`) | printer module to page | JSON arrays of numbers |
 
@@ -289,7 +290,8 @@ has this shape (`code`, a fixed `message`, `details.page` and
 `details.field`). The page reports a value that fails the guard as an unknown
 error and never shows or logs it as is.
 
-Since story E2-36, every export of the Studio module rejects so: before it,
+Since story E2-36, every export of the Studio module rejects so, and so do
+the PDF module's from story E2-38 on: before it,
 five functions returned structured errors (`materializeRecord`,
 `planZoneBatch`, `materializeZoneBatch`, `planSheet`, `buildSheetPdf`), with
 keys the guard refuses, and the others threw the Rust error's text, which can
@@ -311,7 +313,8 @@ export, the wire error the export rejects with and the text it threw before
 every case natively and checks that every code has a case, that no text
 stands for two codes and that no error holds the marker the requests carry;
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
-Node and Chromium. mb-printer-sdk's `fixtures/printer-errors.json` (story
+Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf` in the
+PDF module (story E2-38). mb-printer-sdk's `fixtures/printer-errors.json` (story
 E2-37) has the same form for the printer module. The codes:
 
 | Area | Codes |
@@ -333,7 +336,9 @@ now read as `sheet.raster_too_large`, and the two codes of results that cannot
 fail to serialise (`request.encode_failed` and `internal.serialization`) as
 the output over the limits of the call (`materialize.limit_exceeded`,
 `sheet.limit_exceeded`); in the same way an export's raster or output over
-the limits is `render.too_large`, and a PDF import's `pdf.too_large`.
+the limits is `render.too_large`. `pdf.too_large` is the PDF import's own: a
+PDF over its pixel limits (the PDF module's results are no longer JSON, so no
+output limit applies to them, story E2-38).
 `renderBatchPdf` threw one text for a batch of no label and for one over the
 limits; the first is now `request.empty_batch` and the second
 `request.too_many_documents`.
@@ -441,16 +446,18 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 19 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 17 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12; `putResource` since story E2-35), in the order of that
-file, and the `Engine` methods that replace it. Seventeen are the Studio
-functions of the table above, under the same names, with the same results,
-and `evaluate` (story E2-39), in the package `@makersbrain/studio-sdk`,
-whose `buildInfo` names `mb-studio-wasm` and has no `protocolSourceCommit`.
-They threw the same error texts until story E2-36, which gave them the wire
-errors of "Errors" above. Each that reads a document also reads resources
-from the module's store and may reject with `resource.missing` ("Resource
-store" above). `putResource` is new: the printer module never had a store.
+file, and the `Engine` methods that replace it. `normalizePdf` and
+`extractLaPostePdf` moved to the PDF module (story E2-38, below). Fifteen are
+the Studio functions of the table above, under the same names, with the same
+results, and `evaluate` (story E2-39), in the package
+`@makersbrain/studio-sdk`, whose `buildInfo` names `mb-studio-wasm` and has no
+`protocolSourceCommit`. They threw the same error texts until story E2-36,
+which gave them the wire errors of "Errors" above. Each that reads a document
+also reads resources from the module's store and may reject with
+`resource.missing` ("Resource store" above). `putResource` is new: the printer
+module never had a store.
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
 takes. `extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
@@ -476,6 +483,29 @@ story E2-18 on.
 | `renderBatchPdf` | `Engine.export` with format `pdf` and records |
 | `planSheet` | `Engine.planSheet` |
 | `buildSheetPdf` | `Engine.export` with format `pdf` and a `label-sheet` profile |
+| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |
+
+## The PDF module's functions
+
+Each of the 2 functions that `crates/mb-studio-wasm/src/wasm/pdf_bindings.rs`
+exports (story E2-38), in the order of that file, and the `Engine` methods
+that replace it. The PDF module is `mb-studio-wasm` built from its
+`import-pdf` feature without its default `studio` feature, the package export
+`@makersbrain/studio-sdk/pdf` (`pkg/web/mb_studio_pdf.js` and
+`mb_studio_pdf_bg.wasm`, and `pkg/node/mb_studio_pdf.cjs`). It holds the PDF
+reader, hayro, which the Studio module no longer holds, and exports nothing of
+the Studio module, not even `buildInfo`: the editor's engine worker fetches it
+when the user first imports a PDF or a La Poste sheet. The two functions were
+the Studio module's, under the same names, with the same parameters, and
+throw the wire errors of "Errors" above, as the Studio module's exports do
+(`request.too_large`, and the PDF import and La Poste codes); the PDF module's
+types declare `StudioError` too. Each now returns an array of objects instead
+of JSON text, with the same fields and the grey pixels as a `Uint8Array`
+instead of an array of numbers (`PdfPage` and `LaPosteStamp` in the package's
+types). The import keeps
+the pixel limits it had, a quarter of the output limit per page and in all.
+
+| Function | Becomes |
+| --- | --- |
 | `normalizePdf` | `Engine.importPdf` |
 | `extractLaPostePdf` | `Engine.importLaPoste` |
-| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |

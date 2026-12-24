@@ -96,3 +96,22 @@ These changes make the first release, 0.1.0.
   context: `record`, and `locale` and `currentDate`, which default to `en`
   and `1970-01-01`; any other key is refused with `request.invalid_json`.
   `docs/engine-api.md` describes the context.
+- PDF import is a WebAssembly module of its own, the package export
+  `@makersbrain/studio-sdk/pdf` (with `/pdf/web` and `/pdf/node`), built from
+  `mb-studio-wasm`'s new `import-pdf` feature without its new default feature
+  `studio` (story E2-38). `normalizePdf` and `extractLaPostePdf` moved there
+  from the Studio module, which keeps its other functions, holds no PDF
+  reader (hayro) and is 1,129,930 bytes smaller after brotli (774,965
+  against 1,904,895). Both functions keep their parameters and throw the
+  wire errors of `fixtures/engine-errors.json`, as the Studio module's
+  exports do: the PDF module's types declare `StudioError` too, and the
+  tests run those cases in the PDF module. They return an array of objects
+  with the same fields instead of JSON text, the grey pixels as a
+  `Uint8Array` instead of an array of numbers
+  (`PdfPage` and `LaPosteStamp`); the pixels are byte for byte the same,
+  which `fixtures/pdf-import/records.json` records and the Node and browser
+  tests check. A PDF whose results came close to the JSON output limit,
+  128 MiB of text, now imports; the pixel limits are unchanged.
+- `scripts/test_wasm_browser.sh` passes only when the page reports a pass:
+  it matched the pass marker in the page's own script text before, so it
+  could not fail.

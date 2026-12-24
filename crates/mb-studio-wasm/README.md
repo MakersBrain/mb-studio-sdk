@@ -5,7 +5,9 @@ Deterministic browser and Node bindings for Makers' Brain v4 and v5 label
 documents: validation, templates, records and zone batches, rendering,
 measurement, PNG and PDF export, label sheets, PDF import and La Poste stamps.
 The npm package is built from the Rust crate `mb-studio-wasm`, which wraps the
-v5 code of `mb-studio-render`.
+v5 code of `mb-studio-render`, into two WebAssembly modules: the Studio
+module, and the PDF module of PDF import and La Poste stamps (story E2-38),
+which holds the PDF reader and is loaded only where a PDF is imported.
 
 These are the Studio functions of `@makersbrain/printer-sdk`, under the same
 names and with the same results (story E2-12). The printer
@@ -31,17 +33,35 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 
 ## Exports
 
+The Studio module (`@makersbrain/studio-sdk`, `/web` and `/node`) exports
 `validateDocument`, `evaluate`, `evaluateTemplate`, `evaluateTemplateContext`,
 `materializeRecord`, `planZoneBatch`, `materializeZoneBatch`, `renderPacked`,
 `renderPng`, `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
-`buildSheetPdf`, `normalizePdf`, `extractLaPostePdf`, `renderMonoPage`,
-`buildInfo` and `putResource`. `docs/engine-api.md` maps each to the `Engine`
-method that replaces it.
+`buildSheetPdf`, `renderMonoPage`, `buildInfo` and `putResource`. The PDF
+module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
+`normalizePdf` and `extractLaPostePdf`. `docs/engine-api.md` maps each to the
+`Engine` method that replaces it.
+
+The PDF module is initialised on its own, as the Studio module is:
+
+```js
+import initPdf, { normalizePdf } from "@makersbrain/studio-sdk/pdf/web";
+await initPdf();
+const [page] = normalizePdf(pdfBytes, 203, true);
+```
+
+`normalizePdf(bytes, dpi, firstPageOnly)` returns the pages, each a `PdfPage`:
+`page` and `sourcePage` (the PDF page, from 1), `widthUm`, `heightUm`,
+`rasterWidth`, `rasterHeight` and the grey `pixels`, one byte a pixel, in a
+`Uint8Array`. `extractLaPostePdf(code, bytes, dpi)` returns the occupied
+stamps of a La Poste sheet, each a `LaPosteStamp`: a `PdfPage` of the stamp
+with its `slot`. Until story E2-38 the Studio module exported both, returning
+the same fields as JSON text with the pixels as an array of numbers.
 
 `putResource(sha256, mediaType, bytes)` keeps a resource's bytes in the
 module's store, once (story E2-35). A version 5 document then names the
-resource with its `sha256` and an empty `dataBase64`, and every function above
-reads it from the store, giving the result and error the document with its
+resource with its `sha256` and an empty `dataBase64`, and every function of
+the Studio module that reads a document reads it from the store, giving the result and error the document with its
 data gives; one the store lacks rejects with the wire error
 `{version: 1, code: "resource.missing", message, details: {field}}`, whose
 `field` points at the empty data in the call's input, such as
@@ -94,9 +114,9 @@ The authoritative Draft 2020-12 document schema is published at
 `schema-v5.json`); generated structural declarations are available from
 `@makersbrain/studio-sdk/schema`.
 
-Within this repository, tests may use the stable generated entrypoint
-`mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js` after running
-`npm run build` in this package.
+Within this repository, tests may use the stable generated entrypoints
+`mb-studio-sdk/crates/mb-studio-wasm/pkg/web/mb_studio_wasm.js` and
+`pkg/web/mb_studio_pdf.js` after running `npm run build` in this package.
 
 ## Build identity
 
@@ -120,10 +140,12 @@ configured raster limit are also rejected.
 
 ## Build
 
-Generated bindings use `wasm-bindgen-cli 0.2.127`. The module is compiled with
-the workspace's `wasm-release` profile (LTO, one codegen unit, `opt-level =
-"s"`) and then optimised with `wasm-opt -Oz` from binaryen 129, which also
-drops its name section. Package metadata records the generator, the optimiser
+Generated bindings use `wasm-bindgen-cli 0.2.127`. Each module is compiled
+with the workspace's `wasm-release` profile (LTO, one codegen unit,
+`opt-level = "s"`), the Studio module from the crate's default feature
+`studio` and the PDF module from its feature `import-pdf` alone, and then
+optimised with `wasm-opt -Oz` from binaryen 129, which also drops its name
+section. Package metadata records the generator, the optimiser
 and the license, and the tarball includes the complete AGPL-3.0-or-later
 license text. The package is not published to a registry: it is marked
 `private`, and each release attaches its tarball to the GitHub release

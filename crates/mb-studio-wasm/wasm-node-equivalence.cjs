@@ -7,24 +7,34 @@
 // With the printer module's bindings as well, it prints every document record
 // of fixtures/thermal-plan/records.json across the split, as the editor does
 // from story E2-18: renderMonoPage here, then plan in the printer module.
+//
+// The PDF module's bindings (story E2-38), mb_studio_pdf.cjs, are read beside
+// the Studio module's, and its imports are checked against
+// fixtures/pdf-import/records.json, which the Studio module recorded before
+// E2-38. UPDATE_PDF_IMPORT=1 records the rasters again from the PDF module
+// instead, which gives up that origin (fixtures/pdf-import/README.md).
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const wasm = require(path.resolve(process.argv[2]));
+const pdf = require(path.join(path.dirname(path.resolve(process.argv[2])), "mb_studio_pdf.cjs"));
 const printer = process.argv[3] ? require(path.resolve(process.argv[3])) : undefined;
 const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 18 Studio functions and putResource (story E2-35),
-// and nothing of the printer side.
+// The module exports the 17 Studio functions, putResource (story E2-35)
+// among them, and nothing of the printer side or the PDF import, and the PDF
+// module the PDF import alone (story E2-38).
 const studioExports = [
-  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "extractLaPostePdf",
-  "materializeRecord", "materializeZoneBatch", "measureDocument", "normalizePdf", "planSheet", "planZoneBatch",
+  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext",
+  "materializeRecord", "materializeZoneBatch", "measureDocument", "planSheet", "planZoneBatch",
   "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(studioExports)) throw new Error(`Studio exports diverged: ${exported.join(", ")}`);
+const pdfExported = Object.keys(pdf).filter(name => typeof pdf[name] === "function").sort();
+if (JSON.stringify(pdfExported) !== JSON.stringify(["extractLaPostePdf", "normalizePdf"])) throw new Error(`PDF module exports diverged: ${pdfExported.join(", ")}`);
 const info = JSON.parse(wasm.buildInfo());
 if (info.name !== "mb-studio-wasm" || typeof info.version !== "string" || typeof info.commit !== "string" || typeof info.dirty !== "boolean" || "protocolSourceCommit" in info) throw new Error(`buildInfo diverged: ${JSON.stringify(info)}`);
 
@@ -93,12 +103,13 @@ if (!Buffer.from(wasm.renderPdf(documentJson)).subarray(0, 8).equals(Buffer.from
 const measurement = JSON.parse(wasm.measureDocument(documentJson));
 if (measurement.layoutVersion !== "mb-printer-layout-v1" || !Array.isArray(measurement.elements)) throw new Error("WASM measurement diverged");
 const batchPdf = wasm.renderBatchPdf(JSON.stringify([fixture.document, fixture.document]));
-const normalizedBatch = JSON.parse(wasm.normalizePdf(batchPdf, 254, false));
+const normalizedBatch = pdf.normalizePdf(batchPdf, 254, false);
 if (normalizedBatch.length !== 2 || normalizedBatch[0].rasterWidth !== 80 || normalizedBatch[0].sourcePage !== 1 || normalizedBatch[1].sourcePage !== 2) throw new Error("WASM multipage PDF normalization/provenance diverged");
-if (JSON.parse(wasm.normalizePdf(batchPdf, 254, true)).length !== 1) throw new Error("WASM first-page PDF normalization diverged");
-let malformedRejected = false;
-try { wasm.normalizePdf(Uint8Array.from([1, 2, 3]), 72, true); } catch { malformedRejected = true; }
-if (!malformedRejected) throw new Error("WASM accepted malformed PDF");
+if (!(normalizedBatch[0].pixels instanceof Uint8Array) || normalizedBatch[0].pixels.length !== normalizedBatch[0].rasterWidth * normalizedBatch[0].rasterHeight) throw new Error("WASM PDF pixels are not one byte a pixel");
+if (pdf.normalizePdf(batchPdf, 254, true).length !== 1) throw new Error("WASM first-page PDF normalization diverged");
+let malformedError;
+try { pdf.normalizePdf(Uint8Array.from([1, 2, 3]), 72, true); } catch (error) { malformedError = error; }
+if (JSON.stringify(malformedError) !== JSON.stringify({version: 1, code: "pdf.invalid", message: engineErrors.codes.find(({code}) => code === "pdf.invalid").message})) throw new Error(`WASM malformed PDF error diverged: ${JSON.stringify(malformedError)}`);
 const sheetLayout = JSON.stringify({kind:"explicit",id:"node-sheet",paperWidthUm:20000,paperHeightUm:10000,slots:[{xUm:1000,yUm:1000,widthUm:8000,heightUm:1000}]});
 const sheetOptions = JSON.stringify({firstSlot:0,dpi:254});
 const sheetPlan = JSON.parse(wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}),sheetLayout,sheetOptions));
@@ -110,8 +121,32 @@ if (JSON.stringify(sheetError) !== JSON.stringify({version: 1, code: "sheet.inva
 const a4 = structuredClone(fixture.document);
 a4.media = {width:210000,height:297000,unit:"micrometre",dpi:36,orientation:"portrait",printableBounds:{x:0,y:0,width:210000,height:297000},shape:"rectangle"};
 a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
-const stamps = JSON.parse(wasm.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36));
+const stamps = pdf.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36);
 if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 || stamps[23].slot !== 24) throw new Error("WASM La Poste PDF extraction diverged");
+
+// The PDF module's imports, raster by raster, against the records made from
+// the Studio module's JSON results before story E2-38.
+const pdfRecordsFile = path.join(root, "fixtures/pdf-import/records.json");
+const pdfRecords = JSON.parse(fs.readFileSync(pdfRecordsFile, "utf8"));
+const updatePdfRecords = process.env.UPDATE_PDF_IMPORT === "1";
+let pdfRasters = 0;
+for (const test of pdfRecords.cases) {
+  const bytes = fs.readFileSync(path.join(root, "fixtures/pdf-import", test.pdf));
+  if (sha256(bytes) !== test.pdfSha256) throw new Error(`PDF import record ${test.name}: ${test.pdf} changed`);
+  const result = test.call === "normalizePdf"
+    ? pdf.normalizePdf(bytes, test.dpi, test.firstPageOnly)
+    : pdf.extractLaPostePdf(test.code, bytes, test.dpi);
+  const rasters = result.map(({pixels, ...fields}) => {
+    if (!(pixels instanceof Uint8Array) || pixels.length !== fields.rasterWidth * fields.rasterHeight) throw new Error(`PDF import record ${test.name}: pixels are not one byte a pixel`);
+    return {...Object.fromEntries(Object.keys(fields).sort().map(key => [key, fields[key]])), pixelsSha256: sha256(pixels)};
+  });
+  pdfRasters += rasters.length;
+  if (updatePdfRecords) test.rasters = rasters;
+  else if (JSON.stringify(rasters) !== JSON.stringify(test.rasters)) throw new Error(`PDF import diverged from its record: ${test.name}`);
+}
+if (updatePdfRecords) fs.writeFileSync(pdfRecordsFile, JSON.stringify(pdfRecords, null, 2) + "\n");
+if (pdfRasters < 30) throw new Error(`only ${pdfRasters} PDF import rasters`);
+console.log(`PDF module imports ${updatePdfRecords ? "recorded" : "match their records"}: ${pdfRecords.cases.length} cases, ${pdfRasters} rasters`);
 
 // renderMonoPage: the page each document of the E2-02 records prints from is
 // its render packed, as renderPacked gives it, with its dpi and media, and a
@@ -171,10 +206,15 @@ const readForms = value => {
   if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
 };
+// The PDF import's cases run in the PDF module (story E2-38), every other
+// case in the Studio module; a $pdf form is still the Studio module's PDF.
+const PDF_EXPORTS = ["normalizePdf", "extractLaPostePdf"];
 const errorCodes = new Set();
 for (const test of engineErrors.cases) {
+  const module = PDF_EXPORTS.includes(test.export) ? pdf : wasm;
+  if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
   let caught;
-  try { wasm[test.export](...readForms(test.args)); } catch (error) { caught = error; }
+  try { module[test.export](...readForms(test.args)); } catch (error) { caught = error; }
   if (caught === undefined) throw new Error(`error case ${test.name}: the request succeeded`);
   if (!isPlainObject(caught) || Object.keys(caught).some(key => !["version", "code", "message", "details"].includes(key))) throw new Error(`error case ${test.name}: not a plain wire error`);
   if (caught.version !== 1 || messages.get(caught.code) !== caught.message) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);
