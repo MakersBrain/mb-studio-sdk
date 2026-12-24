@@ -94,9 +94,11 @@ pub fn materialize_record_with_limits(
     span.in_scope(|| {
         validate_inputs(document, fields, limits)?;
         let output = materialize_unchecked(document, fields, options, limits)?;
+        // A resource read from a store counts as the base64 it stands for (story E2-35).
         if serde_json::to_vec(&output)
             .map_err(|_| MaterializeError::LimitExceeded)?
             .len()
+            .saturating_add(output.stored_encoded_len())
             > limits.max_output_bytes
         {
             return Err(MaterializeError::LimitExceeded);
@@ -212,7 +214,8 @@ pub fn materialize_zone_batch_with_limits(
     }
     let document_bytes = serde_json::to_vec(document)
         .map_err(|_| MaterializeError::LimitExceeded)?
-        .len();
+        .len()
+        .saturating_add(document.stored_encoded_len());
     let page_capacity =
         usize::try_from(plan.page_count).map_err(|_| MaterializeError::LimitExceeded)?;
     if document_bytes
@@ -245,9 +248,12 @@ pub fn materialize_zone_batch_with_limits(
             page.elements.push(element);
         }
     }
-    let output_bytes = serde_json::to_vec(&pages)
-        .map_err(|_| MaterializeError::LimitExceeded)?
-        .len();
+    let output_bytes = pages.iter().fold(
+        serde_json::to_vec(&pages)
+            .map_err(|_| MaterializeError::LimitExceeded)?
+            .len(),
+        |total, page| total.saturating_add(page.stored_encoded_len()),
+    );
     if output_bytes > limits.max_output_bytes {
         return Err(MaterializeError::LimitExceeded);
     }

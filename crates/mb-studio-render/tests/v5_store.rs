@@ -89,3 +89,48 @@ fn a_resource_the_store_lacks_or_cannot_hold_is_named_or_read_as_before() {
         assert!(document.resources[0].stored.is_none());
     }
 }
+
+#[test]
+fn a_materialized_record_counts_its_stored_base64_towards_the_output_limit() {
+    use mb_studio_render::v5::materialize::materialize_record_with_limits;
+    let (bytes, sha256) = png();
+    let mut store = ResourceStore::new();
+    store.put(&sha256, "image/png", &bytes).unwrap();
+    let inline = document(PNG, &sha256);
+    let mut stored = document("", &sha256);
+    stored.resolve_resources(&store).unwrap();
+    let fields = std::collections::BTreeMap::new();
+    let materialize = |document: &Document, max_output_bytes: usize| {
+        let limits = ProcessingLimits {
+            max_output_bytes,
+            ..ProcessingLimits::default()
+        };
+        materialize_record_with_limits(document, &fields, Default::default(), &limits)
+            .map(|_| ())
+            .map_err(|error| error.code())
+    };
+    // The output with its data, to the byte: the store-backed record reaches the same verdict
+    // on either side of it, though its own JSON is shorter by the base64.
+    let full = serde_json::to_vec(
+        &materialize_record_with_limits(
+            &inline,
+            &fields,
+            Default::default(),
+            &ProcessingLimits::default(),
+        )
+        .unwrap(),
+    )
+    .unwrap()
+    .len();
+    for limit in [full - 1, full] {
+        assert_eq!(
+            materialize(&stored, limit),
+            materialize(&inline, limit),
+            "{limit}"
+        );
+    }
+    assert_eq!(
+        materialize(&stored, full - 1),
+        Err("materialize.limit_exceeded")
+    );
+}

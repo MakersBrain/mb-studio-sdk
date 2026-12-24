@@ -522,6 +522,18 @@ impl Document {
         }
         Ok(stored)
     }
+    /// The base64 length of the resources read from a store: what the document's serialised JSON
+    /// leaves out, against the same document with its data. An output limit adds it to the
+    /// length of the JSON, so a store-backed document reaches the verdict its data would.
+    pub fn stored_encoded_len(&self) -> usize {
+        self.resources
+            .iter()
+            .filter(|resource| resource.stored.is_some())
+            .fold(0usize, |total, resource| {
+                total.saturating_add(resource.encoded_len())
+            })
+    }
+
     pub fn validate(&self) -> Result<(), Vec<ValidationError>> {
         self.validate_with_limits(&ProcessingLimits::default())
     }
