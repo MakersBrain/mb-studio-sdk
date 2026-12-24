@@ -41,13 +41,14 @@ method that replaces it.
 `putResource(sha256, mediaType, bytes)` keeps a resource's bytes in the
 module's store, once (story E2-35). A version 5 document then names the
 resource with its `sha256` and an empty `dataBase64`, and every function above
-reads it from the store, giving the result and error text the document with
-its data gives (except the column of a JSON syntax error after an emptied
-resource); one the store lacks rejects with the plain object
-`{version: 1, code: "resource.missing", message, details: {field}}`.
-`putResource` rejects bytes that do not have the hash with
-`resource.hash_mismatch` and more than 50 MiB with `resource.too_large`, and
-accepts a hash it holds again without hashing anything.
+reads it from the store, giving the result and error the document with its
+data gives; one the store lacks rejects with the wire error
+`{version: 1, code: "resource.missing", message, details: {field}}`, whose
+`field` points at the empty data in the call's input, such as
+`/1/resources/0/dataBase64` in a batch. `putResource` rejects bytes that do
+not have the hash with `resource.hash_mismatch` and more than 50 MiB with
+`resource.too_large`, and accepts a hash it holds again without hashing
+anything. `fixtures/engine-errors.json` has a case for each.
 
 ```js
 putResource(sha256, "image/png", bytes);
