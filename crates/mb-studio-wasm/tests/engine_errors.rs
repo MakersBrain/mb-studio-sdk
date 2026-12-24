@@ -137,6 +137,7 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
     let text = |index: usize| string(&args[index]);
     let result = match export {
         "evaluateTemplate" => mb_studio_wasm::evaluate_template_json(&text(0), &text(1)).map(drop),
+        "evaluate" => mb_studio_wasm::evaluate_json(&text(0), &text(1)).map(drop),
         "evaluateTemplateContext" => {
             mb_studio_wasm::evaluate_template_context_json(&text(0), &text(1), &text(2), &text(3))
                 .map(drop)
@@ -412,7 +413,9 @@ fn engine_errors_match_the_exports() {
         .partition(|export| PDF_EXPORTS.contains(export));
     assert_eq!(
         studio.len(),
-        13,
+        // The 13 of story E2-36 that stayed in the Studio module, and
+        // `evaluate` (story E2-39).
+        14,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]

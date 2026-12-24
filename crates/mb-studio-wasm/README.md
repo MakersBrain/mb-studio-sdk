@@ -34,7 +34,7 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 ## Exports
 
 The Studio module (`@makersbrain/studio-sdk`, `/web` and `/node`) exports
-`validateDocument`, `evaluateTemplate`, `evaluateTemplateContext`,
+`validateDocument`, `evaluate`, `evaluateTemplate`, `evaluateTemplateContext`,
 `materializeRecord`, `planZoneBatch`, `materializeZoneBatch`, `renderPacked`,
 `renderPng`, `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
 `buildSheetPdf`, `renderMonoPage` and `buildInfo`. The PDF module
@@ -57,6 +57,14 @@ const [page] = normalizePdf(pdfBytes, 203, true);
 stamps of a La Poste sheet, each a `LaPosteStamp`: a `PdfPage` of the stamp
 with its `slot`. Until story E2-38 the Studio module exported both, returning
 the same fields as JSON text with the pixels as an array of numbers.
+
+`evaluate(source, contextJson)` evaluates a template as
+`evaluateTemplateContext` does, with the record, the locale and the date in
+one JSON context, `{"record": {...}, "locale": "fr", "currentDate":
+"2026-12-24"}`; `locale` defaults to `en` and `currentDate` to `1970-01-01`,
+and any other key is refused with `request.invalid_json`. It is
+`Engine.evaluate`, which the editor's inline host calls synchronously (story
+E2-39).
 
 ## Errors
 

@@ -68,13 +68,20 @@ These changes make the first release, 0.1.0.
   (`hostCodes`). The package types add the `StudioErrorCode` union.
   `validateDocument` still returns the validation's texts as its result,
   until E3 moves the editor to the v6 `Engine.validate` (E2-40).
+- `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
+  `Engine.evaluate`, which mb-studio's inline host calls synchronously
+  (story E2-39). It evaluates a template as `evaluateTemplateContext` does,
+  with the same results and the same template error codes, from one JSON
+  context: `record`, and `locale` and `currentDate`, which default to `en`
+  and `1970-01-01`; any other key is refused with `request.invalid_json`.
+  `docs/engine-api.md` describes the context.
 - PDF import is a WebAssembly module of its own, the package export
   `@makersbrain/studio-sdk/pdf` (with `/pdf/web` and `/pdf/node`), built from
   `mb-studio-wasm`'s new `import-pdf` feature without its new default feature
   `studio` (story E2-38). `normalizePdf` and `extractLaPostePdf` moved there
-  from the Studio module, which exports the other 15 functions, holds no PDF
-  reader (hayro) and is 1,125,559 bytes smaller after brotli (775,137
-  against 1,900,696). Both functions keep their parameters and throw the
+  from the Studio module, which keeps its other functions, holds no PDF
+  reader (hayro) and is 1,138,860 bytes smaller after brotli (771,561
+  against 1,910,421). Both functions keep their parameters and throw the
   wire errors of `fixtures/engine-errors.json`, as the Studio module's
   exports do: the PDF module's types declare `StudioError` too, and the
   tests run those cases in the PDF module. They return an array of objects

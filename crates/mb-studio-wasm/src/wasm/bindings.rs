@@ -76,6 +76,14 @@ pub fn evaluate_template_context(
 ) -> Result<String, JsValue> {
     super::evaluate_template_context_json(input, fields_json, locale, current_date).map_err(wire)
 }
+/// `Engine.evaluate`, which the inline host calls synchronously (story
+/// E2-39): a template against a JSON `EvaluationContext` without `now`.
+/// Throws a `StudioError` when it fails: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
+#[wasm_bindgen]
+pub fn evaluate(source: &str, context_json: &str) -> Result<String, JsValue> {
+    super::evaluate_json(source, context_json).map_err(wire)
+}
 /// Throws a `StudioError` when it fails: a code of
 /// `fixtures/engine-errors.json` with its fixed message (story E2-36).
 #[wasm_bindgen(js_name=materializeRecord)]
