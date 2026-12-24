@@ -1,0 +1,3 @@
+regex:\(#(\d+)\)==>(MakersBrain/mb-printer-sdk#\1)
+regex:pull request #(\d+)==>pull request MakersBrain/mb-printer-sdk#\1
+literal:PR #40, branch schema/e1-01==>MakersBrain/mb-studio#40, branch schema/e1-01

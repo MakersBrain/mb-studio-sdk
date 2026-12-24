@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The paths `git filter-repo --paths-from-file` kept when mb-studio-sdk was
+# extracted from MakersBrain/mb-printer-sdk main at
+# fb3c2e75cca1dab7671970ac9bef6485986e2df0 (story E2-13): Appendix B.1 of
+# mb-studio's docs/stories/e2-sdk-split.md, one path per line. A path ending
+# in / keeps a folder; any other path keeps that one file.
+#
+#   git clone --single-branch --branch main --no-tags https://github.com/MakersBrain/mb-printer-sdk mb-studio-sdk
+#   cd mb-studio-sdk
+#   git filter-repo --analyze
+#   git filter-repo --paths-from-file ../studio-paths.txt --replace-message ../pr-refs.txt
+
+# The Studio tree as it is after E2-11, E2-43 and E2-12.
+crates/mb-studio-render/
+crates/mb-studio-wasm/
+tools/convert-v5/
+tools/generate-types/
+schema/studio-v6.schema.json
+schema/studio-v6.md
+schema/studio-package.md
+schema/studio-output-profile.md
+schema/mb-label-v4.schema.json
+schema/mb-label-v5.schema.json
+schema/mb-label-v5.projection.json
+# Renamed to mb-label-v5.projection.json in ca0ba05.
+schema/mb-label-v4.projection.json
+fixtures/v4/
+fixtures/v5/
+fixtures/v6/
+fixtures/package/
+fixtures/template/
+fixtures/wasm/
+fixtures/thermal-plan/
+docs/engine-api.md
+docs/studio-sdk-names.md
+scripts/generate_schema_projection.py
+scripts/build_wasm_packages.sh
+scripts/stamp_wasm_bindings.py
+scripts/test_wasm_node.sh
+scripts/test_wasm_browser.sh
+scripts/check_wasm_bindgen_version.py
+scripts/generate_dependency_inventory.py
+scripts/check_research_boundary.py
+scripts/check_release_version.sh
+rust-toolchain.toml
+.gitattributes
+LICENSE
+NOTICE.md
+
+# The old locations of the v5 code that E2-11 moved to
+# crates/mb-studio-render/src/v5/ and its tests.
+crates/mb-printer-core/src/document.rs
+crates/mb-printer-core/src/template.rs
+crates/mb-printer-core/src/materialize.rs
+crates/mb-printer-core/src/render.rs
+crates/mb-printer-core/src/render/
+crates/mb-printer-core/src/export.rs
+crates/mb-printer-core/src/resources.rs
+crates/mb-printer-core/src/sheet.rs
+crates/mb-printer-core/src/laposte.rs
+crates/mb-printer-core/src/pdf_import.rs
+crates/mb-printer-core/src/schema_types_generated.rs
+crates/mb-printer-core/schema/mb-label-v4.schema.json
+crates/mb-printer-core/schema/mb-label-v5.schema.json
+crates/mb-printer-core/schema/mb-label-v5.projection.json
+crates/mb-printer-core/schema/mb-label-v4.projection.json
+crates/mb-printer-core/fixtures/v4/
+crates/mb-printer-core/fixtures/v5/
+crates/mb-printer-core/fixtures/template/
+crates/mb-printer-core/fixtures/wasm/
+crates/mb-printer-core/fixtures/materialize/
+crates/mb-printer-core/tests/colour.rs
+crates/mb-printer-core/tests/laposte.rs
+crates/mb-printer-core/tests/limits.rs
+crates/mb-printer-core/tests/materialize.rs
+crates/mb-printer-core/tests/pdf_import.rs
+crates/mb-printer-core/tests/resources.rs
+crates/mb-printer-core/tests/schema.rs
+crates/mb-printer-core/tests/schema_projection.rs
+crates/mb-printer-core/tests/semantic.rs
+crates/mb-printer-core/tests/template_corpus.rs
+crates/mb-printer-core/tests/text_runs.rs
+crates/mb-printer-core/tests/text_style.rs
+crates/mb-printer-core/tests/wasm_fixture.rs
+crates/mb-printer-core/tests/fixtures/demo-font.ttf.base64
+
+# Shared or split files: the Studio copies continue their history, and the
+# printer copies stay in mb-printer-sdk, so the first commit after the filter
+# deletes the ones still at the tip.
+crates/mb-printer-core/src/raster.rs
+crates/mb-printer-core/src/limits.rs
+crates/mb-printer-core/tests/core.rs
+crates/mb-printer-core/tests/render.rs
+crates/mb-printer-wasm/src/lib.rs
+crates/mb-printer-wasm/src/wasm/bindings.rs
+crates/mb-printer-wasm/build.rs
+crates/mb-printer-wasm/tests/equivalence.rs
+crates/mb-printer-wasm/tests/engine_api.rs
+crates/mb-printer-wasm/tests/thermal_plan_records.rs
+crates/mb-printer-wasm/wasm-node-equivalence.cjs
+crates/mb-printer-wasm/browser-equivalence.html
+crates/mb-printer-wasm/schema-corpus.mjs
+crates/mb-printer-wasm/schema-types.generated.ts
+# Not in Appendix B.1: E2-12 also copied these two to crates/mb-studio-wasm/
+# (git finds both as copies in e4ebd0f).
+crates/mb-printer-wasm/src/wasm/page_types.rs
+crates/mb-printer-wasm/tsconfig.json
