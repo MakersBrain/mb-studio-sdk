@@ -1,0 +1,497 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The errors of the exports: the safe wire error of section 8.2 of the
+//! architecture review plan (story E2-36).
+//!
+//! Every export that can fail rejects with a plain object of `version` 1, a
+//! dotted lower-case `code`, the code's fixed English `message` and, where it
+//! helps, `details` of indices and a JSON pointer of property names and
+//! array indices: never a value from the request, such as a document's name,
+//! an element's text or id, a field name, a record value or a sheet format.
+//! `fixtures/engine-errors.json` holds every code with its message and a
+//! request that triggers it; `tests/engine_errors.rs` runs it natively and
+//! `wasm-node-equivalence.cjs` in Node.
+//!
+//! Each error also keeps the text the exports threw before story E2-36
+//! ([`StudioError::text`]). That text can hold request data, so it never
+//! crosses the WebAssembly boundary.
+use serde::Serialize;
+use std::fmt;
+
+/// Every code the exports reject with. [`ErrorCode::ALL`] lists them in the
+/// order of `fixtures/engine-errors.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorCode {
+    /// `request.too_large`: the arguments of a call over the encoded input
+    /// limit, or PDF bytes over it.
+    RequestTooLarge,
+    /// `request.invalid_json`: a JSON argument that does not parse, or not
+    /// as the export reads it: a document, a record, options or a layout.
+    RequestInvalidJson,
+    /// `request.document_count`: a batch PDF of no document, or of more than
+    /// one call takes.
+    RequestDocumentCount,
+    /// `request.too_many_documents`: more records or sheet labels than one
+    /// call takes.
+    RequestTooManyDocuments,
+    /// `document.invalid`: a document that fails the v5 validation.
+    DocumentInvalid,
+    /// `document.limit_exceeded`: a document over the element, resource or
+    /// resource byte limits of the validation.
+    DocumentLimitExceeded,
+    /// `render.too_large`: a render, a raster or an export over the
+    /// processing limits.
+    RenderTooLarge,
+    /// `render.resource`: an image resource that cannot be decoded or drawn.
+    RenderResource,
+    /// `render.barcode`: barcode data its symbology cannot encode.
+    RenderBarcode,
+    /// `render.qr`: QR code data that is not valid or too long.
+    RenderQr,
+    /// `render.font`: an embedded font that cannot be read.
+    RenderFont,
+    /// `template.unclosed`: an expression without its closing `}}`.
+    TemplateUnclosed,
+    /// `template.unknown_field`: an expression that names a field the
+    /// record lacks.
+    TemplateUnknownField,
+    /// `template.unknown_transform`: an expression with a transform the
+    /// evaluator does not know.
+    TemplateUnknownTransform,
+    /// `template.too_large`: a template or its result over 1,000,000 bytes.
+    TemplateTooLarge,
+    /// `template.invalid_value`: a value a numeric or date transform cannot
+    /// read.
+    TemplateInvalidValue,
+    /// `materialize.invalid_document`: a template document that fails the
+    /// validation.
+    MaterializeInvalidDocument,
+    /// `materialize.template`: an element whose template fails; its
+    /// `details.field` is the element's pointer.
+    MaterializeTemplate,
+    /// `materialize.limit_exceeded`: a materialization over the processing
+    /// limits.
+    MaterializeLimitExceeded,
+    /// `batch.no_zones`: a zone batch without a zone.
+    BatchNoZones,
+    /// `batch.duplicate_zone`: a zone selected twice; `details.item` is the
+    /// selection's index.
+    BatchDuplicateZone,
+    /// `batch.unknown_zone`: a zone the document does not have;
+    /// `details.item` is the selection's index.
+    BatchUnknownZone,
+    /// `sheet.invalid_dpi`: sheet options with a resolution of zero.
+    SheetInvalidDpi,
+    /// `sheet.empty_job`: a sheet of no label.
+    SheetEmptyJob,
+    /// `sheet.empty_layout`: a sheet layout without a slot.
+    SheetEmptyLayout,
+    /// `sheet.invalid_layout_id`: a sheet layout whose id is empty or too
+    /// long.
+    SheetInvalidLayoutId,
+    /// `sheet.invalid_paper`: a sheet paper size that is not positive.
+    SheetInvalidPaper,
+    /// `sheet.invalid_grid`: a grid layout without rows or columns.
+    SheetInvalidGrid,
+    /// `sheet.slot_outside_paper`: a slot outside the paper.
+    SheetSlotOutsidePaper,
+    /// `sheet.overlapping_slots`: two slots that overlap.
+    SheetOverlappingSlots,
+    /// `sheet.invalid_first_slot`: a first slot outside the layout.
+    SheetInvalidFirstSlot,
+    /// `sheet.label_size_mismatch`: a label whose size is not the slot's;
+    /// `details.item` is the label's index.
+    SheetLabelSizeMismatch,
+    /// `sheet.raster_too_large`: a sheet whose pages are over the raster
+    /// limits, or whose PDF would be over the output limit.
+    SheetRasterTooLarge,
+    /// `sheet.limit_exceeded`: a sheet over the slot, item or page limits.
+    SheetLimitExceeded,
+    /// `sheet.geometry_overflow`: sheet geometry that overflows.
+    SheetGeometryOverflow,
+    /// `sheet.invalid_document`: a label that fails the validation;
+    /// `details.item` is its index.
+    SheetInvalidDocument,
+    /// `sheet.render_failed`: a label that does not render; `details.item`
+    /// is its index.
+    SheetRenderFailed,
+    /// `pdf.too_large`: a PDF over the import limits.
+    PdfTooLarge,
+    /// `pdf.encrypted`: an encrypted or password-protected PDF.
+    PdfEncrypted,
+    /// `pdf.invalid`: a PDF that cannot be read.
+    PdfInvalid,
+    /// `pdf.empty`: a PDF without a page.
+    PdfEmpty,
+    /// `laposte.unknown_format`: a La Poste sheet format the module does not
+    /// know.
+    LaPosteUnknownFormat,
+    /// `laposte.not_a4`: a La Poste PDF page that is not A4; `details.page`
+    /// is the page's index.
+    LaPosteNotA4,
+    /// `laposte.no_stamps`: a La Poste PDF without a stamp.
+    LaPosteNoStamps,
+}
+
+impl ErrorCode {
+    /// Every code, in the order of `fixtures/engine-errors.json`.
+    pub const ALL: [Self; 44] = [
+        Self::RequestTooLarge,
+        Self::RequestInvalidJson,
+        Self::RequestDocumentCount,
+        Self::RequestTooManyDocuments,
+        Self::DocumentInvalid,
+        Self::DocumentLimitExceeded,
+        Self::RenderTooLarge,
+        Self::RenderResource,
+        Self::RenderBarcode,
+        Self::RenderQr,
+        Self::RenderFont,
+        Self::TemplateUnclosed,
+        Self::TemplateUnknownField,
+        Self::TemplateUnknownTransform,
+        Self::TemplateTooLarge,
+        Self::TemplateInvalidValue,
+        Self::MaterializeInvalidDocument,
+        Self::MaterializeTemplate,
+        Self::MaterializeLimitExceeded,
+        Self::BatchNoZones,
+        Self::BatchDuplicateZone,
+        Self::BatchUnknownZone,
+        Self::SheetInvalidDpi,
+        Self::SheetEmptyJob,
+        Self::SheetEmptyLayout,
+        Self::SheetInvalidLayoutId,
+        Self::SheetInvalidPaper,
+        Self::SheetInvalidGrid,
+        Self::SheetSlotOutsidePaper,
+        Self::SheetOverlappingSlots,
+        Self::SheetInvalidFirstSlot,
+        Self::SheetLabelSizeMismatch,
+        Self::SheetRasterTooLarge,
+        Self::SheetLimitExceeded,
+        Self::SheetGeometryOverflow,
+        Self::SheetInvalidDocument,
+        Self::SheetRenderFailed,
+        Self::PdfTooLarge,
+        Self::PdfEncrypted,
+        Self::PdfInvalid,
+        Self::PdfEmpty,
+        Self::LaPosteUnknownFormat,
+        Self::LaPosteNotA4,
+        Self::LaPosteNoStamps,
+    ];
+
+    /// The dotted lower-case code.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::RequestTooLarge => "request.too_large",
+            Self::RequestInvalidJson => "request.invalid_json",
+            Self::RequestDocumentCount => "request.document_count",
+            Self::RequestTooManyDocuments => "request.too_many_documents",
+            Self::DocumentInvalid => "document.invalid",
+            Self::DocumentLimitExceeded => "document.limit_exceeded",
+            Self::RenderTooLarge => "render.too_large",
+            Self::RenderResource => "render.resource",
+            Self::RenderBarcode => "render.barcode",
+            Self::RenderQr => "render.qr",
+            Self::RenderFont => "render.font",
+            Self::TemplateUnclosed => "template.unclosed",
+            Self::TemplateUnknownField => "template.unknown_field",
+            Self::TemplateUnknownTransform => "template.unknown_transform",
+            Self::TemplateTooLarge => "template.too_large",
+            Self::TemplateInvalidValue => "template.invalid_value",
+            Self::MaterializeInvalidDocument => "materialize.invalid_document",
+            Self::MaterializeTemplate => "materialize.template",
+            Self::MaterializeLimitExceeded => "materialize.limit_exceeded",
+            Self::BatchNoZones => "batch.no_zones",
+            Self::BatchDuplicateZone => "batch.duplicate_zone",
+            Self::BatchUnknownZone => "batch.unknown_zone",
+            Self::SheetInvalidDpi => "sheet.invalid_dpi",
+            Self::SheetEmptyJob => "sheet.empty_job",
+            Self::SheetEmptyLayout => "sheet.empty_layout",
+            Self::SheetInvalidLayoutId => "sheet.invalid_layout_id",
+            Self::SheetInvalidPaper => "sheet.invalid_paper",
+            Self::SheetInvalidGrid => "sheet.invalid_grid",
+            Self::SheetSlotOutsidePaper => "sheet.slot_outside_paper",
+            Self::SheetOverlappingSlots => "sheet.overlapping_slots",
+            Self::SheetInvalidFirstSlot => "sheet.invalid_first_slot",
+            Self::SheetLabelSizeMismatch => "sheet.label_size_mismatch",
+            Self::SheetRasterTooLarge => "sheet.raster_too_large",
+            Self::SheetLimitExceeded => "sheet.limit_exceeded",
+            Self::SheetGeometryOverflow => "sheet.geometry_overflow",
+            Self::SheetInvalidDocument => "sheet.invalid_document",
+            Self::SheetRenderFailed => "sheet.render_failed",
+            Self::PdfTooLarge => "pdf.too_large",
+            Self::PdfEncrypted => "pdf.encrypted",
+            Self::PdfInvalid => "pdf.invalid",
+            Self::PdfEmpty => "pdf.empty",
+            Self::LaPosteUnknownFormat => "laposte.unknown_format",
+            Self::LaPosteNotA4 => "laposte.not_a4",
+            Self::LaPosteNoStamps => "laposte.no_stamps",
+        }
+    }
+
+    /// The code's fixed English message: one plain sentence, the same for
+    /// every error of the code. The materialization and zone batch codes
+    /// keep the messages the editor has shown for them.
+    pub const fn message(self) -> &'static str {
+        match self {
+            Self::RequestTooLarge => "The request is larger than the label engine accepts.",
+            Self::RequestInvalidJson => {
+                "The request is not JSON of the form the label engine reads."
+            }
+            Self::RequestDocumentCount => {
+                "The request holds no label, or more labels than the label engine takes in one call."
+            }
+            Self::RequestTooManyDocuments => {
+                "The request holds more labels or records than the label engine takes in one call."
+            }
+            Self::DocumentInvalid => "The label document is invalid.",
+            Self::DocumentLimitExceeded => {
+                "The label holds more elements, images or data than the label engine accepts."
+            }
+            Self::RenderTooLarge => "The label is too large to render.",
+            Self::RenderResource => "An image in the label cannot be read.",
+            Self::RenderBarcode => "A barcode's data cannot be encoded in its barcode type.",
+            Self::RenderQr => "A QR code's data is not valid or is too long.",
+            Self::RenderFont => "An embedded font cannot be read.",
+            Self::TemplateUnclosed => "A template expression is not closed.",
+            Self::TemplateUnknownField => {
+                "A template expression names a field that the record does not have."
+            }
+            Self::TemplateUnknownTransform => {
+                "A template expression uses a transform that the label engine does not know."
+            }
+            Self::TemplateTooLarge => {
+                "A template or its result is longer than the label engine accepts."
+            }
+            Self::TemplateInvalidValue => {
+                "A template value is not a number or date that its transform can read."
+            }
+            Self::MaterializeInvalidDocument => "The label document is invalid.",
+            Self::MaterializeTemplate => "A template expression could not be evaluated.",
+            Self::MaterializeLimitExceeded => {
+                "The materialized output exceeds the safe processing limits."
+            }
+            Self::BatchNoZones => "Batch layout requires at least one zone.",
+            Self::BatchDuplicateZone => "A batch zone was selected more than once.",
+            Self::BatchUnknownZone => "A selected batch zone no longer exists.",
+            Self::SheetInvalidDpi => "The sheet resolution must be positive.",
+            Self::SheetEmptyJob => "A sheet needs at least one label.",
+            Self::SheetEmptyLayout => "The sheet layout has no slot.",
+            Self::SheetInvalidLayoutId => "The sheet layout's identifier is empty or too long.",
+            Self::SheetInvalidPaper => "The sheet's paper size must be positive.",
+            Self::SheetInvalidGrid => "The sheet layout's grid is not valid.",
+            Self::SheetSlotOutsidePaper => "A slot of the sheet layout is outside the paper.",
+            Self::SheetOverlappingSlots => "Two slots of the sheet layout overlap.",
+            Self::SheetInvalidFirstSlot => "The first slot is outside the sheet layout.",
+            Self::SheetLabelSizeMismatch => "A label's size is not the size of the sheet's slots.",
+            Self::SheetRasterTooLarge => "The sheet is too large to render.",
+            Self::SheetLimitExceeded => {
+                "The sheet has more slots, labels or pages than the label engine accepts."
+            }
+            Self::SheetGeometryOverflow => "The sheet's dimensions are too large to compute.",
+            Self::SheetInvalidDocument => "A label of the sheet is invalid.",
+            Self::SheetRenderFailed => "A label of the sheet could not be rendered.",
+            Self::PdfTooLarge => "The PDF is larger than the label engine imports.",
+            Self::PdfEncrypted => "Encrypted or password-protected PDFs cannot be imported.",
+            Self::PdfInvalid => "The PDF is malformed or not supported.",
+            Self::PdfEmpty => "The PDF has no page.",
+            Self::LaPosteUnknownFormat => {
+                "The La Poste sheet format is not one the label engine knows."
+            }
+            Self::LaPosteNotA4 => "A page of the La Poste PDF is not A4.",
+            Self::LaPosteNoStamps => "The La Poste PDF holds no stamp.",
+        }
+    }
+}
+
+/// Where an error is: indices and a JSON pointer of property names and array
+/// indices, never a value from the request. Every field is optional.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ErrorDetails {
+    /// Index of the item in the request: a label of a sheet, or a zone
+    /// selection of a zone batch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item: Option<u32>,
+    /// Index of the page in the request, such as a page of a PDF.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<u32>,
+    /// Index of the action in a protocol plan; the Studio module plans
+    /// nothing, so it never sets it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action: Option<u32>,
+    /// A JSON pointer into the document, such as `/elements/3`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+}
+
+impl ErrorDetails {
+    /// Whether no field is set, so that the wire error leaves `details` out.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// The details of the item at `index` of the request.
+    pub fn item(index: usize) -> Self {
+        Self {
+            item: u32::try_from(index).ok(),
+            ..Self::default()
+        }
+    }
+
+    /// The details of the page at `index` of the request.
+    pub fn page(index: usize) -> Self {
+        Self {
+            page: u32::try_from(index).ok(),
+            ..Self::default()
+        }
+    }
+
+    /// The details of the document's element at `index`: its pointer.
+    pub fn element(index: usize) -> Self {
+        Self {
+            field: Some(format!("/elements/{index}")),
+            ..Self::default()
+        }
+    }
+}
+
+/// An error of an export: its code, its details and the text the exports
+/// threw before story E2-36.
+///
+/// `Display` writes the code's fixed message, never the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StudioError {
+    code: ErrorCode,
+    details: ErrorDetails,
+    text: String,
+}
+
+/// The wire error of section 8.2, as the bindings build it and
+/// `fixtures/engine-errors.json` records it.
+#[derive(Serialize)]
+struct WireError<'a> {
+    version: u8,
+    code: &'static str,
+    message: &'static str,
+    #[serde(skip_serializing_if = "ErrorDetails::is_empty")]
+    details: &'a ErrorDetails,
+}
+
+impl StudioError {
+    /// An error of `code` without details, which stands for `text`.
+    pub fn new(code: ErrorCode, text: impl Into<String>) -> Self {
+        Self {
+            code,
+            details: ErrorDetails::default(),
+            text: text.into(),
+        }
+    }
+
+    /// The same error with `details`.
+    pub fn with_details(mut self, details: ErrorDetails) -> Self {
+        self.details = details;
+        self
+    }
+
+    /// The error's code.
+    pub fn code(&self) -> ErrorCode {
+        self.code
+    }
+
+    /// The code's fixed message.
+    pub fn message(&self) -> &'static str {
+        self.code.message()
+    }
+
+    /// Where the error is.
+    pub fn details(&self) -> &ErrorDetails {
+        &self.details
+    }
+
+    /// The text the export threw for this error before story E2-36. It can
+    /// hold request data, such as an element's id or a field name, so the
+    /// bindings never send it.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The wire error as JSON: `version`, `code`, `message` and `details`
+    /// when there are any.
+    pub fn wire_json(&self) -> String {
+        let wire = WireError {
+            version: 1,
+            code: self.code.as_str(),
+            message: self.code.message(),
+            details: &self.details,
+        };
+        // A struct of numbers and strings always serialises.
+        serde_json::to_string(&wire).unwrap_or_default()
+    }
+}
+
+impl fmt::Display for StudioError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message())
+    }
+}
+
+impl std::error::Error for StudioError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every code is listed once, is dotted lower case (digits allowed after
+    /// the first letter of each part) and fits the guard of mb-studio's
+    /// `isEngineError`, and its message is one sentence.
+    #[test]
+    fn codes_are_unique_dotted_and_bounded() {
+        let mut seen = std::collections::BTreeSet::new();
+        for code in ErrorCode::ALL {
+            let text = code.as_str();
+            assert!(seen.insert(text), "{text} listed twice");
+            assert!(text.len() <= 64, "{text}");
+            let (area, name) = text.split_once('.').unwrap();
+            assert!(
+                !area.is_empty() && !name.is_empty() && !name.contains('.'),
+                "{text}"
+            );
+            assert!(
+                text.bytes().all(|byte| byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || byte == b'.'
+                    || byte == b'_'),
+                "{text}"
+            );
+            let message = code.message();
+            assert!(message.len() <= 1_024, "{text}");
+            assert!(message.ends_with('.'), "{text}");
+            assert!(
+                message.starts_with(|c: char| c.is_ascii_uppercase()),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_wire_error_leaves_out_empty_details() {
+        let error = StudioError::new(ErrorCode::TemplateUnknownField, "unknown field: name");
+        assert_eq!(
+            error.wire_json(),
+            r#"{"version":1,"code":"template.unknown_field","message":"A template expression names a field that the record does not have."}"#
+        );
+        assert_eq!(error.to_string(), error.message());
+        let error = StudioError::new(
+            ErrorCode::MaterializeTemplate,
+            "template evaluation failed at element 3",
+        )
+        .with_details(ErrorDetails::element(3));
+        assert_eq!(
+            error.wire_json(),
+            r#"{"version":1,"code":"materialize.template","message":"A template expression could not be evaluated.","details":{"field":"/elements/3"}}"#
+        );
+    }
+}
