@@ -1,0 +1,93 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+# Makers' Brain Studio SDK
+
+The document side of Makers' Brain: the Studio v6 document model and the v5
+label documents the editor prints today, their validation, templates,
+rendering, exports and PDF import, for Rust and, through WebAssembly, for
+browsers and Node. Printers, their protocols and their transports live in
+[mb-printer-sdk](https://github.com/MakersBrain/mb-printer-sdk); the two SDKs
+never depend on each other (`docs/studio-sdk-names.md`).
+
+- `crates/mb-studio-render` holds the v6 Studio document model and, behind its
+  `v5` and `import-pdf` features, the v5 document code: documents, templates,
+  rendering, exports, sheets, La Poste extraction and PDF import. Its default
+  feature `model` builds the v6 types, validation and limits alone. Its schema
+  is [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described
+  in [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
+  [`fixtures/v6/`](fixtures/v6/); the `.mbs` package that carries a v6
+  document is described in [`schema/studio-package.md`](schema/studio-package.md),
+  with fixtures in [`fixtures/package/`](fixtures/package/).
+- `crates/mb-studio-wasm` is the WebAssembly module, built into the npm
+  package `@makersbrain/studio-sdk` (see its
+  [README](crates/mb-studio-wasm/README.md)). The API it offers the editor is
+  in [`docs/engine-api.md`](docs/engine-api.md).
+- `tools/convert-v5` is the one-time converter of v5 label files to v6. It is
+  not published and is deleted once the team's files are converted.
+- `tools/generate-types` writes the Rust types of the v6 schema into
+  `mb-studio-render` (`cargo run --manifest-path tools/generate-types/Cargo.toml`).
+  It is a Cargo workspace of its own, with its own `Cargo.lock`, so its typify
+  dependencies change nothing in the crates the SDK ships.
+
+`schema/` and the fixture folders `v4`, `v5`, `v6`, `package`, `template` and
+`wasm` are mirrored in `crates/mb-studio-render`, whose tests read the
+copies; keep both in step. `fixtures/thermal-plan/` has no copy: the tests
+read it at the root.
+
+Nothing here is published to crates.io (`publish = false`), and the npm
+package is private until the SDK's own release.
+
+## Tests and mb-printer-core
+
+Some tests check what the documents become on a printer: the printer models
+and media presets of the fixtures against mb-printer-core's catalogue, the
+head fitting of rendered pages, the planned bytes of the E2-02 document
+records in `fixtures/thermal-plan/` and the two copies of the dithering. They
+use mb-printer-core as a dev-dependency only, at a git revision of
+mb-printer-sdk's `main`, named in `crates/mb-studio-render/Cargo.toml` and
+`tools/convert-v5/Cargo.toml`. No crate of this repository depends on a
+printer crate otherwise.
+
+## Building and testing
+
+The toolchain is pinned in `rust-toolchain.toml`.
+
+```sh
+cargo test --workspace --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+python3 scripts/generate_schema_projection.py --check
+python3 scripts/check_research_boundary.py
+python3 scripts/check_wasm_bindgen_version.py
+python3 scripts/generate_dependency_inventory.py
+```
+
+The npm package is built and tested from its folder:
+
+```sh
+cd crates/mb-studio-wasm
+npm ci
+npm run build              # scripts/build_wasm_packages.sh mb-studio-wasm
+npm run test:schema
+npm run test:wasm-node
+npm run test:wasm-browser  # headless Chromium; CHROMIUM_BIN names it
+```
+
+`npm run build` installs wasm-bindgen-cli and binaryen's `wasm-opt` into the
+git-ignored `.tools/` when they are missing. With `MB_PRINTER_SDK_NODE` set to
+the Node bindings of a printer package built in mb-printer-sdk,
+`npm run test:wasm-node` also plans every E2-02 document record from the
+pages of this module in that printer module, as the editor prints.
+
+`THIRD_PARTY_LICENSES.md` lists every dependency and its licence; regenerate it
+with `scripts/generate_dependency_inventory.py` when a dependency changes.
+
+## History
+
+The code came from mb-printer-sdk with its history, extracted with
+`git filter-repo` from mb-printer-sdk `main` at `fb3c2e7`; the commits up to
+the extraction are mb-printer-sdk's, and their pull request references name
+`MakersBrain/mb-printer-sdk`. [`docs/extraction/`](docs/extraction/) records
+the paths kept and how the messages were rewritten.
+
+## Licence
+
+AGPL-3.0-or-later; see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).
