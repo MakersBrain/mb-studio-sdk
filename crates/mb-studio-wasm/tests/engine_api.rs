@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `docs/engine-api.md` maps each function that `src/wasm/bindings.rs`
 //! exports to the `Engine` methods that replace it, in its section "The
-//! Studio module's functions" (story E2-12). This test keeps the two files in
-//! step: every export is in the table once, the table lists nothing that is
-//! not exported, every row names an `Engine` method and no `PrinterClient`
-//! one, and every method a row names is in the `Engine` method table of the
-//! same file. It reads both files from the repository, so it runs in the
-//! workspace, not from a packaged crate.
+//! Studio module's functions" (story E2-12), and each that
+//! `src/wasm/pdf_bindings.rs` exports, in "The PDF module's functions"
+//! (story E2-38). This test keeps the files in step: every export is in its
+//! module's table once, the table lists nothing that is not exported, every
+//! row names an `Engine` method and no `PrinterClient` one, and every method a
+//! row names is in the `Engine` method table of the same file. It reads the
+//! files from the repository, so it runs in the workspace, not from a
+//! packaged crate.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
 const SECTION: &str = "## The Studio module's functions";
+const PDF_SECTION: &str = "## The PDF module's functions";
 const OUTSIDE: [&str; 2] = ["**Dropped:**", "**Stays outside:**"];
 /// The first of the mapping sections, which follow the method tables.
 const MAPPINGS: &str = "\n## Today's functions\n";
@@ -74,18 +77,18 @@ fn rows(text: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
-/// The text of the mapping section, up to the next section.
-fn section(doc: &str) -> &str {
+/// The text of the mapping section `heading`, up to the next section.
+fn section<'a>(doc: &'a str, heading: &str) -> &'a str {
     let start = doc
-        .find(&format!("\n{SECTION}\n"))
-        .unwrap_or_else(|| panic!("docs/engine-api.md has no section {SECTION:?}"));
-    let section = &doc[start + 1 + SECTION.len()..];
+        .find(&format!("\n{heading}\n"))
+        .unwrap_or_else(|| panic!("docs/engine-api.md has no section {heading:?}"));
+    let section = &doc[start + 1 + heading.len()..];
     section.split("\n## ").next().unwrap_or_default()
 }
 
 /// The mapping table, as function name and last cell, in file order.
-fn mapping(doc: &str) -> Vec<(String, String)> {
-    rows(section(doc))
+fn mapping(doc: &str, heading: &str) -> Vec<(String, String)> {
+    rows(section(doc, heading))
         .into_iter()
         .map(|cells| {
             let name = cells[0].trim_matches('`').to_owned();
@@ -116,18 +119,19 @@ fn named_methods(cell: &str) -> Vec<String> {
         .collect()
 }
 
-/// Everything wrong with `doc`'s mapping of the exports of `bindings`.
-fn problems(bindings: &str, doc: &str) -> Vec<String> {
+/// Everything wrong with `doc`'s mapping, in section `heading`, of the
+/// exports of `bindings`, the source of the file named `file`.
+fn problems(bindings: &str, file: &str, doc: &str, heading: &str) -> Vec<String> {
     let exported: BTreeSet<String> = exports(bindings).into_iter().collect();
     let methods = methods(doc);
     let mut problems = Vec::new();
     let mut counts = BTreeMap::<&str, usize>::new();
-    let mapping = mapping(doc);
+    let mapping = mapping(doc, heading);
     for (name, target) in &mapping {
         *counts.entry(name).or_default() += 1;
         if !exported.contains(name) {
             problems.push(format!(
-                "{name} is in the table but bindings.rs does not export it"
+                "{name} is in the table but {file} does not export it"
             ));
         }
         if let Some(prefix) = OUTSIDE.iter().find(|prefix| target.starts_with(**prefix)) {
@@ -166,7 +170,7 @@ fn problems(bindings: &str, doc: &str) -> Vec<String> {
         }
     }
     let stated = format!("Each of the {} functions", exported.len());
-    if !section(doc).contains(&stated) {
+    if !section(doc, heading).contains(&stated) {
         problems.push(format!("the section does not say {stated:?}"));
     }
     problems
@@ -174,18 +178,24 @@ fn problems(bindings: &str, doc: &str) -> Vec<String> {
 
 #[test]
 fn engine_api_maps_every_wasm_export_once() {
-    let bindings = read("src/wasm/bindings.rs");
     let doc = read("../../docs/engine-api.md");
-    assert!(
-        !exports(&bindings).is_empty(),
-        "no export found in bindings.rs"
-    );
-    let problems = problems(&bindings, &doc);
-    assert!(
-        problems.is_empty(),
-        "docs/engine-api.md:\n{}",
-        problems.join("\n")
-    );
+    let mut all = BTreeMap::new();
+    for (file, heading) in [("bindings.rs", SECTION), ("pdf_bindings.rs", PDF_SECTION)] {
+        let bindings = read(&format!("src/wasm/{file}"));
+        assert!(!exports(&bindings).is_empty(), "no export found in {file}");
+        // The two modules are loaded side by side: no name is in both.
+        for name in exports(&bindings) {
+            if let Some(other) = all.insert(name.clone(), file) {
+                panic!("{other} and {file} both export {name}");
+            }
+        }
+        let problems = problems(&bindings, file, &doc, heading);
+        assert!(
+            problems.is_empty(),
+            "docs/engine-api.md, {heading:?}:\n{}",
+            problems.join("\n")
+        );
+    }
 }
 
 #[test]
@@ -235,7 +245,7 @@ Each of the 2 functions.
 | `b` | editor | `PrinterClient.plan` |
 ";
     assert_eq!(
-        problems(bindings, doc),
+        problems(bindings, "bindings.rs", doc, SECTION),
         [
             "a names Engine.walk, which no method table lists",
             "c is in the table but bindings.rs does not export it",

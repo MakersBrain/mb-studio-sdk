@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds the npm package of the WebAssembly crate into its pkg/ and dist/:
 #   build_wasm_packages.sh mb-studio-wasm    @makersbrain/studio-sdk
-# The package's npm run build passes its crate.
+# The package's npm run build passes its crate. The crate makes two modules
+# (story E2-38): the Studio module, mb_studio_wasm, from its default
+# features, and the PDF module, mb_studio_pdf, from its import-pdf feature
+# alone, which the package exports as @makersbrain/studio-sdk/pdf.
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 usage="usage: build_wasm_packages.sh mb-studio-wasm"
@@ -77,24 +80,32 @@ fi
 
 # The crate is a cdylib and an rlib, and cargo passes no -C lto to a crate
 # that is both, so the profile's LTO applies only to a build of the cdylib
-# alone (spike S3).
-cargo rustc --manifest-path "$sdk_root/Cargo.toml" -p "$crate_name" --lib --crate-type cdylib \
-  --target wasm32-unknown-unknown --profile wasm-release --locked
+# alone (spike S3). Each module is a build of its own, with its own features,
+# into the same target file, so each is bound before the next is built.
 wasm="$sdk_root/target/wasm32-unknown-unknown/wasm-release/$lib.wasm"
 # A fresh pkg/, so that nothing of an earlier build stays.
 rm -rf "$crate/pkg"
-"$tool" "$wasm" --target web --out-dir "$crate/pkg/web"
-"$tool" "$wasm" --target nodejs --out-dir "$crate/pkg/node"
-# The Node bindings load the web module, so it is the one module to optimise.
-# wasm-opt reads the enabled features from the target_features section and
-# writes no name section.
-module="$crate/pkg/web/${lib}_bg.wasm"
-"$wasm_opt" -Oz "$module" -o "$module.opt"
-mv "$module.opt" "$module"
-mv "$crate/pkg/node/$lib.js" "$crate/pkg/node/$lib.cjs"
-perl -pi -e "s#/${lib}_bg\\.wasm#/../web/${lib}_bg.wasm#" "$crate/pkg/node/$lib.cjs"
-rm -f "$crate/pkg/node/${lib}_bg.wasm" \
-  "$crate/pkg/node/${lib}_bg.wasm.d.ts"
+# build_module <output name> [<cargo feature arguments>...]
+build_module() {
+  name=$1
+  shift
+  cargo rustc --manifest-path "$sdk_root/Cargo.toml" -p "$crate_name" --lib --crate-type cdylib \
+    --target wasm32-unknown-unknown --profile wasm-release --locked "$@"
+  "$tool" "$wasm" --target web --out-dir "$crate/pkg/web" --out-name "$name"
+  "$tool" "$wasm" --target nodejs --out-dir "$crate/pkg/node" --out-name "$name"
+  # The Node bindings load the web module, so it is the one module to optimise.
+  # wasm-opt reads the enabled features from the target_features section and
+  # writes no name section.
+  module="$crate/pkg/web/${name}_bg.wasm"
+  "$wasm_opt" -Oz "$module" -o "$module.opt"
+  mv "$module.opt" "$module"
+  mv "$crate/pkg/node/$name.js" "$crate/pkg/node/$name.cjs"
+  perl -pi -e "s#/${name}_bg\\.wasm#/../web/${name}_bg.wasm#" "$crate/pkg/node/$name.cjs"
+  rm -f "$crate/pkg/node/${name}_bg.wasm" \
+    "$crate/pkg/node/${name}_bg.wasm.d.ts"
+}
+build_module "$lib"
+build_module mb_studio_pdf --no-default-features --features import-pdf
 python3 "$sdk_root/scripts/stamp_wasm_bindings.py" "$crate/pkg" "$crate_name"
 cp "$sdk_root/LICENSE" "$crate/LICENSE"
 (cd "$crate" && npm run build:types && npm run check:types)
@@ -114,4 +125,4 @@ for (const file of process.argv.slice(1)) {
   }}).length;
   console.log(`${file.split("/crates/").pop()}: ${bytes.length} bytes raw, ${brotli} bytes brotli`);
 }
-' "$module"
+' "$crate/pkg/web/${lib}_bg.wasm" "$crate/pkg/web/mb_studio_pdf_bg.wasm"

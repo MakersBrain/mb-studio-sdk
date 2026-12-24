@@ -17,7 +17,10 @@ E2-02 plan records in `fixtures/thermal-plan/` are written by
 pages with mb-printer-core, the AGPL-3.0-or-later printer SDK that the tests
 use as a dev-dependency. No fixture here was captured from the Python
 reference implementation of the printer protocols; those protocol fixtures
-stay in mb-printer-sdk.
+stay in mb-printer-sdk. The PDF import fixtures in `fixtures/pdf-import/` are
+this SDK's own too: `vector-a4.pdf` is written by its script there, with
+base-14 font names and no embedded font data, and `render-goldens.pdf` is this
+SDK's PDF export of `fixtures/wasm/render-goldens.json` (see its `README.md`).
 
 The Studio v6 fixtures in `fixtures/v6/` (mirrored in
 `crates/mb-studio-render/fixtures/v6/`) embed a printable-ASCII subset of

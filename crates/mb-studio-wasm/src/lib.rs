@@ -17,7 +17,14 @@
 //! of the architecture review plan. [`StudioError::text`] keeps the text the
 //! functions returned before, which never leaves WebAssembly.
 //!
-//! The module keeps a resource store by hash (story E2-35): [`put_resource`]
+//! The crate makes two WebAssembly modules (story E2-38): the Studio module,
+//! from the default feature `studio`, and the PDF module, from the feature
+//! `import-pdf` without the default, which holds the PDF import and La Poste
+//! stamps (`normalize_pdf`, `extract_laposte_pdf`) and hayro, so that the
+//! Studio module every session loads holds no PDF reader. Both throw the
+//! same wire error.
+//!
+//! The Studio module keeps a resource store by hash (story E2-35): [`put_resource`]
 //! stores a resource's bytes once, and every function that reads a version 5
 //! document reads a resource whose `dataBase64` is empty from the store
 //! ([`Document::resolve_resources`]), or fails with `resource.missing` and
@@ -32,10 +39,12 @@
 use mb_studio_render::model;
 use mb_studio_render::store::{ResourceStore, StoreError};
 use mb_studio_render::v5::{
-    Document, ValidationError, export, laposte,
+    Document, ValidationError, export,
     limits::{ProcessingLimits, WireLimits},
-    materialize, pdf_import, raster, render, sheet, template,
+    materialize, raster, render, sheet, template,
 };
+#[cfg(feature = "import-pdf")]
+use mb_studio_render::v5::{laposte, pdf_import};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
@@ -235,6 +244,7 @@ fn sheet_error(error: sheet::SheetError) -> StudioError {
     StudioError::new(code, error.to_string()).with_details(details)
 }
 
+#[cfg(feature = "import-pdf")]
 fn pdf_error(error: pdf_import::PdfImportError) -> StudioError {
     let code = match &error {
         pdf_import::PdfImportError::Encrypted => ErrorCode::PdfEncrypted,
@@ -248,6 +258,7 @@ fn pdf_error(error: pdf_import::PdfImportError) -> StudioError {
 /// A La Poste extraction that fails, with the page that is not A4. A page
 /// numbered from zero or an invalid raster cannot come out of the import,
 /// and reads as a PDF that cannot be read.
+#[cfg(feature = "import-pdf")]
 fn laposte_error(error: laposte::ExtractError) -> StudioError {
     let (code, details) = match &error {
         laposte::ExtractError::Format(_) => {
@@ -888,8 +899,18 @@ pub fn build_sheet_pdf_json(
     .map_err(sheet_error)
 }
 
-/// The limits of a PDF import: the processing limits, with the pixels of a
-/// page and of all pages held to what the JSON result can carry.
+/// The limits of a PDF import: the processing limits, with the pixels of one
+/// page and of all pages capped at a quarter of the output limit, as when the
+/// pixels crossed as JSON numbers of up to four bytes each. The pixels cross
+/// as bytes now (story E2-38), and the cap stays, so that a PDF with more
+/// pixels than before is still refused and the module holds no more pixels
+/// than it did. The JSON result's own limit is gone, so a PDF whose result
+/// came near the output limit as JSON now imports.
+///
+/// # Errors
+///
+/// `request.too_large` for a PDF over the encoded input limit.
+#[cfg(feature = "import-pdf")]
 fn pdf_limits(bytes: &[u8]) -> Result<ProcessingLimits, StudioError> {
     if bytes.len() > WireLimits::default().max_input_bytes {
         return Err(StudioError::new(
@@ -898,42 +919,49 @@ fn pdf_limits(bytes: &[u8]) -> Result<ProcessingLimits, StudioError> {
         ));
     }
     let mut limits = processing_limits();
-    let json_pixels = u64::try_from(limits.max_output_bytes / 4).unwrap_or(u64::MAX);
-    limits.max_canvas_pixels = limits.max_canvas_pixels.min(json_pixels);
-    limits.max_total_pixels = limits.max_total_pixels.min(json_pixels);
+    let pixels = u64::try_from(limits.max_output_bytes / 4).unwrap_or(u64::MAX);
+    limits.max_canvas_pixels = limits.max_canvas_pixels.min(pixels);
+    limits.max_total_pixels = limits.max_total_pixels.min(pixels);
     Ok(limits)
 }
 
-pub fn normalize_pdf_json(
+/// Renders the pages of a PDF, or its first page only, to grey rasters at
+/// `dpi`: one byte a pixel, 0 for black, 255 for white, row by row. A page is
+/// numbered from 1.
+///
+/// # Errors
+///
+/// The first fault: `request.too_large` over the encoded input limit, or the
+/// PDF import's (`pdf.invalid`, `pdf.encrypted`, `pdf.empty`, or
+/// `pdf.too_large` for a PDF over the limits).
+#[cfg(feature = "import-pdf")]
+pub fn normalize_pdf(
     bytes: Vec<u8>,
     dpi: u16,
     first_page_only: bool,
-) -> Result<String, StudioError> {
+) -> Result<Vec<laposte::NormalizedPage>, StudioError> {
     let limits = pdf_limits(&bytes)?;
-    let pages = pdf_import::normalize_with_limits(bytes, dpi, first_page_only, &limits)
-        .map_err(pdf_error)?;
-    let values: Vec<_> = pages
-        .into_iter()
-        .map(|page| {
-            serde_json::json!({
-                "page":page.page,"sourcePage":page.page,"widthUm":page.width_um,"heightUm":page.height_um,
-                "rasterWidth":page.raster.width,"rasterHeight":page.raster.height,
-                "pixels":page.raster.pixels
-            })
-        })
-        .collect();
-    bounded_json(&values, limits.max_output_bytes, ErrorCode::PdfTooLarge)
+    pdf_import::normalize_with_limits(bytes, dpi, first_page_only, &limits).map_err(pdf_error)
 }
-pub fn extract_laposte_pdf_json(
+
+/// Cuts the stamps of a La Poste sheet of format `code` out of every page of
+/// a PDF rendered at `dpi`, as grey rasters as `normalize_pdf` gives them. A
+/// stamp names its page and its slot, each numbered from 1.
+///
+/// # Errors
+///
+/// The first fault: those of `normalize_pdf`, or the extraction's
+/// (`laposte.unknown_format`, `laposte.not_a4` with the page,
+/// `laposte.no_stamps`).
+#[cfg(feature = "import-pdf")]
+pub fn extract_laposte_pdf(
     code: &str,
     bytes: Vec<u8>,
     dpi: u16,
-) -> Result<String, StudioError> {
+) -> Result<Vec<laposte::Stamp>, StudioError> {
     let limits = pdf_limits(&bytes)?;
     let pages = pdf_import::normalize_with_limits(bytes, dpi, false, &limits).map_err(pdf_error)?;
-    let stamps = laposte::extract(&pages, code).map_err(laposte_error)?;
-    let values:Vec<_>=stamps.into_iter().map(|s|serde_json::json!({"page":s.page,"sourcePage":s.page,"slot":s.slot,"widthUm":s.width_um,"heightUm":s.height_um,"rasterWidth":s.raster.width,"rasterHeight":s.raster.height,"pixels":s.raster.pixels})).collect();
-    bounded_json(&values, limits.max_output_bytes, ErrorCode::PdfTooLarge)
+    laposte::extract(&pages, code).map_err(laposte_error)
 }
 
 /// The media a page was rendered for, in micrometres: the document's width
@@ -992,18 +1020,30 @@ pub fn render_mono_page(input: &str) -> Result<MonoPage, StudioError> {
         },
     })
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "studio"))]
 #[path = "wasm/bindings.rs"]
 mod bindings;
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/error_types.rs"]
 mod error_types;
-#[cfg(all(target_arch = "wasm32", feature = "hash-count"))]
+#[cfg(all(target_arch = "wasm32", feature = "studio", feature = "hash-count"))]
 #[path = "wasm/hash_count.rs"]
 mod hash_count;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "studio"))]
 #[path = "wasm/page_types.rs"]
 mod page_types;
+#[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
+#[path = "wasm/pdf_bindings.rs"]
+mod pdf_bindings;
+#[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
+#[path = "wasm/pdf_types.rs"]
+mod pdf_types;
+#[cfg(all(
+    target_arch = "wasm32",
+    any(feature = "studio", feature = "import-pdf")
+))]
+#[path = "wasm/wire.rs"]
+mod wire;
 
 #[cfg(test)]
 mod render_option_tests {

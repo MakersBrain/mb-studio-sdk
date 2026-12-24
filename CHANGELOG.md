@@ -103,16 +103,34 @@ These changes make the first release, 0.1.0.
   errors of the v6 validation's `document.*` codes. It throws only for its
   options, with `request.too_large` or `request.invalid_json`.
   `mb-studio-wasm` now builds `mb-studio-render` with its `model` feature
-  (`validate_json` in Rust). After `wasm-opt -Oz` and brotli at quality 11,
-  as the build script prints them, that takes the module from 5,655,420 to
-  6,253,379 bytes raw and from 1,904,895 to 2,026,571 bytes brotli: over the
-  6.1 MB raw and 2.0 MB brotli that story E2-05 allows. It stays over until
-  story E2-38 moves the PDF import into a module of its own (1,129,930 bytes
-  less brotli); E2-38 merges before this change, so no release ships the
-  overshoot. Writing the returned document costs about 8.7 KB brotli of the
-  growth. To keep the rest down, `mb-studio-render` matches the schema's
-  seven string patterns by hand (`src/model/pattern.rs`) instead of with the
-  regress crate and its Unicode tables, about 67 KB brotli; the generated
-  types call it unchanged, and a test holds it to regress.
+  (`validate_json` in Rust); `validate` is in the Studio module, not the PDF
+  module. After `wasm-opt -Oz` and brotli at quality 11, as the build script
+  prints them, that takes the Studio module from 2,634,228 to 3,230,525
+  bytes raw and from 775,094 to 899,083 bytes brotli, within the 6.1 MB raw
+  and 2.0 MB brotli that story E2-05 allows. Writing the returned document
+  costs about 8.7 KB brotli of the growth. To keep the rest down,
+  `mb-studio-render` matches the schema's seven string patterns by hand
+  (`src/model/pattern.rs`) instead of with the regress crate and its Unicode
+  tables, about 67 KB brotli; the generated types call it unchanged, and a
+  test holds it to regress.
   `fixtures/engine-errors.json` gains the options cases and
   `validationCases`, the result of every v6 fixture.
+- PDF import is a WebAssembly module of its own, the package export
+  `@makersbrain/studio-sdk/pdf` (with `/pdf/web` and `/pdf/node`), built from
+  `mb-studio-wasm`'s new `import-pdf` feature without its new default feature
+  `studio` (story E2-38). `normalizePdf` and `extractLaPostePdf` moved there
+  from the Studio module, which keeps its other functions, holds no PDF
+  reader (hayro) and is 1,129,930 bytes smaller after brotli (774,965
+  against 1,904,895). Both functions keep their parameters and throw the
+  wire errors of `fixtures/engine-errors.json`, as the Studio module's
+  exports do: the PDF module's types declare `StudioError` too, and the
+  tests run those cases in the PDF module. They return an array of objects
+  with the same fields instead of JSON text, the grey pixels as a
+  `Uint8Array` instead of an array of numbers
+  (`PdfPage` and `LaPosteStamp`); the pixels are byte for byte the same,
+  which `fixtures/pdf-import/records.json` records and the Node and browser
+  tests check. A PDF whose results came close to the JSON output limit,
+  128 MiB of text, now imports; the pixel limits are unchanged.
+- `scripts/test_wasm_browser.sh` passes only when the page reports a pass:
+  it matched the pass marker in the page's own script text before, so it
+  could not fail.

@@ -1,0 +1,687 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "PDF import results (story E2-38): each case's PDF, call and arguments, and the rasters it gives, each with the SHA-256 of its grey pixels. Recorded from the Studio module's normalizePdf and extractLaPostePdf before E2-38 moved them to the PDF module, so the PDF module's results are byte for byte those. wasm-node-equivalence.cjs and browser-equivalence.html check them; UPDATE_PDF_IMPORT=1 npm run test:wasm-node records the rasters again from the PDF module, after which they no longer record the module before E2-38 (README.md).",
+  "cases": [
+    {
+      "name": "every page of vector-a4.pdf at 72 dpi",
+      "pdf": "vector-a4.pdf",
+      "call": "normalizePdf",
+      "dpi": 72,
+      "firstPageOnly": false,
+      "pdfSha256": "94706a792396e50f841dcda47bccc3fa3525eb13d134311c2508aa70f278263a",
+      "rasters": [
+        {
+          "heightUm": 297000,
+          "page": 1,
+          "rasterHeight": 842,
+          "rasterWidth": 595,
+          "sourcePage": 1,
+          "widthUm": 210002,
+          "pixelsSha256": "1060267086dd88ea78fc4aa513f0cee63cedf78371610052dcea47554d3f16bc"
+        },
+        {
+          "heightUm": 297000,
+          "page": 2,
+          "rasterHeight": 842,
+          "rasterWidth": 595,
+          "sourcePage": 2,
+          "widthUm": 210002,
+          "pixelsSha256": "2ecf0f009fc764bc9691271ca66fe150c8f19dc8221c481c81bbf91c19600c26"
+        }
+      ]
+    },
+    {
+      "name": "the first page of vector-a4.pdf at 150 dpi",
+      "pdf": "vector-a4.pdf",
+      "call": "normalizePdf",
+      "dpi": 150,
+      "firstPageOnly": true,
+      "pdfSha256": "94706a792396e50f841dcda47bccc3fa3525eb13d134311c2508aa70f278263a",
+      "rasters": [
+        {
+          "heightUm": 297000,
+          "page": 1,
+          "rasterHeight": 1754,
+          "rasterWidth": 1240,
+          "sourcePage": 1,
+          "widthUm": 210002,
+          "pixelsSha256": "2ea3a8d38c410f4afb2516a3d8c2a8936955316345a66332eccd405e5aa76051"
+        }
+      ]
+    },
+    {
+      "name": "every page of render-goldens.pdf at 203 dpi",
+      "pdf": "render-goldens.pdf",
+      "call": "normalizePdf",
+      "dpi": 203,
+      "firstPageOnly": false,
+      "pdfSha256": "4c40b23b912723639403a416bd5bb675dcc27a84344591dd7f72c95aebc034e5",
+      "rasters": [
+        {
+          "heightUm": 10000,
+          "page": 1,
+          "rasterHeight": 80,
+          "rasterWidth": 80,
+          "sourcePage": 1,
+          "widthUm": 10000,
+          "pixelsSha256": "ed6a779ad0bbe0f4fd0730ad3aa343402e6dee370994549ca2df1d711cf5090f"
+        },
+        {
+          "heightUm": 10000,
+          "page": 2,
+          "rasterHeight": 80,
+          "rasterWidth": 80,
+          "sourcePage": 2,
+          "widthUm": 10000,
+          "pixelsSha256": "339f7d43be1939eb0b424662badc452b3a0c3309fa44c5dc899ac4c9a5998d28"
+        },
+        {
+          "heightUm": 10000,
+          "page": 3,
+          "rasterHeight": 80,
+          "rasterWidth": 80,
+          "sourcePage": 3,
+          "widthUm": 10000,
+          "pixelsSha256": "5d7a646466f7fd7bcda43f4f30e95387b0bdb2accf434bb7f4d31b3a2528f2a8"
+        },
+        {
+          "heightUm": 10000,
+          "page": 4,
+          "rasterHeight": 80,
+          "rasterWidth": 80,
+          "sourcePage": 4,
+          "widthUm": 10000,
+          "pixelsSha256": "a24d2752b0f8d080ef79659ca9b6bcf3405485cd59298648bd99f6ed30bd532e"
+        },
+        {
+          "heightUm": 10000,
+          "page": 5,
+          "rasterHeight": 80,
+          "rasterWidth": 80,
+          "sourcePage": 5,
+          "widthUm": 10000,
+          "pixelsSha256": "6851cff660d6a087446c6c3fe26fe6a4f68617e50295c42e9ef3cc8947c76a49"
+        },
+        {
+          "heightUm": 10000,
+          "page": 6,
+          "rasterHeight": 80,
+          "rasterWidth": 80,
+          "sourcePage": 6,
+          "widthUm": 10000,
+          "pixelsSha256": "d3cf30b1821aeb1176c163542b28a7d6100774ffd198b6a4290c222c2271a2a2"
+        }
+      ]
+    },
+    {
+      "name": "the L24A stamps of vector-a4.pdf at 203 dpi",
+      "pdf": "vector-a4.pdf",
+      "call": "extractLaPostePdf",
+      "code": "L24A",
+      "dpi": 203,
+      "pdfSha256": "94706a792396e50f841dcda47bccc3fa3525eb13d134311c2508aa70f278263a",
+      "rasters": [
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 1,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "d71d8068dc5d4c00d91fa70e4f9758d7ffd15bf3e2d502004609dabf49f05e47"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 2,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "0f246fa6638457d5ddba7bbbc061a918dadf466bc7b7ef6d11fbc8149a54d2f4"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 3,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "ce724cdbe3c8f0e85c5027059af597e32e91592eec62f058137f2272e9bfc588"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 4,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "4cd5f47188853c211bc27fbe6aeb4380ee32d629e7e1fca989143071d99daf02"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 5,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "8a8bb52cdb0dfc9925c5521ef4d0ea56f6e19298581880930afba79adf4fd8b2"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 7,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "2fdb2cd4170e7f6921388e27d6fc00ba8fe4f056489a841c35d5b5d505645b06"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 8,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "c85d0c176e71a0a43bf12a519a9592e72c5b92833d891beec8de9ee070e96881"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 9,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "82274815063e7fa3c09cfb4d1c8070fd3dac93cfe0c996843d78612bfc5ee777"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 10,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "2b71a4e4d11226d87dad51da64bce084a35a916b22445e8029642e30270164ef"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 11,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "33118b78d6a7722356df980724f0cdecfd3be1e1af3a022263827021ea253ae0"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 12,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "7b475b80b58bda8beb0aa9ce3fba86409a7007a93e536bfabb6c636f3fb8d99d"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 14,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "06989846e8b827aacc10fec700b63a8f19ef3c3f1fe526316921e471361b0bc3"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 15,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "1802d44967d535772a70808eef9e7044bb217693bb58c38cc04887ff1dbb851d"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 16,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "52b5aa082be20cc9613f2dd96731e783604c90aead029e3c62404c92539d99a3"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 17,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "344de67efd72caaccbebaf5d910fdb865be0eb3e34fa0551cb39149490b9e8dd"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 18,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "9088206e18c346ab30f36f54fdb86513858e592c133cd9a3aeb9b4713c1a7313"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 19,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "464313ee83e9f47d4b64351f70c3ee32b540fd7ce16989ffeb90368c8386ece3"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 20,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "72d1ea12f34fa560f48b71c25610e126696e7f31242df9a76baa392908868477"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 270,
+          "rasterWidth": 507,
+          "slot": 22,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "a16e056fab2d061a8ad60dfb97000738f1136dfae41aa12feaceb4a484df8050"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 270,
+          "rasterWidth": 507,
+          "slot": 23,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "d76891493b0512bc0e183c2d2d8846318c4104990456537c424afbba90a9ac98"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 270,
+          "rasterWidth": 508,
+          "slot": 24,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "c829ad01c41755f7fbeab824bc5737d9da9a6824671778fa960be67ff81818ba"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 1,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "b2da649e378b9192f5bf2956b88f0537d44fc89df1982a37f7d0e3a3b6747c75"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 5,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "29c3dd08577e260b886f5ede5caffea8459ae164a9fc5a5a0ea15f982bddf6ed"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 6,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "52b87cd96b6f166bb2f4cbb054b06b552d9cccafb5e9f9437b57cf5ee50b24ab"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 7,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "16590b831f0c7dee3b3b8f4b807e63e35450a892d451936ee79fca8b956cf2d0"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 11,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "a9efa739292ea7925715b9a953a3782ade3ddc55ffa869a7db7bec375ea7f8e9"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 12,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "ca4b942789e6cee8901171b42033f614152f6572de638c6813fcebaff6c09149"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 507,
+          "slot": 13,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "5328f1ad0289ca6303ae6fc83e65413589628417fbb7e0c7fa7d0d200ff45c17"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 271,
+          "rasterWidth": 508,
+          "slot": 21,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "4feaf60961827259a9faf9f4b238b2a7db7f312e3b83399278e6f8fc92975e72"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 270,
+          "rasterWidth": 508,
+          "slot": 24,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "20159fe6fd206f0ee420978046b02a4be6645cee18bba19dceeb7b12e874bf1f"
+        }
+      ]
+    },
+    {
+      "name": "the L16A stamps of vector-a4.pdf at 120 dpi",
+      "pdf": "vector-a4.pdf",
+      "call": "extractLaPostePdf",
+      "code": "L16A",
+      "dpi": 120,
+      "pdfSha256": "94706a792396e50f841dcda47bccc3fa3525eb13d134311c2508aa70f278263a",
+      "rasters": [
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 1,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "9c2d4dd91dfebfed687fe99d4123229bfad2250711e29536a21aa7f6045916ab"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 2,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "c90dfe5f4d5af2fda2edc03a9991f119aa67df43cc8451a6e63215d1784e1814"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 3,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "f799d0c69dd5430a4e008e22a3d3faea55309fb8eab2e7e924a4b42f0c4b0952"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 4,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "1ff237692e0bf74ef64947123996d2d5b9328a6abbd543b9bf40d01cbc502718"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 5,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "c95a291ec57a7368d16ad3f11fb7e176a99bf8da87655ebfe9257c4ad12f8788"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 6,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "5986dd6a31e0237bcae0551a66945d7cad38e396e9ee6f6e5ac229fa7539c1cd"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 7,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "35841b67cbeb85c8599507cf38b98192818aa16f564b48d1f8797d4b4ff70dc8"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 8,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "f7adaaf478d86a03b143a8b36a44be0f03b831b5a6b9264c36517ebd3e3dea02"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 9,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "1f65362ff9b4cb27ce81bb61ca1e9782aa708638697dfc4e0070c512267057dc"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 10,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "a60f400942af29e44f015c5a90e083514e683c2f02cc4eded85185c3001aa9c6"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 161,
+          "rasterWidth": 300,
+          "slot": 11,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "8f2efcbdb8f53978c05685ef1c17fd632a456c6a695e2017c434c713692ba088"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 161,
+          "rasterWidth": 300,
+          "slot": 12,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "680d56672cef0badbbbd4bf28a6d1ea4528d1946788a0cef38e4e61334faba4d"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 13,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "e93be4895dcf1a42013d75ab93290a1ef2790b59d11e75e00cf04ec983bc3f17"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 14,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "4bed5d2371815de94040b631f254871f6b7b764e386402941c82a60f13338020"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 15,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "8da2e3db6a967a30b6a1c615918b95d5f1b0c875b5c4a04b02442422aa08a92b"
+        },
+        {
+          "heightUm": 33900,
+          "page": 1,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 16,
+          "sourcePage": 1,
+          "widthUm": 63500,
+          "pixelsSha256": "686422e12e9acdb495383c92d20bac9df6c24eba959e29c9e11d37b0873283e8"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 1,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "37201240f06e66b9fa6ea4f69c15b9c936177c94d70589c583b5cd0c1ce6d618"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 3,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "919d52ee72a7485c8b7c92f43d322cd82ad23ed55b52710177afba23c9aafc97"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 4,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "171fee0b9b67d73613cd0ee175651ffcd77acdac696eead8275496b656093675"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 5,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "f6a3a19d504b1ebf370b8cc0a4fff42183ed1ace992913fbf629099ca2fbc80c"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 7,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "4e0a0977fe227a8ac9ad96a342b507b7996c6a5ce7c1dc459dee1295708a04f3"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 8,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "75c0999933f89af1aa13fed77c6a56d6a65afb00283082a53e5035de6f46488b"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 9,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "1a45d1c46c2e00eb7c5278970515c90318603bf3d98af9682b3ce170aa4074d3"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 14,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "20474f603f65688d917f8b9a80d55bb7f90e25c5dd876c59892d5cb1c5d9e3cb"
+        },
+        {
+          "heightUm": 33900,
+          "page": 2,
+          "rasterHeight": 160,
+          "rasterWidth": 300,
+          "slot": 16,
+          "sourcePage": 2,
+          "widthUm": 63500,
+          "pixelsSha256": "a887c236c048fd9c5f3575801838344c1af5cf708537f4b3feaa1b5cf61b1606"
+        }
+      ]
+    }
+  ]
+}
