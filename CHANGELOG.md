@@ -42,9 +42,36 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- Every export of `@makersbrain/studio-sdk` that can fail throws the wire
+  error of section 8.2 of mb-studio's architecture review plan (story
+  E2-36): a plain object `{ version: 1, code, message, details? }`, typed
+  `StudioError` in the package types. The message is the code's fixed
+  English sentence and `details` holds only indices and a JSON pointer, so no
+  error holds a value from the request. Before, ten exports threw the Rust
+  error's text as a string, which could quote the document, and the five
+  structured ones (`materializeRecord`, `planZoneBatch`,
+  `materializeZoneBatch`, `planSheet`, `buildSheetPdf`) threw `Error`s with
+  the text and details of other keys (`count`, `element`, `index`, sizes);
+  they keep their codes, except that three sheet codes and two serialisation
+  codes no request could reach now read as `sheet.raster_too_large`,
+  `materialize.limit_exceeded` and `sheet.limit_exceeded`. `renderBatchPdf`
+  of no label rejects with the new `request.empty_batch`, and of more labels
+  than one call takes with `request.too_many_documents`. In Rust, the
+  functions of `mb-studio-wasm` return `StudioError` (with `ErrorCode` and
+  `ErrorDetails`) instead of `String`, `SheetApiError` and
+  `MaterializeApiError`; `StudioError::text` keeps the old text.
+  `mb_studio_render::v5::sheet::SheetError::code` is removed: the codes of
+  the sheet errors are those of `mb-studio-wasm`'s `ErrorCode`.
+  `fixtures/engine-errors.json` lists the 44 codes with their messages and a
+  request for each, which `tests/engine_errors.rs` runs natively and the
+  package's tests in Node and Chromium, and the codes mb-studio's hosts add
+  (`hostCodes`). The package types add the `StudioErrorCode` union.
+  `validateDocument` still returns the validation's texts as its result,
+  until E3 moves the editor to the v6 `Engine.validate` (E2-40).
 - `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
   `Engine.evaluate`, which mb-studio's inline host calls synchronously
   (story E2-39). It evaluates a template as `evaluateTemplateContext` does,
-  with the same results and error texts, from one JSON context: `record`,
-  and `locale` and `currentDate`, which default to `en` and `1970-01-01`;
-  any other key is refused. `docs/engine-api.md` describes the context.
+  with the same results and the same template error codes, from one JSON
+  context: `record`, and `locale` and `currentDate`, which default to `en`
+  and `1970-01-01`; any other key is refused with `request.invalid_json`.
+  `docs/engine-api.md` describes the context.

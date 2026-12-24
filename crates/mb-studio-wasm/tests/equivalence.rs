@@ -71,14 +71,31 @@ fn templates_evaluate_with_and_without_a_context() {
 }
 
 /// `evaluate` (story E2-39) gives every case of the shared template corpus
-/// the result or the error text of `evaluateTemplateContext`, which the
-/// corpus records, from one JSON context.
+/// what `evaluateTemplateContext` gives, from one JSON context: the corpus
+/// output, or the error whose code the corpus's text stands for. The corpus
+/// keeps the texts the exports threw before story E2-36, and
+/// `fixtures/engine-errors.json` gives each text's code, by the text before
+/// its first colon.
 #[test]
 fn evaluate_matches_the_template_corpus_with_a_json_context() {
     let corpus: serde_json::Value = serde_json::from_str(include_str!(
         "../../mb-studio-render/fixtures/template/corpus.json"
     ))
     .unwrap();
+    let errors: serde_json::Value =
+        serde_json::from_str(include_str!("../../../fixtures/engine-errors.json")).unwrap();
+    let code_of_text: BTreeMap<&str, &str> = errors["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| {
+            let text = case["text"].as_str().unwrap();
+            (
+                text.split(':').next().unwrap(),
+                case["error"]["code"].as_str().unwrap(),
+            )
+        })
+        .collect();
     let cases = corpus["cases"].as_array().unwrap();
     assert!(!cases.is_empty());
     for case in cases {
@@ -98,7 +115,11 @@ fn evaluate_matches_the_template_corpus_with_a_json_context() {
         );
         assert_eq!(actual, before, "{name}");
         match case["error"].as_str() {
-            Some(error) => assert!(actual.unwrap_err().contains(error), "{name}"),
+            Some(text) => assert_eq!(
+                actual.unwrap_err().code().as_str(),
+                code_of_text[text.split(':').next().unwrap()],
+                "{name}"
+            ),
             None => assert_eq!(actual.unwrap(), case["output"].as_str().unwrap(), "{name}"),
         }
     }
@@ -120,15 +141,19 @@ fn evaluate_defaults_the_locale_and_date_and_refuses_other_contexts() {
         "1,3 2026-12-24"
     );
     // The page maps `now` to `currentDate`, and the record is required.
-    assert!(evaluate("x", r#"{"record":{},"now":"2026-12-24T00:00:00.000Z"}"#).is_err());
-    assert!(evaluate("x", r#"{"locale":"en"}"#).is_err());
-    assert!(evaluate("x", r#"{"record":{"n":1}}"#).is_err());
-    assert!(evaluate("x", "[]").is_err());
+    for context in [
+        r#"{"record":{},"now":"2026-12-24T00:00:00.000Z"}"#,
+        r#"{"locale":"en"}"#,
+        r#"{"record":{"n":1}}"#,
+        "[]",
+    ] {
+        let error = evaluate("x", context).unwrap_err();
+        assert_eq!(error.code().as_str(), "request.invalid_json", "{context}");
+    }
     let oversized = "x".repeat(WireLimits::default().max_input_bytes);
-    assert_eq!(
-        evaluate(&oversized, r#"{"record":{}}"#).unwrap_err(),
-        "request exceeds encoded input limit"
-    );
+    let error = evaluate(&oversized, r#"{"record":{}}"#).unwrap_err();
+    assert_eq!(error.code().as_str(), "request.too_large");
+    assert_eq!(error.text(), "request exceeds encoded input limit");
 }
 
 #[test]
@@ -155,7 +180,7 @@ fn sheet_facade_plans_and_exports_with_structured_errors() {
         r#"{"firstSlot":0,"dpi":0}"#,
     )
     .unwrap_err();
-    assert_eq!(error.code, "sheet.invalid_dpi");
+    assert_eq!(error.code().as_str(), "sheet.invalid_dpi");
 
     let unknown_layout =
         definition.replace("\"kind\":\"grid\"", "\"kind\":\"grid\",\"bogus\":true");
@@ -165,7 +190,7 @@ fn sheet_facade_plans_and_exports_with_structured_errors() {
         options,
     )
     .unwrap_err();
-    assert_eq!(error.code, "request.invalid_json");
+    assert_eq!(error.code().as_str(), "request.invalid_json");
 }
 
 #[test]
@@ -228,10 +253,16 @@ fn materialization_facade_matches_the_v5_code_and_preserves_structured_errors() 
         r#"{"recordCount":1,"zoneIds":["missing"]}"#,
     )
     .unwrap_err();
-    assert_eq!(error.version, 1);
-    assert_eq!(error.code, "batch.unknown_zone");
-    assert_eq!(error.details, serde_json::json!({ "index": 0 }));
-    assert!(!error.message.contains("missing"));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&error.wire_json()).unwrap(),
+        serde_json::json!({
+            "version": 1,
+            "code": "batch.unknown_zone",
+            "message": "A selected batch zone no longer exists.",
+            "details": { "item": 0 }
+        })
+    );
+    assert!(!error.wire_json().contains("missing"));
 }
 
 #[test]
@@ -248,13 +279,13 @@ fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
         r#"{"zoneIds":["left"]}"#,
     )
     .unwrap_err();
-    assert_eq!(error.code, "request.too_many_documents");
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
     let error = mb_studio_wasm::plan_zone_batch_json(
         &document_json,
         r#"{"recordCount":1001,"zoneIds":["left"]}"#,
     )
     .unwrap_err();
-    assert_eq!(error.code, "request.too_many_documents");
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
 }
 
 #[test]
@@ -263,20 +294,22 @@ fn wasm_facade_rejects_oversized_wire_and_batch_requests() {
     let validation: Vec<String> =
         serde_json::from_str(&mb_studio_wasm::validate_document_json(&oversized)).unwrap();
     assert!(validation[0].contains("encoded input limit"));
-    assert_eq!(
-        mb_studio_wasm::render_mono_page(&oversized).unwrap_err(),
-        "request exceeds encoded input limit"
-    );
+    let error = mb_studio_wasm::render_mono_page(&oversized).unwrap_err();
+    assert_eq!(error.code().as_str(), "request.too_large");
+    assert_eq!(error.text(), "request exceeds encoded input limit");
 
     let documents = format!(
         "[{}]",
         std::iter::repeat_n(DOC, 101).collect::<Vec<_>>().join(",")
     );
-    assert!(
-        mb_studio_wasm::render_batch_pdf(&documents)
-            .unwrap_err()
-            .contains("document count")
+    let error = mb_studio_wasm::render_batch_pdf(&documents).unwrap_err();
+    assert_eq!(error.code().as_str(), "request.too_many_documents");
+    assert_eq!(
+        error.text(),
+        "batch document count exceeds processing limit"
     );
+    let error = mb_studio_wasm::render_batch_pdf("[]").unwrap_err();
+    assert_eq!(error.code().as_str(), "request.empty_batch");
 }
 
 #[test]
