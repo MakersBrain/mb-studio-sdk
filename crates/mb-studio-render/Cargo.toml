@@ -30,7 +30,6 @@ default = ["model"]
 model = [
     "dep:base64",
     "dep:json-serde",
-    "dep:regress",
     "dep:serde",
     "dep:serde_json",
     "dep:sha2",
@@ -67,11 +66,14 @@ import-pdf = ["v5", "dep:hayro"]
 hash-count = []
 
 # The crates the generated types in src/model/generated.rs name: serde for the
-# derives, serde_json for the values of `extensions`, regress for the string
-# patterns and json-serde to refuse `null` for optional fields, which the
-# schema never allows. The validation adds base64 and sha2, which check a flat
-# file's resources; it checks the schema itself, with regress for its
-# patterns. All are optional, so a build without `model` compiles none.
+# derives, serde_json for the values of `extensions` and json-serde to refuse
+# `null` for optional fields, which the schema never allows. The validation
+# adds base64 and sha2, which check a flat file's resources. The string
+# patterns the generated types and the schema check match are not a crate:
+# src/model/pattern.rs matches the schema's seven patterns by hand under the
+# name `regress` (story E2-40), which the regress crate and its Unicode tables
+# cost the WebAssembly module about 67 KB brotli for. All are optional, so a
+# build without `model` compiles none.
 #
 # The v5 code takes the crates it used in mb-printer-core, at the same
 # versions, all optional too: serde, serde_json, sha2, base64, thiserror and
@@ -88,7 +90,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 json-serde = { version = "1.1.1", optional = true }
 png = { version = "0.18", optional = true }
 qrcode = { version = "0.14", default-features = false, optional = true }
-regress = { version = "0.12.0", optional = true }
 resvg = { version = "0.45", default-features = false, features = ["raster-images"], optional = true }
 rustybuzz = { version = "=0.20.1", optional = true }
 serde = { workspace = true, optional = true }
@@ -126,6 +127,11 @@ crc32fast = "1"
 flate2 = "1"
 sha2.workspace = true
 zip = { version = "9.10", default-features = false }
+# The pattern test (src/model/pattern.rs) holds each of the schema's patterns
+# to regress, the engine whose `Regex` the module stands in for, at the version
+# the generated types used to call. Renamed: within this crate `regress` is the
+# crate itself.
+regress-engine = { package = "regress", version = "=0.12.0" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 jsonschema = { version = "0.33", default-features = false }

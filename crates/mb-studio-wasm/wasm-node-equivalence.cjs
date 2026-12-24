@@ -23,13 +23,13 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 17 Studio functions, putResource (story E2-35)
-// among them, and nothing of the printer side or the PDF import, and the PDF
-// module the PDF import alone (story E2-38).
+// The module exports the 18 Studio functions, putResource (story E2-35) and
+// validate (story E2-40) among them, and nothing of the printer side or the
+// PDF import, and the PDF module the PDF import alone (story E2-38).
 const studioExports = [
   "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext",
   "materializeRecord", "materializeZoneBatch", "measureDocument", "planSheet", "planZoneBatch",
-  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validateDocument",
+  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validate", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(studioExports)) throw new Error(`Studio exports diverged: ${exported.join(", ")}`);
@@ -194,6 +194,13 @@ try {
 const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const MARKER = "e2-36-marker";
 const messages = new Map(engineErrors.codes.map(({code, message}) => [code, message]));
+// A v6 fixture as a package's document.json holds it: without the dataBase64
+// of its resources.
+const packaged = file => {
+  const document = readJson(file);
+  for (const resource of document.resources ?? []) delete resource.dataBase64;
+  return document;
+};
 const readForms = value => {
   if (Array.isArray(value)) return value.map(readForms);
   if (!isPlainObject(value)) return value;
@@ -204,6 +211,8 @@ const readForms = value => {
   if ("$zeros" in value) return new Uint8Array(value.$zeros);
   if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
   if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
+  if ("$file" in value) return new Uint8Array(fs.readFileSync(path.join(root, value.$file)));
+  if ("$packaged" in value) return new TextEncoder().encode(JSON.stringify(packaged(value.$packaged)));
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
 };
 // The PDF import's cases run in the PDF module (story E2-38), every other
@@ -305,6 +314,19 @@ if (mismatch?.version !== 1 || mismatch.code !== "resource.hash_mismatch" || "de
 // validation, as before.
 if (wasm.validateDocument(JSON.stringify({...missingDocument, version: 4})) !== '["resource hash mismatch: art"]') throw new Error("version 4 document read from the store");
 console.log(`Store-backed fixtures: ${storeFixtures.length} documents, ${storedResources} resources stored`);
+
+// validate (story E2-40): every v6 fixture gives the result its validation
+// case records, a valid one with the document the Rust test checks, which
+// validate accepts again unchanged; no error holds a marker.
+for (const test of engineErrors.validationCases) {
+  const args = readForms(test.args);
+  const result = JSON.parse(wasm.validate(...args));
+  const {document, ...recorded} = result;
+  if (JSON.stringify(recorded) !== JSON.stringify(test.result)) throw new Error(`validation case ${test.name}: ${JSON.stringify(recorded)}`);
+  if (result.valid && JSON.stringify(JSON.parse(wasm.validate(new TextEncoder().encode(JSON.stringify(document)), args[1]))) !== JSON.stringify(result)) throw new Error(`validation case ${test.name}: the document returned`);
+  if (/e2-36-marker|7f3a/.test(JSON.stringify(recorded))) throw new Error(`validation case ${test.name}: an error holds user data`);
+}
+console.log(`Studio validation cases: ${engineErrors.validationCases.length} cases`);
 
 // Across the split, with the printer module: renderMonoPage here, then plan
 // there, gives every record its plan text or error text, or for a document

@@ -7,7 +7,8 @@
 //! `#/$defs/...`, `type`, `const`, `enum`, `properties`, `required`,
 //! `additionalProperties`, `unevaluatedProperties`, `propertyNames`,
 //! `items`, `minItems`, `maxItems`, `uniqueItems`, `minLength`, `maxLength`
-//! (counted in code points), `pattern` (ECMAScript, with `regress`),
+//! (counted in code points), `pattern` (ECMAScript, for the schema's seven
+//! patterns, which `super::pattern` matches by hand),
 //! `minimum`, `maximum`, `allOf`, `oneOf`, `if` with `then`, `not` and
 //! `format: date-time`, read as the `jsonschema` crate reads it. A unit test
 //! fails when the schema starts using another keyword, and
@@ -27,6 +28,7 @@ use std::sync::OnceLock;
 use serde_json::{Map, Value};
 
 use super::error::{ErrorCode, ModelError};
+use super::pattern::Regex;
 use super::validate::MAX_ERRORS;
 
 /// The schema this crate validates against: its copy of the repository's
@@ -79,13 +81,13 @@ pub(crate) fn schema() -> &'static Value {
 }
 
 /// The schema's patterns, compiled once.
-fn patterns() -> &'static BTreeMap<String, regress::Regex> {
-    static PATTERNS: OnceLock<BTreeMap<String, regress::Regex>> = OnceLock::new();
+fn patterns() -> &'static BTreeMap<String, Regex> {
+    static PATTERNS: OnceLock<BTreeMap<String, Regex>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
         let mut found = BTreeMap::new();
         visit_schemas(schema(), &mut |keywords| {
             if let Some(Value::String(pattern)) = keywords.get("pattern") {
-                let regex = regress::Regex::new(pattern).expect("the schema's patterns compile");
+                let regex = Regex::new(pattern).expect("the schema's patterns compile");
                 found.insert(pattern.clone(), regex);
             }
         });

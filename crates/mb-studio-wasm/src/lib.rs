@@ -8,6 +8,9 @@
 //! E2-12). `render_mono_page` gives the page a print plans from; the printer
 //! module plans it. This crate depends on no crate of the printer SDK.
 //!
+//! [`validate_json`] is the one v6 function: `Engine.validate` over
+//! `mb_studio_render::model::validate` (story E2-40).
+//!
 //! Every function that can fail returns a [`StudioError`] (story E2-36): a
 //! code of [`ErrorCode`] with its fixed English message and bounded
 //! [`ErrorDetails`], which the bindings send as the wire error of section 8.2
@@ -33,6 +36,7 @@
 //! which counts the shorter text the module was given; it is in the error's
 //! text only, which never leaves WebAssembly.
 #![forbid(unsafe_code)]
+use mb_studio_render::model;
 use mb_studio_render::store::{ResourceStore, StoreError};
 use mb_studio_render::v5::{
     Document, ValidationError, export,
@@ -433,6 +437,121 @@ pub fn validate_document_json(input: &str) -> Result<String, StudioError> {
 fn serialize_validation_errors(errors: &[String]) -> String {
     serde_json::to_string(errors)
         .unwrap_or_else(|_| "[\"validation error serialization failed\"]".into())
+}
+
+/// The options `validate` takes, as JSON: `ValidateOptions` of mb-studio's
+/// engine contract, `{ "container": "flat" }` or `{ "container": "package" }`.
+#[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ValidateOptionsWire {
+    container: ContainerWire,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ContainerWire {
+    Flat,
+    Package,
+}
+
+/// The longest `details.field` of a wire error, as mb-studio's
+/// `isEngineError` takes it.
+const MAX_FIELD_BYTES: usize = 256;
+
+/// One refusal of `model::validate` as the wire error of section 8.2: its
+/// code, its fixed message, the page index and the field, a JSON pointer of
+/// schema names and indices. A field over 256 bytes is cut to its longest
+/// whole-segment prefix that fits, the value that holds the fault; the
+/// document's root, the empty pointer, has no field.
+#[derive(Debug, serde::Serialize)]
+struct ModelWireError {
+    version: u8,
+    code: &'static str,
+    message: &'static str,
+    #[serde(skip_serializing_if = "ErrorDetails::is_empty")]
+    details: ErrorDetails,
+}
+
+fn model_wire_error(error: &model::ModelError) -> ModelWireError {
+    let field = error.details.field.as_deref().and_then(|field| {
+        let mut end = field.len();
+        while end > MAX_FIELD_BYTES {
+            end = field[..end].rfind('/').unwrap_or(0);
+        }
+        (end > 0).then(|| field[..end].to_owned())
+    });
+    ModelWireError {
+        version: 1,
+        code: error.code.as_str(),
+        message: error.message,
+        details: ErrorDetails {
+            page: error.details.page.and_then(|page| u32::try_from(page).ok()),
+            field,
+            ..ErrorDetails::default()
+        },
+    }
+}
+
+/// What `validate` returns: `valid` first, then the document or the errors.
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+enum ValidationResult<'a> {
+    Accepted {
+        valid: bool,
+        document: &'a model::StudioDocument,
+    },
+    Refused {
+        valid: bool,
+        errors: Vec<ModelWireError>,
+    },
+}
+
+/// `Engine.validate` (story E2-40): `model::validate` of a v6 document's
+/// bytes, a flat `.mbs.json` file or a package's `document.json` as
+/// `options_json` says, within `DocumentLimits::default()`. The result is
+/// JSON: `{ "valid": true, "document": ... }`, the document as the model
+/// types write it, with the schema's defaults filled in, or
+/// `{ "valid": false, "errors": [...] }`, at most 100 wire errors whose codes
+/// are `model::ErrorCode`'s (`document.reference`, `document.schema`, ...).
+/// A refused document is a result, not an error, an input over the 16 MiB of
+/// a document included (`document.too_large`). The call fails only for its
+/// options: `request.too_large` over the encoded input limit,
+/// `request.invalid_json` for options that do not parse, name another
+/// container or have another key.
+pub fn validate_json(json: &[u8], options_json: &str) -> Result<String, StudioError> {
+    enforce_json_wire(&[options_json])?;
+    let options: ValidateOptionsWire = serde_json::from_str(options_json).map_err(invalid_json)?;
+    let container = match options.container {
+        ContainerWire::Flat => model::Container::Flat,
+        ContainerWire::Package => model::Container::Package,
+    };
+    let errors = match model::validate(json, container, &model::DocumentLimits::default()) {
+        Ok(document) => {
+            let accepted = ValidationResult::Accepted {
+                valid: true,
+                document: &document,
+            };
+            // The model types always serialise; if they did not, the
+            // generated types would not match the schema, which
+            // `document.model` stands for.
+            if let Ok(result) = serde_json::to_string(&accepted) {
+                return Ok(result);
+            }
+            vec![ModelWireError {
+                version: 1,
+                code: model::ErrorCode::Model.as_str(),
+                message: "The document matches the schema but not the model types.",
+                details: ErrorDetails::default(),
+            }]
+        }
+        Err(errors) => errors.iter().map(model_wire_error).collect(),
+    };
+    let refused = ValidationResult::Refused {
+        valid: false,
+        errors,
+    };
+    // A list of codes, fixed texts, indices and pointers always serialises.
+    Ok(serde_json::to_string(&refused).unwrap_or_default())
 }
 
 /// Identity of this Studio SDK build, recorded at compile time by `build.rs`.
@@ -938,5 +1057,38 @@ mod render_option_tests {
             document_render_options(&document).dither,
             mb_studio_render::v5::raster::Dither::Atkinson
         );
+    }
+}
+
+#[cfg(test)]
+mod validate_tests {
+    use super::*;
+
+    fn refusal(field: Option<&str>, page: Option<usize>) -> model::ModelError {
+        let mut error = model::validate(b"{}", model::Container::Flat, &Default::default())
+            .unwrap_err()
+            .remove(0);
+        error.details.field = field.map(str::to_owned);
+        error.details.page = page;
+        error
+    }
+
+    /// A refusal's field fits the 256 bytes of `isEngineError`, cut at a
+    /// segment; the root has no field, and no details without a page.
+    #[test]
+    fn the_wire_error_of_a_refusal_bounds_its_field() {
+        let segment = "/elements/1234567890";
+        let long = format!("/pages/0{}", segment.repeat(20));
+        let to_wire = |error| serde_json::to_value(model_wire_error(&error)).unwrap();
+        let wire = to_wire(refusal(Some(&long), Some(0)));
+        let field = wire["details"]["field"].as_str().unwrap();
+        assert!(field.len() <= MAX_FIELD_BYTES && long.starts_with(&format!("{field}/")));
+        assert_eq!(wire["details"]["page"], 0);
+        let wire = to_wire(refusal(Some(""), None));
+        assert!(wire.get("details").is_none(), "{wire}");
+        let wire = to_wire(refusal(Some("/title"), None));
+        assert_eq!(wire["details"], serde_json::json!({ "field": "/title" }));
+        assert_eq!(wire["version"], 1);
+        assert_eq!(wire["code"], "document.schema");
     }
 }

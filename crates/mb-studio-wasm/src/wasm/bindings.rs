@@ -59,6 +59,17 @@ pub fn validate_document(input: &str) -> Result<String, JsValue> {
 pub fn put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue> {
     super::put_resource(sha256, media_type, bytes).map_err(wire)
 }
+/// `Engine.validate`, which the worker host calls (story E2-40): a v6
+/// document's bytes against `mb_studio_render::model::validate`, with
+/// `optionsJson` `{"container": "flat"}` or `{"container": "package"}`.
+/// Returns `{"valid": true, "document": ...}` or `{"valid": false, "errors":
+/// [...]}`, the errors wire errors of `document.*` codes. Throws a
+/// `StudioError` only for its options: a code of
+/// `fixtures/engine-errors.json` with its fixed message (story E2-36).
+#[wasm_bindgen]
+pub fn validate(json: &[u8], options_json: &str) -> Result<String, JsValue> {
+    super::validate_json(json, options_json).map_err(wire)
+}
 /// JSON `BuildInfo`: package name and version plus the git commit the
 /// WebAssembly module was compiled from.
 #[wasm_bindgen(js_name=buildInfo)]

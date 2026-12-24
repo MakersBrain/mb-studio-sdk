@@ -5,9 +5,10 @@ Deterministic browser and Node bindings for Makers' Brain v4 and v5 label
 documents: validation, templates, records and zone batches, rendering,
 measurement, PNG and PDF export, label sheets, PDF import and La Poste stamps.
 The npm package is built from the Rust crate `mb-studio-wasm`, which wraps the
-v5 code of `mb-studio-render`, into two WebAssembly modules: the Studio
-module, and the PDF module of PDF import and La Poste stamps (story E2-38),
-which holds the PDF reader and is loaded only where a PDF is imported.
+v5 code and the v6 validation of `mb-studio-render`, into two WebAssembly
+modules: the Studio module, and the PDF module of PDF import and La Poste
+stamps (story E2-38), which holds the PDF reader and is loaded only where a
+PDF is imported.
 
 These are the Studio functions of `@makersbrain/printer-sdk`, under the same
 names and with the same results (story E2-12). The printer
@@ -34,10 +35,11 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 ## Exports
 
 The Studio module (`@makersbrain/studio-sdk`, `/web` and `/node`) exports
-`validateDocument`, `evaluate`, `evaluateTemplate`, `evaluateTemplateContext`,
-`materializeRecord`, `planZoneBatch`, `materializeZoneBatch`, `renderPacked`,
-`renderPng`, `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
-`buildSheetPdf`, `renderMonoPage`, `buildInfo` and `putResource`. The PDF
+`validateDocument`, `validate`, `evaluate`, `evaluateTemplate`,
+`evaluateTemplateContext`, `materializeRecord`, `planZoneBatch`,
+`materializeZoneBatch`, `renderPacked`, `renderPng`, `measureDocument`,
+`renderPdf`, `renderBatchPdf`, `planSheet`, `buildSheetPdf`, `renderMonoPage`,
+`buildInfo` and `putResource`. The PDF
 module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
 `normalizePdf` and `extractLaPostePdf`. `docs/engine-api.md` maps each to the
 `Engine` method that replaces it.
@@ -83,6 +85,15 @@ one JSON context, `{"record": {...}, "locale": "fr", "currentDate":
 and any other key is refused with `request.invalid_json`. It is
 `Engine.evaluate`, which the editor's inline host calls synchronously (story
 E2-39).
+
+`validate(json, optionsJson)` validates a v6 document's bytes (a
+`Uint8Array`) with `mb_studio_render::model::validate`, as a flat
+`.mbs.json` file or a package's `document.json`: `optionsJson` is
+`{"container": "flat"}` or `{"container": "package"}`. It returns JSON,
+`{"valid": true, "document": {...}}` with the document as the model types
+write it, or `{"valid": false, "errors": [...]}` with at most 100 errors of
+the form below, of the `document.*` codes of the v6 validation. It throws
+only for its options (story E2-40); `docs/engine-api.md` describes it.
 
 ## Errors
 

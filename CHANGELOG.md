@@ -96,6 +96,25 @@ These changes make the first release, 0.1.0.
   context: `record`, and `locale` and `currentDate`, which default to `en`
   and `1970-01-01`; any other key is refused with `request.invalid_json`.
   `docs/engine-api.md` describes the context.
+- `@makersbrain/studio-sdk` exports `validate(json, optionsJson)`, the v6
+  `Engine.validate` (story E2-40): `mb_studio_render::model::validate` of a
+  document's bytes as a flat file or a package's `document.json`, returning
+  `{ valid: true, document }` or `{ valid: false, errors }`, the errors wire
+  errors of the v6 validation's `document.*` codes. It throws only for its
+  options, with `request.too_large` or `request.invalid_json`.
+  `mb-studio-wasm` now builds `mb-studio-render` with its `model` feature
+  (`validate_json` in Rust); `validate` is in the Studio module, not the PDF
+  module. After `wasm-opt -Oz` and brotli at quality 11, as the build script
+  prints them, that takes the Studio module from 2,634,228 to 3,230,525
+  bytes raw and from 775,094 to 899,083 bytes brotli, within the 6.1 MB raw
+  and 2.0 MB brotli that story E2-05 allows. Writing the returned document
+  costs about 8.7 KB brotli of the growth. To keep the rest down,
+  `mb-studio-render` matches the schema's seven string patterns by hand
+  (`src/model/pattern.rs`) instead of with the regress crate and its Unicode
+  tables, about 67 KB brotli; the generated types call it unchanged, and a
+  test holds it to regress.
+  `fixtures/engine-errors.json` gains the options cases and
+  `validationCases`, the result of every v6 fixture.
 - PDF import is a WebAssembly module of its own, the package export
   `@makersbrain/studio-sdk/pdf` (with `/pdf/web` and `/pdf/node`), built from
   `mb-studio-wasm`'s new `import-pdf` feature without its new default feature

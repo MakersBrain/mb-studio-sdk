@@ -25,8 +25,28 @@
 //! `native`: this test runs it through the Rust function the export wraps,
 //! and `wasm-node-equivalence.cjs` through the Node build.
 //!
-//! Run with `UPDATE_ENGINE_ERRORS=1` to rewrite the codes and the cases'
-//! texts and errors after a change that is meant to change them.
+//! `validationCases` (story E2-40) give `validate` a v6 document and its
+//! options, and record what it returns: `{"valid": true}` for a document it
+//! accepts, which it returns as the model types write it, or the wire errors
+//! of the codes of `mb_studio_render::model::ErrorCode` it refuses one with. The
+//! documents are the v6 fixtures of story E1-05, in two more forms:
+//!
+//! - `{"$file": "<path>"}` is a `Uint8Array` of the bytes of the file at
+//!   the path, from the repository's root;
+//! - `{"$packaged": "<path>"}` is a `Uint8Array` of the UTF-8 JSON of the
+//!   file's document without the `dataBase64` of its resources, as the
+//!   `document.json` of a package holds it.
+//!
+//! Every valid fixture is accepted as a flat file and as a package's
+//! `document.json`, every fixture of `fixtures/v6/invalid/` refused read
+//! either way, each of `fixtures/v6/invalid-semantic/` refused read as the
+//! container, and with the codes, of `SEMANTIC` in `mb-studio-render`'s
+//! `tests/validate.rs`, and no error holds the marker of the fixtures
+//! (`USERDATA-7f3a`) or of the requests.
+//!
+//! Run with `UPDATE_ENGINE_ERRORS=1` to rewrite the codes, the cases' texts
+//! and errors, and the validation results after a change that is meant to
+//! change them.
 //!
 //! The cases of `normalizePdf` and `extractLaPostePdf` are the PDF module's
 //! (story E2-38), which throws the same wire errors: the harnesses run those
@@ -34,6 +54,7 @@
 //! `import-pdf`, this test runs the Studio module's cases alone and checks
 //! the PDF cases' recorded errors only; `cargo test --all-features` runs
 //! them all.
+use mb_studio_render::model::StudioDocument;
 use mb_studio_wasm::{ErrorCode, StudioError};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -57,6 +78,9 @@ const UNMARKED: [&str; 3] = [
     "PDF bytes over the encoded input limit",
     "a PDF over the import limit",
 ];
+/// The string every user-chosen value of the v6 fixtures holds
+/// (`fixtures/v6/marked/user-data.json` and the fixtures made from it).
+const V6_MARKER: &str = "USERDATA-7f3a";
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -86,8 +110,15 @@ fn read(value: &Value) -> Value {
     }
 }
 
-/// An argument as bytes: `$bytes`, `$zeros`, `$utf8` or `$pdf`.
+/// An argument as bytes: `$bytes`, `$zeros`, `$utf8`, `$pdf`, `$file` or
+/// `$packaged`.
 fn bytes(value: &Value) -> Vec<u8> {
+    if let Some(path) = value["$file"].as_str() {
+        return fs::read(workspace().join(path)).unwrap();
+    }
+    if let Some(path) = value["$packaged"].as_str() {
+        return serde_json::to_vec(&packaged(path)).unwrap();
+    }
     if let Some(hex) = value["$bytes"].as_str() {
         return (0..hex.len())
             .step_by(2)
@@ -117,6 +148,23 @@ fn string(value: &Value) -> String {
             .unwrap_or_else(|| panic!("not a string: {value}"))
             .repeat(value["$times"].as_u64().unwrap() as usize),
     }
+}
+
+/// The document of the file at `path`.
+fn document(path: &str) -> Value {
+    serde_json::from_slice(&fs::read(workspace().join(path)).unwrap()).unwrap()
+}
+
+/// The document of the file at `path` without the `dataBase64` of its
+/// resources, as a package's `document.json` holds it.
+fn packaged(path: &str) -> Value {
+    let mut document = document(path);
+    if let Some(resources) = document["resources"].as_array_mut() {
+        for resource in resources {
+            resource.as_object_mut().unwrap().remove("dataBase64");
+        }
+    }
+    document
 }
 
 #[cfg(feature = "import-pdf")]
@@ -168,6 +216,7 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
                 .map(drop)
         }
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
+        "validate" => mb_studio_wasm::validate_json(&bytes(&args[0]), &text(1)).map(drop),
         "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), &bytes(&args[2])),
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
@@ -224,6 +273,19 @@ fn written(file: &Value) -> String {
         codes: Vec<Code<'a>>,
         host_codes: Vec<Code<'a>>,
         cases: Vec<Case<'a>>,
+        validation_cases: Vec<ValidationCase<'a>>,
+    }
+    #[derive(Serialize)]
+    struct ValidationCase<'a> {
+        name: &'a Value,
+        args: &'a Value,
+        result: Outcome<'a>,
+    }
+    #[derive(Serialize)]
+    struct Outcome<'a> {
+        valid: &'a Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        errors: Option<Vec<Wire<'a>>>,
     }
     #[derive(Serialize)]
     struct Code<'a> {
@@ -258,6 +320,19 @@ fn written(file: &Value) -> String {
         #[serde(skip_serializing_if = "Option::is_none")]
         field: Option<&'a Value>,
     }
+    fn wire(error: &Value) -> Wire<'_> {
+        Wire {
+            version: &error["version"],
+            code: &error["code"],
+            message: &error["message"],
+            details: error.get("details").map(|details| Details {
+                item: details.get("item"),
+                page: details.get("page"),
+                action: details.get("action"),
+                field: details.get("field"),
+            }),
+        }
+    }
     let ordered = File {
         spdx_license: &file["spdxLicense"],
         description: &file["description"],
@@ -283,26 +358,28 @@ fn written(file: &Value) -> String {
             .as_array()
             .unwrap()
             .iter()
-            .map(|case| {
-                let error = &case["error"];
-                Case {
-                    name: &case["name"],
-                    export: &case["export"],
-                    args: &case["args"],
-                    native: &case["native"],
-                    text: &case["text"],
-                    error: Wire {
-                        version: &error["version"],
-                        code: &error["code"],
-                        message: &error["message"],
-                        details: error.get("details").map(|details| Details {
-                            item: details.get("item"),
-                            page: details.get("page"),
-                            action: details.get("action"),
-                            field: details.get("field"),
-                        }),
-                    },
-                }
+            .map(|case| Case {
+                name: &case["name"],
+                export: &case["export"],
+                args: &case["args"],
+                native: &case["native"],
+                text: &case["text"],
+                error: wire(&case["error"]),
+            })
+            .collect(),
+        validation_cases: file["validationCases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|case| ValidationCase {
+                name: &case["name"],
+                args: &case["args"],
+                result: Outcome {
+                    valid: &case["result"]["valid"],
+                    errors: case["result"]
+                        .get("errors")
+                        .map(|errors| errors.as_array().unwrap().iter().map(wire).collect()),
+                },
             })
             .collect(),
     };
@@ -357,6 +434,7 @@ fn engine_errors_match_the_exports() {
             problems.push(format!("{name}: the text is {:?}", error.text()));
         }
     }
+    validation_cases(&mut file, update, &mut problems);
     if update {
         fs::write(&path, written(&file)).unwrap();
     }
@@ -412,8 +490,9 @@ fn engine_errors_match_the_exports() {
     assert_eq!(
         studio.len(),
         // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
-        // (story E2-39) and `putResource` (story E2-35).
-        15,
+        // (story E2-39), `putResource` (story E2-35) and `validate` (story
+        // E2-40).
+        16,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]
@@ -424,6 +503,232 @@ fn engine_errors_match_the_exports() {
     );
     #[cfg(not(feature = "import-pdf"))]
     let _ = pdf;
+}
+
+/// What `validate` returns for a validation case, as the case records it:
+/// `{"valid": true}` once the returned document is checked, or
+/// `{"valid": false, "errors": [...]}`. The document returned is the one
+/// given as the model types write it, the schema's defaults filled in, and
+/// `validate` accepts it as it is and returns it unchanged.
+fn validation_result(name: &str, args: &[Value]) -> Value {
+    let options = string(&args[1]);
+    let result = mb_studio_wasm::validate_json(&bytes(&args[0]), &options)
+        .unwrap_or_else(|error| panic!("{name}: validate failed: {}", error.text()));
+    let mut result: Value = serde_json::from_str(&result).unwrap();
+    if result["valid"] == true {
+        let given = if let Some(path) = args[0]["$file"].as_str() {
+            document(path)
+        } else {
+            packaged(args[0]["$packaged"].as_str().unwrap())
+        };
+        let typed: StudioDocument = serde_json::from_value(given).unwrap();
+        assert_eq!(
+            result["document"],
+            serde_json::to_value(&typed).unwrap(),
+            "{name}: the document returned"
+        );
+        let again = mb_studio_wasm::validate_json(
+            &serde_json::to_vec(&result["document"]).unwrap(),
+            &options,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&again).unwrap(),
+            result,
+            "{name}: the document returned, validated again"
+        );
+        result.as_object_mut().unwrap().remove("document");
+    }
+    result
+}
+
+/// Whether `error` is a wire error of a refusal of `model::validate`: a
+/// code of `model::ErrorCode` with one of its fixed messages, and details of
+/// a page and a field only.
+fn check_validation_wire(name: &str, error: &Value) {
+    let code = error["code"].as_str().unwrap_or_default();
+    assert!(
+        mb_studio_render_codes().contains(&code),
+        "{name}: {code} is not a code of model::ErrorCode"
+    );
+    let message = error["message"].as_str().unwrap_or_default();
+    check_wire(
+        name,
+        error,
+        &BTreeMap::from([(code.to_owned(), message.to_owned())]),
+    );
+    assert!(
+        error
+            .get("details")
+            .and_then(Value::as_object)
+            .is_none_or(|details| details.keys().all(|key| key == "page" || key == "field")),
+        "{name}: {error}"
+    );
+}
+
+fn mb_studio_render_codes() -> Vec<&'static str> {
+    mb_studio_render::model::ErrorCode::ALL
+        .iter()
+        .map(|code| code.as_str())
+        .collect()
+}
+
+/// The validation cases: each returns its recorded result, every fixture of
+/// `fixtures/v6/` is in one (the valid and the invalid ones twice, as a flat
+/// file and as a package), the valid fixtures are accepted and the others
+/// refused, the semantic ones as `SEMANTIC` expects, and no
+/// error holds a marker. With `update`, the results are written instead.
+fn validation_cases(file: &mut Value, update: bool, problems: &mut Vec<String>) {
+    let mut names = BTreeSet::new();
+    let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for case in file["validationCases"].as_array_mut().unwrap() {
+        let name = case["name"].as_str().unwrap().to_owned();
+        assert!(names.insert(name.clone()), "{name}: listed twice");
+        let args = case["args"].as_array().unwrap().clone();
+        let result = validation_result(&name, &args);
+        for form in ["$file", "$packaged"] {
+            if let Some(path) = args[0][form].as_str() {
+                files
+                    .entry(path.to_owned())
+                    .or_default()
+                    .push(form.to_owned());
+            }
+        }
+        let text = result.to_string();
+        assert!(
+            !text.contains(MARKER) && !text.contains(V6_MARKER) && !text.contains("7f3a"),
+            "{name}: an error holds user data"
+        );
+        for error in result["errors"].as_array().into_iter().flatten() {
+            check_validation_wire(&name, error);
+        }
+        if update {
+            case["result"] = result;
+        } else if case["result"] != result {
+            problems.push(format!("{name}: validate returns {result}"));
+        }
+    }
+    let mut on_disk = BTreeMap::new();
+    for kind in ["valid", "marked", "invalid", "invalid-semantic"] {
+        let folder = workspace().join("fixtures/v6").join(kind);
+        for entry in fs::read_dir(folder).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            on_disk.insert(format!("fixtures/v6/{kind}/{name}"), kind);
+        }
+    }
+    for (path, kind) in &on_disk {
+        let forms = files.remove(path).unwrap_or_default();
+        let expected: &[&str] = if matches!(*kind, "valid" | "marked" | "invalid") {
+            &["$file", "$packaged"]
+        } else {
+            &["$file"]
+        };
+        assert_eq!(forms, expected, "{path}: its validation cases");
+    }
+    assert!(
+        files.is_empty(),
+        "cases of files that are not v6 fixtures: {files:?}"
+    );
+    semantic_agrees(file);
+    for case in file["validationCases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let path = case["args"][0]["$file"]
+            .as_str()
+            .or(case["args"][0]["$packaged"].as_str());
+        let valid = path.is_some_and(|path| matches!(on_disk[path], "valid" | "marked"));
+        assert_eq!(case["result"]["valid"], valid, "{name}");
+        if !valid {
+            assert!(
+                case["result"]["errors"]
+                    .as_array()
+                    .is_some_and(|errors| !errors.is_empty()),
+                "{name}: refused without an error"
+            );
+        }
+    }
+}
+
+/// Each case of `fixtures/v6/invalid-semantic/` reads its fixture as the
+/// container that `SEMANTIC` in `mb-studio-render`'s `tests/validate.rs`
+/// names, and is refused with the codes it lists, so a run with
+/// `UPDATE_ENGINE_ERRORS=1` cannot record another container or code. The
+/// table is read from that file's text: a test cannot import another
+/// crate's test.
+fn semantic_agrees(file: &Value) {
+    let rows = semantic_rows();
+    let mut seen = BTreeSet::new();
+    for case in file["validationCases"].as_array().unwrap() {
+        let Some(path) = case["args"][0]["$file"].as_str() else {
+            continue;
+        };
+        let Some(fixture) = path.strip_prefix("fixtures/v6/invalid-semantic/") else {
+            continue;
+        };
+        let name = case["name"].as_str().unwrap();
+        let (container, expected) = rows
+            .get(fixture)
+            .unwrap_or_else(|| panic!("{name}: no row in SEMANTIC"));
+        assert_eq!(
+            case["args"][1]["$json"]["container"].as_str(),
+            Some(container.as_str()),
+            "{name}: SEMANTIC reads it as another container"
+        );
+        let codes: BTreeSet<&str> = case["result"]["errors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|error| error["code"].as_str().unwrap())
+            .collect();
+        let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
+        assert_eq!(codes, expected, "{name}: SEMANTIC expects other codes");
+        seen.insert(fixture.to_owned());
+    }
+    let listed: BTreeSet<String> = rows.into_keys().collect();
+    assert_eq!(seen, listed, "the invalid-semantic cases and SEMANTIC");
+}
+
+/// `SEMANTIC` of `crates/mb-studio-render/tests/validate.rs`: for each
+/// fixture, the container (`flat` or `package`) and the wire codes.
+fn semantic_rows() -> BTreeMap<String, (String, Vec<String>)> {
+    let text =
+        fs::read_to_string(workspace().join("crates/mb-studio-render/tests/validate.rs")).unwrap();
+    let start = text
+        .find("const SEMANTIC:")
+        .expect("tests/validate.rs has SEMANTIC");
+    let table = &text[start..];
+    let table = &table[table.find("= &[").unwrap() + 4..table.find("\n];").unwrap()];
+    let codes: BTreeMap<String, &str> = mb_studio_render::model::ErrorCode::ALL
+        .iter()
+        .map(|code| (format!("{code:?}"), code.as_str()))
+        .collect();
+    let mut rows = BTreeMap::new();
+    for row in table.split("\n    (").skip(1) {
+        let strings: Vec<&str> = row.split('"').skip(1).step_by(2).collect();
+        let container = if row.contains("Container::Flat") {
+            "flat"
+        } else if row.contains("Container::Package") {
+            "package"
+        } else {
+            panic!("a SEMANTIC row without a container: {row}");
+        };
+        let list = &row[row.find("&[").unwrap() + 2..];
+        let list = &list[..list.find(']').unwrap()];
+        let row_codes = list
+            .split(',')
+            .map(str::trim)
+            .filter(|code| !code.is_empty())
+            .map(|code| {
+                codes
+                    .get(code)
+                    .unwrap_or_else(|| panic!("SEMANTIC names {code}, not a code"))
+                    .to_string()
+            })
+            .collect();
+        let previous = rows.insert(strings[0].to_owned(), (container.to_owned(), row_codes));
+        assert!(previous.is_none(), "{}: twice in SEMANTIC", strings[0]);
+    }
+    assert!(rows.len() > 40, "SEMANTIC read as {} rows", rows.len());
+    rows
 }
 
 /// The host codes are wire codes with a message, none of them a code of

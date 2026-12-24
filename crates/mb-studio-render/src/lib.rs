@@ -24,6 +24,13 @@
 
 #[cfg(feature = "model")]
 pub mod model;
+// The generated types and the schema check call `::regress::Regex`: the name is
+// this crate, whose `Regex` matches the schema's patterns without the regress
+// crate (src/model/pattern.rs, story E2-40).
+#[cfg(feature = "model")]
+extern crate self as regress;
+#[cfg(feature = "model")]
+use model::pattern::Regex;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
 #[cfg(feature = "v5")]
