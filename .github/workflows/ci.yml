@@ -160,6 +160,8 @@ jobs:
             diff -qr "fixtures/$folder" "crates/mb-studio-render/fixtures/$folder"
           done
       - run: python3 scripts/generate_dependency_inventory.py && git diff --exit-code -- THIRD_PARTY_LICENSES.md
+      - name: Check that the workspace, the package and VERSION carry one version
+        run: sh scripts/check_release_version.sh
       - name: Save the cargo and target cache
         if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

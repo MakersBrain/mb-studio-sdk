@@ -81,4 +81,5 @@ the workspace's `wasm-release` profile (LTO, one codegen unit, `opt-level =
 drops its name section. Package metadata records the generator, the optimiser
 and the license, and the tarball includes the complete AGPL-3.0-or-later
 license text. The package is not published to a registry: it is marked
-`private` until the Studio SDK's own release decides otherwise.
+`private`, and each release attaches its tarball to the GitHub release
+(`VERSIONING.md`).

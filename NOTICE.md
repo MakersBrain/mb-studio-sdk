@@ -4,9 +4,20 @@
 Copyright 2026 Makers' Brain contributors.
 
 This SDK is licensed under AGPL-3.0-or-later. The complete license is in
-`LICENSE` and every published crate/package includes it. Protocol compatibility
-fixtures were produced by executing the AGPL Python reference implementation;
-their JSON metadata records source commit and capture method.
+`LICENSE`; the `mb-studio-render` crate archive and the
+`@makersbrain/studio-sdk` npm tarball include it, and every GitHub release
+attaches it beside them. Nothing is published to a registry
+(`VERSIONING.md`).
+
+The label documents, golden outputs and plan records in `fixtures/` are this
+SDK's own and are under its licence, apart from the font data below. The
+WebAssembly goldens in `fixtures/wasm/` record this SDK's rendered output. The
+E2-02 plan records in `fixtures/thermal-plan/` are written by
+`crates/mb-studio-render/tests/thermal_plan.rs`, which plans the rendered
+pages with mb-printer-core, the AGPL-3.0-or-later printer SDK that the tests
+use as a dev-dependency. No fixture here was captured from the Python
+reference implementation of the printer protocols; those protocol fixtures
+stay in mb-printer-sdk.
 
 The Studio v6 fixtures in `fixtures/v6/` (mirrored in
 `crates/mb-studio-render/fixtures/v6/`) embed a printable-ASCII subset of

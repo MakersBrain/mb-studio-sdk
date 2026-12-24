@@ -5,6 +5,10 @@
 /crates/mb-studio-wasm/node_modules/
 /crates/mb-studio-wasm/pkg/
 /crates/mb-studio-wasm/dist/
+# What the release workflow's steps leave when run locally.
+/crates/mb-studio-wasm/*.tgz
+/mb-studio-sdk.spdx.json
+/release-artifacts/
 __pycache__/
 *.py[cod]
 .agents/
