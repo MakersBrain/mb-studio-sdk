@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Enforce the production SDK/research repository boundary."""
+"""Enforce the production SDK/research repository boundary.
+
+Adapted from mb-printer-sdk's check for mb-studio-sdk (story E2-13, question
+6): PDF files are allowed in the fixture folders, `fixtures/` and
+`crates/*/fixtures/`, because PDF import and the PDF exports are tested on
+them; every other banned suffix, the research paths and the 1,000,000-byte
+limit stay, in the tree and in the whole history. There is no protocol
+metadata check, because the printer fixtures it read stay in mb-printer-sdk.
+"""
 
 from __future__ import annotations
 
-import json
-import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,12 +23,27 @@ BANNED_SUFFIXES = {
     ".elf", ".exe", ".img", ".ipa", ".iso", ".jar", ".o", ".pdf", ".rar",
     ".rom", ".so", ".sqlite", ".sqlite3", ".tar", ".tgz", ".xz", ".zip", ".zst",
 }
+# Suffixes allowed in the fixture folders only.
+FIXTURE_SUFFIXES = {".pdf"}
 BANNED_COMPONENTS = {
     "artifacts", "downloads", "recovered_dex", "recovered_src", "reverse",
     "brother-reverse-engineering",
 }
-COMMIT = re.compile(r"^[0-9a-f]{40}$")
-VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def in_fixture_folder(path: PurePosixPath) -> bool:
+    """Whether a repository path lies under `fixtures/` or `crates/*/fixtures/`."""
+    parts = path.parts
+    return (len(parts) > 1 and parts[0] == "fixtures") or (
+        len(parts) > 3 and parts[0] == "crates" and parts[2] == "fixtures"
+    )
+
+
+def banned_suffix(path: PurePosixPath) -> bool:
+    suffix = path.suffix.lower()
+    if suffix in FIXTURE_SUFFIXES and in_fixture_folder(path):
+        return False
+    return suffix in BANNED_SUFFIXES
 
 
 def candidate_paths() -> list[Path]:
@@ -43,7 +64,7 @@ def check_files() -> list[str]:
         relative = path.relative_to(ROOT)
         if path.stat().st_size > MAX_FILE_BYTES:
             errors.append(f"{relative}: exceeds the committed SDK file-size limit")
-        if path.suffix.lower() in BANNED_SUFFIXES:
+        if banned_suffix(PurePosixPath(relative.as_posix())):
             errors.append(f"{relative}: vendor/research payload suffix is forbidden")
         if any(
             component in BANNED_COMPONENTS
@@ -83,52 +104,13 @@ def check_historical_payloads() -> list[str]:
             errors.append(
                 f"historical blob {object_id} ({path}) exceeds the committed SDK file-size limit"
             )
-        if Path(path).suffix.lower() in BANNED_SUFFIXES:
+        if banned_suffix(PurePosixPath(path)):
             errors.append(f"historical blob {object_id} ({path}) has a forbidden payload suffix")
     return errors
 
 
-def check_protocol_metadata() -> list[str]:
-    errors: list[str] = []
-    metadata = json.loads((ROOT / "fixtures/protocol/specifications.json").read_text())
-    typed = json.loads((ROOT / "fixtures/protocol/typed-contract.json").read_text())
-    actions = json.loads((ROOT / "fixtures/protocol/python-actions.json").read_text())
-    profiles = set(metadata["profiles"])
-    metadata_keys = {(item["protocol"], item["model"]) for item in metadata["protocols"]}
-    typed_keys = {(item["protocol"], item["model"]) for item in typed["protocols"]}
-    if metadata_keys != typed_keys:
-        errors.append("protocol specification metadata does not cover the typed contract exactly")
-    action_keys = {
-        (item["protocol"], item["model"], item["profile"])
-        for item in actions["cases"]
-    }
-    expected_actions = {
-        (protocol, model, profile)
-        for protocol, model in metadata_keys
-        for profile in profiles
-    }
-    if action_keys != expected_actions:
-        errors.append("protocol fixture IDs do not cover every protocol/model/profile exactly")
-    for item in metadata["protocols"]:
-        authority = item["authority"]
-        if not COMMIT.fullmatch(authority["commit"]):
-            errors.append(f"{item['protocol']}: authority is not pinned to a commit")
-        specification = item["specification"]
-        if specification is None:
-            continue
-        if not COMMIT.fullmatch(specification["commit"]):
-            errors.append(f"{item['protocol']}: research specification is not pinned")
-        if not VERSION.fullmatch(specification["version"]):
-            errors.append(f"{item['protocol']}: malformed specification version")
-        if specification["maturity"] not in {"notes", "draft", "candidate", "final", "superseded"}:
-            errors.append(f"{item['protocol']}: invalid specification maturity")
-        if specification["authoritative"] and specification["maturity"] != "final":
-            errors.append(f"{item['protocol']}: only final specifications may be authoritative")
-    return errors
-
-
 def main() -> int:
-    errors = [*check_files(), *check_historical_payloads(), *check_protocol_metadata()]
+    errors = [*check_files(), *check_historical_payloads()]
     for error in errors:
         print(error, file=sys.stderr)
     return 1 if errors else 0
