@@ -553,8 +553,10 @@ pub fn build_sheet_pdf_json(
 /// The limits of the PDF import: the document limits, with the pixels of one
 /// page and of all pages capped at a quarter of the output limit, as when the
 /// pixels crossed as JSON numbers of up to four bytes each. The pixels cross
-/// as bytes now (story E2-38), and the cap stays, so that the same PDFs
-/// import as before and the module holds no more pixels than it did.
+/// as bytes now (story E2-38), and the cap stays, so that a PDF with more
+/// pixels than before is still refused and the module holds no more pixels
+/// than it did. The JSON result's own limit is gone, so a PDF whose result
+/// came near the output limit as JSON now imports.
 #[cfg(feature = "import-pdf")]
 fn pdf_import_limits() -> ProcessingLimits {
     let mut limits = processing_limits();
