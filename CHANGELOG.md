@@ -42,3 +42,19 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- PDF import is a WebAssembly module of its own, the package export
+  `@makersbrain/studio-sdk/pdf` (with `/pdf/web` and `/pdf/node`), built from
+  `mb-studio-wasm`'s new `import-pdf` feature without its new default feature
+  `studio` (story E2-38). `normalizePdf` and `extractLaPostePdf` moved there
+  from the Studio module, which exports the other 15 functions, holds no PDF
+  reader (hayro) and is 1,124,556 bytes smaller after brotli (774,771
+  against 1,899,327). Both functions keep their parameters and error texts
+  and return an array of objects with the same fields instead of JSON text,
+  the grey pixels as a `Uint8Array` instead of an array of numbers
+  (`PdfPage` and `LaPosteStamp`); the pixels are byte for byte the same,
+  which `fixtures/pdf-import/records.json` records and the Node and browser
+  tests check. A PDF whose results came close to the JSON output limit,
+  128 MiB of text, now imports; the pixel limits are unchanged.
+- `scripts/test_wasm_browser.sh` passes only when the page reports a pass:
+  it matched the pass marker in the page's own script text before, so it
+  could not fail.
