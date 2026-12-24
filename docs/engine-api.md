@@ -60,7 +60,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | Method | Host | Rust export | Wraps |
 | --- | --- | --- | --- |
 | `Engine.buildInfo` | both | `build_info() -> String` | the crate's `BUILD_INFO`, as `mb-printer-wasm` has today; read once when the engine starts |
-| `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` | `model::ResourceStore::put` (new in E2) |
+| `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` (story E2-35) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
 | `Engine.measureText` | inline | `measure_text(document_json: &str, frame: &str) -> Result<String, JsValue>` | `layout::layout_frame` (new: parley, spike S2) |
 | `Engine.validate` | worker | `validate(json: &[u8], container: &str) -> Result<String, JsValue>` | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) |
@@ -161,20 +161,51 @@ byte (`tests/thermal_plan_records.rs` natively and
   under their SHA-256, written as 64 lower-case hex digits. It hashes the
   bytes and refuses a mismatch with `resource.hash_mismatch`; it refuses more
   than the 50 MiB of a resource (`DocumentLimits::max_resource_bytes`, which
-  E1-05 adds) with `resource.too_large`. Storing the same hash again does nothing and succeeds,
-  so callers may put a resource whenever they are unsure.
+  E1-05 adds; `store::MAX_RESOURCE_BYTES`) with `resource.too_large`, before
+  hashing. Storing the same hash again hashes nothing and succeeds when the
+  bytes are the ones held; other bytes cannot have that hash and are refused
+  as a mismatch. So callers may put a resource whenever they are unsure, and
+  each resource is hashed once. The errors are plain objects as in "Errors"
+  below, without `details`.
+- A document names a stored resource by its `sha256` and an empty data
+  field: in a v5 document an empty `dataBase64`, which the v5 schema allows.
+  Every function that reads a v5 document reads such a resource from the
+  store (`v5::Document::resolve_resources`) and does not hash it again, so
+  validation hashes only the resources that carry their data. A version 4
+  document never reads from the store: its empty data is an empty resource,
+  as before, whatever its `sha256`. A resource
+  whose `sha256` is the hash of zero bytes (`e3b0c442...b855`) and that has
+  no data is a real empty resource, and one whose `sha256` is not 64
+  lower-case hex digits can be in no store: both are read as before. A
+  store-backed document gives every result and every error text of the same
+  document with its data: the 16 MiB input limit counts the base64 the store
+  stands in for, and the v5 limits count each stored resource as its base64,
+  so a v5 render keeps its 8 MiB limit per resource until E4. Embedded fonts
+  are resources too, and go through the same store. A materialized document
+  comes back with the stored resources' data still empty.
 - A method that reads a resource the store does not hold rejects with
-  `resource.missing` and the field of the element that names it. The engine
-  never fetches resources.
+  `resource.missing`, before it reads anything else, and the field of the
+  empty data in its input, such as `/resources/0/dataBase64`, or
+  `/1/resources/0/dataBase64` for the second document of a batch. In the
+  Studio module today every document function rejects so,
+  `validateDocument` included, whatever error shape the function has
+  otherwise. The engine never fetches resources.
 - Each host keeps its own store, in its own instance's memory. The inline host
   keeps only what its calls read, the fonts: the resources whose `mediaType`,
   which `putResource` is given, is `font/*`. The worker
   keeps every resource. `Engine.putResource` copies a font into the inline
   store first, then transfers the buffer to the worker, so the caller's
   `Uint8Array` is detached by the call.
-- The stores live as long as the engine. Evicting resources that no open
-  document uses, and a cap on the store's total size, are E2's to measure
-  against X2 (a 20-page document with 50 MB of images on a mid-range phone).
+- The stores live as long as the engine and evict nothing. Evicting
+  resources that no open document uses, and a cap on the store's total size,
+  are E2's to measure against X2 (a 20-page document with 50 MB of images on
+  a mid-range phone): story E2-42 decides them.
+- A test build of the Studio module, with the `hash-count` feature of
+  `mb-studio-wasm`, also exports `resourceHashCount()`, how many resources
+  the module has hashed (the store's puts and the hash checks of
+  validation). The package never ships it: it is in
+  `src/wasm/hash_count.rs`, apart from `bindings.rs`, and the tests of each
+  resource hashed once (`tests/resource_store.rs`) read its Rust twin.
 
 ## Synchronous calls on the inline host
 
@@ -323,12 +354,15 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 17 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
-exports (story E2-12), in the order of that file, and the `Engine` methods
-that replace it. They are the Studio functions of the table above, under the
-same names, with the same results and error texts, in the package
-`@makersbrain/studio-sdk`, whose `buildInfo` names `mb-studio-wasm` and has no
-`protocolSourceCommit`. `renderMonoPage` returns the `MonoPage` that the
+Each of the 18 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+exports (story E2-12; `putResource` since story E2-35), in the order of that
+file, and the `Engine` methods that replace it. Seventeen are the Studio
+functions of the table above, under the same names, with the same results
+and error texts, in the package `@makersbrain/studio-sdk`, whose `buildInfo`
+names `mb-studio-wasm` and has no `protocolSourceCommit`; each also reads
+resources from the module's store and may reject with `resource.missing`
+("Resource store" above). `putResource` is new: the printer module never had
+a store. `renderMonoPage` returns the `MonoPage` that the
 printer module's `plan` takes. `extractLaPoste` is not carried over: nobody
 calls it. Until story E2-22 the printer module keeps these functions too,
 behind its default feature `studio`; built without it, the printer module
@@ -338,6 +372,7 @@ and `parsePhomemoStatus`, which the editor ships from story E2-18 on.
 | Function | Becomes |
 | --- | --- |
 | `validateDocument` | `Engine.validate` |
+| `putResource` | `Engine.putResource` |
 | `buildInfo` | `Engine.buildInfo` |
 | `evaluateTemplate` | `Engine.evaluate`, with a context of the record only |
 | `evaluateTemplateContext` | `Engine.evaluate` |

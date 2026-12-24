@@ -34,9 +34,24 @@ const errors = JSON.parse(sdk.validateDocument(documentJson));
 `validateDocument`, `evaluateTemplate`, `evaluateTemplateContext`,
 `materializeRecord`, `planZoneBatch`, `materializeZoneBatch`, `renderPacked`,
 `renderPng`, `measureDocument`, `renderPdf`, `renderBatchPdf`, `planSheet`,
-`buildSheetPdf`, `normalizePdf`, `extractLaPostePdf`, `renderMonoPage` and
-`buildInfo`. `docs/engine-api.md` maps each to the `Engine` method that
-replaces it.
+`buildSheetPdf`, `normalizePdf`, `extractLaPostePdf`, `renderMonoPage`,
+`buildInfo` and `putResource`. `docs/engine-api.md` maps each to the `Engine`
+method that replaces it.
+
+`putResource(sha256, mediaType, bytes)` keeps a resource's bytes in the
+module's store, once (story E2-35). A version 5 document then names the
+resource with its `sha256` and an empty `dataBase64`, and every function above
+reads it from the store, giving the result and error text the document with
+its data gives; one the store lacks rejects with the plain object
+`{version: 1, code: "resource.missing", message, details: {field}}`.
+`putResource` rejects bytes that do not have the hash with
+`resource.hash_mismatch` and more than 50 MiB with `resource.too_large`, and
+accepts a hash it holds again without hashing anything.
+
+```js
+putResource(sha256, "image/png", bytes);
+const png = renderPng(JSON.stringify({ ...document, resources: [{ ...resource, dataBase64: "" }] }));
+```
 
 `renderMonoPage(documentJson)` returns the page a thermal print plans from, a
 `MonoPage`: `kind: "mono"`, `width`, `height`, `dpi`, the dots packed most

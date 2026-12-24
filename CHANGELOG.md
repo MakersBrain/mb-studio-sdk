@@ -42,3 +42,16 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- The Studio module keeps resources in a store by hash (story E2-35).
+  `putResource(sha256, mediaType, bytes)` (`put_resource` in
+  `mb-studio-wasm`, over the new `mb_studio_render::store::ResourceStore`)
+  hashes the bytes once and refuses a mismatch with `resource.hash_mismatch`
+  and more than 50 MiB with `resource.too_large`; putting a hash again
+  succeeds without hashing. A resource with an empty `dataBase64` in a
+  version 5 document (not a version 4 one) is read from the store (`v5::Document::resolve_resources`, `Resource::stored`), and
+  validation no longer hashes it; the hash of zero bytes keeps meaning a real
+  empty resource. Every document function gives a store-backed document the
+  results and error texts of the document with its data, and rejects a
+  resource the store lacks with `resource.missing` and the field of its data;
+  `validateDocument` can now reject. The `hash-count` feature, for test
+  builds, counts the resources hashed.
