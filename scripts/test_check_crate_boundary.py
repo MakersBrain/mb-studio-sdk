@@ -27,7 +27,15 @@ def metadata(edges: dict[str, list[tuple[str, list[str | None]]]], members: list
     """cargo metadata with the given dependency kinds per edge."""
     ids = set(edges) | {dep for deps in edges.values() for dep, _ in deps}
     return {
-        "packages": [{"id": package_id, "name": name_of(package_id)} for package_id in sorted(ids)],
+        "packages": [
+            {
+                "id": package_id,
+                "name": name_of(package_id),
+                # cargo gives path packages no source.
+                "source": None if package_id.startswith("path+") else package_id.split("#")[0],
+            }
+            for package_id in sorted(ids)
+        ],
         "workspace_members": members,
         "resolve": {
             "root": None,
@@ -103,6 +111,16 @@ class Violations(unittest.TestCase):
     def test_other_names_starting_alike_do_not_count(self) -> None:
         other = "registry+https://github.com/rust-lang/crates.io-index#mb-printerish@1.0.0"
         self.assertEqual(check_crate_boundary.violations(today(wasm=[(RENDER, [None]), (other, [None])])), [])
+
+    def test_any_crate_of_the_printer_repository_counts(self) -> None:
+        # A crate of mb-printer-sdk under another name, written as the
+        # repository URL may be, in another case and with .git.
+        renamed = "git+https://github.com/makersbrain/MB-Printer-SDK.git?rev=abc#printer-protocol@0.1.0"
+        found = check_crate_boundary.violations(today(render=[(SERDE, [None]), (renamed, [None])]))
+        self.assertIn("mb-studio-render -> printer-protocol (normal)", found)
+        self.assertEqual(len(found), 3)
+        # As a dev-dependency it is allowed like mb-printer-core.
+        self.assertEqual(check_crate_boundary.violations(today(render=[(renamed, ["dev"])])), [])
 
 
 if __name__ == "__main__":

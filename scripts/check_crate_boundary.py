@@ -3,8 +3,9 @@
 """Fail if a crate of this repository depends on a crate of mb-printer-sdk.
 
 The Studio side never depends on the printer side (plan 3.2): no crate here
-may have a normal or build dependency on an `mb-printer-*` crate, directly
-or through other crates. A dev-dependency is allowed, because tests check
+may have a normal or build dependency on an `mb-printer-*` crate, or on any
+crate whose source is the mb-printer-sdk repository, directly or through
+other crates. A dev-dependency is allowed, because tests check
 what the documents become on a printer with mb-printer-core (story E2-13,
 question 5); what a dev-dependency itself depends on is not followed.
 
@@ -26,6 +27,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACES = [ROOT, ROOT / "tools/generate-types"]
 PRINTER_CRATE = re.compile(r"^mb-printer(-|$)")
+# Any crate built from the printer SDK's repository counts too, whatever its
+# name (compared in lower case, as GitHub URLs are case-insensitive).
+PRINTER_SOURCE = "github.com/makersbrain/mb-printer-sdk"
 # Kinds of dependency a crate's build or its users need: normal (None) and
 # build. "dev" is the only other kind.
 SHIPPED_KINDS = {None, "build"}
@@ -41,6 +45,11 @@ def metadata(manifest_dir: Path) -> dict:
 def violations(meta: dict) -> list[str]:
     """Each chain from a workspace crate to a printer crate over normal or build edges."""
     names = {package["id"]: package["name"] for package in meta["packages"]}
+    printer = {
+        package["id"] for package in meta["packages"]
+        if PRINTER_CRATE.match(package["name"])
+        or PRINTER_SOURCE in (package.get("source") or "").lower()
+    }
     edges = {
         node["id"]: [
             (dep["pkg"], sorted({kind["kind"] or "normal" for kind in dep["dep_kinds"]
@@ -61,7 +70,7 @@ def violations(meta: dict) -> list[str]:
                 if dep in chains:
                     continue
                 chains[dep] = [*chains[current], f"{names[dep]} ({', '.join(kinds)})"]
-                if PRINTER_CRATE.match(names[dep]):
+                if dep in printer:
                     found.append(" -> ".join(chains[dep]))
                     # Whatever a printer crate pulls in is already reported.
                     continue
@@ -85,12 +94,12 @@ def main(argv: list[str]) -> int:
         print(f"forbidden dependency on a printer crate: {error}", file=sys.stderr)
     if errors:
         print(
-            "Crates of mb-studio-sdk may depend on mb-printer-* crates as "
-            "dev-dependencies only (plan 3.2).",
+            "Crates of mb-studio-sdk may depend on mb-printer-* crates, and on any crate "
+            "of the mb-printer-sdk repository, as dev-dependencies only (plan 3.2).",
             file=sys.stderr,
         )
         return 1
-    print("No normal or build dependency on an mb-printer-* crate in: "
+    print("No normal or build dependency on a crate of mb-printer-sdk in: "
           + ", ".join(shown(workspace) for workspace in workspaces))
     return 0
 
