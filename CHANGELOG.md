@@ -42,3 +42,9 @@ These changes make the first release, 0.1.0.
   runs `.github/workflows/release.yml`, which makes a GitHub release with
   the `mb-studio-render` crate archive, the npm tarball, `SHA256SUMS`, an
   SPDX SBOM and provenance, and publishes to no registry.
+- `@makersbrain/studio-sdk` exports `evaluate(source, contextJson)`,
+  `Engine.evaluate`, which mb-studio's inline host calls synchronously
+  (story E2-39). It evaluates a template as `evaluateTemplateContext` does,
+  with the same results and error texts, from one JSON context: `record`,
+  and `locale` and `currentDate`, which default to `en` and `1970-01-01`;
+  any other key is refused. `docs/engine-api.md` describes the context.
