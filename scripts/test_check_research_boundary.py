@@ -33,7 +33,10 @@ class Repository:
             ["git", *args], cwd=self.root, env=env, check=True, capture_output=True, text=True
         ).stdout
 
-    def commit(self, message: str, write: dict[str, bytes] = {}, remove: tuple[str, ...] = ()) -> str:
+    def commit(
+        self, message: str, write: dict[str, bytes] | None = None, remove: tuple[str, ...] = ()
+    ) -> str:
+        write = write or {}
         for name, content in write.items():
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
