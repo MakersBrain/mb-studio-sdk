@@ -103,7 +103,16 @@ These changes make the first release, 0.1.0.
   errors of the v6 validation's `document.*` codes. It throws only for its
   options, with `request.too_large` or `request.invalid_json`.
   `mb-studio-wasm` now builds `mb-studio-render` with its `model` feature
-  (`validate_json` in Rust), which takes the module from about 1.91 MB to
-  about 2.09 MB brotli (5.65 MB to 6.68 MB raw).
+  (`validate_json` in Rust). After `wasm-opt -Oz` and brotli at quality 11,
+  as the build script prints them, that takes the module from 5,655,420 to
+  6,253,379 bytes raw and from 1,904,895 to 2,026,571 bytes brotli: over the
+  6.1 MB raw and 2.0 MB brotli that story E2-05 allows. It stays over until
+  story E2-38 moves the PDF import into a module of its own (1,129,930 bytes
+  less brotli); E2-38 merges before this change, so no release ships the
+  overshoot. Writing the returned document costs about 8.7 KB brotli of the
+  growth. To keep the rest down, `mb-studio-render` matches the schema's
+  seven string patterns by hand (`src/model/pattern.rs`) instead of with the
+  regress crate and its Unicode tables, about 67 KB brotli; the generated
+  types call it unchanged, and a test holds it to regress.
   `fixtures/engine-errors.json` gains the options cases and
   `validationCases`, the result of every v6 fixture.

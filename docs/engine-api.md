@@ -235,8 +235,8 @@ and `optionsJson` the JSON of `ValidateOptions`, `{"container": "flat"}` or
   (`document.schema`, `document.reference`, `document.too_large`, ...),
   each with the fixed message of its fault, which can differ between faults
   of one code (rule 7 has three), and `details.page` and `details.field`, a
-  JSON pointer of schema names and indices, cut to the 256 characters
-  `isEngineError` takes at a segment.
+  JSON pointer of schema names and indices, cut at a segment to at most
+  256 bytes, which `isEngineError` takes.
 
 A refused document is a result, as `EngineError`s in `errors`, and not a
 rejection: an input over the 16 MiB of a document is the result
@@ -246,14 +246,22 @@ call rejects only for its options, with the codes of the exports:
 for options that do not parse, name another container or have another key.
 The worker passes the result on as it is.
 
+mb-studio's helper (`validateV6` in `printer-sdk-adapter.ts`) sends only
+`{container}` of the `ValidateOptions` it is given, so a key that a later
+`ValidateOptions` gains is never refused as another key. It also cuts an
+input over 16 MiB to 16 MiB and one byte, on the page before the worker and
+again before the module, which gives the same `document.too_large` result
+without copying the rest into the worker or the module's memory.
+
 `fixtures/engine-errors.json` holds the rejections among its cases and, in
 `validationCases`, the result of every v6 fixture of story E1-05
 (`fixtures/v6/`): every valid fixture is accepted as a flat file and, without
 the `dataBase64` of its resources, as a package's `document.json`; every
-fixture of `invalid/` is refused with `document.schema`; every fixture of
-`invalid-semantic/` is refused, read as the container that
-`mb-studio-render`'s `tests/validate.rs` reads it as, with the codes that
-test expects; and no error holds the fixtures' marker `USERDATA-7f3a`.
+fixture of `invalid/` is refused with `document.schema`, read either way;
+every fixture of `invalid-semantic/` is refused, read as the container that
+`SEMANTIC` in `mb-studio-render`'s `tests/validate.rs` names, with the codes
+it lists, which `tests/engine_errors.rs` checks against that table; and no
+error holds the fixtures' marker `USERDATA-7f3a`.
 `tests/engine_errors.rs` runs them natively, `wasm-node-equivalence.cjs`
 and `browser-equivalence.html` in Node and Chromium. The Studio module
 carries the `model` feature of `mb-studio-render` for it, without
