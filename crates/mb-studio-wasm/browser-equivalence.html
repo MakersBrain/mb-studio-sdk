@@ -12,7 +12,7 @@ try {
   const info = JSON.parse(wasm.buildInfo());
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  if (exportCount !== 18 || "plan" in wasm) throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 19 || "plan" in wasm) throw new Error(`export count ${exportCount}`);
   const fixture = await fetch("../../fixtures/wasm/equivalence.json").then((response) => response.json());
   const documentJson = JSON.stringify(fixture.document);
   if (wasm.validateDocument(documentJson) !== "[]") throw new Error("validation");
@@ -84,12 +84,29 @@ try {
     if ("$zeros" in value) return new Uint8Array(value.$zeros);
     if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
     if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
+    if ("$file" in value) return files.get(value.$file);
+    if ("$packaged" in value) {
+      const document = JSON.parse(new TextDecoder().decode(files.get(value.$packaged)));
+      for (const resource of document.resources ?? []) delete resource.dataBase64;
+      return new TextEncoder().encode(JSON.stringify(document));
+    }
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, readForms(item)]));
   };
+  // The v6 fixtures the validation cases read (story E2-40), fetched first.
+  const files = new Map();
+  for (const test of engineErrors.validationCases) {
+    const file = test.args[0].$file ?? test.args[0].$packaged;
+    if (file !== undefined && !files.has(file)) files.set(file, new Uint8Array(await fetch(`../../${file}`).then(response => response.arrayBuffer())));
+  }
   for (const test of engineErrors.cases) {
     let caught;
     try { wasm[test.export](...readForms(test.args)); } catch (error) { caught = error; }
     if (!isPlainObject(caught) || JSON.stringify(caught) !== JSON.stringify(test.error)) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);
+  }
+  // validate (story E2-40): the result each validation case records.
+  for (const test of engineErrors.validationCases) {
+    const {document, ...recorded} = JSON.parse(wasm.validate(...readForms(test.args)));
+    if (JSON.stringify(recorded) !== JSON.stringify(test.result) || recorded.valid !== (document !== undefined)) throw new Error(`validation case ${test.name}: ${JSON.stringify(recorded)}`);
   }
   result.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {

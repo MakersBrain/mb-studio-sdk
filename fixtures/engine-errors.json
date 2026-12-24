@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts and resource store add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes and the cases' texts and errors.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts and resource store add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones in two, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -3365,6 +3365,2212 @@
         "version": 1,
         "code": "laposte.no_stamps",
         "message": "The La Poste PDF holds no stamp."
+      }
+    },
+    {
+      "name": "validate options over the encoded input limit",
+      "export": "validate",
+      "args": [
+        {
+          "$utf8": "{\"name\": \"e2-36-marker\"}"
+        },
+        {
+          "$string": "e2-36-marker",
+          "$times": 1398102
+        }
+      ],
+      "native": true,
+      "text": "request exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "validate options that are not JSON",
+      "export": "validate",
+      "args": [
+        {
+          "$utf8": "{\"name\": \"e2-36-marker\"}"
+        },
+        "e2-36-marker"
+      ],
+      "native": true,
+      "text": "expected value at line 1 column 1",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "validate options naming another container",
+      "export": "validate",
+      "args": [
+        {
+          "$utf8": "{\"name\": \"e2-36-marker\"}"
+        },
+        {
+          "$json": {
+            "container": "e2-36-marker"
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown variant `e2-36-marker`, expected `flat` or `package` at line 1 column 27",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "validate options with another key",
+      "export": "validate",
+      "args": [
+        {
+          "$utf8": "{\"name\": \"e2-36-marker\"}"
+        },
+        {
+          "$json": {
+            "container": "flat",
+            "e2-36-marker": true
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown field `e2-36-marker`, expected `container` at line 1 column 34",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    }
+  ],
+  "validationCases": [
+    {
+      "name": "fixtures/v6/valid/label-thermal.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/valid/label-thermal.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/label-thermal.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/valid/label-thermal.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/leaflet-a5.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/valid/leaflet-a5.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/leaflet-a5.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/valid/leaflet-a5.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/price-tags-batch.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/valid/price-tags-batch.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/price-tags-batch.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/valid/price-tags-batch.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/shape-sampler-sheets.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/valid/shape-sampler-sheets.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/shape-sampler-sheets.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/valid/shape-sampler-sheets.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/sticker-print-and-cut.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/valid/sticker-print-and-cut.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/valid/sticker-print-and-cut.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/valid/sticker-print-and-cut.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/marked/user-data.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/marked/user-data.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/marked/user-data.json without its resources' bytes as a package",
+      "args": [
+        {
+          "$packaged": "fixtures/v6/marked/user-data.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": true
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/box3d-depth-out-of-range.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/box3d-depth-out-of-range.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/4/generator/depth"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/box3d-vanishing-micrometres.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/box3d-vanishing-micrometres.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/4/generator/vanishing/0/x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/builtin-dejavu.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/builtin-dejavu.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value matches none of the forms the schema allows.",
+            "details": {
+              "field": "/fonts/0/source"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/constraint-min-width.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/constraint-min-width.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/1/constraints"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/css-colour-name.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/css-colour-name.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A text does not have the required form.",
+            "details": {
+              "field": "/stories/0/runs/1/color"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/device-in-profile.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/device-in-profile.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "field": "/outputs/0/printer"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/dippen-fixation-out-of-range.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/dippen-fixation-out-of-range.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/generator/fixation"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/dippen-mass-unscaled.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/dippen-mass-unscaled.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/generator/mass"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/dippen-negative-thinning.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/dippen-negative-thinning.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/generator/thinning"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/fractional-micrometre.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/fractional-micrometre.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value has the wrong type.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/transform/x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/gradient-stop-opacity.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/gradient-stop-opacity.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/0/fill/stops/0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/makersbrain-extension.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/makersbrain-extension.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An extension name is not namespaced, or uses the reserved makersbrain namespace.",
+            "details": {
+              "field": "/extensions"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/no-output-profile.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/no-output-profile.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A list has too few or too many items.",
+            "details": {
+              "field": "/outputs"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/output-empty-pages.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/output-empty-pages.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A list has too few or too many items.",
+            "details": {
+              "field": "/outputs/0/pages"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/raster-invert-in-profile.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/raster-invert-in-profile.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "field": "/outputs/0/raster"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/raster-threshold-out-of-range.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/raster-threshold-out-of-range.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A number is out of range.",
+            "details": {
+              "field": "/outputs/0/raster/threshold"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/raster-unknown-dither.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/raster-unknown-dither.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value is not one of the allowed values.",
+            "details": {
+              "field": "/outputs/0/raster/dither"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/story-without-font.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/story-without-font.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A required property is missing.",
+            "details": {
+              "field": "/stories/0/defaults/font"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/swatch-with-alpha.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/swatch-with-alpha.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A text does not have the required form.",
+            "details": {
+              "field": "/swatches/0/color"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/thermal-in-colour.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/thermal-in-colour.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value is not one of the allowed values.",
+            "details": {
+              "field": "/outputs/0/colour/space"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/thermal-without-dpi.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/thermal-without-dpi.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A required property is missing.",
+            "details": {
+              "field": "/outputs/0/dpi"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/v5-style-shape-field.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/v5-style-shape-field.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "An object has a property the schema does not define.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid/wrong-version.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid/wrong-version.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.schema",
+            "message": "A value is not one of the allowed values.",
+            "details": {
+              "field": "/version"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/continuous-fixed-without-length.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/continuous-fixed-without-length.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.continuous_length",
+            "message": "Continuous media of fixed length has no fixedLength.",
+            "details": {
+              "field": "/outputs/0/media/continuous/fixedLength"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/continuous-min-above-max.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/continuous-min-above-max.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.continuous_range",
+            "message": "Continuous media has a minLength above its maxLength.",
+            "details": {
+              "field": "/outputs/0/media/continuous/minLength"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/data-derived-repeats-field.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/data-derived-repeats-field.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.data_duplicate",
+            "message": "A derived column repeats the name of a field or another derived column.",
+            "details": {
+              "field": "/data/derived/0/name"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/data-duplicate-field.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/data-duplicate-field.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.data_duplicate",
+            "message": "Two data fields have the same key.",
+            "details": {
+              "field": "/data/fields/1/key"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/data-unclosed-expression.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/data-unclosed-expression.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.data_expression",
+            "message": "A {{...}} expression does not parse.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/4/data"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/data-unknown-quantity-field.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/data-unknown-quantity-field.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.data_quantity_field",
+            "message": "quantityField names no field and no derived column.",
+            "details": {
+              "field": "/data/quantityField"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/data-unknown-transform.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/data-unknown-transform.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.data_expression",
+            "message": "A {{...}} expression does not parse.",
+            "details": {
+              "field": "/data/derived/0/expression"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-element-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-element-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "page": 1,
+              "field": "/pages/1/elements/1/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-font-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-font-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "field": "/fonts/2/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-output-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-output-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "field": "/outputs/1/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-page-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-page-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "page": 1,
+              "field": "/pages/1/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-resource-hash.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-resource-hash.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "field": "/resources/2/sha256"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-story-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-story-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "field": "/stories/2/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-swatch-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-swatch-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "field": "/swatches/4/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/duplicate-zone-id.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/duplicate-zone-id.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.duplicate_id",
+            "message": "An id is used twice within its kind.",
+            "details": {
+              "page": 1,
+              "field": "/pages/1/zones/0/id"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/flat-resource-without-data.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/flat-resource-without-data.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_data",
+            "message": "A resource in a flat file has no dataBase64.",
+            "details": {
+              "field": "/resources/1/dataBase64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/gradient-stops-decrease.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/gradient-stops-decrease.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.gradient_order",
+            "message": "The offsets of a gradient's stops decrease.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/3/fill/stops/2/offset"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/group-cycle.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/group-cycle.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.group_cycle",
+            "message": "Groups contain each other.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/8/children/0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/group-shared-child.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/group-shared-child.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.group_shared",
+            "message": "An element is a child of more than one group.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/9/children/1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/imposition-too-many-slots.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/imposition-too-many-slots.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.sheet_slots",
+            "message": "An imposition grid has more than 1,000 slots.",
+            "details": {
+              "field": "/outputs/1/imposition/sheet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/media-preset-without-model.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/media-preset-without-model.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.media_preset",
+            "message": "A profile names a media preset but no printer model.",
+            "details": {
+              "field": "/outputs/0/media/preset"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/package-resource-with-data.json as a package",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/package-resource-with-data.json"
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_data",
+            "message": "A resource in a package carries dataBase64.",
+            "details": {
+              "field": "/resources/1/dataBase64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/printable-bounds-outside-page.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/printable-bounds-outside-page.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.bounds",
+            "message": "A profile's printable bounds are not inside every page it outputs.",
+            "details": {
+              "field": "/outputs/0/media/printableBounds"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-default-output.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-default-output.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "field": "/defaultOutput"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-font-resource.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-font-resource.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "field": "/fonts/0/source/resource"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-frame-story.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-frame-story.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 1,
+              "field": "/pages/1/elements/0/story"
+            }
+          },
+          {
+            "version": 1,
+            "code": "document.story_frame",
+            "message": "A story is not shown by exactly one text frame.",
+            "details": {
+              "field": "/stories/1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-group-child-on-other-page.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-group-child-on-other-page.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/9/children/0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-image-resource.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-image-resource.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/resource"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-output-page.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-output-page.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "field": "/outputs/0/pages/0"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-run-font.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-run-font.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "field": "/stories/0/runs/0/font"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-swatch.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-swatch.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/3/fill/stops/0/color/swatch"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-text-path-not-a-path.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-text-path-not-a-path.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/0/path/element"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-zone-clone-on-other-page.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-zone-clone-on-other-page.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/zones/1/cloneOf"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/reference-zone-on-other-page.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/reference-zone-on-other-page.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.reference",
+            "message": "A reference names nothing of the kind it must name.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/constraints/zone"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/resource-data-not-base64.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/resource-data-not-base64.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_data",
+            "message": "A resource's dataBase64 is not base64.",
+            "details": {
+              "field": "/resources/0/dataBase64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/resource-hash-mismatch.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/resource-hash-mismatch.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_hash",
+            "message": "A resource's bytes do not have its sha256.",
+            "details": {
+              "field": "/resources/1/sha256"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/resource-length-mismatch.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/resource-length-mismatch.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_length",
+            "message": "A resource's bytes are not byteLength long.",
+            "details": {
+              "field": "/resources/1/byteLength"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/resource-media-font.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/resource-media-font.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_media",
+            "message": "A resource's media type does not fit its use.",
+            "details": {
+              "field": "/fonts/0/source/resource"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/resource-media-mismatch.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/resource-media-mismatch.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_media",
+            "message": "A resource's media type does not fit its use.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/resource"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/resource-media-svg.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/resource-media-svg.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.resource_media",
+            "message": "A resource's media type does not fit its use.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/elements/2/resource"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/spot-duplicate.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/spot-duplicate.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.spot_duplicate",
+            "message": "Two swatches have the same spot name.",
+            "details": {
+              "field": "/swatches/2/spot/name"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/story-in-two-frames.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/story-in-two-frames.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.story_frame",
+            "message": "A story is not shown by exactly one text frame.",
+            "details": {
+              "field": "/stories/0"
+            }
+          },
+          {
+            "version": 1,
+            "code": "document.story_frame",
+            "message": "A story is not shown by exactly one text frame.",
+            "details": {
+              "field": "/stories/1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/story-runs-do-not-join.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/story-runs-do-not-join.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.story_runs",
+            "message": "A story's runs do not join to its text.",
+            "details": {
+              "field": "/stories/0/runs"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/story-threaded-frames.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/story-threaded-frames.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.story_threading",
+            "message": "Threaded frames are reserved for flow mode.",
+            "details": {
+              "field": "/stories/1/frames"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/story-too-many-paragraphs.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/story-too-many-paragraphs.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.story_paragraphs",
+            "message": "A story has more paragraph settings than paragraphs.",
+            "details": {
+              "field": "/stories/0/paragraphs"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/zone-clone-cycle.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/zone-clone-cycle.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.zone_cycle",
+            "message": "Zones clone each other.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/zones/1/cloneOf"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "fixtures/v6/invalid-semantic/zone-outside-page.json as a flat file",
+      "args": [
+        {
+          "$file": "fixtures/v6/invalid-semantic/zone-outside-page.json"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.bounds",
+            "message": "A zone is not inside its page.",
+            "details": {
+              "page": 0,
+              "field": "/pages/0/zones/0/bounds"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a document that is not JSON",
+      "args": [
+        {
+          "$utf8": "e2-36-marker"
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.not_json",
+            "message": "The document is not I-JSON."
+          }
+        ]
+      }
+    },
+    {
+      "name": "a flat file over 16 MiB",
+      "args": [
+        {
+          "$zeros": 16777217
+        },
+        {
+          "$json": {
+            "container": "flat"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.too_large",
+            "message": "The file is larger than a flat file may be. Save the design as a .mbs package."
+          }
+        ]
+      }
+    },
+    {
+      "name": "a package's document.json over 16 MiB",
+      "args": [
+        {
+          "$zeros": 16777217
+        },
+        {
+          "$json": {
+            "container": "package"
+          }
+        }
+      ],
+      "result": {
+        "valid": false,
+        "errors": [
+          {
+            "version": 1,
+            "code": "document.too_large",
+            "message": "The package's document.json is larger than it may be."
+          }
+        ]
       }
     }
   ]
