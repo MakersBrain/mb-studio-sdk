@@ -31,7 +31,7 @@ whose rows name `Engine` methods only.
 | --- | --- | --- |
 | `Engine` | `mb-studio-wasm`, `@makersbrain/studio-sdk` (C1, `docs/studio-sdk-names.md`) | inline on the page for `evaluate` and `measureText`; in a worker for everything else |
 | `Engine`, PDF import | the PDF module, a second module of `mb-studio-wasm`, built from its `import-pdf` feature alone (which turns on `mb-studio-render`'s), `@makersbrain/studio-sdk/pdf` (story E2-38) | in the worker only, loaded when the user first imports a PDF |
-| `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
+| `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | `plan` and `prepare` in the engine worker (story E2-45a); `execute` and the other methods on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
 
 The Studio module is one module with two hosts (spike S3 in mb-studio's
 `docs/spikes/s3-wasm-size.md`). The worker compiles it with
@@ -71,8 +71,17 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.planZoneBatch` | worker | `plan_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::plan_zone_batch` (`mb_studio_render::v5::materialize::plan_zone_batch`) |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_zone_batch` (`mb_studio_render::v5::materialize::materialize_zone_batch`) |
 | `Engine.planSheet` | worker | `plan_sheet(request_json: &str) -> Result<String, JsValue>` | `impose::plan` (`mb_studio_render::v5::sheet::plan`) |
+| `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module | none; see below |
 | `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
 | `Engine.importLaPoste` | worker, PDF module | `import_laposte(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::laposte::extract` after `import::pdf` (`mb_studio_render::v5::laposte::extract`) |
+
+`Engine.planPrint` renders and plans one print job in one worker call: the
+worker materializes each record of a template, renders each page and plans
+the pages with the printer module, then transfers each write's `Uint8Array`
+to the page, which only executes the plan. It has no export, so its errors
+are those of the three exports it calls: `materialize_record`'s and
+`render_mono_page`'s `EngineError`s, and the `plan` errors of
+`fixtures/printer-errors.json` in mb-printer-sdk.
 
 A `Result<String, JsValue>` returns JSON text that holds no bulk bytes. A
 result with bytes is a `Vec<u8>` (a fresh `Uint8Array` in JavaScript), or a
