@@ -31,10 +31,10 @@
 //!
 //! The cases of `normalizePdf` and `extractLaPostePdf` are the PDF module's
 //! (story E2-38), which throws the same wire errors: the harnesses run those
-//! exports in that module (`PDF_EXPORTS`), and this test needs its feature,
-//! `import-pdf`, as well as the default one, as `cargo test --all-features`
-//! builds it.
-#![cfg(feature = "import-pdf")]
+//! exports in that module (`PDF_EXPORTS`). Built without its feature,
+//! `import-pdf`, this test runs the Studio module's cases alone and checks
+//! the PDF cases' recorded errors only; `cargo test --all-features` runs
+//! them all.
 use mb_studio_wasm::{ErrorCode, StudioError};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -87,7 +87,9 @@ fn read(value: &Value) -> Value {
     }
 }
 
-/// An argument as bytes: `$bytes`, `$zeros`, `$utf8` or `$pdf`.
+/// An argument as bytes: `$bytes`, `$zeros`, `$utf8` or `$pdf`. Only the
+/// PDF module's exports take bytes.
+#[cfg(feature = "import-pdf")]
 fn bytes(value: &Value) -> Vec<u8> {
     if let Some(hex) = value["$bytes"].as_str() {
         return (0..hex.len())
@@ -120,6 +122,7 @@ fn string(value: &Value) -> String {
     }
 }
 
+#[cfg(feature = "import-pdf")]
 fn number(value: &Value) -> u16 {
     u16::try_from(value.as_u64().unwrap()).unwrap()
 }
@@ -128,8 +131,9 @@ fn number(value: &Value) -> u16 {
 const PDF_EXPORTS: [&str; 2] = ["normalizePdf", "extractLaPostePdf"];
 
 /// The export of a case, run through the Rust function it wraps: its error,
-/// or a panic when it succeeds.
-fn run(export: &str, args: &[Value]) -> StudioError {
+/// or a panic when it succeeds; `None` for an export of the PDF module in a
+/// build without it.
+fn run(export: &str, args: &[Value]) -> Option<StudioError> {
     let text = |index: usize| string(&args[index]);
     let result = match export {
         "evaluateTemplate" => mb_studio_wasm::evaluate_template_json(&text(0), &text(1)).map(drop),
@@ -153,20 +157,24 @@ fn run(export: &str, args: &[Value]) -> StudioError {
         "buildSheetPdf" => {
             mb_studio_wasm::build_sheet_pdf_json(&text(0), &text(1), &text(2)).map(drop)
         }
+        #[cfg(feature = "import-pdf")]
         "normalizePdf" => mb_studio_wasm::normalize_pdf(
             bytes(&args[0]),
             number(&args[1]),
             args[2].as_bool().unwrap(),
         )
         .map(drop),
+        #[cfg(feature = "import-pdf")]
         "extractLaPostePdf" => {
             mb_studio_wasm::extract_laposte_pdf(&text(0), bytes(&args[1]), number(&args[2]))
                 .map(drop)
         }
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
+        #[cfg(not(feature = "import-pdf"))]
+        export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
     };
-    result.expect_err("the request succeeded")
+    Some(result.expect_err("the request succeeded"))
 }
 
 /// Whether `error` is a wire error of 8.2: version 1, a code and message of
@@ -334,7 +342,9 @@ fn engine_errors_match_the_exports() {
         let name = case["name"].as_str().unwrap().to_owned();
         assert_eq!(case["native"], true, "{name}: every case runs natively");
         let args = case["args"].as_array().unwrap().clone();
-        let error = run(case["export"].as_str().unwrap(), &args);
+        let Some(error) = run(case["export"].as_str().unwrap(), &args) else {
+            continue;
+        };
         let wire: Value = serde_json::from_str(&error.wire_json()).unwrap();
         if update {
             case["error"] = wire;
@@ -401,10 +411,18 @@ fn engine_errors_match_the_exports() {
         .iter()
         .partition(|export| PDF_EXPORTS.contains(export));
     assert_eq!(
-        (studio.len(), pdf.len()),
-        (13, 2),
-        "every export of the Studio module and of the PDF module that can fail has a case: {exports:?}"
+        studio.len(),
+        13,
+        "every export of the Studio module that can fail has a case: {exports:?}"
     );
+    #[cfg(feature = "import-pdf")]
+    assert_eq!(
+        pdf.len(),
+        2,
+        "every export of the PDF module has a case: {exports:?}"
+    );
+    #[cfg(not(feature = "import-pdf"))]
+    let _ = pdf;
 }
 
 /// The host codes are wire codes with a message, none of them a code of
