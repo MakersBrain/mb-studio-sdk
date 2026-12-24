@@ -62,7 +62,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.buildInfo` | both | `build_info() -> String` | the crate's `BUILD_INFO`, as `mb-printer-wasm` has today; read once when the engine starts |
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: &[u8]) -> Result<(), JsValue>` (story E2-35) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
-| `Engine.measureText` | inline | `measure_text(document_json: &str, frame: &str) -> Result<String, JsValue>` | `layout::layout_frame` (new: parley, spike S2) |
+| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (new: parley, spike S2), after `template::materialize`'s evaluation of the story where the request gives a record |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
 | `Engine.measure` | worker | `measure(document_json: &str, options_json: &str) -> Result<String, JsValue>` | `layout::measure` (`mb_studio_render::v5::render::measure_with_limits`) |
 | `Engine.renderPage` | worker | `render_page(document_json: &str, page: &str, options_json: &str) -> Result<JsValue, JsValue>` | `scene` then `backend::raster` (`mb_studio_render::v5::render::render_with_limits`) |
@@ -195,9 +195,12 @@ text of the records is the printer module's.
   are resources too, and go through the same store. A materialized document
   comes back with the stored resources' data still empty.
 - A method that reads a resource the store does not hold rejects with
-  `resource.missing`, before it reads anything else, and the field of the
-  empty data in its input, such as `/resources/0/dataBase64`, or
-  `/1/resources/0/dataBase64` for the second document of a batch. Every
+  `resource.missing`, before it reads anything else, and the field in its
+  input that stands for the bytes: the empty data, such as
+  `/resources/0/dataBase64`, or `/1/resources/0/dataBase64` for the second
+  document of a batch; or, in a request that names a resource only by its
+  hash, the field that names it, such as `/fonts/0/source/resource` in a
+  `measureText` request, whose `Font` records carry no data. Every
   document function of the Studio module rejects so, `validateDocument`
   included, which rejects with nothing else. The engine never fetches
   resources. The PDF module (story E2-38) reads no document and has no
@@ -292,6 +295,55 @@ record, locale and date: a `template.*` code, or `request.too_large`, and
 `request.invalid_json` for a context that does not parse or has another key
 (`fixtures/engine-errors.json`).
 
+`measureText` is not exported yet: E4 adds it. It takes one text frame's
+request, the JSON of mb-studio's `TextFrameRequest`, never the document.
+mb-studio's story E2-41 (`docs/spikes/e2-41-measure-text.md` there) measured
+a 200-page document at 4x CPU throttling: reading it straight into the model
+types (`serde_json::from_slice::<StudioDocument>`, no schema, no rules)
+takes about 15 ms at the p95, the whole keystroke budget before any layout.
+The request holds:
+
+- `frame`, the text frame as the document holds it; `story`, the story it
+  shows; `fonts`, each font that the story's defaults and runs name, once,
+  whose bytes the inline store holds by `source.resource`; and `path`, the
+  path element of the same page, only for text set along a path. v6.0 has
+  no named styles and no font fallback (an italic is a synthetic slant), so
+  the fonts the story names are all that its layout reads. Threaded frames
+  are refused in v6.0; flow mode will need the thread's frames.
+- `dpi`, the dpi of the output profile the canvas shows, required when a
+  font in `fonts` is `builtin`: `bitmap-8x8` lays out in whole dots, so its
+  line breaks depend on the dpi. Outline faces ignore it.
+- `record`, the selected record whose values the canvas shows, with
+  `derived` (the document's `data.derived`), `locale` and `currentDate`,
+  which default to `en` and `1970-01-01` as `evaluate` takes them. With a
+  record, the story's text and runs are evaluated as
+  `template::materialize` evaluates a record (the record's fields, then the
+  derived columns in order, each run keeping its style) and then laid out.
+  Without one, the story is laid out as written, each `{{...}}`
+  unsubstituted. The offsets of `TextMetrics` count UTF-16 code units of the
+  text laid out.
+
+It rejects with:
+
+- `request.invalid_json` for text that does not parse or has another key at
+  the top, and `request.too_large` over the encoded input limit;
+- `document.invalid`, with `details.field` a JSON pointer into the request
+  such as `/story/runs` or `/dpi`, for a part that fails its schema
+  definition (`textFrame`, `story`, `font`, `path`; `dpi` a positive
+  integer), for rule 4 on the story, and for a reference inside the request
+  that does not resolve: `frame.story` is not `story.id`, a font the story
+  names is not in `fonts`, `frame.path` without `path` or naming another id,
+  or a `builtin` font without `dpi`;
+- the `template.*` codes for the story's `{{...}}` expressions:
+  `template.unclosed` for an unclosed `{{`, `template.unknown_transform`,
+  and with a record what `evaluate` gives for the same text, such as
+  `template.unknown_field`; the canvas then lays the story out as written,
+  as mb-studio's canvas falls back today;
+- `resource.missing` for a font whose bytes the inline store lacks, with
+  `details.field` `/fonts/<i>/source/resource`.
+
+`fixtures/engine-errors.json` gains a case for each when the export lands.
+
 ## What crosses as bytes
 
 Following section 8.3 of the
@@ -377,7 +429,7 @@ E2-37) has the same form for the printer module. The codes:
 | label sheets | `sheet.invalid_dpi`, `sheet.empty_job`, `sheet.empty_layout`, `sheet.invalid_layout_id`, `sheet.invalid_paper`, `sheet.invalid_grid`, `sheet.slot_outside_paper`, `sheet.overlapping_slots`, `sheet.invalid_first_slot`, `sheet.label_size_mismatch` (`details.item`), `sheet.raster_too_large`, `sheet.limit_exceeded`, `sheet.geometry_overflow`, `sheet.invalid_document` and `sheet.render_failed` (`details.item`, the label) |
 | PDF import | `pdf.too_large`, `pdf.encrypted`, `pdf.invalid`, `pdf.empty` |
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
-| resource store (E2-35) | `resource.missing` (`details.field`, the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch), `resource.hash_mismatch` and `resource.too_large` (`putResource`) |
+| resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch` and `resource.too_large` (`putResource`) |
 
 The materialization, zone batch and sheet codes are those the five structured
 functions returned before. Three sheet codes that no request could reach
@@ -421,10 +473,9 @@ until E2-35 gave the module the three resource codes, with these messages:
   dithering in `mb-printer-core`. The fuller fix is an optional list of
   regions on grey and RGBA `PrinterPage`s, each with its own setting, which
   the render module fills from the scene.
-- **`measureText` per keystroke.** It runs inline and synchronously and, as
-  written, sends the whole document as JSON on each call. Measure it on a
-  200-page document against the 16 ms keystroke budget, or narrow it to the
-  story, the frame and the fonts and styles they use.
+- **`measureText` per keystroke.** Settled by mb-studio's story E2-41: it
+  takes one frame's request, not the document ("Synchronous calls on the
+  inline host").
 - **Printing on the page.** `prepare` and `plan` run on the page with the
   printer module. Measure a 1,000-record batch; if it stalls the page, run the
   printer module in the worker too and keep only `execute` on the page.
