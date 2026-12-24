@@ -31,7 +31,7 @@ fn a_stored_resource_renders_and_serialises_as_its_data_would() {
     let inline = document(PNG, &sha256);
     inline.validate().unwrap();
     let mut store = ResourceStore::new();
-    store.put(&sha256, "image/png", &bytes).unwrap();
+    store.put(&sha256, "image/png", bytes.clone()).unwrap();
 
     let mut stored = document("", &sha256);
     assert!(stored.resources[0].reads_store());
@@ -56,7 +56,7 @@ fn a_stored_resource_renders_and_serialises_as_its_data_would() {
 fn the_limits_count_the_base64_the_store_stands_in_for() {
     let (bytes, sha256) = png();
     let mut store = ResourceStore::new();
-    store.put(&sha256, "image/png", &bytes).unwrap();
+    store.put(&sha256, "image/png", bytes).unwrap();
     let mut stored = document("", &sha256);
     stored.resolve_resources(&store).unwrap();
     let limits = ProcessingLimits {
@@ -95,7 +95,7 @@ fn a_materialized_record_counts_its_stored_base64_towards_the_output_limit() {
     use mb_studio_render::v5::materialize::materialize_record_with_limits;
     let (bytes, sha256) = png();
     let mut store = ResourceStore::new();
-    store.put(&sha256, "image/png", &bytes).unwrap();
+    store.put(&sha256, "image/png", bytes).unwrap();
     let inline = document(PNG, &sha256);
     let mut stored = document("", &sha256);
     stored.resolve_resources(&store).unwrap();
