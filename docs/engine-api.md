@@ -78,7 +78,11 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 `Engine.planPrint` renders and plans one print job in one worker call: the
 worker materializes each record of a template, renders each page and plans
 the pages with the printer module, then transfers each write's `Uint8Array`
-to the page, which only executes the plan. It has no export, so its errors
+to the page, which only executes the plan. Until E3 the v5 adapter does not
+send the job in one call: the page sends its documents in parts of 16, each
+of which the worker renders and keeps (`renderPrintPart`), and the last of
+which also plans every kept page (`planPrintPart`); a job that fails or is
+cancelled frees its pages (`dropPrint`). It has no export, so its errors
 are those of the three exports it calls: `materialize_record`'s and
 `render_mono_page`'s `EngineError`s, and the `plan` errors of
 `fixtures/printer-errors.json` in mb-printer-sdk.
@@ -491,9 +495,10 @@ until E2-35 gave the module the three resource codes, with these messages:
 - **`measureText` per keystroke.** Settled by mb-studio's story E2-41: it
   takes one frame's request, not the document ("Synchronous calls on the
   inline host").
-- **Printing on the page.** `prepare` and `plan` run on the page with the
-  printer module. Measure a 1,000-record batch; if it stalls the page, run the
-  printer module in the worker too and keep only `execute` on the page.
+- **Printing on the page.** Settled by mb-studio's story E2-45a: `prepare`
+  and `plan` run in the engine worker beside the Studio module, and only
+  `execute` and the other printer calls stay on the page (`Engine.planPrint`,
+  "PrinterClient").
 - **Error fixtures.** As section 8.2 of the architecture review plan asks,
   contract fixtures cover every error code the exports return: the Studio
   module's since story E2-36 (`fixtures/engine-errors.json`, "Errors"
