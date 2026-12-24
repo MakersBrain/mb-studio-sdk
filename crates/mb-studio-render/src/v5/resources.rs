@@ -31,7 +31,7 @@ pub fn normalize_with_limits(
 ) -> Result<GrayRaster, ResourceError> {
     let _span = tracing::debug_span!(
         "resource.decode",
-        encoded_bytes = resource.data_base64.len(),
+        encoded_bytes = resource.encoded_len(),
         max_pixels = limits.max_resource_pixels
     )
     .entered();

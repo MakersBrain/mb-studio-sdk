@@ -16,11 +16,12 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 18 Studio functions and nothing of the printer side.
+// The module exports the 18 Studio functions and putResource (story E2-35),
+// and nothing of the printer side.
 const studioExports = [
   "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "extractLaPostePdf",
   "materializeRecord", "materializeZoneBatch", "measureDocument", "normalizePdf", "planSheet", "planZoneBatch",
-  "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validateDocument",
+  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(studioExports)) throw new Error(`Studio exports diverged: ${exported.join(", ")}`);
@@ -183,6 +184,87 @@ for (const test of engineErrors.cases) {
 }
 if (errorCodes.size !== messages.size) throw new Error(`codes without an error case: ${[...messages.keys()].filter(code => !errorCodes.has(code)).join(", ")}`);
 console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCodes.size} codes`);
+// Store-backed variants (story E2-35): each fixture document, read as version 5
+// (only a version 5 document reads from the store), with every resource put
+// once into the module's store and its dataBase64 emptied gives the result, or
+// the error, of the document with its data, from every function that reads a
+// document. A materialized document comes back with the stored data still
+// empty.
+const storeBacked = document => {
+  const variant = structuredClone(document);
+  const stored = new Set();
+  for (const resource of variant.resources ?? []) {
+    if (!resource.dataBase64) continue;
+    const bytes = Buffer.from(resource.dataBase64, "base64");
+    if (bytes.toString("base64") !== resource.dataBase64) continue;
+    wasm.putResource(resource.sha256, resource.mediaType, bytes);
+    resource.dataBase64 = "";
+    stored.add(resource.sha256);
+  }
+  return {variant, stored};
+};
+const storeOutcome = call => {
+  try {
+    const value = call();
+    if (value instanceof Uint8Array) return `bytes:${sha256(value)}`;
+    if (value && value.pixels instanceof Uint8Array) return JSON.stringify({...value, pixels: sha256(value.pixels)});
+    return `value:${value}`;
+  } catch (error) {
+    return `error:${typeof error === "string" ? error : JSON.stringify({code: error.code, message: error.message, details: error.details})}`;
+  }
+};
+const withoutStored = (value, stored) => {
+  if (Array.isArray(value)) return value.map(item => withoutStored(item, stored));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "resources" && Array.isArray(item)
+    ? item.map(resource => stored.has(resource.sha256) ? {...resource, dataBase64: ""} : resource)
+    : withoutStored(item, stored)]));
+};
+const storeFixtures = [
+  ["equivalence", fixture.document],
+  ["materialize/parity", materializeFixture.document],
+  ...renderGoldens.cases.map(test => [`golden/${test.name}`, test.document]),
+  ...[...new Set(planRecords.flatMap(record => record.documents))].filter(id => !id.startsWith("golden/")).map(id => [id, JSON.parse(planDocument(id))]),
+];
+let storedResources = 0;
+for (const [name, source] of storeFixtures) {
+  const document = {...source, version: 5};
+  const {variant, stored} = storeBacked(document);
+  storedResources += stored.size;
+  const [inline, backed] = [JSON.stringify(document), JSON.stringify(variant)];
+  const layout = JSON.stringify({kind: "explicit", id: "store", paperWidthUm: document.media.width + 2000, paperHeightUm: document.media.height + 2000, slots: [{xUm: 1000, yUm: 1000, widthUm: document.media.width, heightUm: document.media.height}]});
+  const calls = {
+    validateDocument: json => wasm.validateDocument(json),
+    renderPacked: json => wasm.renderPacked(json),
+    renderPng: json => wasm.renderPng(json),
+    renderPdf: json => wasm.renderPdf(json),
+    measureDocument: json => wasm.measureDocument(json),
+    renderMonoPage: json => wasm.renderMonoPage(json),
+    renderBatchPdf: json => wasm.renderBatchPdf(`[${json},${json}]`),
+    buildSheetPdf: json => wasm.buildSheetPdf(`[${json}]`, layout, JSON.stringify({firstSlot: 0, dpi: 100})),
+  };
+  for (const [call, run] of Object.entries(calls)) {
+    const [expected, actual] = [storeOutcome(() => run(inline)), storeOutcome(() => run(backed))];
+    if (actual !== expected) throw new Error(`store-backed ${call} diverged: ${name}: ${actual.slice(0, 200)} != ${expected.slice(0, 200)}`);
+  }
+  const materialize = json => storeOutcome(() => JSON.stringify(withoutStored(JSON.parse(wasm.materializeRecord(json, "{}", JSON.stringify(materializeFixture.options))), stored)));
+  if (materialize(backed) !== materialize(inline)) throw new Error(`store-backed materializeRecord diverged: ${name}`);
+}
+if (storedResources < 10) throw new Error(`only ${storedResources} resources stored`);
+const missingDocument = {...structuredClone(fixture.document), version: 5};
+missingDocument.resources = [{id: "art", mediaType: "image/png", sha256: "1".repeat(64), dataBase64: ""}];
+for (const [call, run] of [["renderPng", json => wasm.renderPng(json)], ["validateDocument", json => wasm.validateDocument(json)], ["materializeRecord", json => wasm.materializeRecord(json, "{}", "{}")]]) {
+  let missing;
+  try { run(JSON.stringify(missingDocument)); } catch (error) { missing = error; }
+  if (JSON.stringify(missing) !== JSON.stringify({version: 1, code: "resource.missing", message: messages.get("resource.missing"), details: {field: "/resources/0/dataBase64"}})) throw new Error(`${call} resource.missing diverged: ${JSON.stringify(missing)}`);
+}
+let mismatch;
+try { wasm.putResource("1".repeat(64), "image/png", Uint8Array.from([1])); } catch (error) { mismatch = error; }
+if (mismatch?.version !== 1 || mismatch.code !== "resource.hash_mismatch" || "details" in mismatch) throw new Error(`putResource mismatch diverged: ${JSON.stringify(mismatch)}`);
+// A version 4 document never reads from the store: its empty resource fails
+// validation, as before.
+if (wasm.validateDocument(JSON.stringify({...missingDocument, version: 4})) !== '["resource hash mismatch: art"]') throw new Error("version 4 document read from the store");
+console.log(`Store-backed fixtures: ${storeFixtures.length} documents, ${storedResources} resources stored`);
 
 // Across the split, with the printer module: renderMonoPage here, then plan
 // there, gives every record its plan text or error text, or for a document

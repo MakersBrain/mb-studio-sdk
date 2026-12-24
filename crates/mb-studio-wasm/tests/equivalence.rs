@@ -13,7 +13,7 @@ fn wasm_facade_and_native_render_are_identical() {
         .pack_msb()
         .unwrap();
     assert_eq!(mb_studio_wasm::render_packed(DOC).unwrap(), native);
-    assert_eq!(mb_studio_wasm::validate_document_json(DOC), "[]");
+    assert_eq!(mb_studio_wasm::validate_document_json(DOC).unwrap(), "[]");
 }
 
 #[test]
@@ -292,7 +292,7 @@ fn materialization_facade_rejects_record_counts_above_the_wire_limit() {
 fn wasm_facade_rejects_oversized_wire_and_batch_requests() {
     let oversized = " ".repeat(WireLimits::default().max_input_bytes + 1);
     let validation: Vec<String> =
-        serde_json::from_str(&mb_studio_wasm::validate_document_json(&oversized)).unwrap();
+        serde_json::from_str(&mb_studio_wasm::validate_document_json(&oversized).unwrap()).unwrap();
     assert!(validation[0].contains("encoded input limit"));
     let error = mb_studio_wasm::render_mono_page(&oversized).unwrap_err();
     assert_eq!(error.code().as_str(), "request.too_large");

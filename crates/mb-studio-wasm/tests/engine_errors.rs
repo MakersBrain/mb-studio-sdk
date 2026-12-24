@@ -4,8 +4,7 @@
 //! message, and cases that each give an export a request that fails with
 //! one of them: the wire error the export rejects with and the text it
 //! threw before story E2-36. `hostCodes` holds the codes that no export
-//! returns but the hosts and the resource store of mb-studio add, with their
-//! messages; mb-studio's `tests/engine-errors.test.ts` checks its sources
+//! returns but the hosts of mb-studio add, with their messages; mb-studio's `tests/engine-errors.test.ts` checks its sources
 //! against them.
 //!
 //! A request's arguments are the export's, in its order, as JSON, with seven
@@ -155,6 +154,7 @@ fn run(export: &str, args: &[Value]) -> StudioError {
                 .map(drop)
         }
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
+        "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), &bytes(&args[2])),
         _ => panic!("no native function for {export}"),
     };
     result.expect_err("the request succeeded")
@@ -390,8 +390,9 @@ fn engine_errors_match_the_exports() {
         .collect();
     assert_eq!(
         exports.len(),
-        // The 15 of story E2-36 and `evaluate` (story E2-39).
-        16,
+        // The 15 of story E2-36, `evaluate` (story E2-39) and `putResource`
+        // (story E2-35).
+        17,
         "every export that can fail has a case: {exports:?}"
     );
 }
