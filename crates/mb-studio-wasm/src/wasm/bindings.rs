@@ -106,6 +106,12 @@ pub fn evaluate_template_context(
     super::evaluate_template_context_json(input, fields_json, locale, current_date)
         .map_err(|e| JsValue::from_str(&e))
 }
+/// `Engine.evaluate`, which the inline host calls synchronously (story
+/// E2-39): a template against a JSON `EvaluationContext` without `now`.
+#[wasm_bindgen]
+pub fn evaluate(source: &str, context_json: &str) -> Result<String, JsValue> {
+    super::evaluate_json(source, context_json).map_err(|e| JsValue::from_str(&e))
+}
 #[wasm_bindgen(js_name=materializeRecord)]
 pub fn materialize_record(
     document_json: &str,

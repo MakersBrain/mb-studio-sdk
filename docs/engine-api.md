@@ -188,6 +188,16 @@ rasterises every element and costs 55 ms per call at 4x CPU throttling (S3).
 method, `putResource` included, returns a promise, because it runs in the
 worker or in both hosts.
 
+`evaluate` is exported since story E2-39. Its `context_json` is the JSON of
+`EvaluationContext` without `now`: `{ "record": { "name": "value" },
+"locale": "fr", "currentDate": "2026-12-24" }`, the record's values strings,
+`locale` `en` and `currentDate` `1970-01-01` when absent, as
+`template::evaluate` takes them, and any other key refused. A `Date` is not
+JSON, so the inline host maps `now` to `currentDate` (its UTC date) where
+`currentDate` is absent, as mb-studio's TypeScript evaluator reads them. It
+gives the result or the error of `evaluateTemplateContext` with the same
+record, locale and date.
+
 ## What crosses as bytes
 
 Following section 8.3 of the
@@ -323,17 +333,18 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 17 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 18 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12), in the order of that file, and the `Engine` methods
 that replace it. They are the Studio functions of the table above, under the
-same names, with the same results and error texts, in the package
-`@makersbrain/studio-sdk`, whose `buildInfo` names `mb-studio-wasm` and has no
-`protocolSourceCommit`. `renderMonoPage` returns the `MonoPage` that the
-printer module's `plan` takes. `extractLaPoste` is not carried over: nobody
-calls it. Until story E2-22 the printer module keeps these functions too,
-behind its default feature `studio`; built without it, the printer module
-exports the 11 printer functions of the table above and `parseBrotherStatus`
-and `parsePhomemoStatus`, which the editor ships from story E2-18 on.
+same names, with the same results and error texts, and `evaluate` (story
+E2-39), in the package `@makersbrain/studio-sdk`, whose `buildInfo` names
+`mb-studio-wasm` and has no `protocolSourceCommit`. `renderMonoPage` returns
+the `MonoPage` that the printer module's `plan` takes. `extractLaPoste` is not
+carried over: nobody calls it. Until story E2-22 the printer module keeps
+these functions too, except `evaluate`, behind its default feature `studio`;
+built without it, the printer module exports the 11 printer functions of the
+table above and `parseBrotherStatus` and `parsePhomemoStatus`, which the
+editor ships from story E2-18 on.
 
 | Function | Becomes |
 | --- | --- |
@@ -341,6 +352,7 @@ and `parsePhomemoStatus`, which the editor ships from story E2-18 on.
 | `buildInfo` | `Engine.buildInfo` |
 | `evaluateTemplate` | `Engine.evaluate`, with a context of the record only |
 | `evaluateTemplateContext` | `Engine.evaluate` |
+| `evaluate` | `Engine.evaluate`, which the inline host calls |
 | `materializeRecord` | `Engine.materialize` |
 | `planZoneBatch` | `Engine.planZoneBatch` |
 | `materializeZoneBatch` | `Engine.materializeZoneBatch` |
