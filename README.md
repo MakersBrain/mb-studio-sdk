@@ -59,9 +59,19 @@ cargo test --workspace --all-features --locked
 cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 python3 scripts/generate_schema_projection.py --check
 python3 scripts/check_research_boundary.py
+python3 scripts/check_crate_boundary.py
+python3 scripts/check_printer_core_revision.py
 python3 scripts/check_wasm_bindgen_version.py
 python3 scripts/generate_dependency_inventory.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
+
+`check_crate_boundary.py` fails if a crate depends on an `mb-printer-*` crate
+other than as a dev-dependency; `check_printer_core_revision.py` asks GitHub
+whether the mb-printer-core revision of `Cargo.lock` is on mb-printer-sdk
+`main` (set `GITHUB_TOKEN` if the anonymous rate limit runs out).
+`.github/workflows/ci.yml` runs all of these on every pull request and on
+`main`; its required checks are `rust-and-packages` and `npm-wasm-runtime`.
 
 The npm package is built and tested from its folder:
 
