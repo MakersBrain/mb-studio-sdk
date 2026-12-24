@@ -18,6 +18,11 @@ provenance = {
     "optimizer": "wasm-opt -Oz, binaryen 129",
     "license": "AGPL-3.0-or-later",
     "source": "https://github.com/MakersBrain/mb-studio-sdk",
-    "artifacts": [f"web/{lib}.js", f"web/{lib}_bg.wasm", f"node/{lib}.cjs"],
+    # The Studio module, then the PDF module (story E2-38).
+    "artifacts": [
+        f"{folder}/{name}{suffix}"
+        for name in (lib, "mb_studio_pdf")
+        for folder, suffix in (("web", ".js"), ("web", "_bg.wasm"), ("node", ".cjs"))
+    ],
 }
 (root / "PROVENANCE.json").write_text(json.dumps(provenance, indent=2, sort_keys=True) + "\n")

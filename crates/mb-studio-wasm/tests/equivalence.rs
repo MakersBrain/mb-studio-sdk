@@ -42,13 +42,77 @@ fn exports_render_png_and_pdf() {
             .unwrap()
             .starts_with(b"%PDF-1.4")
     );
+    assert!(
+        mb_studio_wasm::render_batch_pdf(&format!("[{DOC},{DOC}]"))
+            .unwrap()
+            .starts_with(b"%PDF-1.4")
+    );
+}
+
+/// The PDF module's import (story E2-38) reads the Studio module's PDF
+/// exports back, page by page and stamp by stamp, as the v5 code does.
+#[cfg(feature = "import-pdf")]
+#[test]
+fn imports_exported_pdfs_as_the_v5_code_does() {
+    use mb_studio_render::v5::{laposte, pdf_import};
     let batch = mb_studio_wasm::render_batch_pdf(&format!("[{DOC},{DOC}]")).unwrap();
-    let pages: serde_json::Value =
-        serde_json::from_str(&mb_studio_wasm::normalize_pdf_json(batch, 254, false).unwrap())
-            .unwrap();
-    assert_eq!(pages.as_array().unwrap().len(), 2);
-    assert_eq!(pages[1]["sourcePage"], 2);
-    assert!(mb_studio_wasm::normalize_pdf_json(vec![1, 2, 3], 72, true).is_err());
+    let pages = mb_studio_wasm::normalize_pdf(batch.clone(), 254, false).unwrap();
+    assert_eq!(
+        pages.iter().map(|page| page.page).collect::<Vec<_>>(),
+        [1, 2]
+    );
+    let native = pdf_import::normalize(batch.clone(), 254, false, u64::MAX).unwrap();
+    for (page, native) in pages.iter().zip(&native) {
+        assert_eq!(page.raster, native.raster);
+        assert_eq!(
+            (page.width_um, page.height_um),
+            (native.width_um, native.height_um)
+        );
+    }
+    assert_eq!(
+        mb_studio_wasm::normalize_pdf(batch, 254, true)
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        mb_studio_wasm::normalize_pdf(vec![1, 2, 3], 72, true).unwrap_err(),
+        "PDF is malformed or unsupported"
+    );
+    assert_eq!(
+        mb_studio_wasm::normalize_pdf(vec![0; WireLimits::default().max_input_bytes + 1], 72, true)
+            .unwrap_err(),
+        "PDF input exceeds encoded input limit"
+    );
+
+    let a4 = DOC
+        .replace(
+            r#""width":10000,"height":10000,"unit":"micrometre","dpi":203"#,
+            r#""width":210000,"height":297000,"unit":"micrometre","dpi":36"#,
+        )
+        .replace(
+            r#""printableBounds":{"x":0,"y":0,"width":10000,"height":10000}"#,
+            r#""printableBounds":{"x":0,"y":0,"width":210000,"height":297000}"#,
+        )
+        .replace(
+            r#""transform":{"x":1000,"y":1000,"width":8000,"height":8000},"zOrder":0,"strokeWidth":250,"fill":false"#,
+            r#""transform":{"x":0,"y":0,"width":210000,"height":297000},"zOrder":0,"strokeWidth":250,"fill":true"#,
+        );
+    let pdf = mb_studio_wasm::render_pdf(&a4).unwrap();
+    let stamps = mb_studio_wasm::extract_laposte_pdf("L24A", pdf.clone(), 36).unwrap();
+    let native = laposte::extract(
+        &pdf_import::normalize(pdf.clone(), 36, false, u64::MAX).unwrap(),
+        "L24A",
+    )
+    .unwrap();
+    assert_eq!(stamps, native);
+    assert_eq!(stamps.len(), 24);
+    assert_eq!((stamps[0].page, stamps[0].slot), (1, 1));
+    assert_eq!(stamps[23].slot, 24);
+    assert_eq!(
+        mb_studio_wasm::extract_laposte_pdf("L99Z", pdf, 36).unwrap_err(),
+        "unknown La Poste format: L99Z"
+    );
 }
 
 #[test]

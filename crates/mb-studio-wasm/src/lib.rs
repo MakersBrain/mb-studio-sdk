@@ -8,12 +8,20 @@
 //! texts (story E2-12). `render_mono_page` gives the page a print plans
 //! from; the printer module plans it. This crate depends on no crate of the
 //! printer SDK.
+//!
+//! The crate makes two WebAssembly modules (story E2-38): the Studio module,
+//! from the default feature `studio`, and the PDF module, from the feature
+//! `import-pdf` without the default, which holds the PDF import and La Poste
+//! stamps (`normalize_pdf`, `extract_laposte_pdf`) and hayro, so that the
+//! Studio module every session loads holds no PDF reader.
 #![forbid(unsafe_code)]
 use mb_studio_render::v5::{
     Document, export,
     limits::{ProcessingLimits, WireLimits},
-    materialize, pdf_import, raster, render, template,
+    materialize, raster, render, template,
 };
+#[cfg(feature = "import-pdf")]
+use mb_studio_render::v5::{laposte, pdf_import};
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 
@@ -542,45 +550,61 @@ pub fn build_sheet_pdf_json(
     )
     .map_err(SheetApiError::sheet)
 }
-pub fn normalize_pdf_json(
+/// The limits of the PDF import: the document limits, with the pixels of one
+/// page and of all pages capped at a quarter of the output limit, as when the
+/// pixels crossed as JSON numbers of up to four bytes each. The pixels cross
+/// as bytes now (story E2-38), and the cap stays, so that the same PDFs
+/// import as before and the module holds no more pixels than it did.
+#[cfg(feature = "import-pdf")]
+fn pdf_import_limits() -> ProcessingLimits {
+    let mut limits = processing_limits();
+    let pixels = u64::try_from(limits.max_output_bytes / 4).unwrap_or(u64::MAX);
+    limits.max_canvas_pixels = limits.max_canvas_pixels.min(pixels);
+    limits.max_total_pixels = limits.max_total_pixels.min(pixels);
+    limits
+}
+
+/// Renders the pages of a PDF, or its first page only, to grey rasters at
+/// `dpi`: one byte a pixel, 0 for black, 255 for white, row by row. A page is
+/// numbered from 1.
+///
+/// # Errors
+///
+/// The text of the first fault: the encoded input limit, or the PDF import's
+/// (a malformed, encrypted or empty PDF, or one over the limits).
+#[cfg(feature = "import-pdf")]
+pub fn normalize_pdf(
     bytes: Vec<u8>,
     dpi: u16,
     first_page_only: bool,
-) -> Result<String, String> {
+) -> Result<Vec<laposte::NormalizedPage>, String> {
     if bytes.len() > WireLimits::default().max_input_bytes {
         return Err("PDF input exceeds encoded input limit".into());
     }
-    let mut limits = processing_limits();
-    let json_pixels = u64::try_from(limits.max_output_bytes / 4).unwrap_or(u64::MAX);
-    limits.max_canvas_pixels = limits.max_canvas_pixels.min(json_pixels);
-    limits.max_total_pixels = limits.max_total_pixels.min(json_pixels);
-    let pages = pdf_import::normalize_with_limits(bytes, dpi, first_page_only, &limits)
-        .map_err(|e| e.to_string())?;
-    let values: Vec<_> = pages
-        .into_iter()
-        .map(|page| {
-            serde_json::json!({
-                "page":page.page,"sourcePage":page.page,"widthUm":page.width_um,"heightUm":page.height_um,
-                "rasterWidth":page.raster.width,"rasterHeight":page.raster.height,
-                "pixels":page.raster.pixels
-            })
-        })
-        .collect();
-    bounded_json(&values, limits.max_output_bytes)
+    pdf_import::normalize_with_limits(bytes, dpi, first_page_only, &pdf_import_limits())
+        .map_err(|e| e.to_string())
 }
-pub fn extract_laposte_pdf_json(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, String> {
+
+/// Cuts the stamps of a La Poste sheet of format `code` out of every page of
+/// a PDF rendered at `dpi`, as grey rasters as `normalize_pdf` gives them. A
+/// stamp names its page and its slot, each numbered from 1.
+///
+/// # Errors
+///
+/// The text of the first fault: the encoded input limit, the PDF import's, or
+/// the extraction's (an unknown format).
+#[cfg(feature = "import-pdf")]
+pub fn extract_laposte_pdf(
+    code: &str,
+    bytes: Vec<u8>,
+    dpi: u16,
+) -> Result<Vec<laposte::Stamp>, String> {
     if bytes.len() > WireLimits::default().max_input_bytes {
         return Err("PDF input exceeds encoded input limit".into());
     }
-    let mut limits = processing_limits();
-    let json_pixels = u64::try_from(limits.max_output_bytes / 4).unwrap_or(u64::MAX);
-    limits.max_canvas_pixels = limits.max_canvas_pixels.min(json_pixels);
-    limits.max_total_pixels = limits.max_total_pixels.min(json_pixels);
-    let pages =
-        pdf_import::normalize_with_limits(bytes, dpi, false, &limits).map_err(|e| e.to_string())?;
-    let stamps = mb_studio_render::v5::laposte::extract(&pages, code).map_err(|e| e.to_string())?;
-    let values:Vec<_>=stamps.into_iter().map(|s|serde_json::json!({"page":s.page,"sourcePage":s.page,"slot":s.slot,"widthUm":s.width_um,"heightUm":s.height_um,"rasterWidth":s.raster.width,"rasterHeight":s.raster.height,"pixels":s.raster.pixels})).collect();
-    bounded_json(&values, limits.max_output_bytes)
+    let pages = pdf_import::normalize_with_limits(bytes, dpi, false, &pdf_import_limits())
+        .map_err(|e| e.to_string())?;
+    laposte::extract(&pages, code).map_err(|e| e.to_string())
 }
 
 /// The media a page was rendered for, in micrometres: the document's width
@@ -637,12 +661,18 @@ pub fn render_mono_page(input: &str) -> Result<MonoPage, String> {
         },
     })
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "studio"))]
 #[path = "wasm/bindings.rs"]
 mod bindings;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", feature = "studio"))]
 #[path = "wasm/page_types.rs"]
 mod page_types;
+#[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
+#[path = "wasm/pdf_bindings.rs"]
+mod pdf_bindings;
+#[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
+#[path = "wasm/pdf_types.rs"]
+mod pdf_types;
 
 #[cfg(test)]
 mod render_option_tests {

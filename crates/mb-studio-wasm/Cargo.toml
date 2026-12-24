@@ -21,10 +21,25 @@ publish = false
 workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
-# The v5 document code with the PDF import. No crate of mb-printer-sdk:
-# the Studio side never depends on the printer side (plan 3.2).
+# The crate builds two WebAssembly modules (story E2-38), each from its own
+# feature, and scripts/build_wasm_packages.sh builds each alone:
+# - `studio`, the default: the Studio module, `@makersbrain/studio-sdk`,
+#   with every export but the PDF import;
+# - `import-pdf`, built without the default: the PDF module,
+#   `@makersbrain/studio-sdk/pdf`, with `normalizePdf` and
+#   `extractLaPostePdf` and hayro, which only the editor's worker loads, when
+#   the user first imports a PDF.
+# Each feature only adds exports, so a build with both, such as the tests',
+# holds every function.
+[features]
+default = ["studio"]
+studio = []
+import-pdf = ["mb-studio-render/import-pdf"]
+# The v5 document code; the PDF import comes with `import-pdf`. No crate of
+# mb-printer-sdk: the Studio side never depends on the printer side (plan
+# 3.2).
 [dependencies]
-mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["v5", "import-pdf"] }
+mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["v5"] }
 serde_json.workspace = true
 serde.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]

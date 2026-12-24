@@ -30,7 +30,7 @@ whose rows name `Engine` methods only.
 | Client | WASM crate, npm package | Runs |
 | --- | --- | --- |
 | `Engine` | `mb-studio-wasm`, `@makersbrain/studio-sdk` (C1, `docs/studio-sdk-names.md`) | inline on the page for `evaluate` and `measureText`; in a worker for everything else |
-| `Engine`, PDF import | a second module of `mb-studio-wasm`, built with the `import-pdf` feature of `mb-studio-render` | in the worker only, loaded when the user first imports a PDF |
+| `Engine`, PDF import | the PDF module, a second module of `mb-studio-wasm`, built from its `import-pdf` feature alone (which turns on `mb-studio-render`'s), `@makersbrain/studio-sdk/pdf` (story E2-38) | in the worker only, loaded when the user first imports a PDF |
 | `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
 
 The Studio module is one module with two hosts (spike S3 in mb-studio's
@@ -201,9 +201,9 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | --- | --- | --- |
 | a resource (`putResource`) | page to both hosts | inline base64 in the document JSON |
 | the document file (`validate`) | page to worker | a JSON string |
-| a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | PNG bytes, or a JSON array of grey pixels (`normalizePdf`); the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
+| a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
-| a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: JSON arrays of grey pixels |
+| a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: the PDF module's pages and stamps, whose grey pixels are already a `Uint8Array` (story E2-38) |
 | status frames (`parseStatus`) | page to printer module | Brother: `Uint8Array`; Phomemo: a JSON array of arrays (`parsePhomemoStatus`); `parseStatus` already takes `Uint8Array`s |
 | plan writes (`plan`) | printer module to page | JSON arrays of numbers |
 
@@ -323,9 +323,10 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 17 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 15 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12), in the order of that file, and the `Engine` methods
-that replace it. They are the Studio functions of the table above, under the
+that replace it. `normalizePdf` and `extractLaPostePdf` moved to the PDF
+module (story E2-38, below). They are the Studio functions of the table above, under the
 same names, with the same results and error texts, in the package
 `@makersbrain/studio-sdk`, whose `buildInfo` names `mb-studio-wasm` and has no
 `protocolSourceCommit`. `renderMonoPage` returns the `MonoPage` that the
@@ -351,6 +352,26 @@ and `parsePhomemoStatus`, which the editor ships from story E2-18 on.
 | `renderBatchPdf` | `Engine.export` with format `pdf` and records |
 | `planSheet` | `Engine.planSheet` |
 | `buildSheetPdf` | `Engine.export` with format `pdf` and a `label-sheet` profile |
+| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |
+
+## The PDF module's functions
+
+Each of the 2 functions that `crates/mb-studio-wasm/src/wasm/pdf_bindings.rs`
+exports (story E2-38), in the order of that file, and the `Engine` methods
+that replace it. The PDF module is `mb-studio-wasm` built from its
+`import-pdf` feature without its default `studio` feature, the package export
+`@makersbrain/studio-sdk/pdf` (`pkg/web/mb_studio_pdf.js` and
+`mb_studio_pdf_bg.wasm`, and `pkg/node/mb_studio_pdf.cjs`). It holds the PDF
+reader, hayro, which the Studio module no longer holds, and exports nothing of
+the Studio module, not even `buildInfo`: the editor's engine worker fetches it
+when the user first imports a PDF or a La Poste sheet. The two functions were
+the Studio module's, under the same names, with the same parameters and error
+texts; each now returns an array of objects instead of JSON text, with the
+same fields and the grey pixels as a `Uint8Array` instead of an array of
+numbers (`PdfPage` and `LaPosteStamp` in the package's types). The import keeps
+the pixel limits it had, a quarter of the output limit per page and in all.
+
+| Function | Becomes |
+| --- | --- |
 | `normalizePdf` | `Engine.importPdf` |
 | `extractLaPostePdf` | `Engine.importLaPoste` |
-| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |

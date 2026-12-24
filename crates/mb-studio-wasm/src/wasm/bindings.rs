@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The `#[wasm_bindgen]` exports of the Studio module: each wraps a plain
 //! function of `src/lib.rs` under the name the printer module exports it by
-//! today. `tests/engine_api.rs` reads them.
+//! today. The PDF import is the PDF module's, in `pdf_bindings.rs` (story
+//! E2-38). `tests/engine_api.rs` reads them.
 use wasm_bindgen::prelude::*;
 
 fn set(object: &js_sys::Object, name: &str, value: &JsValue) {
@@ -163,14 +164,6 @@ pub fn build_sheet_pdf(
     options_json: &str,
 ) -> Result<Vec<u8>, JsValue> {
     super::build_sheet_pdf_json(documents_json, layout_json, options_json).map_err(sheet_error)
-}
-#[wasm_bindgen(js_name=normalizePdf)]
-pub fn normalize_pdf(bytes: Vec<u8>, dpi: u16, first_page_only: bool) -> Result<String, JsValue> {
-    super::normalize_pdf_json(bytes, dpi, first_page_only).map_err(|e| JsValue::from_str(&e))
-}
-#[wasm_bindgen(js_name=extractLaPostePdf)]
-pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<String, JsValue> {
-    super::extract_laposte_pdf_json(code, bytes, dpi).map_err(|e| JsValue::from_str(&e))
 }
 #[wasm_bindgen(js_name=renderMonoPage, unchecked_return_type = "MonoPage")]
 pub fn render_mono_page(input: &str) -> Result<JsValue, JsValue> {
