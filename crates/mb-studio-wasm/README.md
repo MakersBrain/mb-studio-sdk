@@ -42,7 +42,8 @@ method that replaces it.
 module's store, once (story E2-35). A version 5 document then names the
 resource with its `sha256` and an empty `dataBase64`, and every function above
 reads it from the store, giving the result and error text the document with
-its data gives; one the store lacks rejects with the plain object
+its data gives (except the column of a JSON syntax error after an emptied
+resource); one the store lacks rejects with the plain object
 `{version: 1, code: "resource.missing", message, details: {field}}`.
 `putResource` rejects bytes that do not have the hash with
 `resource.hash_mismatch` and more than 50 MiB with `resource.too_large`, and
@@ -50,7 +51,8 @@ accepts a hash it holds again without hashing anything.
 
 ```js
 putResource(sha256, "image/png", bytes);
-const png = renderPng(JSON.stringify({ ...document, resources: [{ ...resource, dataBase64: "" }] }));
+const stored = { ...document, resources: [{ ...resource, dataBase64: "" }] };
+const png = renderPng(JSON.stringify(stored));
 ```
 
 `renderMonoPage(documentJson)` returns the page a thermal print plans from, a

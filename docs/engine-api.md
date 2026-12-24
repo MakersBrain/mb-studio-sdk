@@ -179,8 +179,14 @@ byte (`tests/thermal_plan_records.rs` natively and
   lower-case hex digits can be in no store: both are read as before. A
   store-backed document gives every result and every error text of the same
   document with its data: the 16 MiB input limit counts the base64 the store
-  stands in for, and the v5 limits count each stored resource as its base64,
-  so a v5 render keeps its 8 MiB limit per resource until E4. Embedded fonts
+  stands in for, before any other check of the request, and the v5 limits and
+  the output limits of materialization count each stored resource as its
+  base64, so a v5 render keeps its 8 MiB limit per resource until E4. One
+  difference remains: a JSON syntax error after an emptied resource reports
+  the column of the text the module was given, which is shorter. And the
+  limits count only the data the store stands in for: a caller that empties
+  other data than a stored resource's, such as a copy of it elsewhere in the
+  document, sends less text, and the input limit counts that. Embedded fonts
   are resources too, and go through the same store. A materialized document
   comes back with the stored resources' data still empty.
 - A method that reads a resource the store does not hold rejects with
