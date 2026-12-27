@@ -1,0 +1,1026 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Story E3-01: `project::project_page`, the projection of a v6 page onto
+//! the v5 document today's renderer draws. It never panics on a valid v6
+//! fixture, the converted labels without editor drawings print their thermal
+//! records, and each rule of the module documentation holds on a small
+//! document. `tools/convert-v5/tests/projection.rs` holds the projection to
+//! the whole corpus.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use base64::Engine as _;
+use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
+use mb_studio_render::project::{ProjectError, ProjectErrorCode, ProjectOptions, project_page};
+use mb_studio_render::store::ResourceStore;
+use mb_studio_render::v5::document::{
+    Bounds, Common, Document, Element, FontStyle, HorizontalAlign, MediaShape, Orientation,
+};
+use mb_studio_render::v5::render;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+fn fixtures(folder: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/v6")
+        .join(folder)
+}
+
+fn read_json(path: &Path) -> Value {
+    let bytes = fs::read(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    serde_json::from_slice(&bytes).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+fn validated(value: Value) -> StudioDocument {
+    validate_value(value, Container::Flat, &DocumentLimits::default())
+        .unwrap_or_else(|errors| panic!("{errors:?}"))
+}
+
+/// Every valid v6 fixture: `valid/`, the converted labels and the marked
+/// document.
+fn valid_fixtures() -> Vec<(String, StudioDocument)> {
+    let mut files = Vec::new();
+    for folder in ["valid", "converted", "marked"] {
+        for entry in fs::read_dir(fixtures(folder)).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            let document = match folder {
+                "converted" if name.ends_with(".mbs.json") => true,
+                "converted" => false,
+                _ => name.ends_with(".json"),
+            };
+            if document {
+                files.push((format!("{folder}/{name}"), path));
+            }
+        }
+    }
+    files.sort();
+    assert_eq!(files.len(), 10, "{files:?}");
+    files
+        .into_iter()
+        .map(|(name, path)| (name, validated(read_json(&path))))
+        .collect()
+}
+
+/// The document as a package's `document.json` holds it, without
+/// `dataBase64`, and the store that holds its resources.
+fn in_store(document: &StudioDocument) -> (StudioDocument, ResourceStore) {
+    let mut package = document.clone();
+    let mut store = ResourceStore::new();
+    for resource in &mut package.resources {
+        let data = resource.data_base64.take().unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .unwrap();
+        store
+            .put(
+                resource.sha256.as_str(),
+                resource.media_type.as_str(),
+                bytes,
+            )
+            .unwrap();
+    }
+    (package, store)
+}
+
+fn raster(document: &Document) -> Value {
+    let options = render::options_for_document(document);
+    match render::render(document, options) {
+        Ok(raster) => json!({
+            "width": raster.width,
+            "height": raster.height,
+            "black": raster.pixels.iter().filter(|&&pixel| pixel == 1).count(),
+            "sha256": format!("{:x}", Sha256::digest(raster.pack_msb().unwrap())),
+        }),
+        Err(error) => json!({ "error": error.to_string() }),
+    }
+}
+
+/// A projected document either validates and renders, to a raster or to a
+/// typed error, or the projection refused it with a typed error that names
+/// the page, and the element when there is one.
+#[test]
+fn the_projection_never_panics_on_a_valid_fixture() {
+    let mut projected = 0;
+    let mut refused = 0;
+    for (name, document) in valid_fixtures() {
+        let (package, store) = in_store(&document);
+        for (page_index, page) in document.pages.iter().enumerate() {
+            for profile in &document.outputs {
+                for thermal in [true, false] {
+                    for dpi in [None, Some(96)] {
+                        let flat = ProjectOptions {
+                            dpi,
+                            thermal,
+                            store: None,
+                        };
+                        let stored = ProjectOptions {
+                            store: Some(&store),
+                            ..flat
+                        };
+                        let results = [
+                            project_page(&document, &page.id, &profile.id, &flat),
+                            project_page(&package, &page.id, &profile.id, &stored),
+                        ];
+                        let [first, second] = results;
+                        let label = format!("{name} {} {} {thermal} {dpi:?}", page.id, profile.id);
+                        match (first, second) {
+                            (Ok(first), Ok(mut second)) => {
+                                first
+                                    .validate()
+                                    .unwrap_or_else(|errors| panic!("{label}: {errors:?}"));
+                                second.resolve_resources(&store).unwrap();
+                                second.validate().unwrap();
+                                if profile.dpi.is_some() {
+                                    assert_eq!(raster(&first), raster(&second), "{label}");
+                                }
+                                projected += 1;
+                            }
+                            (Err(first), Err(second)) => {
+                                assert_eq!(first, second, "{label}");
+                                assert_eq!(first.page, Some(page_index), "{label}");
+                                let elements = page.elements.len();
+                                assert!(first.element.is_none_or(|i| i < elements), "{label}");
+                                assert!(
+                                    matches!(
+                                        first.code,
+                                        ProjectErrorCode::Unsupported | ProjectErrorCode::NoDpi
+                                    ),
+                                    "{label}: {first}"
+                                );
+                                assert_eq!(
+                                    first.code == ProjectErrorCode::NoDpi,
+                                    profile.dpi.is_none() && dpi.is_none(),
+                                    "{label}"
+                                );
+                                refused += 1;
+                            }
+                            (first, second) => panic!("{label}: {first:?} {second:?}"),
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(projected > 0 && refused > 0, "{projected} {refused}");
+}
+
+fn converted(name: &str) -> StudioDocument {
+    validated(read_json(
+        &fixtures("converted").join(format!("{name}.mbs.json")),
+    ))
+}
+
+fn record(name: &str) -> Value {
+    read_json(&fixtures("converted").join(format!("{name}.thermal.json")))
+}
+
+fn first_page(
+    document: &StudioDocument,
+    options: &ProjectOptions<'_>,
+) -> Result<Document, ProjectError> {
+    project_page(
+        document,
+        &document.pages[0].id,
+        &document.outputs[0].id,
+        options,
+    )
+}
+
+const THERMAL: ProjectOptions<'static> = ProjectOptions {
+    dpi: None,
+    thermal: true,
+    store: None,
+};
+
+/// The converted labels without editor drawings print, through the thermal
+/// profile the converter wrote, the raster the editor printed.
+#[test]
+fn converted_labels_print_their_editor_raster() {
+    for name in ["example-label", "product-label", "sdk-v5-text"] {
+        let record = record(name);
+        assert_eq!(record["editorDrawings"], json!([]), "{name}");
+        let document = first_page(&converted(name), &THERMAL).unwrap();
+        let mut expected = record["editor"].clone();
+        let dither = expected.as_object_mut().unwrap().remove("dither").unwrap();
+        assert_eq!(raster(&document), expected, "{name}");
+        assert_eq!(
+            format!("{:?}", render::options_for_document(&document).dither),
+            dither.as_str().unwrap(),
+            "{name}"
+        );
+    }
+}
+
+/// atelier-products prints its fitted QR code as an SVG drawing, which
+/// story E3-02 makes: until then the print form refuses it with its index,
+/// and the form of the local agent and the cloud keeps it a native code.
+#[test]
+fn a_fitted_qr_code_is_refused_in_the_print_form_only() {
+    let document = converted("atelier-products");
+    let qr = document.pages[0]
+        .elements
+        .iter()
+        .position(|element| serde_json::to_value(element).unwrap()["id"] == "qr")
+        .unwrap();
+    let error = first_page(&document, &THERMAL).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectError {
+            code: ProjectErrorCode::Unsupported,
+            page: Some(0),
+            element: Some(qr),
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "project.unsupported: The v5 renderer cannot draw this element. (page 0, element {qr})"
+        )
+    );
+    let agent = first_page(&document, &ProjectOptions::default()).unwrap();
+    assert!(matches!(
+        &agent.elements[qr],
+        Element::QrCode { common, .. } if common.id == "qr"
+    ));
+}
+
+/// The 8 by 8 pixel PNG of `valid/label-thermal.json`, as a resource.
+fn logo() -> Value {
+    read_json(&fixtures("valid").join("label-thermal.json"))["resources"][0].clone()
+}
+
+fn logo_hash() -> String {
+    logo()["sha256"].as_str().unwrap().to_owned()
+}
+
+/// A 40 by 20 mm page with `elements`, one story of the built-in font and
+/// one outline font, the logo, and a 203 dpi thermal profile; `change`
+/// edits the document before it is validated.
+fn document(elements: Value, change: impl FnOnce(&mut Value)) -> StudioDocument {
+    let font = read_json(&fixtures("valid").join("price-tags-batch.json"));
+    let mut value = json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "projection-test",
+        "title": "Projection test",
+        "createdAt": "2026-12-27T10:00:00Z",
+        "modifiedAt": "2026-12-27T10:00:00Z",
+        "pages": [{"id": "p1", "size": {"width": 40000, "height": 20000}, "elements": elements}],
+        "stories": [{
+            "id": "s1",
+            "defaults": {"font": "builtin", "size": 3000},
+            "text": "Hello"
+        }],
+        "fonts": [
+            {"id": "builtin", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+             "source": {"builtin": "bitmap-8x8"}},
+            {"id": "outline", "family": "Outline", "weight": 400, "style": "normal",
+             "source": {"resource": font["resources"][0]["sha256"]}}
+        ],
+        "resources": [logo(), font["resources"][0]],
+        "swatches": [{"id": "ink", "name": "Ink", "color": "#1A2B3C"}],
+        "outputs": [{
+            "id": "o1", "name": "Thermal", "kind": "thermal", "colour": {"space": "mono"},
+            "dpi": 203, "media": {"preset": "40x20"}, "printer": {"model": "m110"}
+        }]
+    });
+    change(&mut value);
+    // A story must be shown by one text frame.
+    let shown = value["pages"][0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|element| element.get("story").is_some());
+    if !shown {
+        value["stories"] = json!([]);
+    }
+    validated(value)
+}
+
+fn box_at(x: i64) -> Value {
+    json!({"x": x, "y": 1000, "width": 8000, "height": 6000})
+}
+
+fn project(document: &StudioDocument) -> Result<Document, ProjectError> {
+    first_page(document, &THERMAL)
+}
+
+fn common(element: &Element) -> &Common {
+    match element {
+        Element::Text { common, .. }
+        | Element::Image { common, .. }
+        | Element::Svg { common, .. }
+        | Element::Line { common, .. }
+        | Element::Rectangle { common, .. }
+        | Element::Ellipse { common, .. }
+        | Element::Triangle { common, .. }
+        | Element::Barcode { common, .. }
+        | Element::QrCode { common, .. }
+        | Element::Group { common, .. } => common,
+    }
+}
+
+fn unsupported(element: usize) -> ProjectError {
+    ProjectError {
+        code: ProjectErrorCode::Unsupported,
+        page: Some(0),
+        element: Some(element),
+    }
+}
+
+#[test]
+fn the_page_and_the_profile_must_be_in_the_document() {
+    let document = document(json!([]), |_| {});
+    let error = project_page(&document, "nope", "o1", &THERMAL).unwrap_err();
+    assert_eq!(
+        (error.code, error.page),
+        (ProjectErrorCode::UnknownPage, None)
+    );
+    assert_eq!(
+        error.to_string(),
+        "project.unknown_page: The page is not in the document."
+    );
+    let error = project_page(&document, "p1", "nope", &THERMAL).unwrap_err();
+    assert_eq!(
+        (error.code, error.page),
+        (ProjectErrorCode::UnknownProfile, Some(0))
+    );
+}
+
+#[test]
+fn the_media_comes_from_the_page_and_the_profile() {
+    let document = document(json!([]), |value| {
+        value["pages"][0]["trim"] = json!({"shape": "round"});
+        value["pages"][0]["background"] = json!({"type": "solid", "color": "#FFEEDDCC"});
+        value["pages"][0]["zones"] = json!([
+            {"id": "a", "bounds": {"x": 0, "y": 0, "width": 20000, "height": 20000}},
+            {"id": "b", "cloneOf": "a", "bounds": {"x": 20000, "y": 0, "width": 20000, "height": 20000}}
+        ]);
+        value["outputs"][0]["raster"] = json!({"dither": "atkinson", "threshold": 90});
+        value["outputs"][0]["media"]["printableBounds"] =
+            json!({"x": 1000, "y": 500, "width": 38000, "height": 19000});
+        value["outputs"][0]["media"]["continuous"] = json!({"lengthMode": "fit-content"});
+    });
+    let projected = project(&document).unwrap();
+    assert_eq!(projected.version, 5);
+    assert_eq!(projected.name, "Projection test");
+    let media = &projected.media;
+    assert_eq!((media.width, media.height, media.dpi), (40000, 20000, 203));
+    assert!(matches!(media.orientation, Orientation::Landscape));
+    assert!(matches!(media.shape, MediaShape::Round));
+    assert!(media.continuous);
+    assert_eq!(media.background.as_deref(), Some("#ffeedd"));
+    let bounds = media.printable_bounds;
+    assert_eq!(
+        [bounds.x, bounds.y, bounds.width, bounds.height],
+        [1000, 500, 38000, 19000]
+    );
+    assert_eq!(media.zones.len(), 2);
+    assert_eq!(media.zones[1].clone_of.as_deref(), Some("a"));
+    assert_eq!(
+        projected.extensions["makersbrain.render:dither"],
+        json!({"algorithm": "atkinson", "threshold": 90})
+    );
+    projected.validate().unwrap();
+
+    // Without them: the whole page, rectangular, fixed, portrait when not
+    // wider than high, and `auto` at 128.
+    let document = self::document(json!([]), |value| {
+        value["pages"][0]["size"] = json!({"width": 20000, "height": 20000});
+    });
+    let projected = project(&document).unwrap();
+    let media = &projected.media;
+    assert!(matches!(media.orientation, Orientation::Portrait));
+    assert!(matches!(media.shape, MediaShape::Rectangle));
+    assert!(!media.continuous);
+    assert_eq!(media.background, None);
+    let bounds = media.printable_bounds;
+    assert_eq!(
+        [bounds.x, bounds.y, bounds.width, bounds.height],
+        [0, 0, 20000, 20000]
+    );
+    assert_eq!(
+        projected.extensions["makersbrain.render:dither"],
+        json!({"algorithm": "auto", "threshold": 128})
+    );
+}
+
+#[test]
+fn a_profile_without_dpi_takes_the_option() {
+    let document = document(json!([]), |value| {
+        value["outputs"][0] =
+            json!({"id": "o1", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}});
+    });
+    assert_eq!(
+        project(&document).unwrap_err().code,
+        ProjectErrorCode::NoDpi
+    );
+    let options = ProjectOptions {
+        dpi: Some(300),
+        ..THERMAL
+    };
+    assert_eq!(first_page(&document, &options).unwrap().media.dpi, 300);
+    // A profile's own dpi wins.
+    let document = self::document(json!([]), |_| {});
+    assert_eq!(first_page(&document, &options).unwrap().media.dpi, 203);
+}
+
+#[test]
+fn a_gradient_background_is_refused() {
+    let document = document(json!([]), |value| {
+        value["pages"][0]["background"] = json!({"type": "linear", "angle": 0, "stops": [
+            {"offset": 0, "color": "#000000"}, {"offset": 1000, "color": "#FFFFFF"}
+        ]});
+    });
+    let error = project(&document).unwrap_err();
+    assert_eq!(
+        (error.code, error.page, error.element),
+        (ProjectErrorCode::Unsupported, Some(0), None)
+    );
+}
+
+#[test]
+fn colours_are_lower_case_hex_without_alpha() {
+    let document = document(
+        json!([
+            {"id": "swatch", "type": "rectangle", "transform": box_at(1000),
+             "fill": {"type": "solid", "color": {"swatch": "ink"}}},
+            {"id": "literal", "type": "line", "transform": box_at(10000),
+             "stroke": {"paint": {"type": "solid", "color": "#AbCdEf80"}, "width": 300}}
+        ]),
+        |_| {},
+    );
+    let projected = project(&document).unwrap();
+    let Element::Rectangle {
+        fill,
+        fill_color,
+        stroke_width,
+        stroke_color,
+        common,
+        ..
+    } = &projected.elements[0]
+    else {
+        panic!()
+    };
+    assert!(*fill && common.visible);
+    assert_eq!(fill_color.as_deref(), Some("#1a2b3c"));
+    assert_eq!((*stroke_width, stroke_color.as_deref()), (0, None));
+    let Element::Line {
+        stroke_width,
+        stroke_color,
+        ..
+    } = &projected.elements[1]
+    else {
+        panic!()
+    };
+    assert_eq!(
+        (*stroke_width, stroke_color.as_deref()),
+        (300, Some("#abcdef"))
+    );
+    projected.validate().unwrap();
+}
+
+#[test]
+fn groups_are_written_as_the_editor_writes_them() {
+    let document = document(
+        json!([
+            {"id": "child", "type": "rectangle", "transform": box_at(2000), "opacity": 400,
+             "fill": {"type": "solid", "color": "#000000"},
+             "constraints": {"zone": "z"}},
+            {"id": "hidden", "type": "group", "visible": false, "locked": true,
+             "transform": {"x": 1000, "y": 500, "width": 30000, "height": 9000, "rotation": 45000},
+             "children": ["child"]},
+            {"id": "outer", "type": "group",
+             "transform": {"x": 1000, "y": 500, "width": 30000, "height": 9000},
+             "children": ["hidden"], "constraints": {"preserveAspect": true}}
+        ]),
+        |value| {
+            value["pages"][0]["zones"] =
+                json!([{"id": "z", "bounds": {"x": 0, "y": 0, "width": 40000, "height": 20000}}]);
+        },
+    );
+    let projected = project(&document).unwrap();
+    let [child, hidden, outer] = &projected.elements[..] else {
+        panic!()
+    };
+    let (child, hidden, outer) = (common(child), common(hidden), common(outer));
+    assert_eq!((child.z_order, hidden.z_order, outer.z_order), (0, 1, 2));
+    assert_eq!(child.group_id.as_deref(), Some("hidden"));
+    assert_eq!(hidden.group_id.as_deref(), Some("outer"));
+    assert_eq!(outer.group_id, None);
+    // A hidden or locked group hides or locks what it holds.
+    assert!(!child.visible && child.locked);
+    assert!(!hidden.visible && hidden.locked);
+    assert!(outer.visible && !outer.locked);
+    // At 0, 0, unrotated: the children are placed on the page.
+    let t = &hidden.transform;
+    assert_eq!(
+        [
+            t.x,
+            t.y,
+            t.width,
+            t.height,
+            i64::from(t.rotation_millidegrees)
+        ],
+        [0, 0, 30000, 9000, 0]
+    );
+    assert_eq!(child.opacity_permille, Some(400));
+    assert_eq!(hidden.opacity_permille, None);
+    let constraints = child.constraints.as_ref().unwrap();
+    assert!(!constraints.preserve_aspect);
+    assert_eq!(constraints.zone.as_deref(), Some("z"));
+    assert!(outer.constraints.as_ref().unwrap().preserve_aspect);
+    assert!(hidden.constraints.is_none());
+    assert!(matches!(
+        &projected.elements[2],
+        Element::Group { children, .. } if children == &["hidden"]
+    ));
+    projected.validate().unwrap();
+}
+
+#[test]
+fn a_story_becomes_a_v5_text() {
+    let document = document(
+        json!([{"id": "t", "type": "text", "transform": box_at(1000), "story": "s1",
+                "overflow": "shrink-to-fit", "verticalAlign": "bottom"}]),
+        |value| {
+            value["stories"][0] = json!({
+                "id": "s1",
+                "defaults": {"font": "outline", "size": 3000, "align": "right",
+                             "color": {"swatch": "ink"}, "italic": true, "underline": false,
+                             "letterSpacing": 0, "lineHeight": 1100},
+                "paragraphs": [{"align": "right"}, {"lineHeight": 1100}],
+                "text": "Hello\nyou",
+                "runs": [
+                    {"text": "Hello", "font": "outline"},
+                    {"text": "\nyou", "font": "builtin", "size": 2000, "italic": false,
+                     "underline": true, "letterSpacing": -100, "color": "#FF0000"}
+                ]
+            });
+        },
+    );
+    let outline = document.fonts[1].source.clone();
+    let outline = serde_json::to_value(outline).unwrap()["resource"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let projected = project(&document).unwrap();
+    let Element::Text {
+        text,
+        font_resource,
+        font_size,
+        horizontal_align,
+        color,
+        letter_spacing,
+        line_height_permille,
+        font_style,
+        underline,
+        runs,
+        ..
+    } = &projected.elements[0]
+    else {
+        panic!()
+    };
+    assert_eq!(text, "Hello\nyou");
+    assert_eq!(font_resource.as_deref(), Some(outline.as_str()));
+    assert_eq!(*font_size, 3000);
+    assert!(matches!(horizontal_align, HorizontalAlign::Right));
+    assert_eq!(color.as_deref(), Some("#1a2b3c"));
+    assert_eq!(*letter_spacing, None);
+    assert_eq!(*line_height_permille, Some(1100));
+    assert!(matches!(font_style, Some(FontStyle::Italic)));
+    assert_eq!(*underline, None);
+    let runs = runs.as_ref().unwrap();
+    // The first run's face is the story's, so it names none; the second
+    // names the built-in face, null.
+    assert_eq!(runs[0].font_resource, None);
+    assert_eq!(runs[1].font_resource, Some(None));
+    assert_eq!(runs[1].font_size, Some(2000));
+    assert!(matches!(runs[1].font_style, Some(FontStyle::Normal)));
+    assert_eq!(runs[1].underline, Some(true));
+    assert_eq!(runs[1].letter_spacing, Some(-100));
+    assert_eq!(runs[1].color.as_deref(), Some("#ff0000"));
+    // The outline font is the one resource the page uses, by its hash; the
+    // logo is not written.
+    assert_eq!(projected.resources.len(), 1);
+    assert_eq!(projected.resources[0].id, outline);
+    assert_eq!(projected.resources[0].sha256, outline);
+    projected.validate().unwrap();
+
+    // A line height left out stays out: the v4 layout (E1 question 3).
+    let document = self::document(
+        json!([{"id": "t", "type": "text", "transform": box_at(1000), "story": "s1",
+                "overflow": "word-wrap"}]),
+        |_| {},
+    );
+    let projected = project(&document).unwrap();
+    let Element::Text {
+        font_resource,
+        line_height_permille,
+        runs,
+        horizontal_align,
+        ..
+    } = &projected.elements[0]
+    else {
+        panic!()
+    };
+    assert_eq!(*font_resource, None);
+    assert_eq!(*line_height_permille, None);
+    assert!(runs.is_none());
+    assert!(matches!(horizontal_align, HorizontalAlign::Left));
+    assert!(projected.resources.is_empty());
+}
+
+#[test]
+fn what_v5_cannot_set_is_refused() {
+    let text = |change: &dyn Fn(&mut Value)| {
+        let document = document(
+            json!([
+                {"id": "r", "type": "rectangle", "transform": box_at(1000),
+                 "fill": {"type": "solid", "color": "#000000"}},
+                {"id": "t", "type": "text", "transform": box_at(10000), "story": "s1",
+                 "overflow": "word-wrap"}
+            ]),
+            change,
+        );
+        project(&document)
+    };
+    assert_eq!(
+        text(&|value| value["pages"][0]["elements"][1]["inset"] = json!(500)).unwrap_err(),
+        unsupported(1)
+    );
+    assert_eq!(
+        text(&|value| value["stories"][0]["defaults"]["align"] = json!("justify")).unwrap_err(),
+        unsupported(1)
+    );
+    assert_eq!(
+        text(&|value| {
+            value["stories"][0]["text"] = json!("One\nTwo");
+            value["stories"][0]["paragraphs"] = json!([{}, {"align": "center"}]);
+        })
+        .unwrap_err(),
+        unsupported(1)
+    );
+    assert_eq!(
+        text(&|value| {
+            value["stories"][0]["text"] = json!("One\nTwo");
+            value["stories"][0]["paragraphs"] = json!([{"lineHeight": 1500}, {}]);
+        })
+        .unwrap_err(),
+        unsupported(1)
+    );
+    // Paragraphs that repeat the defaults set nothing v5 cannot.
+    assert!(
+        text(&|value| {
+            value["stories"][0]["text"] = json!("One\nTwo");
+            value["stories"][0]["paragraphs"] = json!([{"align": "left"}, {}]);
+        })
+        .is_ok()
+    );
+}
+
+/// The elements story E3-02 draws as the editor does, each refused with its
+/// index until then.
+#[test]
+fn what_the_editor_draws_as_an_svg_is_refused_until_e3_02() {
+    let solid = json!({"type": "solid", "color": "#000000"});
+    let stroke = |extra: Value| {
+        let mut stroke = json!({"paint": {"type": "solid", "color": "#000000"}, "width": 300});
+        stroke
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        stroke
+    };
+    let gradient = json!({"type": "radial", "stops": [
+        {"offset": 0, "color": "#000000"}, {"offset": 1000, "color": "#FFFFFF"}
+    ]});
+    let drawn = [
+        json!({"type": "polygon", "sides": 5, "fill": solid}),
+        json!({"type": "star", "points": 5, "fill": solid}),
+        json!({"type": "path", "commands": [
+            {"kind": "M", "values": [0, 0]}, {"kind": "L", "values": [1, 1]}
+        ], "stroke": stroke(json!({}))}),
+        json!({"type": "rectangle", "cornerRadius": 500, "fill": solid}),
+        json!({"type": "rectangle", "fill": gradient}),
+        json!({"type": "ellipse", "stroke": stroke(json!({"dash": "dotted"}))}),
+        json!({"type": "triangle", "stroke": stroke(json!({"paint": gradient}))}),
+        json!({"type": "line", "stroke": stroke(json!({"cap": "round"}))}),
+        json!({"type": "line", "stroke": stroke(json!({"dash": "dashed"}))}),
+        json!({"type": "qr-code", "data": "x", "errorCorrection": "M", "fitToBox": true}),
+    ];
+    for shape in drawn {
+        let mut element = json!({"id": "drawn", "transform": box_at(10000)});
+        element
+            .as_object_mut()
+            .unwrap()
+            .extend(shape.as_object().unwrap().clone());
+        let first =
+            json!({"id": "first", "type": "ellipse", "transform": box_at(1000), "fill": solid});
+        let document = document(json!([first, element]), |_| {});
+        assert_eq!(project(&document).unwrap_err(), unsupported(1), "{shape}");
+    }
+
+    // A fitted QR code that does not print, hidden, stays native, as the
+    // editor writes it.
+    let document = document(
+        json!([{"id": "qr", "type": "qr-code", "transform": box_at(1000), "data": "x",
+                "fitToBox": true, "visible": false, "quietZone": 2, "errorCorrection": "H"}]),
+        |_| {},
+    );
+    let projected = project(&document).unwrap();
+    assert!(matches!(
+        &projected.elements[0],
+        Element::QrCode { quiet_zone: 2, common, .. } if !common.visible
+    ));
+}
+
+/// A line or an unfilled shape that draws nothing in v6, which v5 would
+/// refuse, is written hidden with a stroke of 1 µm.
+#[test]
+fn what_draws_nothing_is_written_hidden() {
+    let document = document(
+        json!([
+            {"id": "line", "type": "line", "transform": box_at(1000),
+             "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 0}},
+            {"id": "empty", "type": "ellipse", "transform": box_at(10000)},
+            {"id": "thin", "type": "triangle", "transform": box_at(20000),
+             "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 0}},
+            {"id": "filled", "type": "triangle", "transform": box_at(30000),
+             "fill": {"type": "solid", "color": "#000000"},
+             "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 0}}
+        ]),
+        |_| {},
+    );
+    let projected = project(&document).unwrap();
+    let widths: Vec<(bool, i64)> = projected
+        .elements
+        .iter()
+        .map(|element| match element {
+            Element::Line {
+                common,
+                stroke_width,
+                ..
+            }
+            | Element::Ellipse {
+                common,
+                stroke_width,
+                ..
+            }
+            | Element::Triangle {
+                common,
+                stroke_width,
+                ..
+            } => (common.visible, *stroke_width),
+            _ => panic!(),
+        })
+        .collect();
+    assert_eq!(widths, [(false, 1), (false, 1), (false, 1), (true, 0)]);
+    projected.validate().unwrap();
+    // They print nothing: the page prints as the filled triangle alone.
+    let mut alone = projected.clone();
+    alone.elements.drain(..3);
+    assert_eq!(raster(&projected), raster(&alone));
+}
+
+fn image(extra: Value) -> Value {
+    let mut image = json!({"id": "img", "type": "image", "transform": box_at(1000),
+                           "resource": logo_hash()});
+    image
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    image
+}
+
+fn crop_of(document: &Document) -> Option<[i64; 4]> {
+    document.elements.iter().find_map(|element| match element {
+        Element::Image {
+            crop:
+                Some(Bounds {
+                    x,
+                    y,
+                    width,
+                    height,
+                }),
+            ..
+        } => Some([*x, *y, *width, *height]),
+        _ => None,
+    })
+}
+
+/// v6 reads a crop in permille of the source (E1 question 4); v5 in pixels
+/// of the 8 by 8 logo, read from its header.
+#[test]
+fn a_crop_is_written_in_source_pixels() {
+    let document = document(
+        json!([image(
+            json!({"crop": {"x": 125, "y": 250, "width": 750, "height": 500},
+                            "fit": "cover"})
+        )]),
+        |_| {},
+    );
+    let projected = project(&document).unwrap();
+    assert_eq!(crop_of(&projected), Some([1, 2, 6, 4]));
+    let Element::Image { resource, .. } = &projected.elements[0] else {
+        panic!()
+    };
+    assert_eq!(*resource, logo_hash());
+    // `cover` does not keep the aspect; `contain`, the default, does.
+    assert!(common(&projected.elements[0]).constraints.is_none());
+    projected.validate().unwrap();
+
+    // From the store, when the document leaves the bytes out.
+    let (package, store) = in_store(&document);
+    let error = project(&package).unwrap_err();
+    assert_eq!(
+        (error.code, error.element),
+        (ProjectErrorCode::ResourceMissing, Some(0))
+    );
+    let options = ProjectOptions {
+        store: Some(&store),
+        ..THERMAL
+    };
+    let mut stored = first_page(&package, &options).unwrap();
+    assert_eq!(crop_of(&stored), Some([1, 2, 6, 4]));
+    assert!(stored.resources[0].data_base64.is_empty());
+    assert!(stored.resources[0].reads_store());
+    stored.resolve_resources(&store).unwrap();
+    assert_eq!(raster(&stored), raster(&projected));
+
+    // Bytes whose header gives no size.
+    let mut broken = package.clone();
+    broken.resources[0].data_base64 = Some("AAAA".into());
+    let error = project(&broken).unwrap_err();
+    assert_eq!(
+        (error.code, error.element),
+        (ProjectErrorCode::ImageSize, Some(0))
+    );
+
+    // An uncropped image reads no bytes.
+    let document = self::document(json!([image(json!({}))]), |_| {});
+    let (package, _) = in_store(&document);
+    let projected = project(&package).unwrap();
+    assert_eq!(crop_of(&projected), None);
+    let constraints = common(&projected.elements[0]).constraints.as_ref();
+    assert!(constraints.is_some_and(|constraints| constraints.preserve_aspect));
+}
+
+/// v5 dithers a page with one setting: the image hint the editor prefers is
+/// merged into the profile's raster, and an inverted image is listed.
+#[test]
+fn image_hints_are_merged_as_the_editor_merges_them() {
+    let hinted = |hints: &[Value]| {
+        let elements: Vec<Value> = hints
+            .iter()
+            .enumerate()
+            .map(|(index, hint)| {
+                let mut element = image(json!({"rasterHint": hint}));
+                element["id"] = json!(format!("img{index}"));
+                element
+            })
+            .collect();
+        let document = document(Value::Array(elements), |value| {
+            value["outputs"][0]["raster"] = json!({"dither": "threshold", "threshold": 100});
+        });
+        project(&document).unwrap()
+    };
+    let dither = |document: &Document| document.extensions["makersbrain.render:dither"].clone();
+    assert_eq!(
+        dither(&hinted(&[])),
+        json!({"algorithm": "threshold", "threshold": 100})
+    );
+    assert_eq!(
+        dither(&hinted(&[json!({"threshold": 50})])),
+        json!({"algorithm": "threshold", "threshold": 50})
+    );
+    assert_eq!(
+        dither(&hinted(&[
+            json!({"dither": "bayer"}),
+            json!({"dither": "atkinson", "threshold": 70}),
+            json!({"dither": "floyd-steinberg"}),
+        ])),
+        json!({"algorithm": "floyd-steinberg", "threshold": 100})
+    );
+    assert_eq!(
+        dither(&hinted(&[
+            json!({"dither": "bayer"}),
+            json!({"dither": "atkinson", "threshold": 70}),
+        ])),
+        json!({"algorithm": "atkinson", "threshold": 70})
+    );
+    let inverted = hinted(&[json!({"invert": true}), json!({"invert": false})]);
+    assert_eq!(
+        inverted.extensions["makersbrain.render:images"],
+        json!({"img0": {"invert": true}})
+    );
+    assert_eq!(
+        dither(&inverted),
+        json!({"algorithm": "threshold", "threshold": 100})
+    );
+    assert!(
+        !hinted(&[])
+            .extensions
+            .contains_key("makersbrain.render:images")
+    );
+    // Both images name the logo: it is written once.
+    assert_eq!(inverted.resources.len(), 1);
+    inverted.validate().unwrap();
+}
+
+#[test]
+fn data_fields_and_other_extensions_are_kept() {
+    let document = document(json!([]), |value| {
+        value["data"] = json!({
+            "fields": [{"key": "name", "label": "Name"}, {"key": "price"}],
+            "derived": [{"name": "total", "expression": "{{price}}"}]
+        });
+        value["extensions"] = json!({"example.app:note": {"kept": true}});
+    });
+    let projected = project(&document).unwrap();
+    let fields: Vec<(&str, &str)> = projected
+        .fields
+        .iter()
+        .map(|field| (field.key.as_str(), field.label.as_str()))
+        .collect();
+    assert_eq!(
+        fields,
+        [("name", "Name"), ("price", "price"), ("total", "total")]
+    );
+    assert_eq!(
+        projected.extensions["example.app:note"],
+        json!({"kept": true})
+    );
+    projected.validate().unwrap();
+}
+
+/// A document `validate` would refuse, changed after it was validated, is
+/// refused with an error and never panics the projection.
+#[test]
+fn a_reference_that_names_nothing_is_an_error() {
+    let valid = document(
+        json!([
+            {"id": "r", "type": "rectangle", "transform": box_at(1000),
+             "fill": {"type": "solid", "color": {"swatch": "ink"}}},
+            {"id": "t", "type": "text", "transform": box_at(10000), "story": "s1",
+             "overflow": "word-wrap"},
+            {"id": "img", "type": "image", "transform": box_at(20000), "resource": logo_hash()},
+            {"id": "a", "type": "group", "transform": box_at(0), "children": ["b"]},
+            {"id": "b", "type": "group", "transform": box_at(0), "children": ["r"]}
+        ]),
+        |_| {},
+    );
+    let reference = |element| ProjectError {
+        code: ProjectErrorCode::Reference,
+        page: Some(0),
+        element: Some(element),
+    };
+    let mut document = valid.clone();
+    document.swatches.clear();
+    assert_eq!(project(&document).unwrap_err(), reference(0));
+    let mut document = valid.clone();
+    document.stories.clear();
+    assert_eq!(project(&document).unwrap_err(), reference(1));
+    let mut document = valid.clone();
+    document.fonts.clear();
+    assert_eq!(project(&document).unwrap_err(), reference(1));
+    let mut document = valid.clone();
+    document.resources.remove(0);
+    assert_eq!(project(&document).unwrap_err(), reference(2));
+    // Groups that hold each other end the walk up the groups.
+    let mut value = serde_json::to_value(&valid).unwrap();
+    value["pages"][0]["elements"][4]["children"] = json!(["a"]);
+    let document: StudioDocument = serde_json::from_value(value).unwrap();
+    let projected = project(&document).unwrap();
+    assert_eq!(
+        common(&projected.elements[3]).group_id.as_deref(),
+        Some("b")
+    );
+    assert_eq!(
+        common(&projected.elements[4]).group_id.as_deref(),
+        Some("a")
+    );
+}
+
+#[test]
+fn every_code_has_a_fixed_message() {
+    let codes = [
+        (ProjectErrorCode::UnknownPage, "project.unknown_page"),
+        (ProjectErrorCode::UnknownProfile, "project.unknown_profile"),
+        (ProjectErrorCode::NoDpi, "project.no_dpi"),
+        (ProjectErrorCode::Unsupported, "project.unsupported"),
+        (ProjectErrorCode::Reference, "project.reference"),
+        (
+            ProjectErrorCode::ResourceMissing,
+            "project.resource_missing",
+        ),
+        (ProjectErrorCode::ImageSize, "project.image_size"),
+        (ProjectErrorCode::OutOfRange, "project.out_of_range"),
+    ];
+    for (code, text) in codes {
+        assert_eq!(code.as_str(), text);
+        assert_eq!(code.to_string(), text);
+        assert!(code.message().ends_with('.'));
+    }
+}

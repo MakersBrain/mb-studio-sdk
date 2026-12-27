@@ -31,8 +31,10 @@ workspace = true
 # M12), and wuff, the SDK's own WOFF decoder at the SDK's version, unpacks a
 # WOFF or WOFF2 font whose family only its name table gives (row T3).
 # The command line is parsed with std::env alone. The tests need nothing more:
-# they validate outputs with mb-studio-render, and tests/thermal_records.rs
-# renders the corpus with the v5 code and hashes each raster with sha2.
+# they validate outputs with mb-studio-render, tests/thermal_records.rs
+# renders the corpus with the v5 code and hashes each raster with sha2, and
+# tests/projection.rs renders the goldens through mb-studio-render's
+# projection onto v5.
 [dependencies]
 mb-studio-render = { version = "=0.1.0", path = "../../crates/mb-studio-render", default-features = false, features = ["model", "v5"] }
 base64 = "0.22"

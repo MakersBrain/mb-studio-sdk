@@ -13,5 +13,13 @@
     "height": 240,
     "sha256": "f34c7f2caeb78596430d24a2006240c5b182ff5bc7f700e630706ae1064b0d10",
     "width": 575
+  },
+  "v6": {
+    "black": 41953,
+    "dither": "FloydSteinberg",
+    "height": 240,
+    "reason": "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows it, where v5 read the same numbers as source pixels. Two crops of the 1,200 by 4 pixel image print other pixels: crop-1200, x 200 and width 500, shows source pixels 240 to 840 where v5 showed 200 to 700, and crop-whole-1200, x 0 and width 1000, shows pixels 0 to 1200 where v5 showed 0 to 1000. The converter reports both with image.crop_output_changes; the crop of the 1,000 pixel image prints as before.",
+    "sha256": "7b311d1e1032cc8bb802ddcd59af4135f2d81d3beecf26f579909d5bdef8a52f",
+    "width": 575
   }
 }

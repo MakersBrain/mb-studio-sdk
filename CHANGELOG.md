@@ -171,3 +171,17 @@ These changes make the first release, 0.1.0.
 - `scripts/test_wasm_browser.sh` passes only when the page reports a pass:
   it matched the pass marker in the page's own script text before, so it
   could not fail.
+- `mb-studio-render` projects one page of a v6 document onto the v5
+  document today's renderer draws (story E3-01):
+  `project::project_page(document, page, profile, options)`, with both the
+  `model` and `v5` features, writes what mb-studio's `toThermalDocument`
+  (`options.thermal`) or `toSdkDocument` writes, read from v6, with
+  resources by hash; an element v5 cannot draw yet is refused with
+  `project.unsupported` and its index until story E3-02. Two thermal
+  records of `tools/convert-v5` gain a `v6` raster, because v6 reads an
+  image's crop in permille of the image (E1 question 4): `image-crop-small`,
+  which v5 refused, prints the quarter of its image, and `images` prints its
+  two crops of a 1,200-pixel image as the converter reports them
+  (`image.crop_output_changes`). Every other record, golden and fixture is
+  unchanged. The WebAssembly engine does not use the projection yet (story
+  E3-04).

@@ -24,11 +24,20 @@
 //! Each record also lists `editorDrawings`, the elements that print through
 //! an SVG drawing the editor made, which E4 draws natively instead.
 //!
+//! A file whose converted v6 document prints other dots than `editor` on
+//! purpose has a third render, `v6`, with the `reason`: its converted
+//! document, `fixtures/expected/<name>.mbs.json`, projected onto v5 by
+//! `mb_studio_render::project` (story E3-01) for its thermal profile in the
+//! form the editor prints, and rendered in the same way. `image-crop-small`
+//! and `images` have one ([`V6_CHANGES`]).
+//!
 //! Run with `UPDATE_THERMAL_RECORDS=1` to rewrite the records after the
 //! corpus or the renderer changed on purpose; without it the test compares.
-use mb_studio_render::v5::{Document, raster::Dither, render};
+mod support;
+
+use mb_studio_render::project::ProjectOptions;
+use mb_studio_render::v5::Document;
 use serde_json::{Map, Value, json};
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
@@ -36,6 +45,27 @@ use std::{
 };
 
 const UPDATE: &str = "UPDATE_THERMAL_RECORDS";
+
+/// The files whose converted document prints other dots than the editor
+/// printed, on purpose, with the reason their record gives (story E3-01).
+const V6_CHANGES: &[(&str, &str)] = &[
+    (
+        "image-crop-small",
+        "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows \
+         it, where v5 read the same numbers as source pixels. v5 refused this crop, x 250, y 250, \
+         width 500, height 500, which lies past the 40 by 30 pixel image; v6 prints the quarter of \
+         the image in its middle, 20 by 15 source pixels from column 10 and row 8.",
+    ),
+    (
+        "images",
+        "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows \
+         it, where v5 read the same numbers as source pixels. Two crops of the 1,200 by 4 pixel \
+         image print other pixels: crop-1200, x 200 and width 500, shows source pixels 240 to 840 \
+         where v5 showed 200 to 700, and crop-whole-1200, x 0 and width 1000, shows pixels 0 to \
+         1200 where v5 showed 0 to 1000. The converter reports both with \
+         image.crop_output_changes; the crop of the 1,000 pixel image prints as before.",
+    ),
+];
 
 fn fixtures(folder: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -59,55 +89,11 @@ fn corpus() -> Vec<String> {
     names
 }
 
-/// The variant names of `Dither`, spelled out so that a change to its
-/// `Debug` output cannot change the records.
-fn dither_name(dither: Dither) -> String {
-    match dither {
-        Dither::Auto => "Auto".into(),
-        Dither::Threshold(level) => format!("Threshold({level})"),
-        Dither::Bayer2 => "Bayer2".into(),
-        Dither::Bayer4 => "Bayer4".into(),
-        Dither::FloydSteinberg => "FloydSteinberg".into(),
-        Dither::Atkinson => "Atkinson".into(),
-    }
-}
-
 /// Renders a v5 document as the SDK does for every host and describes the
-/// raster: the dither used, its size, its black dots and the SHA-256 of the
-/// raster packed eight dots to a byte, most significant bit first. A label
-/// today's renderer refuses records the error instead, as users get it.
+/// raster (`support::raster_record`).
 fn render_record(label: &str, text: &str) -> Value {
     let document = Document::from_json(text).unwrap_or_else(|error| panic!("{label}: {error}"));
-    let options = render::options_for_document(&document);
-    let dither = dither_name(options.dither);
-    let first = render::render(&document, options);
-    let again = render::render(&document, render::options_for_document(&document));
-    match (first, again) {
-        (Ok(raster), Ok(again)) => {
-            assert_eq!(
-                (raster.width, raster.height, &raster.pixels),
-                (again.width, again.height, &again.pixels),
-                "{label} renders differently the second time"
-            );
-            let packed = raster.pack_msb().unwrap();
-            json!({
-                "dither": dither,
-                "width": raster.width,
-                "height": raster.height,
-                "black": raster.pixels.iter().filter(|&&pixel| pixel == 1).count(),
-                "sha256": format!("{:x}", Sha256::digest(&packed)),
-            })
-        }
-        (Err(error), Err(again)) => {
-            assert_eq!(
-                error.to_string(),
-                again.to_string(),
-                "{label} fails differently"
-            );
-            json!({ "dither": dither, "error": error.to_string() })
-        }
-        _ => panic!("{label} renders only one of two times"),
-    }
+    support::raster_record(label, &document)
 }
 
 /// The elements of the print document that are an SVG the editor drew: shapes
@@ -162,6 +148,17 @@ fn record(name: &str) -> Value {
         "editorDrawings".into(),
         Value::Array(editor_drawings(&saved, &printed)),
     );
+    if let Some((_, reason)) = V6_CHANGES.iter().find(|(file, _)| *file == name) {
+        let options = ProjectOptions {
+            thermal: true,
+            ..ProjectOptions::default()
+        };
+        let projected = support::project_golden(&support::golden(name), &options)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let mut v6 = support::raster_record(&format!("{name}.mbs.json projected"), &projected);
+        v6["reason"] = json!(reason);
+        record.insert("v6".into(), v6);
+    }
     Value::Object(record)
 }
 
