@@ -629,7 +629,7 @@ fn shape_path_data(vertices: Vertices, width: f64, height: f64) -> String {
     let points = shape_vertices(vertices);
     let point = |(x, y): (f64, f64)| format!("{} {}", number(x * width), number(y * height));
     let rounded = vertices.rounded.clamp(0.0, 0.45);
-    if rounded == 0.0 || points.len() % 3 != 0 {
+    if rounded == 0.0 || !points.len().is_multiple_of(3) {
         let rest: Vec<String> = points[1..]
             .iter()
             .map(|&item| format!("L {}", point(item)))
