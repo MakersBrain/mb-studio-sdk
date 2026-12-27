@@ -12,6 +12,11 @@
 //! records, the renderer, the exports, sheets and La Poste stamps. The
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
+//! The `project` module, with both features, projects one page of a v6
+//! document and one of its output profiles onto the v5 document that the v5
+//! renderer draws (story E3-01), so that v6 prints the dots the editor prints
+//! today until the scene replaces it.
+//!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
 //! keep-list names, within a ceiling of 256 MiB (story E2-47). The
@@ -33,6 +38,8 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
+#[cfg(all(feature = "model", feature = "v5"))]
+pub mod project;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
 #[cfg(feature = "v5")]
