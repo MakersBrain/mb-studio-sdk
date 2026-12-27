@@ -12,6 +12,9 @@
 //! records, the renderer, the exports, sheets and La Poste stamps. The
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
+//! The `template` module, with either feature, holds the template
+//! expressions every document version shares (story E3-03).
+//!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
 //! keep-list names, within a ceiling of 256 MiB (story E2-47). The
@@ -35,5 +38,7 @@ extern crate self as regress;
 use model::pattern::Regex;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
+#[cfg(any(feature = "model", feature = "v5"))]
+pub mod template;
 #[cfg(feature = "v5")]
 pub mod v5;
