@@ -19,6 +19,8 @@ export interface StudioErrorDetails {
     action?: number;
     /** A JSON pointer into the document, such as `/elements/3`. */
     field?: string;
+    /** The printer dots a QR code fitted to its box needs at least, for `render.qr_too_small`. */
+    dots?: number;
 }
 
 /** Every code the exports throw, in the order of fixtures/engine-errors.json. */
@@ -33,6 +35,7 @@ export type StudioErrorCode =
     | "render.resource"
     | "render.barcode"
     | "render.qr"
+    | "render.qr_too_small"
     | "render.font"
     | "template.unclosed"
     | "template.unknown_field"

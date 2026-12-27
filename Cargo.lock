@@ -940,6 +940,7 @@ dependencies = [
  "image",
  "json-serde",
  "jsonschema",
+ "libm",
  "mb-printer-core",
  "png 0.18.1",
  "qrcode",

@@ -47,6 +47,7 @@ v5 = [
     "dep:font8x8",
     "dep:fontdue",
     "dep:image",
+    "dep:libm",
     "dep:png",
     "dep:qrcode",
     "dep:resvg",
@@ -79,7 +80,9 @@ hash-count = []
 # versions, all optional too: serde, serde_json, sha2, base64, thiserror and
 # tracing, the PNG encoder, the QR and barcode encoders, font8x8, fontdue and
 # rustybuzz for text, wuff for WOFF fonts, image and resvg for the images and
-# drawings, and hayro for `import-pdf`.
+# drawings, and hayro for `import-pdf`. The projection adds libm, already in
+# the tree for rustybuzz and ttf-parser, so that its drawings compute the
+# same sines and cosines natively and in WebAssembly (story E3-02).
 [dependencies]
 barcoders = { version = "2", default-features = false, optional = true }
 base64 = { version = "0.22", optional = true }
@@ -88,6 +91,7 @@ fontdue = { version = "=0.9.4", optional = true }
 hayro = { version = "=0.7.1", default-features = false, features = ["embed-cmaps", "embed-fonts"], optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
 json-serde = { version = "1.1.1", optional = true }
+libm = { version = "0.2.16", optional = true }
 png = { version = "0.18", optional = true }
 qrcode = { version = "0.14", default-features = false, optional = true }
 resvg = { version = "0.45", default-features = false, features = ["raster-images"], optional = true }

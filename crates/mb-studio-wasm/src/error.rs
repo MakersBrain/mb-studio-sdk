@@ -14,6 +14,7 @@
 //! Each error also keeps the text the exports threw before story E2-36
 //! ([`StudioError::text`]). That text can hold request data, so it never
 //! crosses the WebAssembly boundary.
+use mb_studio_render::project::{ProjectError, ProjectErrorCode};
 use serde::Serialize;
 use std::fmt;
 
@@ -47,6 +48,10 @@ pub enum ErrorCode {
     RenderBarcode,
     /// `render.qr`: QR code data that is not valid or too long.
     RenderQr,
+    /// `render.qr_too_small`: a QR code fitted to its box in fewer printer
+    /// dots than it has modules (story E3-02); `details` gives the dots it
+    /// needs.
+    RenderQrTooSmall,
     /// `render.font`: an embedded font that cannot be read.
     RenderFont,
     /// `template.unclosed`: an expression without its closing `}}`.
@@ -147,7 +152,7 @@ pub enum ErrorCode {
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 48] = [
+    pub const ALL: [Self; 49] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -158,6 +163,7 @@ impl ErrorCode {
         Self::RenderResource,
         Self::RenderBarcode,
         Self::RenderQr,
+        Self::RenderQrTooSmall,
         Self::RenderFont,
         Self::TemplateUnclosed,
         Self::TemplateUnknownField,
@@ -211,6 +217,7 @@ impl ErrorCode {
             Self::RenderResource => "render.resource",
             Self::RenderBarcode => "render.barcode",
             Self::RenderQr => "render.qr",
+            Self::RenderQrTooSmall => "render.qr_too_small",
             Self::RenderFont => "render.font",
             Self::TemplateUnclosed => "template.unclosed",
             Self::TemplateUnknownField => "template.unknown_field",
@@ -252,9 +259,11 @@ impl ErrorCode {
         }
     }
 
-    /// The code's fixed English message: one plain sentence, the same for
+    /// The code's fixed English message: plain sentences, the same for
     /// every error of the code. The materialization and zone batch codes
-    /// keep the messages the editor has shown for them.
+    /// keep the messages the editor has shown for them. The message of
+    /// `render.qr_too_small` holds `{dots}`, for the host to replace with
+    /// the dots of its `details`.
     pub const fn message(self) -> &'static str {
         match self {
             Self::RequestTooLarge => "The request is larger than the label engine accepts.",
@@ -273,6 +282,9 @@ impl ErrorCode {
             Self::RenderResource => "An image in the label cannot be read.",
             Self::RenderBarcode => "A barcode's data cannot be encoded in its barcode type.",
             Self::RenderQr => "A QR code's data is not valid or is too long.",
+            Self::RenderQrTooSmall => {
+                "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
+            }
             Self::RenderFont => "An embedded font cannot be read.",
             Self::TemplateUnclosed => "A template expression is not closed.",
             Self::TemplateUnknownField => {
@@ -349,6 +361,10 @@ pub struct ErrorDetails {
     /// A JSON pointer into the document, such as `/elements/3`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
+    /// The printer dots a QR code fitted to its box needs at least, for
+    /// `render.qr_too_small` (story E3-02).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dots: Option<u32>,
 }
 
 impl ErrorDetails {
@@ -420,6 +436,31 @@ impl StudioError {
         self
     }
 
+    /// The error of a projection refused for one of the two codes that an
+    /// export of a v6 page will reject with (story E3-02): `render.qr`, or
+    /// `render.qr_too_small` with the dots the QR code needs. Both give the
+    /// element's pointer, such as `/pages/0/elements/3`, and stand for the
+    /// projection error's text. Every other projection code is the
+    /// projection's own, which no export returns yet: `None`.
+    pub fn from_projection(error: &ProjectError) -> Option<Self> {
+        let code = match error.code {
+            ProjectErrorCode::Qr => ErrorCode::RenderQr,
+            ProjectErrorCode::QrTooSmall => ErrorCode::RenderQrTooSmall,
+            _ => return None,
+        };
+        let field = match (error.page, error.element) {
+            (Some(page), Some(element)) => Some(format!("/pages/{page}/elements/{element}")),
+            _ => None,
+        };
+        Some(
+            Self::new(code, error.to_string()).with_details(ErrorDetails {
+                field,
+                dots: error.dots,
+                ..ErrorDetails::default()
+            }),
+        )
+    }
+
     /// The error's code.
     pub fn code(&self) -> ErrorCode {
         self.code
@@ -470,7 +511,7 @@ mod tests {
 
     /// Every code is listed once, is dotted lower case (digits allowed after
     /// the first letter of each part) and fits the guard of mb-studio's
-    /// `isEngineError`, and its message is one sentence.
+    /// `isEngineError`, and its message is plain sentences.
     #[test]
     fn codes_are_unique_dotted_and_bounded() {
         let mut seen = std::collections::BTreeSet::new();
@@ -517,44 +558,45 @@ mod tests {
                 ErrorCode::RenderResource => 7,
                 ErrorCode::RenderBarcode => 8,
                 ErrorCode::RenderQr => 9,
-                ErrorCode::RenderFont => 10,
-                ErrorCode::TemplateUnclosed => 11,
-                ErrorCode::TemplateUnknownField => 12,
-                ErrorCode::TemplateUnknownTransform => 13,
-                ErrorCode::TemplateTooLarge => 14,
-                ErrorCode::TemplateInvalidValue => 15,
-                ErrorCode::MaterializeInvalidDocument => 16,
-                ErrorCode::MaterializeTemplate => 17,
-                ErrorCode::MaterializeLimitExceeded => 18,
-                ErrorCode::BatchNoZones => 19,
-                ErrorCode::BatchDuplicateZone => 20,
-                ErrorCode::BatchUnknownZone => 21,
-                ErrorCode::SheetInvalidDpi => 22,
-                ErrorCode::SheetEmptyJob => 23,
-                ErrorCode::SheetEmptyLayout => 24,
-                ErrorCode::SheetInvalidLayoutId => 25,
-                ErrorCode::SheetInvalidPaper => 26,
-                ErrorCode::SheetInvalidGrid => 27,
-                ErrorCode::SheetSlotOutsidePaper => 28,
-                ErrorCode::SheetOverlappingSlots => 29,
-                ErrorCode::SheetInvalidFirstSlot => 30,
-                ErrorCode::SheetLabelSizeMismatch => 31,
-                ErrorCode::SheetRasterTooLarge => 32,
-                ErrorCode::SheetLimitExceeded => 33,
-                ErrorCode::SheetGeometryOverflow => 34,
-                ErrorCode::SheetInvalidDocument => 35,
-                ErrorCode::SheetRenderFailed => 36,
-                ErrorCode::PdfTooLarge => 37,
-                ErrorCode::PdfEncrypted => 38,
-                ErrorCode::PdfInvalid => 39,
-                ErrorCode::PdfEmpty => 40,
-                ErrorCode::LaPosteUnknownFormat => 41,
-                ErrorCode::LaPosteNotA4 => 42,
-                ErrorCode::LaPosteNoStamps => 43,
-                ErrorCode::ResourceMissing => 44,
-                ErrorCode::ResourceHashMismatch => 45,
-                ErrorCode::ResourceTooLarge => 46,
-                ErrorCode::ResourceStoreFull => 47,
+                ErrorCode::RenderQrTooSmall => 10,
+                ErrorCode::RenderFont => 11,
+                ErrorCode::TemplateUnclosed => 12,
+                ErrorCode::TemplateUnknownField => 13,
+                ErrorCode::TemplateUnknownTransform => 14,
+                ErrorCode::TemplateTooLarge => 15,
+                ErrorCode::TemplateInvalidValue => 16,
+                ErrorCode::MaterializeInvalidDocument => 17,
+                ErrorCode::MaterializeTemplate => 18,
+                ErrorCode::MaterializeLimitExceeded => 19,
+                ErrorCode::BatchNoZones => 20,
+                ErrorCode::BatchDuplicateZone => 21,
+                ErrorCode::BatchUnknownZone => 22,
+                ErrorCode::SheetInvalidDpi => 23,
+                ErrorCode::SheetEmptyJob => 24,
+                ErrorCode::SheetEmptyLayout => 25,
+                ErrorCode::SheetInvalidLayoutId => 26,
+                ErrorCode::SheetInvalidPaper => 27,
+                ErrorCode::SheetInvalidGrid => 28,
+                ErrorCode::SheetSlotOutsidePaper => 29,
+                ErrorCode::SheetOverlappingSlots => 30,
+                ErrorCode::SheetInvalidFirstSlot => 31,
+                ErrorCode::SheetLabelSizeMismatch => 32,
+                ErrorCode::SheetRasterTooLarge => 33,
+                ErrorCode::SheetLimitExceeded => 34,
+                ErrorCode::SheetGeometryOverflow => 35,
+                ErrorCode::SheetInvalidDocument => 36,
+                ErrorCode::SheetRenderFailed => 37,
+                ErrorCode::PdfTooLarge => 38,
+                ErrorCode::PdfEncrypted => 39,
+                ErrorCode::PdfInvalid => 40,
+                ErrorCode::PdfEmpty => 41,
+                ErrorCode::LaPosteUnknownFormat => 42,
+                ErrorCode::LaPosteNotA4 => 43,
+                ErrorCode::LaPosteNoStamps => 44,
+                ErrorCode::ResourceMissing => 45,
+                ErrorCode::ResourceHashMismatch => 46,
+                ErrorCode::ResourceTooLarge => 47,
+                ErrorCode::ResourceStoreFull => 48,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {
@@ -578,6 +620,38 @@ mod tests {
         assert_eq!(
             error.wire_json(),
             r#"{"version":1,"code":"materialize.template","message":"A template expression could not be evaluated.","details":{"field":"/elements/3"}}"#
+        );
+    }
+
+    /// A fitted QR code with too few dots is `render.qr_too_small` with the
+    /// dots it needs; a projection code of its own is no export's.
+    #[test]
+    fn a_projection_error_gives_the_dots_a_qr_code_needs() {
+        let refused = |code| ProjectError {
+            code,
+            page: Some(1),
+            element: Some(4),
+            dots: (code == ProjectErrorCode::QrTooSmall).then_some(29),
+        };
+        let error = StudioError::from_projection(&refused(ProjectErrorCode::QrTooSmall)).unwrap();
+        assert_eq!(
+            error.wire_json(),
+            r#"{"version":1,"code":"render.qr_too_small","message":"This QR code needs at least {dots} printer dots. Enlarge it or shorten its data.","details":{"field":"/pages/1/elements/4","dots":29}}"#
+        );
+        assert_eq!(
+            error.text(),
+            "render.qr_too_small: This QR code needs at least 29 printer dots. Enlarge it or \
+             shorten its data. (page 1, element 4)"
+        );
+        let error = StudioError::from_projection(&refused(ProjectErrorCode::Qr)).unwrap();
+        assert_eq!(error.code(), ErrorCode::RenderQr);
+        assert_eq!(
+            error.details().field.as_deref(),
+            Some("/pages/1/elements/4")
+        );
+        assert_eq!(
+            StudioError::from_projection(&refused(ProjectErrorCode::Unsupported)),
+            None
         );
     }
 }

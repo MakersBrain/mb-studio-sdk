@@ -68,22 +68,44 @@
 //! local agent and the cloud, which keeps it a native code
 //! (`sdk-document.ts:113-120`, `:298-311`).
 //!
-//! What v5 cannot draw is refused with [`ProjectErrorCode::Unsupported`] and
-//! the element's index, until story E3-02 draws it as the editor does: a
-//! polygon, star or path; a rectangle, ellipse or triangle filled with a
-//! gradient or a pattern, or with a dashed or dotted stroke, or with a
-//! stroke that is not a solid paint; a rectangle with rounded corners; a
-//! line with such a stroke or a cap other than `butt`; a fitted QR code that
-//! prints, in the thermal form. Beyond those, three things v5 cannot hold are
-//! refused the same way, until E4: a page background that is not a solid
-//! paint, a text frame with an inset, and a story whose alignment is
-//! `justify` or whose paragraphs set another alignment or line height than
-//! its defaults.
+//! What v5 cannot draw, the projection draws as the editor does, as an SVG
+//! resource that the element, now a v5 `svg` element, names by hash (story
+//! E3-02):
+//!
+//! - **Drawn shapes**, in both forms (`printsAsSvg` and
+//!   `thermalSvgResource`, `engine/thermal-svg.ts:13-72`): every polygon,
+//!   star and path; a rectangle, ellipse or triangle filled with a gradient
+//!   or a pattern; a rectangle with rounded corners; and a rectangle,
+//!   ellipse, triangle or line whose stroke is dashed or dotted, or a line
+//!   whose cap is not `butt`. The drawing carries the element's opacity, so
+//!   the v5 element has none (`sdk-document.ts:233-238`). The `drawing`
+//!   module writes the editor's SVG text.
+//! - **A fitted QR code that prints**, in the thermal form
+//!   (`thermalQrResource`, `engine/thermal-qr.ts:15-40`): the QR code the
+//!   editor's encoder (the npm `qrcode` package) makes, its modules snapped
+//!   to printer dots, in black or white as the colour is dark or light, and
+//!   the element keeps its aspect and its opacity. Too few dots for the
+//!   modules and the quiet zone is [`ProjectErrorCode::QrTooSmall`], with
+//!   the dots it needs in [`ProjectError::dots`]; data the encoder cannot
+//!   hold is [`ProjectErrorCode::Qr`].
+//!
+//! The drawings come after the document's resources, in element order, each
+//! once; a page without one writes no SVG resource of its own.
+//!
+//! What v5 cannot hold is refused with [`ProjectErrorCode::Unsupported`] and
+//! the element's index, until E4: a stroke that is not a solid paint, a
+//! page background that is not a solid paint, a text frame with an inset,
+//! and a story whose alignment is `justify` or whose paragraphs set another
+//! alignment or line height than its defaults.
 //!
 //! A line or an unfilled shape whose stroke is 0 wide, or an unfilled shape
 //! without a stroke, draws nothing in v6, while v5 refuses such a document.
 //! The projection writes it hidden, with the narrowest stroke v5 accepts
 //! (1 µm), so it still prints nothing.
+
+mod drawing;
+mod js;
+mod qr;
 
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
@@ -97,7 +119,7 @@ use crate::model::generated::{
     Bounds, ColorRef, Dither, Element, ElementErrorCorrection, ElementFit, ElementOverflow,
     ElementSymbology, ElementVerticalAlign, FontSource, ImageCrop, OutputProfile, Page,
     PageTrimShape, Paint, ParagraphSettingsAlign, Resource, Run, StoryDefaultsAlign, Stroke,
-    StrokeCap, StrokeDash, StudioDocument, Transform, UmPositive,
+    StrokeDash, StudioDocument, Transform, UmPositive,
 };
 use crate::store::ResourceStore;
 use crate::v5::document as v5;
@@ -143,6 +165,12 @@ pub enum ProjectErrorCode {
     ImageSize,
     /// A value is outside what a v5 document holds.
     OutOfRange,
+    /// A fitted QR code has fewer printer dots than its modules and quiet
+    /// zone, one dot each; [`ProjectError::dots`] gives the dots it needs.
+    QrTooSmall,
+    /// A fitted QR code's data is empty or more than a QR code holds at its
+    /// error correction level.
+    Qr,
 }
 
 impl ProjectErrorCode {
@@ -158,11 +186,15 @@ impl ProjectErrorCode {
             Self::ResourceMissing => "project.resource_missing",
             Self::ImageSize => "project.image_size",
             Self::OutOfRange => "project.out_of_range",
+            Self::QrTooSmall => "render.qr_too_small",
+            Self::Qr => "render.qr",
         }
     }
 
     /// A fixed English sentence for the code, which never holds document
     /// data. Internal: the engine maps these errors to its own (story E3-04).
+    /// The sentence of [`QrTooSmall`](Self::QrTooSmall) holds the
+    /// placeholder `{dots}`, for [`ProjectError::dots`].
     #[must_use]
     pub const fn message(self) -> &'static str {
         match self {
@@ -176,6 +208,10 @@ impl ProjectErrorCode {
             }
             Self::ImageSize => "The size of a cropped image cannot be read.",
             Self::OutOfRange => "A value is outside what a v5 document holds.",
+            Self::QrTooSmall => {
+                "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
+            }
+            Self::Qr => "A QR code's data is not valid or is too long.",
         }
     }
 }
@@ -197,6 +233,9 @@ pub struct ProjectError {
     /// The index of the element in the page's `elements`, when the error is
     /// on one element.
     pub element: Option<usize>,
+    /// The printer dots a fitted QR code needs, for
+    /// [`ProjectErrorCode::QrTooSmall`].
+    pub dots: Option<u32>,
 }
 
 impl ProjectError {
@@ -205,10 +244,11 @@ impl ProjectError {
             code,
             page: None,
             element: None,
+            dots: None,
         }
     }
 
-    /// The code's fixed sentence.
+    /// The code's fixed sentence, with its placeholder.
     #[must_use]
     pub const fn message(&self) -> &'static str {
         self.code.message()
@@ -216,8 +256,18 @@ impl ProjectError {
 }
 
 impl fmt::Display for ProjectError {
+    /// The code, its sentence with the dots in it, and where.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.code, self.code.message())?;
+        let message = self.code.message();
+        match self.dots {
+            Some(dots) => write!(
+                f,
+                "{}: {}",
+                self.code,
+                message.replace("{dots}", &dots.to_string())
+            )?,
+            None => write!(f, "{}: {message}", self.code)?,
+        }
         match (self.page, self.element) {
             (Some(page), Some(element)) => write!(f, " (page {page}, element {element})"),
             (Some(page), None) => write!(f, " (page {page})"),
@@ -413,6 +463,8 @@ struct Projection<'d> {
     page_index: usize,
     store: Option<&'d ResourceStore>,
     dpi: Option<u16>,
+    /// The resolution the page is projected at, once known.
+    output_dpi: u16,
     thermal: bool,
     /// The group that lists each element of the page among its children.
     parents: HashMap<&'d str, &'d str>,
@@ -422,6 +474,9 @@ struct Projection<'d> {
     used: BTreeSet<&'d str>,
     /// The ids of the inverted images, for `makersbrain.render:images`.
     inverted: Vec<&'d str>,
+    /// The drawings the projection made, in element order: each one's
+    /// SHA-256 and its SVG as base64.
+    drawings: Vec<(String, String)>,
 }
 
 impl<'d> Projection<'d> {
@@ -447,11 +502,13 @@ impl<'d> Projection<'d> {
             page_index,
             store: options.store,
             dpi: options.dpi,
+            output_dpi: 0,
             thermal: options.thermal,
             parents,
             elements,
             used: BTreeSet::new(),
             inverted: Vec::new(),
+            drawings: Vec::new(),
         }
     }
 
@@ -460,6 +517,7 @@ impl<'d> Projection<'d> {
             code,
             page: Some(self.page_index),
             element,
+            dots: None,
         }
     }
 
@@ -474,6 +532,7 @@ impl<'d> Projection<'d> {
                 .filter(|dpi| *dpi > 0)
                 .ok_or(self.error(ProjectErrorCode::NoDpi, None))?,
         };
+        self.output_dpi = dpi;
         let media = self.media(profile, dpi)?;
         let mut elements = Vec::with_capacity(self.page.elements.len());
         for (index, element) in self.page.elements.iter().enumerate() {
@@ -572,6 +631,14 @@ impl<'d> Projection<'d> {
             _ => false,
         };
         let mut common = self.common(index, element, contained)?;
+        if let Some(svg) = self.drawing(index, element)? {
+            // The drawing carries the opacity (`sdk-document.ts:233-238`).
+            common.opacity_permille = None;
+            return Ok(v5::Element::Svg {
+                common,
+                resource: self.drawn(svg),
+            });
+        }
         Ok(match element {
             Element::Text {
                 story,
@@ -611,9 +678,6 @@ impl<'d> Projection<'d> {
                 resource: self.resource(resource.as_str(), index)?.sha256.to_string(),
             },
             Element::Line { stroke, .. } => {
-                if stroke.cap != StrokeCap::Butt {
-                    return Err(unsupported);
-                }
                 let (width, colour) = self.stroke(stroke, index)?;
                 let stroke_width = if width > 0 {
                     width
@@ -627,15 +691,7 @@ impl<'d> Projection<'d> {
                     stroke_color: Some(colour),
                 }
             }
-            Element::Rectangle {
-                corner_radius,
-                fill,
-                stroke,
-                ..
-            } => {
-                if corner_radius.0 > 0 {
-                    return Err(unsupported);
-                }
+            Element::Rectangle { fill, stroke, .. } => {
                 let shape = self.shape(index, &mut common, fill.as_ref(), stroke.as_ref())?;
                 v5::Element::Rectangle {
                     common,
@@ -665,6 +721,7 @@ impl<'d> Projection<'d> {
                     stroke_color: shape.stroke_color,
                 }
             }
+            // Always drawn, above.
             Element::Polygon { .. } | Element::Star { .. } | Element::Path { .. } => {
                 return Err(unsupported);
             }
@@ -695,9 +752,25 @@ impl<'d> Projection<'d> {
                 ..
             } => {
                 // The editor draws a fitted QR code that prints as an SVG on
-                // the print path only (`sdk-document.ts:298-311`): E3-02.
+                // the print path only (`sdk-document.ts:298-311`), keeping
+                // its aspect.
                 if self.thermal && *fit_to_box && common.visible {
-                    return Err(unsupported);
+                    let resource = self.fitted_qr(
+                        index,
+                        &common,
+                        data.as_str(),
+                        *error_correction,
+                        *quiet_zone,
+                        color.as_ref(),
+                    )?;
+                    common.constraints = Some(v5::Constraints {
+                        preserve_aspect: true,
+                        zone: common
+                            .constraints
+                            .take()
+                            .and_then(|constraints| constraints.zone),
+                    });
+                    return Ok(v5::Element::Svg { common, resource });
                 }
                 v5::Element::QrCode {
                     common,
@@ -983,7 +1056,8 @@ impl<'d> Projection<'d> {
         size.ok_or(self.error(ProjectErrorCode::ImageSize, Some(index)))
     }
 
-    /// A solid stroke's width and colour; any other stroke is drawn by E3-02.
+    /// A solid stroke's width and colour. A dashed or dotted one is drawn;
+    /// one that is not a solid paint waits for E4.
     fn stroke(&self, stroke: &Stroke, index: usize) -> Result<(i64, String), ProjectError> {
         let Paint::Solid { color } = &stroke.paint else {
             return Err(self.error(ProjectErrorCode::Unsupported, Some(index)));
@@ -1105,10 +1179,27 @@ impl<'d> Projection<'d> {
         json!({"algorithm": algorithm.to_string(), "threshold": threshold})
     }
 
-    /// The resources the page uses, in the document's order, each once.
+    /// A drawing the page uses: its SHA-256, which names it.
+    fn drawn(&mut self, svg: String) -> String {
+        use sha2::Digest as _;
+        let bytes = svg.into_bytes();
+        let hash: String = sha2::Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        if !self.drawings.iter().any(|(known, _)| *known == hash) {
+            let data = base64::engine::general_purpose::STANDARD.encode(&bytes);
+            self.drawings.push((hash.clone(), data));
+        }
+        hash
+    }
+
+    /// The resources the page uses, in the document's order, each once,
+    /// then the drawings the projection made.
     fn resources(&self) -> Vec<v5::Resource> {
         let mut written = BTreeSet::new();
-        self.document
+        let mut resources: Vec<v5::Resource> = self
+            .document
             .resources
             .iter()
             .filter(|resource| {
@@ -1122,7 +1213,19 @@ impl<'d> Projection<'d> {
                 data_base64: resource.data_base64.clone().unwrap_or_default(),
                 stored: None,
             })
-            .collect()
+            .collect();
+        for (hash, data) in &self.drawings {
+            if written.insert(hash) {
+                resources.push(v5::Resource {
+                    id: hash.clone(),
+                    media_type: "image/svg+xml".to_owned(),
+                    sha256: hash.clone(),
+                    data_base64: data.clone(),
+                    stored: None,
+                });
+            }
+        }
+        resources
     }
 
     /// The data fields with their labels, then the derived columns.

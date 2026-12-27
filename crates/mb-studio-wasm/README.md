@@ -108,11 +108,13 @@ only for its options (story E2-40); `docs/engine-api.md` describes it.
 Every export that can fail throws a plain object, the `StudioError` of the
 package types: `{ version: 1, code, message, details? }`. `code` is a dotted
 lower-case code such as `render.barcode`, `message` the code's fixed English
-sentence, and `details` holds only indices (`item`, `page`) and a JSON pointer
-into the document (`field`, such as `/elements/3`). No error holds a value
-from the request, such as a document's name or an element's text (story
-E2-36). `fixtures/engine-errors.json` lists every code with its message and a
-request that triggers it; `docs/engine-api.md` describes them.
+sentence, and `details` holds only indices (`item`, `page`), a JSON pointer
+into the document (`field`, such as `/elements/3`) and, for
+`render.qr_too_small`, the printer `dots` a fitted QR code needs, which its
+message names as `{dots}` (story E3-02). No error holds a value from the
+request, such as a document's name or an element's text (story E2-36).
+`fixtures/engine-errors.json` lists every code with its message and a request
+that triggers it; `docs/engine-api.md` describes them.
 
 ```js
 try {
