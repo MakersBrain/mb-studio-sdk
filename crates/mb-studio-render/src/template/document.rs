@@ -34,9 +34,10 @@ use crate::model::expression::js_trim;
 use crate::model::{Element, Story, StudioDocument};
 
 /// The bytes one materialization may write in all, derived values, story
-/// texts and data together: 128 MiB, the `max_output_bytes` of the v5
-/// materialization (`v5::limits::ProcessingLimits`). Each expression is
-/// bounded by the evaluator; this bounds a document of many.
+/// texts, paragraph settings (at the length of their JSON) and data
+/// together: 128 MiB, the `max_output_bytes` of the v5 materialization
+/// (`v5::limits::ProcessingLimits`). Each expression is bounded by the
+/// evaluator; this bounds a document of many.
 const MAX_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
 
 /// The locale and date a document is filled in.
@@ -234,9 +235,11 @@ fn resolve(
 /// none sets anything (`mergeRuns`, `normalizeRuns`). Paragraph settings,
 /// which the TypeScript's v4 model does not have, follow their paragraphs:
 /// the lines a value's line feeds add take the settings of the paragraph
-/// that holds the expression, and the paragraphs after them keep their own,
-/// so the copy keeps rule 4. A barcode's or QR code's `data` becomes its
-/// value.
+/// that holds the expression, the paragraphs after them keep their own, the
+/// settings of a paragraph that an expression's own line feeds join to the
+/// one before are dropped, and paragraphs at the end that set nothing get no
+/// entry, so the copy keeps rule 4. A barcode's or QR code's `data` becomes
+/// its value.
 ///
 /// # Errors
 ///
@@ -335,7 +338,7 @@ fn fill_story(
     budget.spend(filled.len())?;
     story.text = filled.try_into().map_err(|_| TemplateError::Limit)?;
     normalize_runs(&mut story);
-    fill_paragraphs(&mut story, source, &found);
+    fill_paragraphs(&mut story, source, &found, budget)?;
     Ok(story)
 }
 
@@ -344,42 +347,70 @@ fn fill_story(
 /// keeps its settings, the lines that the line feeds of an expression's
 /// value add take the settings of the paragraph that holds the expression's
 /// `{{`, and the settings of a paragraph that an expression's own line feeds
-/// join to the one before go with them. A paragraph without settings gets
-/// none, written `{}` when a later one has some, so the copy has no more
-/// settings than paragraphs (rule 4).
-fn fill_paragraphs(story: &mut Story, source: &Story, found: &[(std::ops::Range<usize>, String)]) {
+/// join to the one before are dropped. A paragraph without settings gets
+/// `{}` when a later one sets something, and the paragraphs at the end that
+/// set nothing get no entry, so the copy has no more settings than
+/// paragraphs (rule 4). Each entry spends the length of its JSON and a comma
+/// from `budget`, so a value of many line feeds cannot write settings past
+/// [`MAX_OUTPUT_BYTES`].
+fn fill_paragraphs(
+    story: &mut Story,
+    source: &Story,
+    found: &[(std::ops::Range<usize>, String)],
+    budget: &mut Budget,
+) -> Result<(), TemplateError> {
     story.paragraphs.clear();
     if source.paragraphs.is_empty() {
-        return;
+        return Ok(());
     }
     let text = source.text.as_str();
-    let settings = |index: usize| source.paragraphs.get(index).copied();
+    let costs: Vec<usize> = source
+        .paragraphs
+        .iter()
+        .map(|settings| serde_json::to_vec(settings).map_or(2, |json| json.len()) + 1)
+        .collect();
+    let mut paragraphs = Vec::new();
+    // The settings of the paragraph of `source.text` at `index`, or none.
+    let mut push = |index: usize| -> Result<(), TemplateError> {
+        // `{},` for a paragraph without settings.
+        budget.spend(costs.get(index).copied().unwrap_or(3))?;
+        paragraphs.push(source.paragraphs.get(index).copied());
+        Ok(())
+    };
     // The paragraph of `source.text` at the position read.
     let mut current = 0;
-    let mut paragraphs = vec![settings(0)];
+    push(current)?;
     let mut literal = 0;
     for (range, value) in found {
         for _ in text[literal..range.start].matches('\n') {
             current += 1;
-            paragraphs.push(settings(current));
+            push(current)?;
         }
         for _ in value.matches('\n') {
-            paragraphs.push(settings(current));
+            push(current)?;
         }
         current += text[range.clone()].matches('\n').count();
         literal = range.end;
     }
     for _ in text[literal..].matches('\n') {
         current += 1;
-        paragraphs.push(settings(current));
+        push(current)?;
     }
-    while paragraphs.last() == Some(&None) {
+    while paragraphs.last().is_some_and(sets_nothing) {
         paragraphs.pop();
     }
     story.paragraphs = paragraphs
         .into_iter()
         .map(Option::unwrap_or_default)
         .collect();
+    Ok(())
+}
+
+/// Whether paragraph settings are absent or set nothing, as `{}`.
+fn sets_nothing<T: Default + PartialEq>(settings: &Option<T>) -> bool {
+    settings
+        .as_ref()
+        .is_none_or(|settings| *settings == T::default())
 }
 
 /// Whether the story has runs and they join to its text, which `elementRuns`
@@ -877,8 +908,8 @@ mod tests {
                 ])
             )
         );
-        // An expression's own line feed joins its paragraphs, whose
-        // settings go with it.
+        // An expression's own line feed joins its paragraph to the one
+        // before, whose settings are dropped.
         assert_eq!(
             filled_paragraphs("x{{ a\n}}y\nz", three.clone(), &[("a", "1")]),
             (
@@ -886,7 +917,8 @@ mod tests {
                 json!([{ "align": "left" }, { "align": "center" }])
             )
         );
-        // Paragraphs without settings get none, or `{}` before one that has.
+        // Paragraphs without settings get `{}` before one that sets
+        // something, and no entry at the end, nor do trailing `{}`.
         let first = json!([{ "align": "right" }]);
         assert_eq!(
             filled_paragraphs("a\n{{a}}", first.clone(), &[("a", "1\n2")]),
@@ -900,11 +932,53 @@ mod tests {
             ),
             ("1\n2\nb".to_owned(), json!([{}, {}, { "align": "center" }]))
         );
+        assert_eq!(
+            filled_paragraphs("{{a}}", json!([{}]), &[("a", "1\n2\n3")]),
+            ("1\n2\n3".to_owned(), json!([]))
+        );
+        assert_eq!(
+            filled_paragraphs(
+                "{{a}}\nb",
+                json!([{ "align": "left" }, {}]),
+                &[("a", "1\n2")]
+            ),
+            (
+                "1\n2\nb".to_owned(),
+                json!([{ "align": "left" }, { "align": "left" }])
+            )
+        );
         // Without settings there are none to fill.
         assert_eq!(
             filled_paragraphs("{{a}}\nb", json!([]), &[("a", "1\n2")]),
             ("1\n2\nb".to_owned(), json!([]))
         );
+    }
+
+    #[test]
+    fn paragraph_settings_spend_the_output_budget() {
+        // 9 line feeds: 9 bytes of text and 10 paragraphs, each with the
+        // settings of the one that holds the expression.
+        let mut stories = json!([story("s", "{{a}}")]);
+        stories[0]["paragraphs"] = json!([{ "align": "left", "lineHeight": 1200 }]);
+        let source = document(with(json!([frame("s")]), stories, None));
+        let fields = record(&[("a", &"\n".repeat(9))]);
+        let entry = r#"{"align":"left","lineHeight":1200},"#.len();
+        let spent = 9 + 10 * entry;
+        let story = &source.stories[0];
+        let mut budget = Budget(MAX_OUTPUT_BYTES - spent);
+        let filled = fill_story(story, &fields, Options::default(), &mut budget).unwrap();
+        assert_eq!(filled.paragraphs.len(), 10);
+        assert_eq!(budget.0, MAX_OUTPUT_BYTES);
+        let mut budget = Budget(MAX_OUTPUT_BYTES - spent + 1);
+        assert_eq!(
+            fill_story(story, &fields, Options::default(), &mut budget),
+            Err(TemplateError::Limit)
+        );
+        // The text alone fits: the settings are what goes past the limit.
+        let mut budget = Budget(MAX_OUTPUT_BYTES - 9);
+        let mut bare = story.clone();
+        bare.paragraphs.clear();
+        assert!(fill_story(&bare, &fields, Options::default(), &mut budget).is_ok());
     }
 
     #[test]

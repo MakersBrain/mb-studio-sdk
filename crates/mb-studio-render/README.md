@@ -59,8 +59,11 @@ fields the document's expressions read (`placeholder_fields`).
 `scripts/generate_template_v6_fixture.ts`. Paragraph settings, which the
 TypeScript's v4 model does not have, follow their paragraphs in the copy:
 the lines that the line feeds of a value add take the settings of the
-paragraph that holds the expression, and the paragraphs after it keep
-their own.
+paragraph that holds the expression, the paragraphs after it keep their
+own, the settings of a paragraph that an expression's own line feeds join
+to the one before are dropped, and paragraphs at the end that set nothing
+get no entry. The settings count against the copy's 128 MiB, at the
+length of their JSON.
 
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6

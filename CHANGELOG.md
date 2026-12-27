@@ -184,7 +184,9 @@ These changes make the first release, 0.1.0.
   `documentFields`, `documentInputs` and `placeholderFields`, which E3
   deletes. Paragraph settings, which the v4 model does not have, follow
   their paragraphs in the copy: the lines a value's line feeds add take the
-  settings of the paragraph that holds the expression.
+  settings of the paragraph that holds the expression, and those of a
+  paragraph that an expression's own line feeds join to the one before are
+  dropped.
   `fixtures/template/v6-documents.json` records what those
   TypeScript functions give for the corpus `template` golden, the converted
   known labels (the Sheets templates among them) and the template cases of
