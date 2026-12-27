@@ -185,6 +185,27 @@ These changes make the first release, 0.1.0.
   (`image.crop_output_changes`). Every other record, golden and fixture is
   unchanged. The WebAssembly engine does not use the projection yet (story
   E3-04).
+- The projection draws as SVG resources what the editor draws as SVG
+  (story E3-02), the ports of mb-studio's `printsAsSvg`,
+  `thermalSvgResource` and `thermalQrResource`: polygons, stars and paths,
+  and rectangles, ellipses, triangles and lines with a pattern, a gradient
+  of two stops or more, a dash, rounded corners or a round or square cap
+  become a v5 `svg` element whose drawing carries the opacity, and in the
+  print form a QR code fitted to its box is drawn with its modules snapped
+  to printer dots. The drawings follow the document's resources, by hash;
+  a page without one writes no SVG resource. Every golden of
+  `tools/convert-v5` now prints its record's `editor` raster. The QR
+  matrix is the `qrcode` npm package's (segments, version and mask), held
+  to it by `fixtures/qr/npm-qrcode.json`, which
+  `scripts/generate_qr_fixture.ts` writes. A fitted QR code with fewer
+  dots than it needs is refused with the new `render.qr_too_small`,
+  "This QR code needs at least {dots} printer dots. Enlarge it or shorten
+  its data.", whose `details.dots` gives them, and data no QR code holds
+  with `render.qr`; `StudioError::from_projection` gives their wire
+  errors, `fixtures/engine-errors.json` lists 49 codes, and its new case
+  runs natively only. `libm`, already in the tree, becomes a direct
+  dependency of the `v5` feature, so that a drawing's corners are the same
+  on every target.
 - `mb_studio_render::template` holds the template expressions every
   document version shares (story E3-03). The evaluator moved there from
   `v5::template`, which re-exports it, unchanged but for a hand-written
