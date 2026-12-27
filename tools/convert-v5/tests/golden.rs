@@ -368,3 +368,36 @@ fn the_known_files_are_copied_with_their_thermal_records() {
         }
     }
 }
+
+/// The template cases of story E3-03, `fixtures/template/v6-documents.json`
+/// and mb-studio-render's mirror of it, carry a copy of the `template`
+/// golden, since mb-studio-render's tests cannot read this crate's files.
+/// After an intended change to that golden, copy it into both files'
+/// `documents` entry named `template` and check the cases' expectations
+/// again with mb-studio's TypeScript, as the file's description says.
+#[test]
+fn the_template_cases_carry_the_template_golden() {
+    update_once();
+    let golden: Value = serde_json::from_slice(&golden("template", "mbs.json")).unwrap();
+    for file in [
+        "fixtures/template/v6-documents.json",
+        "crates/mb-studio-render/fixtures/template/v6-documents.json",
+    ] {
+        let path = repository().join(file);
+        let cases: Value = serde_json::from_slice(
+            &fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display())),
+        )
+        .unwrap();
+        let copy = cases["documents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == "template")
+            .map(|entry| &entry["v6"]);
+        assert_eq!(
+            copy,
+            Some(&golden),
+            "{file}: copy fixtures/expected/template.mbs.json again"
+        );
+    }
+}

@@ -1,0 +1,2772 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "Template evaluation of v6 documents (story E3-03): mb_studio_render::template's fields, resolve_record, materialize and placeholder_fields against mb-studio's TypeScript documentFields and documentInputs, resolveRecord, materializeRecord, placeholderFields and reviewQuantities, which read the v4 model and which E3 deletes. In documents, each document has its v6 form (v6), which crates/mb-studio-render/tests/template_v6.rs reads, and the v4 form the TypeScript functions read (typescript); {\"$file\": path} is the JSON of the file at the path from the repository's root. The v6 forms are the corpus template golden (a copy of tools/convert-v5/fixtures/expected/template.mbs.json, which tools/convert-v5/tests/golden.rs holds to it while the converter exists), the four converted known labels of fixtures/v6/converted (the Sheets templates atelier-products and example-label among them), whose v4 forms are the converter corpus's .editor.json files, and documents written for these cases: the template cases of mb-studio's packages/studio-editor/tests/pure/derived.test.ts and placeholders.test.ts (derived-test, derived-broken, placeholders-elements, placeholders-inputs), transforms, styled runs, and two documents that validate refuses (validate false), which the test reads with serde alone. placeholderFields gives the TypeScript placeholderFields of each list of sources; fields gives, for every document, documentFields (placeholders) and documentInputs (inputs and derived). In materialize, each case fills a document with a record in a locale on a date (currentDate). The expectations are what the TypeScript gives for the v4 form with that one record: resolved is resolveRecord, quantity is the count reviewQuantities reads from the resolved record for the document's quantityField (invalid for one it refuses, null without quantityField), and elements lists, in element order, each text element of materializeRecord's result with its text and its runs as v6 runs, and each barcode and QR code with its data. A case that fails gives the TypeScript evaluator's message (error), the code of the engine's error for it, as mb-studio's tests/inline-host.test.ts maps the message to the code of the Studio module's error, and where the Rust side fails (at): the derived column's index, or the page and element; the TypeScript gives no place. In a record, {\"$string\": text, \"$times\": n} is the text n times over. The expectations were generated with mb-studio's TypeScript at 0afd10f; rerunning the TypeScript functions on the typescript forms gives them again.",
+  "documents": [
+    {
+      "name": "template",
+      "v6": {
+        "createdAt": "2026-12-21T09:00:00.000Z",
+        "data": {
+          "derived": [
+            {
+              "expression": "{{name}} at {{price}}",
+              "name": "caption"
+            }
+          ],
+          "fields": [
+            {
+              "key": "name",
+              "label": "Product"
+            },
+            {
+              "key": "price",
+              "label": "Price"
+            },
+            {
+              "key": "qty",
+              "label": "Copies"
+            }
+          ],
+          "previewRecord": 1,
+          "quantityField": "qty",
+          "records": [
+            {
+              "name": "Alpha",
+              "price": "1.00",
+              "qty": "2"
+            },
+            {
+              "name": "Beta",
+              "price": "2.50",
+              "qty": "1"
+            }
+          ]
+        },
+        "fonts": [
+          {
+            "family": "Built-in 8x8",
+            "id": "bitmap-8x8",
+            "source": {
+              "builtin": "bitmap-8x8"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "format": "makersbrain.studio",
+        "id": "9b0c2f0e-1111-4c6e-9a51-000000000011",
+        "modifiedAt": "2026-12-21T10:30:00.000Z",
+        "outputs": [
+          {
+            "colour": {
+              "space": "mono",
+              "spots": "process"
+            },
+            "dpi": 203,
+            "id": "thermal",
+            "kind": "thermal",
+            "name": "Thermal 60 × 22 mm, 203 dpi",
+            "raster": {
+              "dither": "auto",
+              "threshold": 128
+            }
+          }
+        ],
+        "pages": [
+          {
+            "bleed": 0,
+            "elements": [
+              {
+                "id": "name",
+                "inset": 0,
+                "locked": false,
+                "name": "name",
+                "opacity": 1000,
+                "overflow": "word-wrap",
+                "story": "name",
+                "transform": {
+                  "height": 6000,
+                  "rotation": 0,
+                  "width": 36000,
+                  "x": 2000,
+                  "y": 2000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "visible": true
+              },
+              {
+                "id": "price",
+                "inset": 0,
+                "locked": false,
+                "name": "price",
+                "opacity": 1000,
+                "overflow": "word-wrap",
+                "story": "price",
+                "transform": {
+                  "height": 5000,
+                  "rotation": 0,
+                  "width": 36000,
+                  "x": 2000,
+                  "y": 9000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "visible": true
+              },
+              {
+                "id": "caption",
+                "inset": 0,
+                "locked": false,
+                "name": "caption",
+                "opacity": 1000,
+                "overflow": "word-wrap",
+                "story": "caption",
+                "transform": {
+                  "height": 5000,
+                  "rotation": 0,
+                  "width": 36000,
+                  "x": 2000,
+                  "y": 15000
+                },
+                "type": "text",
+                "verticalAlign": "top",
+                "visible": true
+              },
+              {
+                "data": "{{name}}",
+                "errorCorrection": "M",
+                "fitToBox": true,
+                "id": "record-qr",
+                "locked": false,
+                "name": "record-qr",
+                "opacity": 1000,
+                "quietZone": 4,
+                "transform": {
+                  "height": 16000,
+                  "rotation": 0,
+                  "width": 16000,
+                  "x": 40000,
+                  "y": 2000
+                },
+                "type": "qr-code",
+                "visible": true
+              }
+            ],
+            "id": "page-1",
+            "safeArea": {
+              "height": 22000,
+              "width": 60000,
+              "x": 0,
+              "y": 0
+            },
+            "size": {
+              "height": 22000,
+              "width": 60000
+            }
+          }
+        ],
+        "stories": [
+          {
+            "defaults": {
+              "align": "left",
+              "font": "bitmap-8x8",
+              "lineHeight": 1200,
+              "size": 4000
+            },
+            "id": "name",
+            "text": "{{name}}"
+          },
+          {
+            "defaults": {
+              "align": "left",
+              "font": "bitmap-8x8",
+              "lineHeight": 1200,
+              "size": 3000
+            },
+            "id": "price",
+            "text": "{{price}} EUR"
+          },
+          {
+            "defaults": {
+              "align": "left",
+              "font": "bitmap-8x8",
+              "lineHeight": 1200,
+              "size": 3000
+            },
+            "id": "caption",
+            "text": "{{caption}}"
+          }
+        ],
+        "title": "Template",
+        "version": 6
+      },
+      "typescript": {
+        "$file": "tools/convert-v5/fixtures/v5/template.editor.json"
+      }
+    },
+    {
+      "name": "atelier-products",
+      "v6": {
+        "$file": "fixtures/v6/converted/atelier-products.mbs.json"
+      },
+      "typescript": {
+        "$file": "tools/convert-v5/fixtures/v5/atelier-products.editor.json"
+      }
+    },
+    {
+      "name": "example-label",
+      "v6": {
+        "$file": "fixtures/v6/converted/example-label.mbs.json"
+      },
+      "typescript": {
+        "$file": "tools/convert-v5/fixtures/v5/example-label.editor.json"
+      }
+    },
+    {
+      "name": "product-label",
+      "v6": {
+        "$file": "fixtures/v6/converted/product-label.mbs.json"
+      },
+      "typescript": {
+        "$file": "tools/convert-v5/fixtures/v5/product-label.editor.json"
+      }
+    },
+    {
+      "name": "sdk-v5-text",
+      "v6": {
+        "$file": "fixtures/v6/converted/sdk-v5-text.mbs.json"
+      },
+      "typescript": {
+        "$file": "tools/convert-v5/fixtures/v5/sdk-v5-text.editor.json"
+      }
+    },
+    {
+      "name": "derived-test",
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "derived-test",
+        "title": "derived.test.ts",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "t",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "t",
+                "overflow": "word-wrap"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "t",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{line}}"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ],
+        "data": {
+          "fields": [
+            {
+              "key": "name"
+            },
+            {
+              "key": "price"
+            }
+          ],
+          "derived": [
+            {
+              "name": "price_short",
+              "expression": "{{price | number:0}} €"
+            },
+            {
+              "name": "line",
+              "expression": "{{name | upper}} · {{price_short}}"
+            }
+          ],
+          "records": [
+            {
+              "name": "Jam",
+              "price": "4.5"
+            },
+            {
+              "name": "Tea",
+              "price": "3"
+            }
+          ]
+        }
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "t",
+            "type": "text",
+            "text": "{{line}}"
+          }
+        ],
+        "template": {
+          "fields": [
+            "name",
+            "price"
+          ],
+          "records": [
+            {
+              "name": "Jam",
+              "price": "4.5"
+            },
+            {
+              "name": "Tea",
+              "price": "3"
+            }
+          ],
+          "currentRecord": 0,
+          "derived": [
+            {
+              "name": "price_short",
+              "expression": "{{price | number:0}} €"
+            },
+            {
+              "name": "line",
+              "expression": "{{name | upper}} · {{price_short}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "derived-broken",
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "derived-broken",
+        "title": "derived.test.ts, broken formula",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "t",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "t",
+                "overflow": "word-wrap"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "t",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{x}}"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ],
+        "data": {
+          "fields": [
+            {
+              "key": "name"
+            },
+            {
+              "key": "price"
+            }
+          ],
+          "derived": [
+            {
+              "name": "x",
+              "expression": "{{missing}}"
+            }
+          ],
+          "records": [
+            {
+              "name": "Jam",
+              "price": "4.5"
+            },
+            {
+              "name": "Tea",
+              "price": "3"
+            }
+          ]
+        }
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "t",
+            "type": "text",
+            "text": "{{x}}"
+          }
+        ],
+        "template": {
+          "fields": [
+            "name",
+            "price"
+          ],
+          "records": [
+            {
+              "name": "Jam",
+              "price": "4.5"
+            },
+            {
+              "name": "Tea",
+              "price": "3"
+            }
+          ],
+          "currentRecord": 0,
+          "derived": [
+            {
+              "name": "x",
+              "expression": "{{missing}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "placeholders-elements",
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "placeholders-elements",
+        "title": "placeholders.test.ts, elements",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "t",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "t",
+                "overflow": "word-wrap"
+              },
+              {
+                "id": "b",
+                "type": "barcode",
+                "transform": {
+                  "x": 1000,
+                  "y": 6000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "data": "{{sku}}",
+                "symbology": "code128"
+              },
+              {
+                "id": "r",
+                "type": "rectangle",
+                "transform": {
+                  "x": 1000,
+                  "y": 12000,
+                  "width": 40000,
+                  "height": 4000
+                }
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "t",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{name}}"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ]
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "t",
+            "type": "text",
+            "text": "{{name}}"
+          },
+          {
+            "id": "b",
+            "type": "barcode",
+            "value": "{{sku}}"
+          },
+          {
+            "id": "r",
+            "type": "rectangle"
+          }
+        ]
+      }
+    },
+    {
+      "name": "placeholders-inputs",
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "placeholders-inputs",
+        "title": "placeholders.test.ts, inputs",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "text",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "text",
+                "overflow": "word-wrap"
+              },
+              {
+                "id": "qr",
+                "type": "qr-code",
+                "transform": {
+                  "x": 42000,
+                  "y": 1000,
+                  "width": 6000,
+                  "height": 6000
+                },
+                "data": "{{ticket}}",
+                "errorCorrection": "M"
+              },
+              {
+                "id": "barcode",
+                "type": "barcode",
+                "transform": {
+                  "x": 1000,
+                  "y": 8000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "data": "{{ticket}}",
+                "symbology": "code128"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "text",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{formatted}} {{@date}}"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ],
+        "data": {
+          "fields": [
+            {
+              "key": "ticket"
+            },
+            {
+              "key": "first"
+            },
+            {
+              "key": "last"
+            },
+            {
+              "key": "sensitive"
+            }
+          ],
+          "derived": [
+            {
+              "name": "full",
+              "expression": "{{first}} {{last}}"
+            },
+            {
+              "name": "formatted",
+              "expression": "{{full | upper}}"
+            },
+            {
+              "name": "unused",
+              "expression": "{{sensitive}}"
+            }
+          ]
+        }
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "text",
+            "type": "text",
+            "text": "{{formatted}} {{@date}}"
+          },
+          {
+            "id": "qr",
+            "type": "qr",
+            "value": "{{ticket}}"
+          },
+          {
+            "id": "barcode",
+            "type": "barcode",
+            "value": "{{ticket}}"
+          }
+        ],
+        "template": {
+          "fields": [
+            "ticket",
+            "first",
+            "last",
+            "sensitive"
+          ],
+          "records": [],
+          "currentRecord": 0,
+          "derived": [
+            {
+              "name": "full",
+              "expression": "{{first}} {{last}}"
+            },
+            {
+              "name": "formatted",
+              "expression": "{{full | upper}}"
+            },
+            {
+              "name": "unused",
+              "expression": "{{sensitive}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "transforms",
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "transforms",
+        "title": "Transforms",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "price",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "price",
+                "overflow": "word-wrap"
+              },
+              {
+                "id": "label",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 6000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "label",
+                "overflow": "word-wrap"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "price",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{price | number:2}} EUR, {{day | date:%d/%m/%Y}}, {{@date}}"
+          },
+          {
+            "id": "label",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{name | default:\"none\" | upper}}"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ],
+        "data": {
+          "fields": [
+            {
+              "key": "price"
+            },
+            {
+              "key": "day"
+            },
+            {
+              "key": "name"
+            }
+          ]
+        }
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "price",
+            "type": "text",
+            "text": "{{price | number:2}} EUR, {{day | date:%d/%m/%Y}}, {{@date}}",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4
+          },
+          {
+            "id": "label",
+            "type": "text",
+            "text": "{{name | default:\"none\" | upper}}",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4
+          }
+        ],
+        "template": {
+          "fields": [
+            "price",
+            "day",
+            "name"
+          ],
+          "records": [],
+          "currentRecord": 0
+        }
+      }
+    },
+    {
+      "name": "runs",
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "runs",
+        "title": "Styled runs",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "greeting",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "greeting",
+                "overflow": "word-wrap"
+              },
+              {
+                "id": "vanishing",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 6000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "vanishing",
+                "overflow": "word-wrap"
+              },
+              {
+                "id": "spanning",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 11000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "spanning",
+                "overflow": "word-wrap"
+              },
+              {
+                "id": "canonical",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 16000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "canonical",
+                "overflow": "word-wrap"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "greeting",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "Hello {{name}}!",
+            "runs": [
+              {
+                "text": "Hello "
+              },
+              {
+                "text": "{{name}}",
+                "underline": true
+              },
+              {
+                "text": "!"
+              }
+            ]
+          },
+          {
+            "id": "vanishing",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "A{{x}}B",
+            "runs": [
+              {
+                "text": "A"
+              },
+              {
+                "text": "{{x}}",
+                "size": 5000
+              },
+              {
+                "text": "B"
+              }
+            ]
+          },
+          {
+            "id": "spanning",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "x {{name}} y",
+            "runs": [
+              {
+                "text": "x {{na"
+              },
+              {
+                "text": "me}} y",
+                "italic": true
+              }
+            ]
+          },
+          {
+            "id": "canonical",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{a}}{{b}}c",
+            "runs": [
+              {
+                "text": "{{a}}",
+                "italic": false
+              },
+              {
+                "text": "{{b}}"
+              },
+              {
+                "text": "c",
+                "letterSpacing": 500
+              }
+            ]
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ],
+        "data": {
+          "fields": [
+            {
+              "key": "name"
+            },
+            {
+              "key": "x"
+            },
+            {
+              "key": "a"
+            },
+            {
+              "key": "b"
+            }
+          ]
+        }
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "greeting",
+            "type": "text",
+            "text": "Hello {{name}}!",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4,
+            "runs": [
+              {
+                "text": "Hello "
+              },
+              {
+                "text": "{{name}}",
+                "underline": true
+              },
+              {
+                "text": "!"
+              }
+            ]
+          },
+          {
+            "id": "vanishing",
+            "type": "text",
+            "text": "A{{x}}B",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4,
+            "runs": [
+              {
+                "text": "A"
+              },
+              {
+                "text": "{{x}}",
+                "fontSize": 5
+              },
+              {
+                "text": "B"
+              }
+            ]
+          },
+          {
+            "id": "spanning",
+            "type": "text",
+            "text": "x {{name}} y",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4,
+            "runs": [
+              {
+                "text": "x {{na"
+              },
+              {
+                "text": "me}} y",
+                "fontStyle": "italic"
+              }
+            ]
+          },
+          {
+            "id": "canonical",
+            "type": "text",
+            "text": "{{a}}{{b}}c",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4,
+            "runs": [
+              {
+                "text": "{{a}}",
+                "fontStyle": "normal"
+              },
+              {
+                "text": "{{b}}"
+              },
+              {
+                "text": "c",
+                "letterSpacing": 0.5
+              }
+            ]
+          }
+        ],
+        "template": {
+          "fields": [
+            "name",
+            "x",
+            "a",
+            "b"
+          ],
+          "records": [],
+          "currentRecord": 0
+        }
+      }
+    },
+    {
+      "name": "unclosed",
+      "validate": false,
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "unclosed",
+        "title": "Unclosed expression",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "u",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "u",
+                "overflow": "word-wrap"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "u",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "Hello {{name"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ]
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "u",
+            "type": "text",
+            "text": "Hello {{name",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-transform",
+      "validate": false,
+      "v6": {
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "unknown-transform",
+        "title": "Unknown transform",
+        "createdAt": "2026-12-27T12:00:00Z",
+        "modifiedAt": "2026-12-27T12:00:00Z",
+        "pages": [
+          {
+            "id": "page-1",
+            "size": {
+              "width": 50000,
+              "height": 30000
+            },
+            "elements": [
+              {
+                "id": "u",
+                "type": "text",
+                "transform": {
+                  "x": 1000,
+                  "y": 1000,
+                  "width": 40000,
+                  "height": 4000
+                },
+                "story": "u",
+                "overflow": "word-wrap"
+              }
+            ]
+          }
+        ],
+        "stories": [
+          {
+            "id": "u",
+            "defaults": {
+              "font": "bitmap-8x8",
+              "size": 4000
+            },
+            "text": "{{name | shout}}"
+          }
+        ],
+        "fonts": [
+          {
+            "id": "bitmap-8x8",
+            "family": "Built-in 8x8",
+            "weight": 400,
+            "style": "normal",
+            "source": {
+              "builtin": "bitmap-8x8"
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "id": "thermal",
+            "name": "Thermal 50 x 30 mm",
+            "kind": "thermal",
+            "colour": {
+              "space": "mono"
+            },
+            "dpi": 203,
+            "raster": {
+              "dither": "threshold",
+              "threshold": 128
+            }
+          }
+        ]
+      },
+      "typescript": {
+        "version": 4,
+        "elements": [
+          {
+            "id": "u",
+            "type": "text",
+            "text": "{{name | shout}}",
+            "fontFamily": "sans-serif",
+            "fontWeight": 400,
+            "fontSize": 4
+          }
+        ]
+      }
+    }
+  ],
+  "placeholderFields": [
+    {
+      "sources": [
+        "{{name | upper}} {{price|number:2}}",
+        "{{@date}} {{ name }}",
+        "plain"
+      ],
+      "fields": [
+        "name",
+        "price"
+      ]
+    },
+    {
+      "sources": [
+        "{{a}b}} {{ c }}"
+      ],
+      "fields": [
+        "c"
+      ]
+    },
+    {
+      "sources": [
+        "{{{x}}"
+      ],
+      "fields": [
+        "{x"
+      ]
+    },
+    {
+      "sources": [
+        "{{ | upper}} {{@ref}} {{x|}}"
+      ],
+      "fields": [
+        "x"
+      ]
+    },
+    {
+      "sources": [
+        "{{ name﻿}} {{a}} {{b }}"
+      ],
+      "fields": [
+        "name",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "sources": [
+        "{{a {{b}} c}}"
+      ],
+      "fields": [
+        "a {{b"
+      ]
+    },
+    {
+      "sources": [
+        "{{",
+        "}}{{x}}",
+        "{{y"
+      ],
+      "fields": [
+        "x"
+      ]
+    },
+    {
+      "sources": [
+        "{{x}}",
+        "{{x}} {{y}}"
+      ],
+      "fields": [
+        "x",
+        "y"
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "document": "template",
+      "placeholders": [
+        "name",
+        "price",
+        "caption"
+      ],
+      "inputs": [
+        "name",
+        "price"
+      ],
+      "derived": [
+        {
+          "name": "caption",
+          "expression": "{{name}} at {{price}}"
+        }
+      ]
+    },
+    {
+      "document": "atelier-products",
+      "placeholders": [
+        "reference",
+        "unit_price",
+        "description"
+      ],
+      "inputs": [
+        "reference",
+        "unit_price",
+        "description"
+      ],
+      "derived": []
+    },
+    {
+      "document": "example-label",
+      "placeholders": [
+        "qr",
+        "ref",
+        "price_short",
+        "batch",
+        "name"
+      ],
+      "inputs": [
+        "qr",
+        "ref",
+        "price_short",
+        "batch",
+        "name"
+      ],
+      "derived": []
+    },
+    {
+      "document": "product-label",
+      "placeholders": [
+        "price_short",
+        "ref",
+        "qr",
+        "name",
+        "batch"
+      ],
+      "inputs": [
+        "price_short",
+        "ref",
+        "qr",
+        "name",
+        "batch"
+      ],
+      "derived": []
+    },
+    {
+      "document": "sdk-v5-text",
+      "placeholders": [
+        "name"
+      ],
+      "inputs": [
+        "name"
+      ],
+      "derived": []
+    },
+    {
+      "document": "derived-test",
+      "placeholders": [
+        "line"
+      ],
+      "inputs": [
+        "name",
+        "price"
+      ],
+      "derived": [
+        {
+          "name": "price_short",
+          "expression": "{{price | number:0}} €"
+        },
+        {
+          "name": "line",
+          "expression": "{{name | upper}} · {{price_short}}"
+        }
+      ]
+    },
+    {
+      "document": "derived-broken",
+      "placeholders": [
+        "x"
+      ],
+      "inputs": [
+        "missing"
+      ],
+      "derived": [
+        {
+          "name": "x",
+          "expression": "{{missing}}"
+        }
+      ]
+    },
+    {
+      "document": "placeholders-elements",
+      "placeholders": [
+        "name",
+        "sku"
+      ],
+      "inputs": [
+        "name",
+        "sku"
+      ],
+      "derived": []
+    },
+    {
+      "document": "placeholders-inputs",
+      "placeholders": [
+        "formatted",
+        "ticket"
+      ],
+      "inputs": [
+        "ticket",
+        "first",
+        "last"
+      ],
+      "derived": [
+        {
+          "name": "full",
+          "expression": "{{first}} {{last}}"
+        },
+        {
+          "name": "formatted",
+          "expression": "{{full | upper}}"
+        }
+      ]
+    },
+    {
+      "document": "transforms",
+      "placeholders": [
+        "price",
+        "day",
+        "name"
+      ],
+      "inputs": [
+        "price",
+        "day",
+        "name"
+      ],
+      "derived": []
+    },
+    {
+      "document": "runs",
+      "placeholders": [
+        "name",
+        "x",
+        "a",
+        "b"
+      ],
+      "inputs": [
+        "name",
+        "x",
+        "a",
+        "b"
+      ],
+      "derived": []
+    },
+    {
+      "document": "unclosed",
+      "placeholders": [],
+      "inputs": [],
+      "derived": []
+    },
+    {
+      "document": "unknown-transform",
+      "placeholders": [
+        "name"
+      ],
+      "inputs": [
+        "name"
+      ],
+      "derived": []
+    }
+  ],
+  "materialize": [
+    {
+      "name": "template, record 0",
+      "document": "template",
+      "record": {
+        "name": "Alpha",
+        "price": "1.00",
+        "qty": "2"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Alpha",
+        "price": "1.00",
+        "qty": "2",
+        "caption": "Alpha at 1.00"
+      },
+      "quantity": 2,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Alpha"
+        },
+        {
+          "id": "price",
+          "text": "1.00 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Alpha at 1.00"
+        },
+        {
+          "id": "record-qr",
+          "data": "Alpha"
+        }
+      ]
+    },
+    {
+      "name": "template, record 1",
+      "document": "template",
+      "record": {
+        "name": "Beta",
+        "price": "2.50",
+        "qty": "1"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Beta",
+        "price": "2.50",
+        "qty": "1",
+        "caption": "Beta at 2.50"
+      },
+      "quantity": 1,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Beta"
+        },
+        {
+          "id": "price",
+          "text": "2.50 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Beta at 2.50"
+        },
+        {
+          "id": "record-qr",
+          "data": "Beta"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \" 3 \"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": " 3 "
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": " 3 ",
+        "caption": "Gamma at 3"
+      },
+      "quantity": 3,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"1,0\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "1,0"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "1,0",
+        "caption": "Gamma at 3"
+      },
+      "quantity": 1,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"007\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "007"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "007",
+        "caption": "Gamma at 3"
+      },
+      "quantity": 7,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"100.00\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "100.00"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "100.00",
+        "caption": "Gamma at 3"
+      },
+      "quantity": 100,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": ""
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "",
+        "caption": "Gamma at 3"
+      },
+      "quantity": 0,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"101\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "101"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "101",
+        "caption": "Gamma at 3"
+      },
+      "quantity": "invalid",
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"abc\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "abc"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "abc",
+        "caption": "Gamma at 3"
+      },
+      "quantity": "invalid",
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"1.5\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "1.5"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "1.5",
+        "caption": "Gamma at 3"
+      },
+      "quantity": "invalid",
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"-1\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "-1"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "-1",
+        "caption": "Gamma at 3"
+      },
+      "quantity": "invalid",
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"1.\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "1."
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "1.",
+        "caption": "Gamma at 3"
+      },
+      "quantity": "invalid",
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, quantity \"2,00,0\"",
+      "document": "template",
+      "record": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "2,00,0"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Gamma",
+        "price": "3",
+        "qty": "2,00,0",
+        "caption": "Gamma at 3"
+      },
+      "quantity": "invalid",
+      "elements": [
+        {
+          "id": "name",
+          "text": "Gamma"
+        },
+        {
+          "id": "price",
+          "text": "3 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Gamma at 3"
+        },
+        {
+          "id": "record-qr",
+          "data": "Gamma"
+        }
+      ]
+    },
+    {
+      "name": "template, no quantity",
+      "document": "template",
+      "record": {
+        "name": "Delta",
+        "price": "4"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Delta",
+        "price": "4",
+        "caption": "Delta at 4"
+      },
+      "quantity": 0,
+      "elements": [
+        {
+          "id": "name",
+          "text": "Delta"
+        },
+        {
+          "id": "price",
+          "text": "4 EUR"
+        },
+        {
+          "id": "caption",
+          "text": "Delta at 4"
+        },
+        {
+          "id": "record-qr",
+          "data": "Delta"
+        }
+      ]
+    },
+    {
+      "name": "template, derived column without its field",
+      "document": "template",
+      "record": {
+        "name": "Alpha",
+        "qty": "1"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown field: price",
+      "code": "template.unknown_field",
+      "at": {
+        "derived": 0
+      }
+    },
+    {
+      "name": "atelier-products",
+      "document": "atelier-products",
+      "record": {
+        "reference": "AT-001",
+        "unit_price": "12.50 €",
+        "description": "Hand-thrown bowl"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "reference": "AT-001",
+        "unit_price": "12.50 €",
+        "description": "Hand-thrown bowl"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "qr",
+          "data": "AT-001"
+        },
+        {
+          "id": "reference",
+          "text": "AT-001"
+        },
+        {
+          "id": "price",
+          "text": "12.50 €"
+        },
+        {
+          "id": "description",
+          "text": "Hand-thrown bowl"
+        }
+      ]
+    },
+    {
+      "name": "atelier-products, QR code without its field",
+      "document": "atelier-products",
+      "record": {
+        "unit_price": "12.50 €",
+        "description": "Hand-thrown bowl"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown field: reference",
+      "code": "template.unknown_field",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    },
+    {
+      "name": "atelier-products, story without its field",
+      "document": "atelier-products",
+      "record": {
+        "reference": "AT-001",
+        "unit_price": "12.50 €"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown field: description",
+      "code": "template.unknown_field",
+      "at": {
+        "page": 0,
+        "element": 3
+      }
+    },
+    {
+      "name": "example-label",
+      "document": "example-label",
+      "record": {
+        "qr": "https://example.com/p/1",
+        "name": "Bowl",
+        "ref": "B-1",
+        "price_short": "12",
+        "batch": "L42"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "qr": "https://example.com/p/1",
+        "name": "Bowl",
+        "ref": "B-1",
+        "price_short": "12",
+        "batch": "L42"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "qr",
+          "data": "https://example.com/p/1"
+        },
+        {
+          "id": "ref",
+          "text": "B-1"
+        },
+        {
+          "id": "price",
+          "text": "12€"
+        },
+        {
+          "id": "batch",
+          "text": "L42"
+        },
+        {
+          "id": "name",
+          "text": "Bowl"
+        }
+      ]
+    },
+    {
+      "name": "product-label",
+      "document": "product-label",
+      "record": {
+        "name": "Vase",
+        "price": "30",
+        "ref": "V-3",
+        "qr": "V-3",
+        "batch": "L7",
+        "price_short": "30"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Vase",
+        "price": "30",
+        "ref": "V-3",
+        "qr": "V-3",
+        "batch": "L7",
+        "price_short": "30"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "el_mrywume44usxqsvxq",
+          "text": "30€"
+        },
+        {
+          "id": "el_mryx6c72fy7p35f9q",
+          "text": "V-3"
+        },
+        {
+          "id": "el_mryx6zotbwzhadz55",
+          "data": "V-3"
+        },
+        {
+          "id": "el_mryx8vb8d9n4uu08y",
+          "text": "Vase"
+        },
+        {
+          "id": "el_92a8c395-200",
+          "text": "L7"
+        }
+      ]
+    },
+    {
+      "name": "sdk-v5-text",
+      "document": "sdk-v5-text",
+      "record": {
+        "name": "Ada"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Ada"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "text-1",
+          "text": "Hello Ada"
+        }
+      ]
+    },
+    {
+      "name": "sdk-v5-text, a value over 1,000,000 bytes",
+      "document": "sdk-v5-text",
+      "record": {
+        "name": {
+          "$string": "x",
+          "$times": 1000001
+        }
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "template limit exceeded",
+      "code": "template.too_large",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    },
+    {
+      "name": "derived.test.ts, record 0",
+      "document": "derived-test",
+      "record": {
+        "name": "Jam",
+        "price": "4.5"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Jam",
+        "price": "4.5",
+        "price_short": "5 €",
+        "line": "JAM · 5 €"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "t",
+          "text": "JAM · 5 €"
+        }
+      ]
+    },
+    {
+      "name": "derived.test.ts, record 1",
+      "document": "derived-test",
+      "record": {
+        "name": "Tea",
+        "price": "3"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Tea",
+        "price": "3",
+        "price_short": "3 €",
+        "line": "TEA · 3 €"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "t",
+          "text": "TEA · 3 €"
+        }
+      ]
+    },
+    {
+      "name": "derived.test.ts, broken formula",
+      "document": "derived-broken",
+      "record": {
+        "name": "Jam",
+        "price": "4.5"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown field: missing",
+      "code": "template.unknown_field",
+      "at": {
+        "derived": 0
+      }
+    },
+    {
+      "name": "placeholders.test.ts, elements",
+      "document": "placeholders-elements",
+      "record": {
+        "name": "Jam",
+        "sku": "JAM-001"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Jam",
+        "sku": "JAM-001"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "t",
+          "text": "Jam"
+        },
+        {
+          "id": "b",
+          "data": "JAM-001"
+        }
+      ]
+    },
+    {
+      "name": "placeholders.test.ts, inputs",
+      "document": "placeholders-inputs",
+      "record": {
+        "ticket": "T-1",
+        "first": "Ada",
+        "last": "Lovelace",
+        "sensitive": "kept"
+      },
+      "locale": "en",
+      "currentDate": "2026-12-27",
+      "resolved": {
+        "ticket": "T-1",
+        "first": "Ada",
+        "last": "Lovelace",
+        "sensitive": "kept",
+        "full": "Ada Lovelace",
+        "formatted": "ADA LOVELACE",
+        "unused": "kept"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "text",
+          "text": "ADA LOVELACE 2026-12-27"
+        },
+        {
+          "id": "qr",
+          "data": "T-1"
+        },
+        {
+          "id": "barcode",
+          "data": "T-1"
+        }
+      ]
+    },
+    {
+      "name": "placeholders.test.ts, inputs, unused column without its field",
+      "document": "placeholders-inputs",
+      "record": {
+        "ticket": "T-1",
+        "first": "Ada",
+        "last": "Lovelace"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown field: sensitive",
+      "code": "template.unknown_field",
+      "at": {
+        "derived": 2
+      }
+    },
+    {
+      "name": "transforms, fr-FR",
+      "document": "transforms",
+      "record": {
+        "price": "4.5",
+        "day": "2026-12-27",
+        "name": "jam"
+      },
+      "locale": "fr-FR",
+      "currentDate": "2026-12-24",
+      "resolved": {
+        "price": "4.5",
+        "day": "2026-12-27",
+        "name": "jam"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "price",
+          "text": "4,50 EUR, 27/12/2026, 2026-12-24"
+        },
+        {
+          "id": "label",
+          "text": "JAM"
+        }
+      ]
+    },
+    {
+      "name": "transforms, default",
+      "document": "transforms",
+      "record": {
+        "price": "0.125",
+        "day": "2024-02-29",
+        "name": ""
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "price": "0.125",
+        "day": "2024-02-29",
+        "name": ""
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "price",
+          "text": "0.13 EUR, 29/02/2024, 1970-01-01"
+        },
+        {
+          "id": "label",
+          "text": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "transforms, not a number",
+      "document": "transforms",
+      "record": {
+        "price": "abc",
+        "day": "2026-12-27",
+        "name": "jam"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "invalid numeric/date value: abc",
+      "code": "template.invalid_value",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    },
+    {
+      "name": "transforms, not a date",
+      "document": "transforms",
+      "record": {
+        "price": "1",
+        "day": "2026-02-30",
+        "name": "jam"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "invalid numeric/date value: 2026-02-30",
+      "code": "template.invalid_value",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    },
+    {
+      "name": "transforms, missing field",
+      "document": "transforms",
+      "record": {
+        "day": "2026-12-27",
+        "name": "jam"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown field: price",
+      "code": "template.unknown_field",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    },
+    {
+      "name": "runs",
+      "document": "runs",
+      "record": {
+        "name": "Ada",
+        "x": "",
+        "a": "1",
+        "b": "2"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Ada",
+        "x": "",
+        "a": "1",
+        "b": "2"
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "greeting",
+          "text": "Hello Ada!",
+          "runs": [
+            {
+              "text": "Hello "
+            },
+            {
+              "text": "Ada",
+              "underline": true
+            },
+            {
+              "text": "!"
+            }
+          ]
+        },
+        {
+          "id": "vanishing",
+          "text": "AB"
+        },
+        {
+          "id": "spanning",
+          "text": "x Ada y",
+          "runs": [
+            {
+              "text": "x Ada"
+            },
+            {
+              "text": " y",
+              "italic": true
+            }
+          ]
+        },
+        {
+          "id": "canonical",
+          "text": "12c",
+          "runs": [
+            {
+              "text": "12"
+            },
+            {
+              "text": "c",
+              "letterSpacing": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "runs, every value set",
+      "document": "runs",
+      "record": {
+        "name": "Bo",
+        "x": "yes",
+        "a": "",
+        "b": ""
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "resolved": {
+        "name": "Bo",
+        "x": "yes",
+        "a": "",
+        "b": ""
+      },
+      "quantity": null,
+      "elements": [
+        {
+          "id": "greeting",
+          "text": "Hello Bo!",
+          "runs": [
+            {
+              "text": "Hello "
+            },
+            {
+              "text": "Bo",
+              "underline": true
+            },
+            {
+              "text": "!"
+            }
+          ]
+        },
+        {
+          "id": "vanishing",
+          "text": "AyesB",
+          "runs": [
+            {
+              "text": "A"
+            },
+            {
+              "text": "yes",
+              "size": 5000
+            },
+            {
+              "text": "B"
+            }
+          ]
+        },
+        {
+          "id": "spanning",
+          "text": "x Bo y",
+          "runs": [
+            {
+              "text": "x Bo"
+            },
+            {
+              "text": " y",
+              "italic": true
+            }
+          ]
+        },
+        {
+          "id": "canonical",
+          "text": "c",
+          "runs": [
+            {
+              "text": "c",
+              "letterSpacing": 500
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unclosed",
+      "document": "unclosed",
+      "record": {
+        "name": "Ada"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unclosed expression",
+      "code": "template.unclosed",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    },
+    {
+      "name": "unknown transform",
+      "document": "unknown-transform",
+      "record": {
+        "name": "Ada"
+      },
+      "locale": "en",
+      "currentDate": "1970-01-01",
+      "error": "unknown transform: shout",
+      "code": "template.unknown_transform",
+      "at": {
+        "page": 0,
+        "element": 0
+      }
+    }
+  ]
+}
