@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Story E3-01: `mb_studio_render::project`, the projection of a v6 page onto
-//! the v5 document today's renderer draws, held to the thermal records of the
-//! corpus (`tests/thermal_records.rs`). Each converted golden,
+//! Stories E3-01 and E3-02: `mb_studio_render::project`, the projection of a
+//! v6 page onto the v5 document today's renderer draws, held to the thermal
+//! records of the corpus (`tests/thermal_records.rs`). Each converted golden,
 //! `fixtures/expected/<name>.mbs.json` (the four of the repository's
 //! `fixtures/v6/converted/` are copies of four of them), is projected for its
 //! thermal profile in the form the editor prints, and rendered as the records
 //! were made.
 //!
-//! The goldens whose record lists no editor drawing print their record's
-//! `editor` raster, but the two whose record has a `v6` raster, which they
-//! print instead: `image-crop-small`, and `images`, the editor's dots with
-//! its two crops of a 1,200-pixel image read in permille (E1 question 4).
-//! The seven with editor drawings are refused until story E3-02 draws them.
+//! Every golden prints its record's `editor` raster, but the two whose
+//! record has a `v6` raster, which they print instead: `image-crop-small`,
+//! and `images`, the editor's dots with its two crops of a 1,200-pixel image
+//! read in permille (E1 question 4). The seven whose record lists editor
+//! drawings print them as the SVG drawings the editor sends to print
+//! (story E3-02).
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use base64::Engine as _;
-use mb_studio_render::model::StudioDocument;
 use mb_studio_render::project::{ProjectErrorCode, ProjectOptions};
 use mb_studio_render::store::ResourceStore;
 use mb_studio_render::v5::Document;
-use mb_studio_render::v5::document::{Bounds, Common, Element, Resource};
+use mb_studio_render::v5::document::{Bounds, Common, Element};
 use serde_json::{Value, json};
 
 use support::{corpus, fixtures, golden, project_golden, raster_record};
@@ -251,11 +251,13 @@ fn image_crop_small_prints_the_cropped_quarter_in_its_record() {
 
 /// A package's `document.json` holds no `dataBase64`: its resources are in
 /// the engine's store by hash (story E2-35). The projection then writes
-/// each resource with an empty `dataBase64`, reads only a cropped image's
-/// header from the store, and the page prints the same dots.
+/// each of the document's resources with an empty `dataBase64`, reads only a
+/// cropped image's header from the store, carries the drawings it makes
+/// itself, and the page prints the same dots.
 #[test]
 fn a_document_without_its_data_prints_the_same_from_the_store() {
-    for name in WITHOUT_DRAWINGS.iter().chain(&["image-crop-small"]) {
+    for name in &corpus() {
+        let name = name.as_str();
         let document = golden(name);
         let mut package = document.clone();
         let mut store = ResourceStore::new();
@@ -282,7 +284,7 @@ fn a_document_without_its_data_prints_the_same_from_the_store() {
             .any(|element| element.get("crop").is_some());
         assert_eq!(
             cropped,
-            ["images", "image-crop-small"].contains(name),
+            ["images", "image-crop-small"].contains(&name),
             "{name}"
         );
         if cropped {
@@ -299,13 +301,22 @@ fn a_document_without_its_data_prints_the_same_from_the_store() {
             ..thermal()
         };
         let mut stored = project_golden(&package, &options).unwrap();
-        assert!(
-            stored
-                .resources
-                .iter()
-                .all(|resource| resource.data_base64.is_empty() && resource.reads_store()),
-            "{name}"
-        );
+        let held: BTreeSet<&str> = document
+            .resources
+            .iter()
+            .map(|resource| resource.sha256.as_str())
+            .collect();
+        for resource in &stored.resources {
+            if held.contains(resource.sha256.as_str()) {
+                assert!(
+                    resource.data_base64.is_empty() && resource.reads_store(),
+                    "{name}"
+                );
+            } else {
+                assert_eq!(resource.media_type, "image/svg+xml", "{name}");
+                assert!(!resource.data_base64.is_empty(), "{name}");
+            }
+        }
         stored.resolve_resources(&store).unwrap();
         assert_eq!(
             raster_record(name, &stored),
@@ -315,71 +326,121 @@ fn a_document_without_its_data_prints_the_same_from_the_store() {
     }
 }
 
-/// Until story E3-02, the first element the editor draws as an SVG is
-/// refused with `project.unsupported` and its index. The form of the local
-/// agent and the cloud keeps a fitted QR code native, so the goldens whose
-/// only drawings are fitted QR codes project in that form.
+/// Story E3-02: the goldens whose record lists editor drawings print their
+/// record's `editor` raster too.
 #[test]
-fn goldens_with_editor_drawings_are_refused_until_e3_02() {
+fn each_golden_with_an_editor_drawing_prints_its_record_raster() {
     for name in WITH_DRAWINGS {
-        let document = golden(name);
-        let drawn = drawings(name);
-        let first = document.pages[0]
-            .elements
-            .iter()
-            .position(|element| drawn.contains(&element_id_v6(element)))
-            .unwrap();
-        let error = project_golden(&document, &thermal()).unwrap_err();
+        let document = projected(name, &thermal());
         assert_eq!(
-            (error.code, error.page, error.element),
-            (ProjectErrorCode::Unsupported, Some(0), Some(first)),
+            raster_record(name, &document),
+            record(name)["editor"],
             "{name}"
         );
-        let print_only = record(name)["editorDrawings"]
+    }
+}
+
+/// The text of a resource of the document, an SVG.
+fn svg_text(document: &Document, id: &str) -> String {
+    let resource = document
+        .resources
+        .iter()
+        .find(|resource| resource.id == id)
+        .unwrap_or_else(|| panic!("no resource {id}"));
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&resource.data_base64)
+        .unwrap();
+    String::from_utf8(bytes).unwrap()
+}
+
+/// An editor drawing as the projection writes it: the editor wrote `black`
+/// for a colour it did not have, which v6 holds as `#000000`.
+fn as_projected(editor: &str) -> String {
+    editor.replace("=\"black\"", "=\"#000000\"")
+}
+
+/// The elements of the document drawn as an SVG the projection or the
+/// editor made, by id, with the drawing's text: the editor names its
+/// drawings `thermal-svg-<id>`, the projection by hash, after the
+/// document's resources.
+fn drawn_elements(document: &Document, own: &BTreeSet<&str>) -> BTreeMap<String, String> {
+    document
+        .elements
+        .iter()
+        .filter_map(|element| match element {
+            Element::Svg { common, resource } if !own.contains(resource.as_str()) => {
+                Some((common.id.clone(), svg_text(document, resource)))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Every editor drawing of the corpus is the SVG the editor sends to print,
+/// byte for byte but for the colours the editor named `black`, on the
+/// element of the same id: the shapes in both forms, as the record lists
+/// them (`saved file and print`), the fitted QR codes in the print form
+/// only (`print only`).
+#[test]
+fn each_drawing_is_the_svg_the_editor_sends_to_print() {
+    let mut drawn = 0;
+    for name in corpus() {
+        let document = golden(&name);
+        let own: BTreeSet<&str> = document
+            .resources
+            .iter()
+            .map(|resource| resource.sha256.as_str())
+            .collect();
+        let input = print_input(&name);
+        let editor: BTreeMap<String, String> = drawn_elements(&input, &BTreeSet::new())
+            .into_iter()
+            .filter(|(id, _)| {
+                input
+                    .resources
+                    .iter()
+                    .any(|resource| resource.id == format!("thermal-svg-{id}"))
+            })
+            .map(|(id, text)| (id, as_projected(&text)))
+            .collect();
+        let ids: BTreeSet<String> = editor.keys().cloned().collect();
+        assert_eq!(ids, drawings(&name), "{name}");
+        let printed = drawn_elements(&projected(&name, &thermal()), &own);
+        assert_eq!(
+            printed.keys().collect::<Vec<_>>(),
+            editor.keys().collect::<Vec<_>>(),
+            "{name}"
+        );
+        for (id, text) in &printed {
+            assert_eq!(text, &editor[id], "{name}: {id}");
+        }
+        drawn += printed.len();
+
+        let saved: BTreeSet<String> = record(&name)["editorDrawings"]
             .as_array()
             .unwrap()
             .iter()
-            .all(|drawing| drawing["drawnIn"] == "print only");
-        let agent = project_golden(&document, &agent());
-        if print_only {
-            assert!(agent.is_ok(), "{name}");
-        } else {
-            assert_eq!(agent.unwrap_err(), error, "{name}");
-        }
+            .filter(|drawing| drawing["drawnIn"] == "saved file and print")
+            .map(|drawing| drawing["id"].as_str().unwrap().to_owned())
+            .collect();
+        let agent = drawn_elements(&projected(&name, &agent()), &own);
+        let expected: BTreeMap<String, String> = editor
+            .into_iter()
+            .filter(|(id, _)| saved.contains(id))
+            .collect();
+        assert_eq!(agent, expected, "{name}");
     }
-}
-
-fn element_id_v6(element: &mb_studio_render::model::Element) -> String {
-    serde_json::to_value(element).unwrap()["id"]
-        .as_str()
-        .unwrap()
-        .to_owned()
-}
-
-/// The golden without the elements the editor draws as an SVG, which E3-02
-/// projects: dropped from the page and from their groups.
-fn without_drawings(name: &str) -> StudioDocument {
-    let drawn = drawings(name);
-    let mut value = serde_json::to_value(golden(name)).unwrap();
-    let elements = value["pages"][0]["elements"].as_array_mut().unwrap();
-    elements.retain(|element| !drawn.contains(element["id"].as_str().unwrap()));
-    for element in elements {
-        if let Some(children) = element.get_mut("children").and_then(Value::as_array_mut) {
-            children.retain(|child| !drawn.contains(child.as_str().unwrap()));
-        }
-    }
-    serde_json::from_value(value).unwrap()
+    assert_eq!(drawn, 30);
 }
 
 /// What the renderer reads of an element, as it reads it, with resources
-/// named by their hash: every field of a text, a barcode or a native QR
+/// named by their key (see [`keys`]): every field of a text, a barcode or a native QR
 /// code; a shape's fill and outline as `parts` draws them (black for no
 /// colour; an outline on a filled shape only when it names a colour); the
 /// common fields with no constraints read as `preserveAspect: false` and no
 /// zone. Crops are left to the raster tests above; a group's box, at 0, 0
 /// and unrotated, places nothing.
-fn read_as_drawn(element: &Element, hashes: &BTreeMap<&str, &str>) -> Value {
-    let hash = |id: &String| hashes.get(id.as_str()).copied().unwrap_or("missing");
+fn read_as_drawn(element: &Element, keys: &BTreeMap<&str, String>) -> Value {
+    let hash = |id: &String| keys.get(id.as_str()).map_or("missing", String::as_str);
     let ink = |colour: &Option<String>| colour.clone().unwrap_or_else(|| "#000000".into());
     let common = common(element);
     let mut value = json!({
@@ -550,17 +611,28 @@ fn paint_order(document: &Document) -> Vec<String> {
         .collect()
 }
 
-fn hashes(resources: &[Resource]) -> BTreeMap<&str, &str> {
-    resources
+/// What names each resource of the document as the renderer reads it: an
+/// SVG's text, with the editor's `black` read as the projection writes it
+/// (see [`as_projected`]), and any other resource's hash.
+fn keys(document: &Document) -> BTreeMap<&str, String> {
+    document
+        .resources
         .iter()
-        .map(|resource| (resource.id.as_str(), resource.sha256.as_str()))
+        .map(|resource| {
+            let key = if resource.media_type == "image/svg+xml" {
+                as_projected(&svg_text(document, &resource.id))
+            } else {
+                resource.sha256.clone()
+            };
+            (resource.id.as_str(), key)
+        })
         .collect()
 }
 
-/// Every corpus golden, its drawings left out, projects to what the editor
-/// sends to print (`<name>.thermal-input.json`) in every field the renderer
-/// reads, with the ids the converter replaced given back (see [`rename`])
-/// and without the empty groups it dropped.
+/// Every corpus golden projects to what the editor sends to print
+/// (`<name>.thermal-input.json`) in every field the renderer reads, its
+/// drawings included, with the ids the converter replaced given back (see
+/// [`rename`]) and without the empty groups it dropped.
 /// The media's orientation, which the renderer never reads and v6 does not
 /// hold, is the one field that may differ, and does for `example-label` and
 /// `product-label`, 30 by 20 mm and saved as portrait. Crops are held to
@@ -568,8 +640,7 @@ fn hashes(resources: &[Resource]) -> BTreeMap<&str, &str> {
 #[test]
 fn the_projection_writes_what_the_editor_sends_to_print() {
     for name in corpus() {
-        let drawn = drawings(&name);
-        let document = without_drawings(&name);
+        let document = golden(&name);
         let mut projected =
             project_golden(&document, &thermal()).unwrap_or_else(|error| panic!("{name}: {error}"));
         let mut input = print_input(&name);
@@ -582,7 +653,6 @@ fn the_projection_writes_what_the_editor_sends_to_print() {
                 |element| matches!(element, Element::Group { children, .. } if children.is_empty()),
             )
             .map(|element| element_id(element).to_owned())
-            .chain(drawn)
             .collect();
         input
             .elements
@@ -595,7 +665,7 @@ fn the_projection_writes_what_the_editor_sends_to_print() {
 
         rename(&mut projected, &input);
         assert_eq!(paint_order(&projected), paint_order(&input), "{name}");
-        let (ours, theirs) = (hashes(&projected.resources), hashes(&input.resources));
+        let (ours, theirs) = (keys(&projected), keys(&input));
         let by_id: BTreeMap<&str, &Element> = input
             .elements
             .iter()
@@ -623,17 +693,27 @@ fn the_projection_writes_what_the_editor_sends_to_print() {
                 "{name}: {key}"
             );
         }
-        // The resources the page uses, each once by its hash, with the
+        // The resources the page uses, each once by its key, with the
         // editor's media type.
         let used: BTreeSet<(&str, &str)> = projected
             .resources
             .iter()
-            .map(|resource| (resource.sha256.as_str(), resource.media_type.as_str()))
+            .map(|resource| {
+                (
+                    ours[resource.id.as_str()].as_str(),
+                    resource.media_type.as_str(),
+                )
+            })
             .collect();
         let sent: BTreeSet<(&str, &str)> = input
             .resources
             .iter()
-            .map(|resource| (resource.sha256.as_str(), resource.media_type.as_str()))
+            .map(|resource| {
+                (
+                    theirs[resource.id.as_str()].as_str(),
+                    resource.media_type.as_str(),
+                )
+            })
             .collect();
         assert!(used.is_subset(&sent), "{name}");
         assert_eq!(used.len(), projected.resources.len(), "{name}");
