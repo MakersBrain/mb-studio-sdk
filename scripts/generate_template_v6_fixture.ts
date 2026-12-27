@@ -11,14 +11,14 @@
 // --check it writes nothing and fails when either file differs from what it
 // would write.
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const check = args.includes('--check');
 const studio = args.find((arg) => arg !== '--check') ?? process.env.MB_STUDIO;
 if (!studio) throw new Error('usage: bun scripts/generate_template_v6_fixture.ts <mb-studio checkout> [--check]');
 const sdk = dirname(import.meta.dir);
-const src = join(studio, 'packages/studio-editor/src');
+const src = join(resolve(studio), 'packages/studio-editor/src');
 const { resolveRecord } = await import(join(src, 'core/template/derived.ts'));
 const { materializeRecord } = await import(join(src, 'core/template/materialize.ts'));
 const { placeholderFields, documentFields, documentInputs } = await import(join(src, 'core/template/placeholders.ts'));
