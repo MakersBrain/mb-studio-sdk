@@ -171,3 +171,20 @@ These changes make the first release, 0.1.0.
 - `scripts/test_wasm_browser.sh` passes only when the page reports a pass:
   it matched the pass marker in the page's own script text before, so it
   could not fail.
+- `mb_studio_render::template` holds the template expressions every
+  document version shares (story E3-03). The evaluator moved there from
+  `v5::template`, which re-exports it, unchanged but for a hand-written
+  `Display` with the same texts, so that it builds with the `model` feature
+  alone, and `TemplateError::code`, the code of the engine's `template.*`
+  error. With `model`, `materialize` fills a copy of a v6 document with one
+  record, after `resolve_record` has computed the record's derived columns,
+  and returns the record's copies from `quantityField` (`quantity`), and
+  `fields` lists the fields the document's expressions read: the ports of
+  mb-studio's `materializeRecord`, `resolveRecord`, `reviewQuantities`,
+  `documentFields`, `documentInputs` and `placeholderFields`, which E3
+  deletes. `fixtures/template/v6-documents.json` records what those
+  TypeScript functions give for the corpus `template` golden, the converted
+  known labels (the Sheets templates among them) and the template cases of
+  mb-studio's `derived.test.ts` and `placeholders.test.ts`, and
+  `tests/template_v6.rs` holds the Rust functions to it. The package, the
+  v5 functions and their results do not change.
