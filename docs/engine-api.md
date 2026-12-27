@@ -467,14 +467,15 @@ message, the host codes below with theirs (`hostCodes`, which mb-studio's
 tests check its hosts and store against), and cases: each a request to an
 export, the wire error the export rejects with and the text it threw before
 (for `request.empty_batch`, a text of its own). `tests/engine_errors.rs` runs
-every case natively and checks that every code has a case, that no text
-stands for two codes and that no error holds the marker the requests carry;
+every case natively and checks that every code has a case, that no text stands
+for two codes and that no error holds the marker the requests carry;
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
 Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf` in the
 PDF module (story E2-38). The case of `render.qr_too_small` is a refusal of
-the v6 projection (`projectPage`, feature `projection`), which no export
-runs until story E3-04: it runs natively only. mb-printer-sdk's `fixtures/printer-errors.json` (story
-E2-37) has the same form for the printer module. The codes:
+the v6 projection (`projectPage`, feature `projection`), which no export runs
+until story E3-04: it runs natively only. mb-printer-sdk's
+`fixtures/printer-errors.json` (story E2-37) has the same form for the printer
+module. The codes:
 
 | Area | Codes |
 | --- | --- |

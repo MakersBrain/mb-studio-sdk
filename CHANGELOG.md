@@ -205,7 +205,11 @@ These changes make the first release, 0.1.0.
   errors, `fixtures/engine-errors.json` lists 49 codes, and its new case
   runs natively only. `libm`, already in the tree, becomes a direct
   dependency of the `v5` feature, so that a drawing's corners are the same
-  on every target.
+  on every target. When mb-studio re-pins past this change, it adds
+  `render.qr_too_small` to `STUDIO_ERROR_CODES`, at index 10 after
+  `render.qr`; accepts `details.dots`, a non-negative integer, in
+  `isEngineError` and `EngineErrorDetails`; and shows the message with
+  `{dots}` replaced by `details.dots`.
 - `mb_studio_render::template` holds the template expressions every
   document version shares (story E3-03). The evaluator moved there from
   `v5::template`, which re-exports it, unchanged but for a hand-written

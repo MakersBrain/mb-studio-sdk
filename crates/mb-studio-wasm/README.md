@@ -112,8 +112,9 @@ sentence, and `details` holds only indices (`item`, `page`), a JSON pointer
 into the document (`field`, such as `/elements/3`) and, for
 `render.qr_too_small`, the printer `dots` a fitted QR code needs, which its
 message names as `{dots}` (story E3-02). No error holds a value from the
-request, such as a document's name or an element's text (story E2-36). `fixtures/engine-errors.json` lists every code with its message and a
-request that triggers it; `docs/engine-api.md` describes them.
+request, such as a document's name or an element's text (story E2-36).
+`fixtures/engine-errors.json` lists every code with its message and a request
+that triggers it; `docs/engine-api.md` describes them.
 
 ```js
 try {
