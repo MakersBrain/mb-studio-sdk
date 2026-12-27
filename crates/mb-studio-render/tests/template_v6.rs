@@ -253,6 +253,62 @@ fn materialize_gives_what_the_typescript_gives() {
     }
 }
 
+/// `resolve_record_lenient` (story E3-04), `resolveRecord`'s lenient mode,
+/// which the canvas reads (`currentResolvedRecord`): what `resolve_record`
+/// gives for every record it resolves, and for one whose derived column
+/// fails, that column's error text after a warning sign, as the TypeScript
+/// writes it, with the other columns still computed.
+#[test]
+fn the_lenient_mode_writes_a_failing_column_s_error_and_goes_on() {
+    let fixture = fixture();
+    let documents = documents(&fixture);
+    let mut failing = 0;
+    for case in array(&fixture["materialize"]) {
+        let name = text(&case["name"]);
+        let document = &documents[text(&case["document"])];
+        let record = record(&case["record"]);
+        let options = Options {
+            locale: text(&case["locale"]),
+            current_date: text(&case["currentDate"]),
+        };
+        let lenient = template::resolve_record_lenient(document, &record, options);
+        match template::resolve_record(document, &record, options) {
+            Ok(resolved) => assert_eq!(lenient, resolved, "{name}"),
+            Err(MaterializeError::Derived { index, source }) => {
+                let derived = &document.data.as_ref().unwrap().derived;
+                let column = derived[index].name.as_str();
+                assert_eq!(lenient[column], format!("\u{26a0} {source}"), "{name}");
+                assert_eq!(
+                    lenient[column],
+                    format!("\u{26a0} {}", text(&case["error"])),
+                    "{name}"
+                );
+                for later in &derived[index + 1..] {
+                    assert!(lenient.contains_key(later.name.as_str()), "{name}");
+                }
+                failing += 1;
+            }
+            Err(error) => panic!("{name}: {error}"),
+        }
+    }
+    assert!(failing >= 3, "{failing}");
+    // derived.test.ts: the broken formula shows its message.
+    let broken = template::resolve_record_lenient(
+        &documents["derived-broken"],
+        &BTreeMap::from([
+            ("name".to_owned(), "Jam".to_owned()),
+            ("price".to_owned(), "4.5".to_owned()),
+        ]),
+        Options::default(),
+    );
+    assert!(
+        broken
+            .values()
+            .any(|value| value.contains("unknown field: missing")),
+        "{broken:?}"
+    );
+}
+
 /// Every valid v6 fixture and converted label: `fields` names every field
 /// `materialize` needs, so a record with a value for each of its inputs, or
 /// each record the document keeps, fills every expression.

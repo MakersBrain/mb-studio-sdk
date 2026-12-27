@@ -24,7 +24,7 @@ mod document;
 #[cfg(feature = "model")]
 pub use document::{
     DerivedColumn, Fields, MaterializeError, Materialized, Options, Quantity, fields, materialize,
-    placeholder_fields, quantity, resolve_record,
+    placeholder_fields, quantity, resolve_record, resolve_record_lenient,
 };
 
 /// Why a template does not evaluate. The texts are those of mb-studio's
