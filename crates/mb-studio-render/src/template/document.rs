@@ -39,7 +39,7 @@ use crate::model::{Element, Story, StudioDocument};
 /// together: 128 MiB, the `max_output_bytes` of the v5 materialization
 /// (`v5::limits::ProcessingLimits`). Each expression is bounded by the
 /// evaluator; this bounds a document of many.
-const MAX_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
+pub(super) const MAX_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
 
 /// The locale and date a document is filled in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
