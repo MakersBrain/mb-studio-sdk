@@ -55,7 +55,12 @@ document with one record after `resolve_record` has computed its derived
 columns, and reads the record's copies (`quantity`), and `fields` lists the
 fields the document's expressions read (`placeholder_fields`).
 `tests/template_v6.rs` holds them to what the TypeScript gives, recorded in
-`fixtures/template/v6-documents.json`.
+`fixtures/template/v6-documents.json` by
+`scripts/generate_template_v6_fixture.ts`. Paragraph settings, which the
+TypeScript's v4 model does not have, follow their paragraphs in the copy:
+the lines that the line feeds of a value add take the settings of the
+paragraph that holds the expression, and the paragraphs after it keep
+their own.
 
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6

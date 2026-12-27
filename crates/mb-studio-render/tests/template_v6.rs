@@ -128,9 +128,8 @@ fn place(error: &MaterializeError) -> Value {
     }
 }
 
-/// The copy is the document but for its stories' texts, runs and
-/// paragraphs, its barcodes' and QR codes' data, and `data`, which it has
-/// not.
+/// The copy is the document but for its stories' texts, runs and paragraph
+/// settings, its barcodes' and QR codes' data, and `data`, which it has not.
 fn assert_only_templates_change(name: &str, document: &StudioDocument, copy: &StudioDocument) {
     assert!(copy.data.is_none(), "{name}: the copy has no data");
     let mut expected = serde_json::to_value(document).unwrap();
@@ -141,9 +140,15 @@ fn assert_only_templates_change(name: &str, document: &StudioDocument, copy: &St
         assert_eq!(story.id, filled.id, "{name}");
         assert_eq!(story.defaults, filled.defaults, "{name}");
         assert_eq!(story.frames, filled.frames, "{name}");
+        // Paragraph settings follow their paragraphs (the unit tests of
+        // `template` say how): each is one of the story's, or none.
         assert!(
-            story.paragraphs.starts_with(&filled.paragraphs),
-            "{name}: paragraphs are only dropped"
+            filled
+                .paragraphs
+                .iter()
+                .all(|settings| story.paragraphs.contains(settings)
+                    || serde_json::to_value(settings).unwrap() == json!({})),
+            "{name}: paragraph settings come from the story"
         );
     }
     match actual.get("stories") {

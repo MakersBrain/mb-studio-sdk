@@ -182,7 +182,10 @@ These changes make the first release, 0.1.0.
   `fields` lists the fields the document's expressions read: the ports of
   mb-studio's `materializeRecord`, `resolveRecord`, `reviewQuantities`,
   `documentFields`, `documentInputs` and `placeholderFields`, which E3
-  deletes. `fixtures/template/v6-documents.json` records what those
+  deletes. Paragraph settings, which the v4 model does not have, follow
+  their paragraphs in the copy: the lines a value's line feeds add take the
+  settings of the paragraph that holds the expression.
+  `fixtures/template/v6-documents.json` records what those
   TypeScript functions give for the corpus `template` golden, the converted
   known labels (the Sheets templates among them) and the template cases of
   mb-studio's `derived.test.ts` and `placeholders.test.ts`, and

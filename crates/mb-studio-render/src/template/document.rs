@@ -231,9 +231,12 @@ fn resolve(
 /// expression's value takes the style of the run that holds its opening
 /// `{{`; runs left empty are dropped, neighbours of one style merged, a
 /// style equal to the story's default dropped, and the runs dropped when
-/// none sets anything (`mergeRuns`, `normalizeRuns`). Paragraph settings
-/// beyond the copy's paragraphs are dropped (rule 4). A barcode's or QR
-/// code's `data` becomes its value.
+/// none sets anything (`mergeRuns`, `normalizeRuns`). Paragraph settings,
+/// which the TypeScript's v4 model does not have, follow their paragraphs:
+/// the lines a value's line feeds add take the settings of the paragraph
+/// that holds the expression, and the paragraphs after them keep their own,
+/// so the copy keeps rule 4. A barcode's or QR code's `data` becomes its
+/// value.
 ///
 /// # Errors
 ///
@@ -303,7 +306,7 @@ pub fn materialize(
     })
 }
 
-/// `source` filled with `record`: `mergeText`.
+/// `source` filled with `record`: `mergeText`, then [`fill_paragraphs`].
 fn fill_story(
     source: &Story,
     record: &BTreeMap<String, String>,
@@ -312,22 +315,71 @@ fn fill_story(
 ) -> Result<Story, TemplateError> {
     let mut story = source.clone();
     let text = source.text.as_str();
-    if runs_join(source) {
-        let found = expressions(text, context(record, options))?;
+    let found = expressions(text, context(record, options))?;
+    let filled = if runs_join(source) {
         merge_runs(&mut story, source, &found)?;
-        let filled: String = story.runs.iter().map(|run| run.text.as_str()).collect();
-        budget.spend(filled.len())?;
-        story.text = filled.try_into().map_err(|_| TemplateError::Limit)?;
-        normalize_runs(&mut story);
+        story.runs.iter().map(|run| run.text.as_str()).collect()
     } else {
-        let filled = evaluate_with_context(text, context(record, options))?;
-        budget.spend(filled.len())?;
-        story.text = filled.try_into().map_err(|_| TemplateError::Limit)?;
+        // `evaluate_with_context`, from the expressions already found.
         story.runs.clear();
-    }
-    let paragraphs = story.text.matches('\n').count() + 1;
-    story.paragraphs.truncate(paragraphs);
+        let mut filled = String::new();
+        let mut copied = 0;
+        for (range, value) in &found {
+            filled.push_str(&text[copied..range.start]);
+            filled.push_str(value);
+            copied = range.end;
+        }
+        filled.push_str(&text[copied..]);
+        filled
+    };
+    budget.spend(filled.len())?;
+    story.text = filled.try_into().map_err(|_| TemplateError::Limit)?;
+    normalize_runs(&mut story);
+    fill_paragraphs(&mut story, source, &found);
     Ok(story)
+}
+
+/// Sets `story.paragraphs` to the settings of the filled text's paragraphs,
+/// which follow the paragraphs of `source.text` they come from: a paragraph
+/// keeps its settings, the lines that the line feeds of an expression's
+/// value add take the settings of the paragraph that holds the expression's
+/// `{{`, and the settings of a paragraph that an expression's own line feeds
+/// join to the one before go with them. A paragraph without settings gets
+/// none, written `{}` when a later one has some, so the copy has no more
+/// settings than paragraphs (rule 4).
+fn fill_paragraphs(story: &mut Story, source: &Story, found: &[(std::ops::Range<usize>, String)]) {
+    story.paragraphs.clear();
+    if source.paragraphs.is_empty() {
+        return;
+    }
+    let text = source.text.as_str();
+    let settings = |index: usize| source.paragraphs.get(index).copied();
+    // The paragraph of `source.text` at the position read.
+    let mut current = 0;
+    let mut paragraphs = vec![settings(0)];
+    let mut literal = 0;
+    for (range, value) in found {
+        for _ in text[literal..range.start].matches('\n') {
+            current += 1;
+            paragraphs.push(settings(current));
+        }
+        for _ in value.matches('\n') {
+            paragraphs.push(settings(current));
+        }
+        current += text[range.clone()].matches('\n').count();
+        literal = range.end;
+    }
+    for _ in text[literal..].matches('\n') {
+        current += 1;
+        paragraphs.push(settings(current));
+    }
+    while paragraphs.last() == Some(&None) {
+        paragraphs.pop();
+    }
+    story.paragraphs = paragraphs
+        .into_iter()
+        .map(Option::unwrap_or_default)
+        .collect();
 }
 
 /// Whether the story has runs and they join to its text, which `elementRuns`
@@ -784,25 +836,75 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_filled_story_keeps_no_more_paragraph_settings_than_paragraphs() {
-        let mut stories = json!([story("s", "x{{ a\n}}y\nz")]);
-        stories[0]["paragraphs"] =
-            json!([{ "align": "left" }, { "align": "right" }, { "align": "center" }]);
+    /// The text and paragraph settings of the copy, as JSON.
+    fn filled_paragraphs(
+        text: &str,
+        paragraphs: Value,
+        fields: &[(&str, &str)],
+    ) -> (String, Value) {
+        let mut stories = json!([story("s", text)]);
+        stories[0]["paragraphs"] = paragraphs;
         let source = document(with(json!([frame("s")]), stories, None));
-        let copy = materialize(&source, &record(&[("a", "1")]), Options::default())
+        let copy = materialize(&source, &record(fields), Options::default())
             .unwrap()
             .document;
-        assert_eq!(copy.stories[0].text.as_str(), "x1y\nz");
-        assert_eq!(copy.stories[0].paragraphs.len(), 2);
+        let story = &copy.stories[0];
+        (
+            story.text.as_str().to_owned(),
+            serde_json::to_value(&story.paragraphs).unwrap(),
+        )
+    }
+
+    #[test]
+    fn paragraph_settings_follow_their_paragraphs() {
+        let three = json!([{ "align": "left" }, { "align": "right" }, { "align": "center" }]);
+        // A value's lines take the settings of the paragraph that holds it,
+        // and the paragraphs after it keep their own.
         assert_eq!(
-            copy.stories[0].paragraphs,
-            source.stories[0].paragraphs[..2]
+            filled_paragraphs("{{a}}\nb\nc", three.clone(), &[("a", "1\n2")]),
+            (
+                "1\n2\nb\nc".to_owned(),
+                json!([{ "align": "left" }, { "align": "left" }, { "align": "right" }, { "align": "center" }])
+            )
         );
-        let two = materialize(&source, &record(&[("a", "1\n2")]), Options::default())
-            .unwrap()
-            .document;
-        assert_eq!(two.stories[0].paragraphs.len(), 3);
+        assert_eq!(
+            filled_paragraphs("a\nx{{a}}y\nc", three.clone(), &[("a", "1\n\n2")]),
+            (
+                "a\nx1\n\n2y\nc".to_owned(),
+                json!([
+                    { "align": "left" }, { "align": "right" }, { "align": "right" },
+                    { "align": "right" }, { "align": "center" }
+                ])
+            )
+        );
+        // An expression's own line feed joins its paragraphs, whose
+        // settings go with it.
+        assert_eq!(
+            filled_paragraphs("x{{ a\n}}y\nz", three.clone(), &[("a", "1")]),
+            (
+                "x1y\nz".to_owned(),
+                json!([{ "align": "left" }, { "align": "center" }])
+            )
+        );
+        // Paragraphs without settings get none, or `{}` before one that has.
+        let first = json!([{ "align": "right" }]);
+        assert_eq!(
+            filled_paragraphs("a\n{{a}}", first.clone(), &[("a", "1\n2")]),
+            ("a\n1\n2".to_owned(), json!([{ "align": "right" }]))
+        );
+        assert_eq!(
+            filled_paragraphs(
+                "{{a}}\nb",
+                json!([{}, { "align": "center" }]),
+                &[("a", "1\n2")]
+            ),
+            ("1\n2\nb".to_owned(), json!([{}, {}, { "align": "center" }]))
+        );
+        // Without settings there are none to fill.
+        assert_eq!(
+            filled_paragraphs("{{a}}\nb", json!([]), &[("a", "1\n2")]),
+            ("1\n2\nb".to_owned(), json!([]))
+        );
     }
 
     #[test]
