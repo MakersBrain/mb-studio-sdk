@@ -7,9 +7,13 @@
 //
 //   bun scripts/generate_template_v6_fixture.ts <mb-studio checkout> [--check]
 //
-// The checkout may also come from the MB_STUDIO environment variable. With
-// --check it writes nothing and fails when either file differs from what it
-// would write.
+// The checkout may also come from the MB_STUDIO environment variable. The
+// description records the checkout's commit (git rev-parse --short HEAD),
+// marked when the checkout has local changes. With --check it writes nothing
+// and fails when either file differs from what it would write; a file that
+// differs only in that commit passes, with a note, since the expectations
+// still hold.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
@@ -19,6 +23,15 @@ const studio = args.find((arg) => arg !== '--check') ?? process.env.MB_STUDIO;
 if (!studio) throw new Error('usage: bun scripts/generate_template_v6_fixture.ts <mb-studio checkout> [--check]');
 const sdk = dirname(import.meta.dir);
 const src = join(resolve(studio), 'packages/studio-editor/src');
+// The mb-studio commit the expectations come from.
+const git = (...command: string[]) => execFileSync('git', ['-C', resolve(studio), ...command], { encoding: 'utf8' }).trim();
+let commit = 'an unknown commit';
+try {
+  commit = git('rev-parse', '--short', 'HEAD');
+  if (git('status', '--porcelain', '--untracked-files=no')) commit += ' with local changes';
+} catch {
+  // Not a git checkout: the description says so.
+}
 const { resolveRecord } = await import(join(src, 'core/template/derived.ts'));
 const { materializeRecord } = await import(join(src, 'core/template/materialize.ts'));
 const { placeholderFields, documentFields, documentInputs } = await import(join(src, 'core/template/placeholders.ts'));
@@ -475,7 +488,7 @@ const DESCRIPTION = [
   "In documents, each document has its v6 form (v6), which crates/mb-studio-render/tests/template_v6.rs reads, and the v4 form the TypeScript functions read (typescript); {\"$file\": path} is the JSON of the file at the path from the repository's root. The v6 forms are the corpus template golden (a copy of tools/convert-v5/fixtures/expected/template.mbs.json, which tools/convert-v5/tests/golden.rs holds to it while the converter exists), the four converted known labels of fixtures/v6/converted (the Sheets templates atelier-products and example-label among them), whose v4 forms are the converter corpus's .editor.json files, and documents written for these cases: the template cases of mb-studio's packages/studio-editor/tests/pure/derived.test.ts and placeholders.test.ts (derived-test, derived-broken, placeholders-elements, placeholders-inputs), transforms, styled runs, and two documents that validate refuses (validate false), which the test reads with serde alone.",
   "placeholderFields gives the TypeScript placeholderFields of each list of sources; fields gives, for every document, documentFields (placeholders) and documentInputs (inputs and derived).",
   "In materialize, each case fills a document with a record in a locale on a date (currentDate). The expectations are what the TypeScript gives for the v4 form with that one record: resolved is resolveRecord, quantity is the count reviewQuantities reads from the resolved record for the document's quantityField (invalid for one it refuses, null without quantityField), and elements lists, in element order, each text element of materializeRecord's result with its text and its runs as v6 runs, and each barcode and QR code with its data. A case that fails gives the TypeScript evaluator's message (error), the code of the engine's error for it, as mb-studio's tests/inline-host.test.ts maps the message to the code of the Studio module's error, and where the Rust side fails (at): the derived column's index, or the page and element; the TypeScript gives no place. In a record, {\"$string\": text, \"$times\": n} is the text n times over.",
-  "The expectations were generated with mb-studio's TypeScript at 0afd10f by scripts/generate_template_v6_fixture.ts, which writes this file and its mirror in crates/mb-studio-render/fixtures/template: run it with Bun as bun scripts/generate_template_v6_fixture.ts <mb-studio checkout>, and with --check to compare instead of writing.",
+  `The expectations were generated with mb-studio's TypeScript at ${commit} by scripts/generate_template_v6_fixture.ts, which writes this file and its mirror in crates/mb-studio-render/fixtures/template: run it with Bun as bun scripts/generate_template_v6_fixture.ts <mb-studio checkout>, and with --check to compare instead of writing.`,
 ].join(' ');
 const fixture = {
   spdxLicense: 'AGPL-3.0-or-later',
@@ -490,12 +503,28 @@ const files = ['fixtures/template', 'crates/mb-studio-render/fixtures/template']
   (folder) => `${folder}/v6-documents.json`,
 );
 if (check) {
-  const stale = files.filter((file) => readFileSync(join(sdk, file), 'utf8') !== text);
+  const counts = `${documents.length} documents, ${fields.length} field lists, ${materialize.length} materializations`;
+  let older = false;
+  const stale = files.filter((file) => {
+    const current = readFileSync(join(sdk, file), 'utf8');
+    if (current === text) return false;
+    // The same expectations, written from another mb-studio commit.
+    const recorded = JSON.parse(current).description;
+    if (current === `${JSON.stringify({ ...fixture, description: recorded }, null, 2)}\n`) {
+      older = true;
+      return false;
+    }
+    return true;
+  });
   if (stale.length) {
     console.error(`differs from what the TypeScript gives: ${stale.join(', ')}`);
     process.exit(1);
   }
-  console.log(`up to date: ${documents.length} documents, ${fields.length} field lists, ${materialize.length} materializations`);
+  console.log(
+    older
+      ? `up to date: ${counts}, which mb-studio at ${commit} still gives; the description names another commit`
+      : `up to date: ${counts}`,
+  );
 } else {
   for (const file of files) writeFileSync(join(sdk, file), text);
   console.log(`wrote ${documents.length} documents, ${fields.length} field lists, ${materialize.length} materializations`);
