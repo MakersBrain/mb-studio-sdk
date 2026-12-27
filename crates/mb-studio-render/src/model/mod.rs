@@ -51,7 +51,7 @@
 pub(crate) mod generated;
 
 mod error;
-mod expression;
+pub(crate) mod expression;
 pub(crate) mod pattern;
 #[cfg(all(feature = "schema", not(target_arch = "wasm32")))]
 mod reference;

@@ -185,3 +185,27 @@ These changes make the first release, 0.1.0.
   (`image.crop_output_changes`). Every other record, golden and fixture is
   unchanged. The WebAssembly engine does not use the projection yet (story
   E3-04).
+- `mb_studio_render::template` holds the template expressions every
+  document version shares (story E3-03). The evaluator moved there from
+  `v5::template`, which re-exports it, unchanged but for a hand-written
+  `Display` with the same texts, so that it builds with the `model` feature
+  alone, and `TemplateError::code`, the code of the engine's `template.*`
+  error. With `model`, `materialize` fills a copy of a v6 document with one
+  record, after `resolve_record` has computed the record's derived columns,
+  and returns the record's copies from `quantityField` (`quantity`), and
+  `fields` lists the fields the document's expressions read: the ports of
+  mb-studio's `materializeRecord`, `resolveRecord`, `reviewQuantities`,
+  `documentFields`, `documentInputs` and `placeholderFields`, which E3
+  deletes. Paragraph settings, which the v4 model does not have, follow
+  their paragraphs in the copy: the lines a value's line feeds add take the
+  settings of the paragraph that holds the expression, and those of a
+  paragraph that an expression's own line feeds join to the one before are
+  dropped.
+  `fixtures/template/v6-documents.json` records what those
+  TypeScript functions give for the corpus `template` golden, the converted
+  known labels (the Sheets templates among them) and the template cases of
+  mb-studio's `derived.test.ts` and `placeholders.test.ts`, and
+  `tests/template_v6.rs` holds the Rust functions to it.
+  `scripts/generate_template_v6_fixture.ts` writes the file again from an
+  mb-studio checkout with Bun, or checks it with `--check`. The package, the
+  v5 functions and their results do not change.

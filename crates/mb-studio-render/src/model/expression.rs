@@ -53,8 +53,9 @@ pub(crate) fn check_template(source: &str) -> Result<(), ExpressionError> {
 /// `text` trimmed as JavaScript's `String.prototype.trim` trims it: of
 /// `WhiteSpace` (tab, vertical tab, form feed, space, U+00A0, U+FEFF and
 /// the other `Zs` characters) and `LineTerminator` (line feed, carriage
-/// return, U+2028, U+2029).
-fn js_trim(text: &str) -> &str {
+/// return, U+2028, U+2029). The template module trims field names and copy
+/// counts with it, as mb-studio's TypeScript does.
+pub(crate) fn js_trim(text: &str) -> &str {
     text.trim_matches(|c: char| {
         matches!(
             c,

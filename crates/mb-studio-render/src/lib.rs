@@ -4,13 +4,18 @@
 //!
 //! The `model` module, behind the `model` feature (on by default), holds the
 //! types generated from `schema/studio-v6.schema.json`, their validation and
-//! the document limits. Later features add layout, templates, the scene,
+//! the document limits. Later features add layout, the scene,
 //! the output backends, import, imposition and colour.
 //!
 //! The `v5` module, behind the `v5` feature, holds the v5 document code that
 //! moved here from mb-printer-core (story E2-11): the documents, templates,
 //! records, the renderer, the exports, sheets and La Poste stamps. The
 //! `import-pdf` feature adds `v5::pdf_import`.
+//!
+//! The `template` module, with either feature, holds the template
+//! expressions every document version shares (story E3-03); with `model` it
+//! also fills a v6 document with a record, computes its derived columns and
+//! lists the fields its expressions read.
 //!
 //! The `project` module, with both features, projects one page of a v6
 //! document and one of its output profiles onto the v5 document that the v5
@@ -42,5 +47,7 @@ use model::pattern::Regex;
 pub mod project;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
+#[cfg(any(feature = "model", feature = "v5"))]
+pub mod template;
 #[cfg(feature = "v5")]
 pub mod v5;

@@ -47,6 +47,24 @@ printer side as a packed mono page. `import-pdf` adds `v5::pdf_import` and
 hayro. The v5 tests build only with their feature, so run them with
 `cargo test -p mb-studio-render --all-features`.
 
+The `template` module, with `model` or `v5`, holds the template expressions
+every document version shares (story E3-03): the evaluator, which `v5`
+re-exports as `v5::template`, and, with `model`, the v6 functions that
+replace mb-studio's TypeScript ones: `materialize` fills a copy of a
+document with one record after `resolve_record` has computed its derived
+columns, and reads the record's copies (`quantity`), and `fields` lists the
+fields the document's expressions read (`placeholder_fields`).
+`tests/template_v6.rs` holds them to what the TypeScript gives, recorded in
+`fixtures/template/v6-documents.json` by
+`scripts/generate_template_v6_fixture.ts`. Paragraph settings, which the
+TypeScript's v4 model does not have, follow their paragraphs in the copy:
+the lines that the line feeds of a value add take the settings of the
+paragraph that holds the expression, the paragraphs after it keep their
+own, the settings of a paragraph that an expression's own line feeds join
+to the one before are dropped, and paragraphs at the end that set nothing
+get no entry. The settings count against the copy's 128 MiB, at the
+length of their JSON.
+
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6
 schema uses, so the wasm32 build validates exactly as the native one without
