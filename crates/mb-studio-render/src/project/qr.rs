@@ -51,7 +51,8 @@ impl Projection<'_> {
             ElementErrorCorrection::Q => EcLevel::Q,
             ElementErrorCorrection::H => EcLevel::H,
         };
-        let margin = u64::try_from(quiet_zone).map_err(|_| range)?;
+        // The quiet zone v5 holds, as for a native code.
+        let margin = u8::try_from(quiet_zone).map_err(|_| range)?;
         // Math.round(min(width, height) * dpi / 25400), halves up.
         let side = u128::from(
             common
@@ -446,16 +447,19 @@ pub(super) fn encode(data: &str, level: EcLevel) -> Result<Matrix, QrError> {
 /// square, the quiet zone `margin` modules wide, each row's runs of dark
 /// modules one rectangle whose edges are snapped to whole dots, in `ink`.
 /// `None` when the dots are fewer than the modules and the quiet zone.
-pub(super) fn svg(matrix: &Matrix, margin: u64, dots: u64, ink: &str) -> Option<String> {
+pub(super) fn svg(matrix: &Matrix, margin: u8, dots: u64, ink: &str) -> Option<String> {
     use std::fmt::Write as _;
-    let size = u64::try_from(matrix.size).ok()?;
+    // At most 177 modules and 510 of quiet zone, times at most 2^64 dots:
+    // no sum or product here overflows a u128.
+    let size = u128::try_from(matrix.size).ok()?;
+    let (margin, dots) = (u128::from(margin), u128::from(dots));
     let total = size + 2 * margin;
     if dots < total {
         return None;
     }
     // Math.round(((i + margin) * dots) / total), halves up, exactly.
     let edge = |index: usize| {
-        let index = u64::try_from(index).unwrap_or(0);
+        let index = u128::try_from(index).unwrap_or(0);
         (2 * (index + margin) * dots + total) / (2 * total)
     };
     let mut path = String::new();
@@ -486,10 +490,10 @@ pub(super) fn svg(matrix: &Matrix, margin: u64, dots: u64, ink: &str) -> Option<
 
 /// The dots a fitted QR code needs: its modules and quiet zone, one dot
 /// each.
-pub(super) fn dots_needed(matrix: &Matrix, margin: u64) -> u64 {
+pub(super) fn dots_needed(matrix: &Matrix, margin: u8) -> u64 {
     u64::try_from(matrix.size)
         .unwrap_or(u64::MAX)
-        .saturating_add(2 * margin)
+        .saturating_add(2 * u64::from(margin))
 }
 
 #[cfg(test)]

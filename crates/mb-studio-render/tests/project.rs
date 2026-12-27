@@ -947,6 +947,45 @@ fn a_fitted_qr_code_needs_a_dot_per_module() {
     );
 }
 
+/// A fitted QR code whose quiet zone v5 cannot hold, which only a document
+/// the validation has not read can carry, is refused with
+/// `project.out_of_range`, as a native code's is, and the largest quiet
+/// zone v5 holds in the largest box draws without overflow.
+#[test]
+fn a_fitted_qr_code_s_quiet_zone_is_what_v5_holds() {
+    let qr = |quiet_zone: i64, side: u64| {
+        let element = json!({"id": "qr", "type": "qr-code", "data": "x",
+            "errorCorrection": "M", "fitToBox": true, "quietZone": 4,
+            "transform": {"x": 1000, "y": 1000, "width": 3600, "height": 3600}});
+        let mut value = serde_json::to_value(document(json!([element]), |_| {})).unwrap();
+        let element = &mut value["pages"][0]["elements"][0];
+        element["quietZone"] = json!(quiet_zone);
+        element["transform"]["width"] = json!(side);
+        element["transform"]["height"] = json!(side);
+        let unchecked: StudioDocument = serde_json::from_value(value).unwrap();
+        project(&unchecked)
+    };
+    for quiet_zone in [i64::MAX, i64::MIN, 256, -1] {
+        assert_eq!(
+            qr(quiet_zone, 3600).unwrap_err(),
+            ProjectError {
+                code: ProjectErrorCode::OutOfRange,
+                page: Some(0),
+                element: Some(0),
+                dots: None,
+            },
+            "{quiet_zone}"
+        );
+    }
+    // 21 modules and 2 × 255 of quiet zone need 531 dots.
+    assert_eq!(qr(255, 3600).unwrap_err().dots, Some(531));
+    let side = u64::try_from(i64::MAX).unwrap();
+    match qr(255, side) {
+        Ok(projected) => assert!(matches!(&projected.elements[0], Element::Svg { .. })),
+        Err(error) => assert_eq!(error.code, ProjectErrorCode::OutOfRange),
+    }
+}
+
 /// A line or an unfilled shape that draws nothing in v6, which v5 would
 /// refuse, is written hidden with a stroke of 1 µm.
 #[test]
