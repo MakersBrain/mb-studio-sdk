@@ -809,10 +809,14 @@ goldens whose record lists no editor drawing (`colours`, `example-label`,
 `sdk-v5-text`) print their `editor` raster, but `images`, which prints its
 `v6` raster: the editor's document with its two crops read in permille.
 `image-crop-small` prints its `v6` raster. The seven goldens with editor
-drawings are refused with `project.unsupported` until story E3-02 draws
-them. Every golden, its drawings left out, projects to what the editor
-sends to print, field by field as the renderer reads it, and a golden whose
-resources are in a store prints the same dots as the flat file.
+drawings (`atelier-products`, `common`, `elements`, `groups`,
+`shapes-drawn`, `template` and `text`) print their `editor` raster since
+story E3-02 draws them: each drawing is the SVG text the editor sends to
+print, but for a colour the editor wrote `black`, which the projection
+writes `#000000`. Every golden projects to what the editor sends to
+print, its drawings included, field by field as the renderer reads it, and
+a golden whose resources are in a store prints the same dots as the flat
+file.
 
 The test compares the records with today's renders. After an intended change
 to the corpus or the renderer, rewrite them with
