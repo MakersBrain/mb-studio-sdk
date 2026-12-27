@@ -786,6 +786,28 @@ A label the renderer refuses records the error instead: `image-crop-small`,
 whose crop lies past the image's pixels, fails today with `canvas is too
 large`.
 
+A file whose converted document prints other dots than `editor` on purpose
+has a third render, `v6`, with its `reason`: its golden
+`fixtures/expected/<name>.mbs.json` projected onto v5 by
+`mb_studio_render::project` (story E3-01), for its thermal profile in the
+form the editor prints, and rendered in the same way. Only
+`image-crop-small` has one: v6 reads its crop in permille of the 40 by 30
+pixel image (E1 question 4), the quarter in its middle, 20 by 15 pixels from
+column 10 and row 8, which v5 read as pixels past the image.
+
+`tests/projection.rs` holds that projection to these records. The ten
+goldens whose record lists no editor drawing (`colours`, `example-label`,
+`images`, `media-continuous-fit`, `media-continuous-fixed`,
+`media-rectangle`, `media-round`, `product-label`, `resources` and
+`sdk-v5-text`) print their `editor` raster, but `images`: it crops a
+1,200-pixel image twice (`image.crop_output_changes`), so it prints the
+editor's document with those two crops read in permille, which differs from
+its `editor` raster; its record keeps no `v6` render. The seven goldens with
+editor drawings are refused with `project.unsupported` until story E3-02
+draws them. Every golden, its drawings left out, projects to what the editor
+sends to print, field by field as the renderer reads it, and a golden whose
+resources are in a store prints the same dots as the flat file.
+
 The test compares the records with today's renders. After an intended change
 to the corpus or the renderer, rewrite them with
 
