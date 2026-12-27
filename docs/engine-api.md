@@ -471,14 +471,16 @@ every case natively and checks that every code has a case, that no text
 stands for two codes and that no error holds the marker the requests carry;
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
 Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf` in the
-PDF module (story E2-38). mb-printer-sdk's `fixtures/printer-errors.json` (story
+PDF module (story E2-38). The case of `render.qr_too_small` is a refusal of
+the v6 projection (`projectPage`, feature `projection`), which no export
+runs until story E3-04: it runs natively only. mb-printer-sdk's `fixtures/printer-errors.json` (story
 E2-37) has the same form for the printer module. The codes:
 
 | Area | Codes |
 | --- | --- |
 | request | `request.too_large`, `request.invalid_json`, `request.empty_batch` (a batch PDF of no label), `request.too_many_documents` (more batch PDF labels, records or sheet labels than one call takes) |
 | document | `document.invalid`, `document.limit_exceeded` |
-| render and export | `render.too_large`, `render.resource`, `render.barcode`, `render.qr`, `render.font` |
+| render and export | `render.too_large`, `render.resource`, `render.barcode`, `render.qr`, `render.qr_too_small` (story E3-02: a QR code fitted to its box in fewer printer dots than it has modules; `details.field`, the element, such as `/pages/0/elements/3`, and `details.dots`, the dots it needs, for the `{dots}` of its message), `render.font` |
 | templates | `template.unclosed`, `template.unknown_field`, `template.unknown_transform`, `template.too_large`, `template.invalid_value` |
 | records and zone batches | `materialize.invalid_document`, `materialize.template` (`details.field`, the element), `materialize.limit_exceeded`, `batch.no_zones`, `batch.duplicate_zone` and `batch.unknown_zone` (`details.item`, the zone selection) |
 | label sheets | `sheet.invalid_dpi`, `sheet.empty_job`, `sheet.empty_layout`, `sheet.invalid_layout_id`, `sheet.invalid_paper`, `sheet.invalid_grid`, `sheet.slot_outside_paper`, `sheet.overlapping_slots`, `sheet.invalid_first_slot`, `sheet.label_size_mismatch` (`details.item`), `sheet.raster_too_large`, `sheet.limit_exceeded`, `sheet.geometry_overflow`, `sheet.invalid_document` and `sheet.render_failed` (`details.item`, the label) |

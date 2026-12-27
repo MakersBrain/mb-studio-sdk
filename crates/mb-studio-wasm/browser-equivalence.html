@@ -173,7 +173,7 @@ try {
   }
   // The PDF import's cases run in the PDF module (story E2-38).
   const pdfExportNames = ["normalizePdf", "extractLaPostePdf"];
-  // A case with a feature (resource.store_full, story E2-47) needs a test build with it: this shipped build skips it.
+  // A case with a feature (resource.store_full, story E2-47) needs a test build with it, or runs in Rust only (render.qr_too_small, story E3-02): this shipped build skips it.
   for (const test of engineErrors.cases) {
     if (test.feature !== undefined) continue;
     const module = pdfExportNames.includes(test.export) ? pdfModule : wasm;

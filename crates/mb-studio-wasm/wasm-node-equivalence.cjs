@@ -193,7 +193,8 @@ try {
 // The error cases (story E2-36): each export rejects with the plain wire
 // error the case records, of a code with its message, and no error holds the
 // marker the requests carry. A case with a feature needs a test build with it
-// (resource.store_full, story E2-47, a store of 1 KiB): this shipped build
+// (resource.store_full, story E2-47, a store of 1 KiB) or runs in Rust only
+// (render.qr_too_small, story E3-02, the v6 projection): this shipped build
 // skips it, and its code counts as the case records it.
 const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const MARKER = "e2-36-marker";

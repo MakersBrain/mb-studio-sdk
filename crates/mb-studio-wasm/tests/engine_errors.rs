@@ -35,6 +35,14 @@
 //! code's message and the marker. The Node and Chromium runs, which load the
 //! shipped build, skip it.
 //!
+//! The feature `projection` is no feature of the crate: its case,
+//! `render.qr_too_small` (story E3-02), is a refusal of the v6 projection,
+//! which no export runs until story E3-04 renders v6 pages. This test runs
+//! its `projectPage`, `(document JSON, page id, output profile id)`, through
+//! `mb_studio_render::project::project_page` in the print form and
+//! `StudioError::from_projection`, in every build; the Node and Chromium
+//! runs skip it, and its export is not counted among the module's.
+//!
 //! `validationCases` (story E2-40) give `validate` a v6 document and its
 //! options, and record what it returns: `{"valid": true}` for a document it
 //! accepts, which it returns as the model types write it, or the wire errors
@@ -77,6 +85,9 @@ use std::{
 const FILE: &str = "fixtures/engine-errors.json";
 /// The feature of the cases that need a store of 1 KiB (story E2-47).
 const SMALL_STORE: &str = "small-store";
+/// The feature of the cases of the v6 projection, which no export runs yet
+/// (story E3-02).
+const PROJECTION: &str = "projection";
 const UPDATE: &str = "UPDATE_ENGINE_ERRORS";
 /// The string the requests put where a request value could reach a
 /// message: document names, element ids and data, template fields and
@@ -238,8 +249,32 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
     Some(result.expect_err("the request succeeded"))
 }
 
+/// The projection of a case of the feature `projection`: its error, or a
+/// panic when the page projects.
+fn project(args: &[Value]) -> StudioError {
+    let document = mb_studio_render::model::validate_value(
+        serde_json::from_str(&string(&args[0])).unwrap(),
+        mb_studio_render::model::Container::Flat,
+        &mb_studio_render::model::DocumentLimits::default(),
+    )
+    .expect("the projection case's document is valid");
+    let options = mb_studio_render::project::ProjectOptions {
+        thermal: true,
+        ..Default::default()
+    };
+    let error = mb_studio_render::project::project_page(
+        &document,
+        &string(&args[1]),
+        &string(&args[2]),
+        &options,
+    )
+    .expect_err("the page projected");
+    StudioError::from_projection(&error)
+        .unwrap_or_else(|| panic!("{error}: a code of the projection only"))
+}
+
 /// Whether `error` is a wire error of 8.2: version 1, a code and message of
-/// the codes, and details of indices and a pointer only.
+/// the codes, and details of indices, a pointer and dots only.
 fn check_wire(name: &str, error: &Value, messages: &BTreeMap<String, String>) {
     let object = error
         .as_object()
@@ -262,7 +297,9 @@ fn check_wire(name: &str, error: &Value, messages: &BTreeMap<String, String>) {
         assert!(!details.is_empty(), "{name}: empty details");
         for (key, value) in details {
             match key.as_str() {
-                "item" | "page" | "action" => assert!(value.is_u64(), "{name}: {key}"),
+                "item" | "page" | "action" | "dots" => {
+                    assert!(value.is_u64(), "{name}: {key}")
+                }
                 "field" => assert!(
                     value.as_str().is_some_and(|field| field.starts_with('/')
                         && !field.ends_with('/')
@@ -334,6 +371,8 @@ fn written(file: &Value) -> String {
         action: Option<&'a Value>,
         #[serde(skip_serializing_if = "Option::is_none")]
         field: Option<&'a Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        dots: Option<&'a Value>,
     }
     fn wire(error: &Value) -> Wire<'_> {
         Wire {
@@ -345,6 +384,7 @@ fn written(file: &Value) -> String {
                 page: details.get("page"),
                 action: details.get("action"),
                 field: details.get("field"),
+                dots: details.get("dots"),
             }),
         }
     }
@@ -441,6 +481,7 @@ fn engine_errors_match_the_exports() {
             Some(SMALL_STORE) => mb_studio_wasm::with_small_store(|| run(&export, &args)),
             #[cfg(not(feature = "small-store"))]
             Some(SMALL_STORE) => None,
+            Some(PROJECTION) => Some(project(&args)),
             Some(other) => panic!("{name}: no feature {other}"),
         };
         let Some(error) = outcome else {
@@ -507,6 +548,7 @@ fn engine_errors_match_the_exports() {
         .as_array()
         .unwrap()
         .iter()
+        .filter(|case| case.get("feature").and_then(Value::as_str) != Some(PROJECTION))
         .map(|case| case["export"].as_str().unwrap())
         .collect();
     let (pdf, studio): (Vec<&str>, Vec<&str>) = exports
