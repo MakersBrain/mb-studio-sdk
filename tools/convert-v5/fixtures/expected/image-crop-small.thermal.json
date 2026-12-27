@@ -7,5 +7,13 @@
   "saved": {
     "dither": "Auto",
     "error": "canvas is too large"
+  },
+  "v6": {
+    "black": 6775,
+    "dither": "Auto",
+    "height": 128,
+    "reason": "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows it, where v5 read the same numbers as source pixels. v5 refused this crop, x 250, y 250, width 500, height 500, which lies past the 40 by 30 pixel image; v6 prints the quarter of the image in its middle, 20 by 15 source pixels from column 10 and row 8.",
+    "sha256": "51b5d99b39e50accb07ff36bc4a65139e373bc9681f2d486dd191a1262c589f0",
+    "width": 176
   }
 }
