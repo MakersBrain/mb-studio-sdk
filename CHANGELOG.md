@@ -186,5 +186,7 @@ These changes make the first release, 0.1.0.
   TypeScript functions give for the corpus `template` golden, the converted
   known labels (the Sheets templates among them) and the template cases of
   mb-studio's `derived.test.ts` and `placeholders.test.ts`, and
-  `tests/template_v6.rs` holds the Rust functions to it. The package, the
+  `tests/template_v6.rs` holds the Rust functions to it.
+  `scripts/generate_template_v6_fixture.ts` writes the file again from an
+  mb-studio checkout with Bun, or checks it with `--check`. The package, the
   v5 functions and their results do not change.
