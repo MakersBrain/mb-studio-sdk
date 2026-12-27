@@ -28,8 +28,8 @@
 //! purpose has a third render, `v6`, with the `reason`: its converted
 //! document, `fixtures/expected/<name>.mbs.json`, projected onto v5 by
 //! `mb_studio_render::project` (story E3-01) for its thermal profile in the
-//! form the editor prints, and rendered in the same way. Only
-//! `image-crop-small` has one ([`V6_CHANGES`]).
+//! form the editor prints, and rendered in the same way. `image-crop-small`
+//! and `images` have one ([`V6_CHANGES`]).
 //!
 //! Run with `UPDATE_THERMAL_RECORDS=1` to rewrite the records after the
 //! corpus or the renderer changed on purpose; without it the test compares.
@@ -48,13 +48,24 @@ const UPDATE: &str = "UPDATE_THERMAL_RECORDS";
 
 /// The files whose converted document prints other dots than the editor
 /// printed, on purpose, with the reason their record gives (story E3-01).
-const V6_CHANGES: &[(&str, &str)] = &[(
-    "image-crop-small",
-    "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows \
-     it, where v5 read the same numbers as source pixels. v5 refused this crop, x 250, y 250, \
-     width 500, height 500, which lies past the 40 by 30 pixel image; v6 prints the quarter of \
-     the image in its middle, 20 by 15 source pixels from column 10 and row 8.",
-)];
+const V6_CHANGES: &[(&str, &str)] = &[
+    (
+        "image-crop-small",
+        "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows \
+         it, where v5 read the same numbers as source pixels. v5 refused this crop, x 250, y 250, \
+         width 500, height 500, which lies past the 40 by 30 pixel image; v6 prints the quarter of \
+         the image in its middle, 20 by 15 source pixels from column 10 and row 8.",
+    ),
+    (
+        "images",
+        "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows \
+         it, where v5 read the same numbers as source pixels. Two crops of the 1,200 by 4 pixel \
+         image print other pixels: crop-1200, x 200 and width 500, shows source pixels 240 to 840 \
+         where v5 showed 200 to 700, and crop-whole-1200, x 0 and width 1000, shows pixels 0 to \
+         1200 where v5 showed 0 to 1000. The converter reports both with \
+         image.crop_output_changes; the crop of the 1,000 pixel image prints as before.",
+    ),
+];
 
 fn fixtures(folder: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -8,10 +8,10 @@
 //! were made.
 //!
 //! The goldens whose record lists no editor drawing print their record's
-//! `editor` raster; `image-crop-small` prints its record's `v6` raster, and
-//! `images` the editor's dots with its two crops of a 1,200-pixel image read
-//! in permille (E1 question 4). The seven with editor drawings are refused
-//! until story E3-02 draws them.
+//! `editor` raster, but the two whose record has a `v6` raster, which they
+//! print instead: `image-crop-small`, and `images`, the editor's dots with
+//! its two crops of a 1,200-pixel image read in permille (E1 question 4).
+//! The seven with editor drawings are refused until story E3-02 draws them.
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -135,27 +135,47 @@ fn the_corpus_splits_as_the_story_lists_it() {
     }
 }
 
+/// The goldens whose record has a `v6` raster, which they print in place of
+/// their `editor` raster on purpose (E1 question 4).
+const V6_RECORDS: [&str; 2] = ["image-crop-small", "images"];
+
+/// A record's `v6` raster without its reason, which must start with the
+/// decision it follows.
+fn v6_raster(name: &str) -> Value {
+    let mut v6 = record(name)["v6"].clone();
+    let reason = v6.as_object_mut().unwrap().remove("reason").unwrap();
+    assert!(
+        reason.as_str().unwrap().starts_with("E1 question 4: "),
+        "{name}"
+    );
+    v6
+}
+
 #[test]
-fn each_golden_without_an_editor_drawing_prints_its_editor_raster() {
-    for name in WITHOUT_DRAWINGS {
-        if name == "images" {
-            // See the test below.
-            continue;
-        }
-        let document = projected(name, &thermal());
+fn each_golden_without_an_editor_drawing_prints_its_record_raster() {
+    for name in corpus() {
         assert_eq!(
-            raster_record(name, &document),
-            record(name)["editor"],
+            record(&name).get("v6").is_some(),
+            V6_RECORDS.contains(&name.as_str()),
             "{name}"
         );
+    }
+    for name in WITHOUT_DRAWINGS.iter().chain(&["image-crop-small"]) {
+        let expected = if V6_RECORDS.contains(name) {
+            v6_raster(name)
+        } else {
+            record(name)["editor"].clone()
+        };
+        let document = projected(name, &thermal());
+        assert_eq!(raster_record(name, &document), expected, "{name}");
     }
 }
 
 /// `images` crops a 1,200-pixel image twice, which the converter reports
 /// with `image.crop_output_changes`: v6 reads the crop in permille of the
 /// image, v5 read the same numbers as pixels, so it prints other dots than
-/// its `editor` record. It prints what the editor sends to print with those
-/// two crops read in permille, and nothing else changes.
+/// its `editor` record, its `v6` record. That is what the editor sends to
+/// print with those two crops read in permille, and nothing else changes.
 #[test]
 fn images_prints_the_editor_s_dots_with_its_crops_read_in_permille() {
     let report: Value =
@@ -205,6 +225,7 @@ fn images_prints_the_editor_s_dots_with_its_crops_read_in_permille() {
     }
     let raster = raster_record("images", &document);
     assert_eq!(raster, raster_record("images, permille crops", &expected));
+    assert_eq!(raster, v6_raster("images"));
     assert_eq!(raster_record("images", &input), record("images")["editor"]);
     assert_ne!(raster, record("images")["editor"]);
 }
@@ -218,17 +239,14 @@ fn image_crop_small_prints_the_cropped_quarter_in_its_record() {
         crop_values(crop_of(&document, "crop-small")),
         Some([10, 8, 20, 15])
     );
-    let record = record("image-crop-small");
-    assert_eq!(record["editor"]["error"], "canvas is too large");
-    let mut v6 = record["v6"].clone();
-    assert!(
-        v6["reason"]
-            .as_str()
-            .unwrap()
-            .starts_with("E1 question 4: ")
+    assert_eq!(
+        record("image-crop-small")["editor"]["error"],
+        "canvas is too large"
     );
-    v6.as_object_mut().unwrap().remove("reason");
-    assert_eq!(raster_record("image-crop-small", &document), v6);
+    assert_eq!(
+        raster_record("image-crop-small", &document),
+        v6_raster("image-crop-small")
+    );
 }
 
 /// A package's `document.json` holds no `dataBase64`: its resources are in
