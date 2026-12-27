@@ -177,8 +177,11 @@ These changes make the first release, 0.1.0.
   `model` and `v5` features, writes what mb-studio's `toThermalDocument`
   (`options.thermal`) or `toSdkDocument` writes, read from v6, with
   resources by hash; an element v5 cannot draw yet is refused with
-  `project.unsupported` and its index until story E3-02. The thermal record
-  of `tools/convert-v5`'s `image-crop-small` gains a `v6` raster, the
-  quarter of the image its permille crop prints (E1 question 4); every other
-  record, golden and fixture is unchanged. The WebAssembly engine does not
-  use the projection yet (story E3-04).
+  `project.unsupported` and its index until story E3-02. Two thermal
+  records of `tools/convert-v5` gain a `v6` raster, because v6 reads an
+  image's crop in permille of the image (E1 question 4): `image-crop-small`,
+  which v5 refused, prints the quarter of its image, and `images` prints its
+  two crops of a 1,200-pixel image as the converter reports them
+  (`image.crop_output_changes`). Every other record, golden and fixture is
+  unchanged. The WebAssembly engine does not use the projection yet (story
+  E3-04).
