@@ -6,9 +6,13 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mb_studio_render::model::{Container, DocumentLimits, validate};
+use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate};
+use mb_studio_render::project::{ProjectError, ProjectOptions, project_page};
+use mb_studio_render::v5::{Document, raster::Dither, render};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, SeqAccess, Visitor};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 /// The repository root.
 pub fn repository() -> PathBuf {
@@ -138,4 +142,82 @@ pub fn assert_canonical_text(json: &[u8]) {
 pub fn assert_valid(bytes: &[u8]) {
     validate(bytes, Container::Flat, &DocumentLimits::default())
         .unwrap_or_else(|errors| panic!("{errors:?}"));
+}
+
+/// The variant names of `Dither`, spelled out so that a change to its
+/// `Debug` output cannot change the thermal records.
+fn dither_name(dither: Dither) -> String {
+    match dither {
+        Dither::Auto => "Auto".into(),
+        Dither::Threshold(level) => format!("Threshold({level})"),
+        Dither::Bayer2 => "Bayer2".into(),
+        Dither::Bayer4 => "Bayer4".into(),
+        Dither::FloydSteinberg => "FloydSteinberg".into(),
+        Dither::Atkinson => "Atkinson".into(),
+    }
+}
+
+/// A raster of the thermal records (`tests/thermal_records.rs`): `document`
+/// rendered as the SDK renders it for every host
+/// (`render::options_for_document`, then `render::render`), twice, which
+/// must give the same, and described by the dither used, its size, its
+/// black dots and the SHA-256 of the raster packed eight dots to a byte,
+/// most significant bit first. A document the renderer refuses is described
+/// by the error instead, as users get it.
+pub fn raster_record(label: &str, document: &Document) -> Value {
+    let options = render::options_for_document(document);
+    let dither = dither_name(options.dither);
+    let first = render::render(document, options);
+    let again = render::render(document, render::options_for_document(document));
+    match (first, again) {
+        (Ok(raster), Ok(again)) => {
+            assert_eq!(
+                (raster.width, raster.height, &raster.pixels),
+                (again.width, again.height, &again.pixels),
+                "{label} renders differently the second time"
+            );
+            let packed = raster.pack_msb().unwrap();
+            json!({
+                "dither": dither,
+                "width": raster.width,
+                "height": raster.height,
+                "black": raster.pixels.iter().filter(|&&pixel| pixel == 1).count(),
+                "sha256": format!("{:x}", Sha256::digest(&packed)),
+            })
+        }
+        (Err(error), Err(again)) => {
+            assert_eq!(
+                error.to_string(),
+                again.to_string(),
+                "{label} fails differently"
+            );
+            json!({ "dither": dither, "error": error.to_string() })
+        }
+        _ => panic!("{label} renders only one of two times"),
+    }
+}
+
+/// The converted golden `fixtures/expected/<name>.mbs.json`, as
+/// `model::validate` reads it.
+pub fn golden(name: &str) -> StudioDocument {
+    let path = fixtures("expected").join(format!("{name}.mbs.json"));
+    let bytes = fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    validate(bytes, Container::Flat, &DocumentLimits::default())
+        .unwrap_or_else(|errors| panic!("{}: {errors:?}", path.display()))
+}
+
+/// A converted golden projected onto v5 (story E3-01) for its one page and
+/// its one output profile, the thermal profile the converter writes.
+pub fn project_golden(
+    document: &StudioDocument,
+    options: &ProjectOptions<'_>,
+) -> Result<Document, ProjectError> {
+    assert_eq!(document.pages.len(), 1);
+    assert_eq!(document.outputs.len(), 1);
+    project_page(
+        document,
+        document.pages[0].id.as_str(),
+        document.outputs[0].id.as_str(),
+        options,
+    )
 }

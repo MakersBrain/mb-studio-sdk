@@ -8,7 +8,9 @@
 //! CI fails when that file differs from what the schema generates. The
 //! generated module is private, and the types are re-exported here under
 //! hand-chosen names, so a change of typify's naming does not change this
-//! API. Code outside this module can name only the re-exported types:
+//! API. Code outside this crate can name only the re-exported types; inside
+//! it, the projection onto v5 (`crate::project`) also matches the generated
+//! enums it reads:
 //!
 //! ```
 //! use mb_studio_render::model::{
@@ -46,7 +48,7 @@
 #[rustfmt::skip]
 #[allow(missing_docs, rustdoc::invalid_html_tags)]
 #[deny(dead_code)]
-mod generated;
+pub(crate) mod generated;
 
 mod error;
 pub(crate) mod expression;

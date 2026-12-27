@@ -202,6 +202,11 @@ required-features = ["v5"]
 name = "v5_wasm_fixture"
 required-features = ["v5"]
 
+# The projection of a v6 page onto v5 (story E3-01) needs both.
+[[test]]
+name = "project"
+required-features = ["model", "v5"]
+
 # The end-to-end tests of story E2-12, on the core dev-dependency.
 [[test]]
 name = "thermal_plan"
