@@ -24,15 +24,21 @@ pub(super) fn round(value: f64) -> f64 {
     }
 }
 
-/// A finite number as `String(number)` writes it (ECMA-262,
-/// Number::toString with radix 10); `0` for anything else, which the
-/// drawings never write.
+/// A number as `String(number)` writes it (ECMA-262, Number::toString with
+/// radix 10), `NaN`, `Infinity` and `-Infinity` included: the editor writes
+/// them into a drawing as they come, and so does the projection.
 ///
 /// The digits come from `serde_json`, which writes the shortest digits that
 /// read back to the same number with Ryu and, as ECMAScript requires, the
 /// closest of them. Rust's own `{}` rounds a tie up instead, so it is not
 /// used. Only the layout is ECMAScript's here.
 pub(super) fn number(value: f64) -> String {
+    if value.is_nan() {
+        return "NaN".to_owned();
+    }
+    if value.is_infinite() {
+        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
     let Some(ryu) = serde_json::Number::from_f64(value.abs()).filter(|_| value != 0.0) else {
         return "0".to_owned();
     };
@@ -80,13 +86,11 @@ pub(super) fn number(value: f64) -> String {
 }
 
 /// The drawings' `n`: the number rounded to three decimals, as
-/// `String(Math.round(value * 1000) / 1000)`, and `0` when it is not finite.
+/// `String(Math.round(value * 1000) / 1000)`. As in JavaScript, a number
+/// whose thousandfold overflows, above about 1.8e305 in magnitude, is
+/// written `Infinity` or `-Infinity`, and `NaN` stays `NaN`.
 pub(super) fn n(value: f64) -> String {
-    if value.is_finite() {
-        number(round(value * 1000.0) / 1000.0)
-    } else {
-        "0".to_owned()
-    }
+    number(round(value * 1000.0) / 1000.0)
 }
 
 #[cfg(test)]
@@ -116,6 +120,11 @@ mod tests {
             (0.000_000_1, "1e-7"),
             (1.25e-7, "1.25e-7"),
             (608_621_664_822_954.2, "608621664822954.2"),
+            (f64::MAX, "1.7976931348623157e+308"),
+            (5e-324, "5e-324"),
+            (f64::NAN, "NaN"),
+            (f64::INFINITY, "Infinity"),
+            (f64::NEG_INFINITY, "-Infinity"),
         ] {
             assert_eq!(number(value), text, "{value}");
         }
@@ -128,7 +137,15 @@ mod tests {
         assert_eq!(n(0.4948694153108746 * 12.0), "5.938");
         assert_eq!(n(-0.0001), "0");
         assert_eq!(n(2.0005), "2.001");
-        assert_eq!(n(f64::NAN), "0");
-        assert_eq!(n(f64::INFINITY), "0");
+        assert_eq!(n(5e-324), "0");
+        // What node writes for `String(Math.round(v * 1000) / 1000)`.
+        assert_eq!(n(1.7e305), "1.7e+305");
+        assert_eq!(n(-1.7e305), "-1.7e+305");
+        assert_eq!(n(1e306), "Infinity");
+        assert_eq!(n(-1e306), "-Infinity");
+        assert_eq!(n(f64::MAX), "Infinity");
+        assert_eq!(n(f64::NAN), "NaN");
+        assert_eq!(n(f64::INFINITY), "Infinity");
+        assert_eq!(n(f64::NEG_INFINITY), "-Infinity");
     }
 }
