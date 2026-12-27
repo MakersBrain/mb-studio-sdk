@@ -8,8 +8,24 @@
 //! v5 code and `mb-studio-wasm` use. It agrees with mb-studio's TypeScript
 //! evaluator (`core/template/evaluate.ts`) on every case of
 //! `fixtures/template/corpus.json`, error texts included.
+//!
+//! With the `model` feature the module also evaluates v6 documents, as
+//! mb-studio's TypeScript functions do for the v4 model, which E3 deletes:
+//! [`materialize`] fills a copy of a document with one record after
+//! computing its derived columns ([`resolve_record`]) and reads its copy
+//! count ([`quantity`]), and [`fields`] lists the fields the document's
+//! expressions read. `fixtures/template/v6-documents.json` holds the cases
+//! that show they give what the TypeScript gives.
 use std::collections::BTreeMap;
 use std::fmt;
+
+#[cfg(feature = "model")]
+mod document;
+#[cfg(feature = "model")]
+pub use document::{
+    DerivedColumn, Fields, MaterializeError, Materialized, Options, Quantity, fields, materialize,
+    placeholder_fields, quantity, resolve_record,
+};
 
 /// Why a template does not evaluate. The texts are those of mb-studio's
 /// TypeScript evaluator, which quote the field, transform or value at fault;

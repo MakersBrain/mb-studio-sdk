@@ -4,7 +4,7 @@
 //!
 //! The `model` module, behind the `model` feature (on by default), holds the
 //! types generated from `schema/studio-v6.schema.json`, their validation and
-//! the document limits. Later features add layout, templates, the scene,
+//! the document limits. Later features add layout, the scene,
 //! the output backends, import, imposition and colour.
 //!
 //! The `v5` module, behind the `v5` feature, holds the v5 document code that
@@ -13,7 +13,9 @@
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
 //! The `template` module, with either feature, holds the template
-//! expressions every document version shares (story E3-03).
+//! expressions every document version shares (story E3-03); with `model` it
+//! also fills a v6 document with a record, computes its derived columns and
+//! lists the fields its expressions read.
 //!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
