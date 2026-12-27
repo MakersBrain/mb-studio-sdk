@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! Story E3-01: `project::project_page`, the projection of a v6 page onto
-//! the v5 document today's renderer draws. It never panics on a valid v6
-//! fixture, the converted labels without editor drawings print their thermal
-//! records, and each rule of the module documentation holds on a small
-//! document. `tools/convert-v5/tests/projection.rs` holds the projection to
-//! the whole corpus.
+//! Stories E3-01 and E3-02: `project::project_page`, the projection of a v6
+//! page onto the v5 document today's renderer draws. It never panics on a
+//! valid v6 fixture, the converted labels print their thermal records, and
+//! each rule of the module documentation holds on a small document, the
+//! drawings of E3-02 among them. `tools/convert-v5/tests/projection.rs`
+//! holds the projection to the whole corpus.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -144,7 +144,9 @@ fn the_projection_never_panics_on_a_valid_fixture() {
                                 assert!(
                                     matches!(
                                         first.code,
-                                        ProjectErrorCode::Unsupported | ProjectErrorCode::NoDpi
+                                        ProjectErrorCode::Unsupported
+                                            | ProjectErrorCode::NoDpi
+                                            | ProjectErrorCode::QrTooSmall
                                     ),
                                     "{label}: {first}"
                                 );
@@ -193,13 +195,23 @@ const THERMAL: ProjectOptions<'static> = ProjectOptions {
     store: None,
 };
 
-/// The converted labels without editor drawings print, through the thermal
-/// profile the converter wrote, the raster the editor printed.
+/// The converted labels print, through the thermal profile the converter
+/// wrote, the raster the editor printed: atelier-products with its fitted QR
+/// code drawn as the editor draws it.
 #[test]
 fn converted_labels_print_their_editor_raster() {
-    for name in ["example-label", "product-label", "sdk-v5-text"] {
+    for name in [
+        "atelier-products",
+        "example-label",
+        "product-label",
+        "sdk-v5-text",
+    ] {
         let record = record(name);
-        assert_eq!(record["editorDrawings"], json!([]), "{name}");
+        assert_eq!(
+            record["editorDrawings"] == json!([]),
+            name != "atelier-products",
+            "{name}"
+        );
         let document = first_page(&converted(name), &THERMAL).unwrap();
         let mut expected = record["editor"].clone();
         let dither = expected.as_object_mut().unwrap().remove("dither").unwrap();
@@ -212,37 +224,52 @@ fn converted_labels_print_their_editor_raster() {
     }
 }
 
-/// atelier-products prints its fitted QR code as an SVG drawing, which
-/// story E3-02 makes: until then the print form refuses it with its index,
-/// and the form of the local agent and the cloud keeps it a native code.
+/// atelier-products prints its fitted QR code as an SVG drawing that keeps
+/// its aspect and its opacity, which the page's resources carry after the
+/// document's own; the form of the local agent and the cloud keeps it a
+/// native code.
 #[test]
-fn a_fitted_qr_code_is_refused_in_the_print_form_only() {
+fn a_fitted_qr_code_is_drawn_in_the_print_form_only() {
     let document = converted("atelier-products");
     let qr = document.pages[0]
         .elements
         .iter()
         .position(|element| serde_json::to_value(element).unwrap()["id"] == "qr")
         .unwrap();
-    let error = first_page(&document, &THERMAL).unwrap_err();
-    assert_eq!(
-        error,
-        ProjectError {
-            code: ProjectErrorCode::Unsupported,
-            page: Some(0),
-            element: Some(qr),
-        }
-    );
-    assert_eq!(
-        error.to_string(),
-        format!(
-            "project.unsupported: The v5 renderer cannot draw this element. (page 0, element {qr})"
-        )
-    );
+    let printed = first_page(&document, &THERMAL).unwrap();
+    let Element::Svg { common, resource } = &printed.elements[qr] else {
+        panic!("{:?}", printed.elements[qr])
+    };
+    assert_eq!(common.id, "qr");
+    assert!(common.constraints.as_ref().unwrap().preserve_aspect);
     let agent = first_page(&document, &ProjectOptions::default()).unwrap();
-    assert!(matches!(
-        &agent.elements[qr],
-        Element::QrCode { common, .. } if common.id == "qr"
-    ));
+    let Element::QrCode { common: native, .. } = &agent.elements[qr] else {
+        panic!()
+    };
+    assert_eq!(common.opacity_permille, native.opacity_permille);
+    let drawing = printed.resources.last().unwrap();
+    assert_eq!(
+        (&drawing.id, &drawing.sha256, drawing.media_type.as_str()),
+        (resource, resource, "image/svg+xml")
+    );
+    let svg = svg_text(&printed, resource);
+    assert!(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""));
+    assert_eq!(printed.resources.len(), agent.resources.len() + 1);
+}
+
+/// The text of the projected document's resource `id`, with its SHA-256
+/// checked.
+fn svg_text(document: &Document, id: &str) -> String {
+    let resource = document
+        .resources
+        .iter()
+        .find(|resource| resource.id == id)
+        .unwrap();
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(&resource.data_base64)
+        .unwrap();
+    assert_eq!(format!("{:x}", Sha256::digest(&bytes)), resource.sha256);
+    String::from_utf8(bytes).unwrap()
 }
 
 /// The 8 by 8 pixel PNG of `valid/label-thermal.json`, as a resource.
@@ -326,6 +353,7 @@ fn unsupported(element: usize) -> ProjectError {
         code: ProjectErrorCode::Unsupported,
         page: Some(0),
         element: Some(element),
+        dots: None,
     }
 }
 
@@ -680,51 +708,98 @@ fn what_v5_cannot_set_is_refused() {
     );
 }
 
-/// The elements story E3-02 draws as the editor does, each refused with its
-/// index until then.
+fn solid() -> Value {
+    json!({"type": "solid", "color": "#000000"})
+}
+
+/// A stroke 300 µm wide in black, with `extra` fields.
+fn stroke(extra: Value) -> Value {
+    let mut stroke = json!({"paint": {"type": "solid", "color": "#000000"}, "width": 300});
+    stroke
+        .as_object_mut()
+        .unwrap()
+        .extend(extra.as_object().unwrap().clone());
+    stroke
+}
+
+/// A page with a native ellipse, then `shape` as the element `drawn`, 8 by
+/// 6 mm at 10 mm.
+fn with_shape(shape: Value) -> StudioDocument {
+    let mut element = json!({"id": "drawn", "transform": box_at(10000)});
+    element
+        .as_object_mut()
+        .unwrap()
+        .extend(shape.as_object().unwrap().clone());
+    let first =
+        json!({"id": "first", "type": "ellipse", "transform": box_at(1000), "fill": solid()});
+    document(json!([first, element]), |_| {})
+}
+
+/// Each kind of element the editor draws (`printsAsSvg`) becomes an SVG
+/// element whose drawing, a resource after the document's own named by its
+/// hash, carries the opacity; the shapes v5 draws stay native.
 #[test]
-fn what_the_editor_draws_as_an_svg_is_refused_until_e3_02() {
-    let solid = json!({"type": "solid", "color": "#000000"});
-    let stroke = |extra: Value| {
-        let mut stroke = json!({"paint": {"type": "solid", "color": "#000000"}, "width": 300});
-        stroke
-            .as_object_mut()
-            .unwrap()
-            .extend(extra.as_object().unwrap().clone());
-        stroke
-    };
+fn what_the_editor_draws_becomes_an_svg_drawing() {
     let gradient = json!({"type": "radial", "stops": [
         {"offset": 0, "color": "#000000"}, {"offset": 1000, "color": "#FFFFFF"}
     ]});
+    let pattern = json!({"type": "pattern", "pattern": "grid", "foreground": "#000000",
+                         "background": "#FFFFFF", "scale": 2000});
     let drawn = [
-        json!({"type": "polygon", "sides": 5, "fill": solid}),
-        json!({"type": "star", "points": 5, "fill": solid}),
+        json!({"type": "polygon", "sides": 5, "fill": solid()}),
+        json!({"type": "polygon", "sides": 6, "rounded": 200, "fill": solid()}),
+        json!({"type": "star", "points": 5, "fill": solid(), "randomAmount": 300,
+               "randomSeed": 7}),
         json!({"type": "path", "commands": [
             {"kind": "M", "values": [0, 0]}, {"kind": "L", "values": [1, 1]}
         ], "stroke": stroke(json!({}))}),
-        json!({"type": "rectangle", "cornerRadius": 500, "fill": solid}),
+        json!({"type": "path", "commands": [
+            {"kind": "M", "values": [0, 0]}, {"kind": "L", "values": [1, 0]},
+            {"kind": "M", "values": [0, 1]}, {"kind": "L", "values": [1, 1]}
+        ], "stroke": stroke(json!({})), "generator": {"kind": "box3d",
+            "perspective": "one-point", "vanishing": [{"x": 500, "y": 50}], "depth": 1000,
+            "faceFills": ["#FFFFFF"]}}),
+        json!({"type": "rectangle", "cornerRadius": 500, "fill": solid()}),
         json!({"type": "rectangle", "fill": gradient}),
+        json!({"type": "triangle", "fill": pattern}),
         json!({"type": "ellipse", "stroke": stroke(json!({"dash": "dotted"}))}),
-        json!({"type": "triangle", "stroke": stroke(json!({"paint": gradient}))}),
         json!({"type": "line", "stroke": stroke(json!({"cap": "round"}))}),
         json!({"type": "line", "stroke": stroke(json!({"dash": "dashed"}))}),
-        json!({"type": "qr-code", "data": "x", "errorCorrection": "M", "fitToBox": true}),
     ];
     for shape in drawn {
-        let mut element = json!({"id": "drawn", "transform": box_at(10000)});
-        element
-            .as_object_mut()
-            .unwrap()
-            .extend(shape.as_object().unwrap().clone());
-        let first =
-            json!({"id": "first", "type": "ellipse", "transform": box_at(1000), "fill": solid});
-        let document = document(json!([first, element]), |_| {});
-        assert_eq!(project(&document).unwrap_err(), unsupported(1), "{shape}");
+        let mut shape = shape;
+        shape["opacity"] = json!(400);
+        let document = with_shape(shape.clone());
+        let projected = project(&document).unwrap();
+        assert!(
+            matches!(&projected.elements[0], Element::Ellipse { .. }),
+            "{shape}"
+        );
+        let Element::Svg { common, resource } = &projected.elements[1] else {
+            panic!("{shape}: {:?}", projected.elements[1])
+        };
+        assert_eq!(common.opacity_permille, None, "{shape}");
+        assert!(common.constraints.is_none(), "{shape}");
+        let svg = svg_text(&projected, resource);
+        // The editor fills a 3D box's faces without the opacity.
+        assert_eq!(
+            svg.contains("opacity=\"0.4\""),
+            shape.get("generator").is_none(),
+            "{shape}: {svg}"
+        );
+        assert_eq!(projected.resources.last().unwrap().id, *resource, "{shape}");
+        projected.validate().unwrap();
+        assert!(raster(&projected).get("error").is_none(), "{shape}");
     }
+
+    // A stroke that is not a solid paint waits for E4.
+    let document = with_shape(json!({"type": "triangle",
+        "stroke": stroke(json!({"paint": gradient, "dash": "dashed"}))}));
+    assert_eq!(project(&document).unwrap_err(), unsupported(1));
 
     // A fitted QR code that does not print, hidden, stays native, as the
     // editor writes it.
-    let document = document(
+    let document = self::document(
         json!([{"id": "qr", "type": "qr-code", "transform": box_at(1000), "data": "x",
                 "fitToBox": true, "visible": false, "quietZone": 2, "errorCorrection": "H"}]),
         |_| {},
@@ -734,6 +809,142 @@ fn what_the_editor_draws_as_an_svg_is_refused_until_e3_02() {
         &projected.elements[0],
         Element::QrCode { quiet_zone: 2, common, .. } if !common.visible
     ));
+    assert!(projected.resources.is_empty());
+}
+
+/// The text of a drawing is the editor's (`thermalSvgResource`), number
+/// formatting included: a dashed rectangle with rounded corners and a
+/// stroke 0.3 mm wide, half transparent, and an opaque gradient stop beside
+/// one at half its alpha.
+#[test]
+fn a_drawing_is_written_as_the_editor_writes_it() {
+    let document = with_shape(json!({"type": "rectangle", "cornerRadius": 1250,
+        "opacity": 500,
+        "fill": {"type": "linear", "angle": -45000, "stops": [
+            {"offset": 0, "color": {"swatch": "ink"}}, {"offset": 333, "color": "#FFFFFF80"}
+        ]},
+        "stroke": stroke(json!({"dash": "dashed", "join": "round"}))}));
+    let projected = project(&document).unwrap();
+    let Element::Svg { resource, .. } = &projected.elements[1] else {
+        panic!()
+    };
+    assert_eq!(
+        svg_text(&projected, resource),
+        concat!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 6\" width=\"8mm\" ",
+            "height=\"6mm\"><defs><linearGradient id=\"gradient-drawn\" x1=\"0%\" y1=\"0%\" ",
+            "x2=\"100%\" y2=\"0%\" gradientTransform=\"rotate(-45 .5 .5)\"><stop offset=\"0%\" ",
+            "stop-color=\"#1a2b3c\" stop-opacity=\"1\"/><stop offset=\"33.3%\" ",
+            "stop-color=\"#ffffff\" stop-opacity=\"0.5\"/></linearGradient></defs><rect ",
+            "x=\"0.15\" y=\"0.15\" width=\"7.7\" height=\"5.7\" rx=\"1.25\" ",
+            "fill=\"url(#gradient-drawn)\" stroke=\"#000000\" stroke-width=\"0.3\" ",
+            "stroke-dasharray=\"3 2\" stroke-linecap=\"butt\" stroke-linejoin=\"round\" ",
+            "opacity=\"0.5\"/></svg>"
+        )
+    );
+}
+
+/// Two elements with the same drawing share its one resource.
+#[test]
+fn the_same_drawing_is_one_resource() {
+    let star = |id: &str, x: i64| json!({"id": id, "type": "star", "points": 6, "transform": box_at(x), "fill": solid()});
+    let document = document(json!([star("a", 1000), star("b", 20000)]), |_| {});
+    let projected = project(&document).unwrap();
+    let resources: Vec<&str> = projected
+        .elements
+        .iter()
+        .map(|element| match element {
+            Element::Svg { resource, .. } => resource.as_str(),
+            _ => panic!(),
+        })
+        .collect();
+    assert_eq!(resources[0], resources[1]);
+    assert_eq!(projected.resources.len(), 1);
+}
+
+/// A page with no drawn element, a fitted QR code in the agent's form
+/// among them, writes no SVG resource of its own: only the resources of
+/// the document it uses.
+#[test]
+fn a_page_without_drawings_writes_no_svg_resource() {
+    let document = document(
+        json!([
+            {"id": "r", "type": "rectangle", "transform": box_at(1000), "fill": solid(),
+             "stroke": stroke(json!({"dash": "solid"}))},
+            {"id": "l", "type": "line", "transform": box_at(10000), "stroke": stroke(json!({}))},
+            {"id": "img", "type": "image", "transform": box_at(20000), "resource": logo_hash()},
+            {"id": "qr", "type": "qr-code", "transform": box_at(30000), "data": "x",
+             "errorCorrection": "M", "fitToBox": true}
+        ]),
+        |_| {},
+    );
+    let agent = first_page(&document, &ProjectOptions::default()).unwrap();
+    assert_eq!(agent.resources.len(), 1);
+    assert_eq!(agent.resources[0].sha256, logo_hash());
+    assert!(matches!(&agent.elements[3], Element::QrCode { .. }));
+    // The print form draws the QR code, its one drawing.
+    let printed = project(&document).unwrap();
+    assert_eq!(printed.resources.len(), 2);
+    assert_eq!(printed.resources[1].media_type, "image/svg+xml");
+}
+
+/// A fitted QR code at 203 dpi: `x` at level M is 21 modules, 29 dots with
+/// the default quiet zone of 4. A box 3.6 mm square has 29 dots, one of
+/// 3.5 mm only 28, which is `render.qr_too_small` with the 29 dots it needs.
+/// Its ink is black, or white for a light colour; data no QR code holds is
+/// `render.qr`.
+#[test]
+fn a_fitted_qr_code_needs_a_dot_per_module() {
+    let qr = |side: i64, data: &str, colour: Option<&str>| {
+        let mut element = json!({"id": "qr", "type": "qr-code", "data": data,
+            "errorCorrection": "M", "fitToBox": true,
+            "transform": {"x": 1000, "y": 1000, "width": side + 2000, "height": side}});
+        if let Some(colour) = colour {
+            element["color"] = json!(colour);
+        }
+        project(&document(json!([element]), |_| {}))
+    };
+    let projected = qr(3600, "x", None).unwrap();
+    let Element::Svg { resource, common } = &projected.elements[0] else {
+        panic!()
+    };
+    assert!(common.constraints.as_ref().unwrap().preserve_aspect);
+    let svg = svg_text(&projected, resource);
+    assert!(
+        svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"29\" height=\"29\"><path d=\"M4 4h7v1h-7z"),
+        "{svg}"
+    );
+    assert!(svg.ends_with("\" fill=\"#000000\"/></svg>"), "{svg}");
+    let light = qr(3600, "x", Some("#C0C0C0")).unwrap();
+    let Element::Svg { resource, .. } = &light.elements[0] else {
+        panic!()
+    };
+    assert!(svg_text(&light, resource).ends_with("\" fill=\"#ffffff\"/></svg>"));
+
+    let error = qr(3500, "x", None).unwrap_err();
+    assert_eq!(
+        error,
+        ProjectError {
+            code: ProjectErrorCode::QrTooSmall,
+            page: Some(0),
+            element: Some(0),
+            dots: Some(29),
+        }
+    );
+    assert_eq!(
+        error.message(),
+        "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
+    );
+    assert_eq!(
+        error.to_string(),
+        "render.qr_too_small: This QR code needs at least 29 printer dots. Enlarge it or \
+         shorten its data. (page 0, element 0)"
+    );
+    assert_eq!(qr(3600, "", None).unwrap_err().code, ProjectErrorCode::Qr);
+    assert_eq!(
+        qr(30000, &"\u{e9}".repeat(1500), None).unwrap_err().code,
+        ProjectErrorCode::Qr
+    );
 }
 
 /// A line or an unfilled shape that draws nothing in v6, which v5 would
@@ -975,6 +1186,7 @@ fn a_reference_that_names_nothing_is_an_error() {
         code: ProjectErrorCode::Reference,
         page: Some(0),
         element: Some(element),
+        dots: None,
     };
     let mut document = valid.clone();
     document.swatches.clear();
@@ -1017,6 +1229,8 @@ fn every_code_has_a_fixed_message() {
         ),
         (ProjectErrorCode::ImageSize, "project.image_size"),
         (ProjectErrorCode::OutOfRange, "project.out_of_range"),
+        (ProjectErrorCode::QrTooSmall, "render.qr_too_small"),
+        (ProjectErrorCode::Qr, "render.qr"),
     ];
     for (code, text) in codes {
         assert_eq!(code.as_str(), text);

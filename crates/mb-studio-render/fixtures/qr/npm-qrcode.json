@@ -1,0 +1,2398 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The QR codes of the npm qrcode package (story E3-02), which mb-studio's encodeQr calls as QRCode.create(data, { errorCorrectionLevel }) and which crates/mb-studio-render/src/project/qr.rs ports for the fitted QR codes the projection draws. Each case gives the data and its level, and either what qrcode makes of it, the version, the mask, the size in modules, the segments (a mode letter, N numeric, A alphanumeric, B byte, and the count of characters, or of bytes in byte mode) and the SHA-256 of its modules as a string of 0 and 1, row by row, or the error it throws. documents are the QR codes of the corpus goldens (tools/convert-v5/fixtures/expected), of fixtures/v6 and of mb-studio's Google Sheets templates, with the files they are in; levels are the same data at the other levels; random is data written at random from a fixed seed, in five alphabets, and data too long for version 40. The expectations were generated with qrcode 1.5.4 by scripts/generate_qr_fixture.ts: run it with Bun as bun scripts/generate_qr_fixture.ts <mb-studio checkout>, and with --check to compare instead of writing.",
+  "documents": [
+    {
+      "data": "common",
+      "errorCorrection": "M",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/common.mbs.json"
+      ],
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B6",
+      "modules": "9d8fd76069bc324fcfe658bd35829353cac3cf91083e0da20d93def559fbff10"
+    },
+    {
+      "data": "hidden",
+      "errorCorrection": "M",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/groups.mbs.json"
+      ],
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B6",
+      "modules": "02da1de447447ebadaead9c7f1eb28daf21cfeaff721f010c437e36a15b5801c"
+    },
+    {
+      "data": "https://example.com/p/MUG-001",
+      "errorCorrection": "M",
+      "sources": [
+        "fixtures/v6/valid/label-thermal.json"
+      ],
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "B21 A8",
+      "modules": "997edc59e914c442e535b042276ebf82b1a7288dfef4689bb372518b5210ae99"
+    },
+    {
+      "data": "https://makersbrain.com/h",
+      "errorCorrection": "H",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/elements.mbs.json"
+      ],
+      "version": 4,
+      "mask": 1,
+      "size": 33,
+      "segments": "B25",
+      "modules": "044acffd834bf5142ba20c812435a32afe4c9c3a21b334024c3ae225f6add18c"
+    },
+    {
+      "data": "https://makersbrain.com/l",
+      "errorCorrection": "L",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/elements.mbs.json"
+      ],
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "B25",
+      "modules": "7250945794c2b7ad8ec15d31d0d017e7ea0b3cbd1c4d2e6844363fce3713b0d6"
+    },
+    {
+      "data": "https://makersbrain.com/m",
+      "errorCorrection": "M",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/elements.mbs.json"
+      ],
+      "version": 2,
+      "mask": 2,
+      "size": 25,
+      "segments": "B25",
+      "modules": "f2872d45627b19e616b66825e70102aafe598f1faf34386965d3a7f13e9e753f"
+    },
+    {
+      "data": "https://makersbrain.com/q",
+      "errorCorrection": "Q",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/elements.mbs.json"
+      ],
+      "version": 3,
+      "mask": 1,
+      "size": 29,
+      "segments": "B25",
+      "modules": "25ce43f8a84efa29f8261a24598963cf24c1ee0e9d5091f85c78376f3a4477a3"
+    },
+    {
+      "data": "{{name}}",
+      "errorCorrection": "M",
+      "sources": [
+        "tools/convert-v5/fixtures/expected/template.mbs.json"
+      ],
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B8",
+      "modules": "d74fa9f1172713ccd93c3de3127effcce497bf16f35c608d0320a8a2cf6b00eb"
+    },
+    {
+      "data": "{{qr}}",
+      "errorCorrection": "M",
+      "sources": [
+        "fixtures/v6/converted/example-label.mbs.json",
+        "fixtures/v6/converted/product-label.mbs.json",
+        "mb-studio integrations/google-sheets/example-label.json",
+        "tools/convert-v5/fixtures/expected/example-label.mbs.json",
+        "tools/convert-v5/fixtures/expected/product-label.mbs.json"
+      ],
+      "version": 1,
+      "mask": 1,
+      "size": 21,
+      "segments": "B6",
+      "modules": "090e3539c55c5fdeb4cfc0300a19ddcbd50ce23965c6f6547f871bd2040f813e"
+    },
+    {
+      "data": "{{reference}}",
+      "errorCorrection": "M",
+      "sources": [
+        "fixtures/v6/converted/atelier-products.mbs.json",
+        "mb-studio integrations/google-sheets/atelier-products.mbs.json",
+        "tools/convert-v5/fixtures/expected/atelier-products.mbs.json"
+      ],
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B13",
+      "modules": "d6a247c47006b3d6b29d5450d416a08153665fd56849965971193171bdba3a03"
+    }
+  ],
+  "levels": [
+    {
+      "data": "common",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "B6",
+      "modules": "7ef81e3a5540d2576fc704f1c8fa63b58edec447f2a751b9520b37e082caf9e2"
+    },
+    {
+      "data": "common",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B6",
+      "modules": "3f5445aa3b590ccf196841f12bdf9fc14611ffde2ff79eae135cf23160ed78cd"
+    },
+    {
+      "data": "common",
+      "errorCorrection": "H",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "B6",
+      "modules": "9376d7cdd4466131da092c7dd3036cf0e3f2b117acdebe7d8bca93e04590276a"
+    },
+    {
+      "data": "hidden",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "B6",
+      "modules": "400478f0904a482ce6d56edd425b28d7b1858e946bee7129d616ce979f09ea8b"
+    },
+    {
+      "data": "hidden",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B6",
+      "modules": "3b03eb53900f3eed8c7d0a644f32c91aee71512fca8ad17262613adedbb517cd"
+    },
+    {
+      "data": "hidden",
+      "errorCorrection": "H",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B6",
+      "modules": "203473a53fbae7048f77c748adac68f08e1b3819bfba5846820482611390768e"
+    },
+    {
+      "data": "https://example.com/p/MUG-001",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "B21 A8",
+      "modules": "170af96e90f4c0cc0b02d684812ea4baf509f848523e5d4d68b8efe1c54d2f08"
+    },
+    {
+      "data": "https://example.com/p/MUG-001",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "B21 A8",
+      "modules": "bd315a8f3888344d093a5844d3dc6f3928f08a76e6d8350fa447a695cd9990c8"
+    },
+    {
+      "data": "https://example.com/p/MUG-001",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "B21 A8",
+      "modules": "3f04c59374859a3cd3b68458aca9db051e27da6d56fa6e4fbb8e6557a4441b52"
+    },
+    {
+      "data": "https://makersbrain.com/h",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 1,
+      "size": 25,
+      "segments": "B25",
+      "modules": "f21744826e213c4bbac96b5f24059ae036a346a2f2f87f6d65eb2c966260be78"
+    },
+    {
+      "data": "https://makersbrain.com/h",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 2,
+      "size": 25,
+      "segments": "B25",
+      "modules": "a9f1a8e1010b6e3c599feef528c3c18778404692630829fbea3d36c066eb8125"
+    },
+    {
+      "data": "https://makersbrain.com/h",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 1,
+      "size": 29,
+      "segments": "B25",
+      "modules": "e03f9a255a0865c949301962f8b851bd386a330fa1370d9dc1345d487a8ce3f0"
+    },
+    {
+      "data": "https://makersbrain.com/l",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 2,
+      "size": 25,
+      "segments": "B25",
+      "modules": "59a02ec9a0bf4d3c87a5df565e6a1bdd5101e2675f26dedee66b86303bd972ff"
+    },
+    {
+      "data": "https://makersbrain.com/l",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 6,
+      "size": 29,
+      "segments": "B25",
+      "modules": "d9bc96e26c248ded4128ca72f34ebefe5e1c9a7854e09ee6939c1ba0fd1df9ed"
+    },
+    {
+      "data": "https://makersbrain.com/l",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "B25",
+      "modules": "8024c9cdd0cae9ecab85735dfa988a1f8d5304c0210a0c1448069c5714b24623"
+    },
+    {
+      "data": "https://makersbrain.com/m",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "B25",
+      "modules": "4ce6e04ee8c540e4ba60ccf8de759d8079e3a5a8cf872382adc63516d395f98b"
+    },
+    {
+      "data": "https://makersbrain.com/m",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 6,
+      "size": 29,
+      "segments": "B25",
+      "modules": "ce35546b347f87414e963ec501eb7a2c4f8cf761aff1ae9ac9eda5b6bb6450eb"
+    },
+    {
+      "data": "https://makersbrain.com/m",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "B25",
+      "modules": "7abc73f4f775c384662b283251fcc91a48a6026eb88eff22055c7b16f7785a50"
+    },
+    {
+      "data": "https://makersbrain.com/q",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "B25",
+      "modules": "d0f60bf37c5ea80f645cec764e41e416c2142b02aa867a6d4f3914b01dd630ae"
+    },
+    {
+      "data": "https://makersbrain.com/q",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 1,
+      "size": 25,
+      "segments": "B25",
+      "modules": "39c4b71bff7e6745ae15efc3e366e2fd69b1a8034a700358152d00bc598f9de6"
+    },
+    {
+      "data": "https://makersbrain.com/q",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "B25",
+      "modules": "a72e5e42dfb6a3f9bda7a02f4d917202b5a723dbdf8e30e46a0d5c0be8ef5781"
+    },
+    {
+      "data": "{{name}}",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 4,
+      "size": 21,
+      "segments": "B8",
+      "modules": "ab7b514e10109cb904579cb62aaa5d2b29570596934a09b8d9486764edcedc93"
+    },
+    {
+      "data": "{{name}}",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 6,
+      "size": 21,
+      "segments": "B8",
+      "modules": "1048ee8af0d45233be39c3ee19409068c8c24987d44831fd0b54629112ebc49c"
+    },
+    {
+      "data": "{{name}}",
+      "errorCorrection": "H",
+      "version": 2,
+      "mask": 0,
+      "size": 25,
+      "segments": "B8",
+      "modules": "b40d3dbb6808ad507c8d8f261fd78da54e9da27f7ab0392502be2006d94d320c"
+    },
+    {
+      "data": "{{qr}}",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 7,
+      "size": 21,
+      "segments": "B6",
+      "modules": "52e7214b99bfcd11a9572b242cb843b5191704d92d6a47b00ff8da2d3823760d"
+    },
+    {
+      "data": "{{qr}}",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B6",
+      "modules": "9868aecddd7e321e51c42dbee1ddf5b83b464045c347dbac4bb308c239343b6a"
+    },
+    {
+      "data": "{{qr}}",
+      "errorCorrection": "H",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B6",
+      "modules": "1cf57d73809b9f819ee16797c30e0d6d86ab892759e456ab671dc4ee98b0d948"
+    },
+    {
+      "data": "{{reference}}",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 4,
+      "size": 21,
+      "segments": "B13",
+      "modules": "92a2f7dc2bf6f0e90044e9715528bf29a1b1737b8d9ec56ed78fd963925ac9ab"
+    },
+    {
+      "data": "{{reference}}",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 4,
+      "size": 25,
+      "segments": "B13",
+      "modules": "e4fb50ceccae5b51c5cbe35d4cc912ecc32e88c0eb6e77c83c27371d5640ccc0"
+    },
+    {
+      "data": "{{reference}}",
+      "errorCorrection": "H",
+      "version": 2,
+      "mask": 5,
+      "size": 25,
+      "segments": "B13",
+      "modules": "b00421c3c99c12fd52cc3799d6e0f197777c6f2ab148bb236803044e2a7d6eb6"
+    }
+  ],
+  "random": [
+    {
+      "alphabet": "digits",
+      "data": "89",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 6,
+      "size": 21,
+      "segments": "N2",
+      "modules": "24831240616279c849835bfea704cbc845a5d9bdca36880b3b1af6219b190ad5"
+    },
+    {
+      "alphabet": "digits",
+      "data": "799569789738849",
+      "errorCorrection": "H",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "N15",
+      "modules": "5b2280ea5024b890b0343bc7ee5f04017d1fea56c3ff239967da62b730c291fd"
+    },
+    {
+      "alphabet": "digits",
+      "data": "54545749996",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "N11",
+      "modules": "b5e07592fb8dafb1a720b7c0b5c860294f7dce4bee4e3e998a11fd3bf4a31d96"
+    },
+    {
+      "alphabet": "digits",
+      "data": "969865597",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "N9",
+      "modules": "8323c344b178c89ac88d2375fbc08d86865f15f8d9a2f92d4846fa2976c87f67"
+    },
+    {
+      "alphabet": "digits",
+      "data": "8779998998995656576866667778999999999",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 6,
+      "size": 25,
+      "segments": "N37",
+      "modules": "e973d6a13e793de7a25ba412a17ce2701a8e278796749dcd44dc653062f7f9ea"
+    },
+    {
+      "alphabet": "digits",
+      "data": "898789789759538684795488367975",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 0,
+      "size": 25,
+      "segments": "N30",
+      "modules": "11e725df615eb846f687e7b8428cab49dede6b456a466c0a89a0e5db427e8edd"
+    },
+    {
+      "alphabet": "digits",
+      "data": "7799997976",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "N10",
+      "modules": "c474f518ecf2c1daecbddb51cc244c19007301687305e1df06a73de4d3399312"
+    },
+    {
+      "alphabet": "digits",
+      "data": "523887544388839698778180514879394433949659898989567571130999999999999475887679599999679768888655685998948178198879777787777979899999999987889898444344777722568396793645647311972858552334859228627343595678976988999367837455479999989989999926779283681498999988889999898722722275539755969659657897773395588889948968544765789775933656656768975467569445582435455097999999971327563997797797647738579656888899972814413728634129456192266688389489225865795566698989999894172738430264759999899999938699888989999994287496898698768899499989898984622856795859958867666845655595399788754544858969868797889877877779685857999983876688699978877756797679798665623196888879999999789888889778799999999989899778823358597785889979678999994783683376332764638659984988998795685976774559854579988988885426621983335386797955586788989898998998997787897336599759866398689989987668895499999999999875346619999833354364793766344678999999998988888998567759888988579999999972366641665322798999788999989878975586734177675918696988897923989276243666889999945733383799433385003703364396766339798788302909999988999999989899997218778997786999999999999999999878999888889998789877790688499941485380432657999537382299285999999998898998445473733426688788779962639270020757485893999969668879988989988896768898789999677687988899998949755898617726489989378987888888899999989998998999685366867375794618867459776846988567359546594559989587434295",
+      "errorCorrection": "H",
+      "version": 26,
+      "mask": 6,
+      "size": 121,
+      "segments": "N1398",
+      "modules": "5474d8373a3176d535d3fe0920d535605330accf04286b14d35740521c97bc68"
+    },
+    {
+      "alphabet": "digits",
+      "data": "86776789142263268979877998",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "N26",
+      "modules": "7a52dad55ef380fe79311e9242c30d911ab0afcd51b5e0089050e6f69a121372"
+    },
+    {
+      "alphabet": "digits",
+      "data": "5449475958697465888888893631361783166219890137",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 7,
+      "size": 25,
+      "segments": "N46",
+      "modules": "0011fdffde00edf1656486cc71fa4b3c630c3d461410ed9623cc320a840b0b21"
+    },
+    {
+      "alphabet": "digits",
+      "data": "78869956789566599999999989693064664779776389564511946528877778999944734338537",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 5,
+      "size": 25,
+      "segments": "N77",
+      "modules": "83b585ede86462c80b39f90c8c93186c39716ba1631c084d4163f49227ade2f1"
+    },
+    {
+      "alphabet": "digits",
+      "data": "967398849576668650748999988999999999996784698989989898926463116479199995695445468950578164",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "N90",
+      "modules": "8b4273d2a21481e4f53f3cfca5402e4a940193be52767895675290663c3375f3"
+    },
+    {
+      "alphabet": "digits",
+      "data": "9999469769469978889869687888988878977",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 6,
+      "size": 25,
+      "segments": "N37",
+      "modules": "07a0c9b0280ee0248a5db90740b0874b7fa32a2716c12062043c9330e971ba85"
+    },
+    {
+      "alphabet": "digits",
+      "data": "97588658756674698878877968676968799392996982629",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 6,
+      "size": 25,
+      "segments": "N47",
+      "modules": "cdc4c0437a5936ec0b5c3eae6badb27077844247f5614ca99520959e3b28762e"
+    },
+    {
+      "alphabet": "digits",
+      "data": "7988899798687867889969998998982222369757525997995888883",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 2,
+      "size": 25,
+      "segments": "N55",
+      "modules": "7c98827f64404e6c0b3ff3b84ec838eb61691ea5a73eb016d2d14a2cc17e9374"
+    },
+    {
+      "alphabet": "digits",
+      "data": "96886668564767853838977787898486858546769549666867979492999579799789797665478111576797877888768899788797924686478695485976836377742355677786964498344394839472414687978789878999999999999856454998888998889999999999999999999999994535937536567998846934978788777895846348794999086679916526865898877798899786534446599984583398925938812385434218779727755535865562467792259697568575689999995585999797779979988989898579645496788777789898765895999969779796695832539623859789987985693462987964528699653369758668984679717855557997999999563788889796439999999999999999999991633699993522181833445573844647395565553648949749545311057437367837339578595758846948654954422292288448998988886878999999998868799556698577899999999997799988899898885465328998998888998325445372605877558996779989775863799996667656454354998885869555987999788849975474999999999999999984326268775507777968967966994596868874659889977788887776686238676975856889455998888896888989899989779349494999668657956699565889997886242996299999979878979787798989799187459999999656999999898988878789877998799999990240435948467596382246794776459897898787782498976898694471411699845",
+      "errorCorrection": "L",
+      "version": 15,
+      "mask": 2,
+      "size": 77,
+      "segments": "N1121",
+      "modules": "3eac936c9987751fd9c7625dd99d6728ffc9e8c9dc099d1fc5d19b16ccda94d8"
+    },
+    {
+      "alphabet": "digits",
+      "data": "699899979879978793914203",
+      "errorCorrection": "H",
+      "version": 2,
+      "mask": 1,
+      "size": 25,
+      "segments": "N24",
+      "modules": "70228faee9d694333bcce087af6b509da25923cac238271d31bb53e147946c3d"
+    },
+    {
+      "alphabet": "digits",
+      "data": "7448787866787999999",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "N19",
+      "modules": "d85d807998954524e6cea01226e12e0444ba37c21fdf2234bf0466b1ca1892d4"
+    },
+    {
+      "alphabet": "digits",
+      "data": "187299456996868869898889836436759997513528197978777",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "N51",
+      "modules": "6de0c825fe6da04da8d6e29d3e3d1719042bddadda11498b664b7b5788da8209"
+    },
+    {
+      "alphabet": "digits",
+      "data": "4",
+      "errorCorrection": "H",
+      "version": 1,
+      "mask": 6,
+      "size": 21,
+      "segments": "N1",
+      "modules": "52b194d1debae9b08387880e45a5a34901c08dc4992abc03424fcc4e4b97729e"
+    },
+    {
+      "alphabet": "digits",
+      "data": "987885978587974626583398777789799888979745564740068714419484159999906538",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "N72",
+      "modules": "997964cac743c18b2d910d65e31083a9b3fd75188fe3e61172cdd12538cdad02"
+    },
+    {
+      "alphabet": "digits",
+      "data": "673697",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "N6",
+      "modules": "3360c15eea20ed009b1b2011567d96185109d6f254058a67a6874f76c904fd49"
+    },
+    {
+      "alphabet": "digits",
+      "data": "6209451",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "N7",
+      "modules": "c904221d99964ff091e1c540574a3d9bf7d59f6bff45b24a0f80f474a9d7e3c5"
+    },
+    {
+      "alphabet": "digits",
+      "data": "6878676689898899889889988988899999999999989999889709999999999998785888897898966698488689423844780498889988858727253899976967669966999999639843944488988699999888964542865253656493656773974487899779856412895897988648265299988999819047520657874933755489194875544126798859454775758347875685492598939239865789999999999574436341738196886899556723976899998989988979989889996689855968924685888898979996855997988978888888998579397247879789849874499687781979899976789988699699275922828758888479464464699886896443199999778988743874768439998999999881770365559635586635633946688896989948295746458757744389789965868594844685298219388676778577589569999998796746833987789977982936889899",
+      "errorCorrection": "L",
+      "version": 11,
+      "mask": 2,
+      "size": 61,
+      "segments": "N670",
+      "modules": "085928860dc541200dd9390c5eeb366c74de47220f0aebcebb891b71da59e3a3"
+    },
+    {
+      "alphabet": "digits",
+      "data": "779888799789035564944512041469999986796988889989889585988985544888788599",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "N72",
+      "modules": "0f0c794f98e10daab09a12e3a5254300d52bc3d66ec5290b9cff541f89eecf15"
+    },
+    {
+      "alphabet": "digits",
+      "data": "58311497669986687985799906957938246",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 7,
+      "size": 29,
+      "segments": "N35",
+      "modules": "1b8acde959c7c3992fcf3476d724e007d00c471c81a1f803d1361dbc6d4d8986"
+    },
+    {
+      "alphabet": "digits",
+      "data": "2375757264699998987989969587974988797934637886069999999204979877997836689877889497666854",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 7,
+      "size": 33,
+      "segments": "N88",
+      "modules": "a69fbed7786b17d125c97863518ceeb3f5c45e31daa7aaef52e6fd9e5d77d03c"
+    },
+    {
+      "alphabet": "digits",
+      "data": "439536896669976779888898888999829190626999",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "N42",
+      "modules": "7206a7d1f0a89007378c0479b76cddf3c256c2b4c458985cc21edbe9d62d7965"
+    },
+    {
+      "alphabet": "digits",
+      "data": "86989788788969957789766566788937697797",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 1,
+      "size": 25,
+      "segments": "N38",
+      "modules": "3e16c3532db69c0f3c1cb38d17c680e8479123224da84ea19e77fedb0eaf4679"
+    },
+    {
+      "alphabet": "digits",
+      "data": "993646383385377989887775461959797487997666",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 5,
+      "size": 29,
+      "segments": "N42",
+      "modules": "13e16b2e0bbd3e78b201b36dccf7c1572ae265c549e72469d5cdccb2c1fdd336"
+    },
+    {
+      "alphabet": "digits",
+      "data": "5985886658845636537656759999999999945997326697085446865656974976849999999996542449945763",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "N88",
+      "modules": "8a4a07ca5e9a79239cf76919a4aebd30d0f680168778461d2123738888239499"
+    },
+    {
+      "alphabet": "digits",
+      "data": "99999999998686797969835364898723964427376842272648988338733638877978789999989786796997888648569998566915869558899999997975585879784997884766696987877887693574853749777894844999999999889798699868997887255694699999988797888679798769779697676678668337559498867769899999699754757654563748997389883897798787789999999999647865868137414998889999999999996797999966786685766677957595487587999889999648845489967786449484466559999999978173722998433733999999999997006665356640177988998879799988979644440565798686999999946893529886967363536379989745893507451756338495774864578898999884457342789565878976555969995679656588898899983327147277237386999999999995446886999888889889999999999778899999986335999989998888977777878979999555966698766879988888873474378868447932676779767946954985599786778887876545996999693859975767899357835762682899997898999898889999886999988999989689889899998890084098798897295769676989876898866867579667975563243586732763186543347999596546475588847999999999994458779866788658888889778977644654685766865583337639964471555959996756683728139136768787778868118331437513691483838436483499898889898987966577925239224999999999946978998989898889787886749814684876777279454564554788797898879987979797888215399999999999999965859857999999498982705410715599887418618357788688999999523600764826799989879798878798679374849373569999999999967996998688777789789995795995889789842682354561458676968568543643776797888968193193987778787998599775732884339998854865578935598985778867979749347343933188965844593585558668659985889611714545736986498543265930579688549998818912968989898899998739973637798954794856393898999448664945856665868667583998667676659591913759999999999944955788678879699986593845986576787549595527777797778788799697962916297495999999999879779999999997478948476765899446466557578769547766695598485689595978999999999660789888778999999959768999999999992596015438787887987899989879798798788787778583826348764584915758109399999995976788998887769534891994677797779788373943748599999798949874545",
+      "errorCorrection": "L",
+      "version": 20,
+      "mask": 3,
+      "size": 97,
+      "segments": "N1997",
+      "modules": "7951dbd55d9de1a6a46a9d2417169ad79138f92d281365eb877df1d0ec13ac6c"
+    },
+    {
+      "alphabet": "digits",
+      "data": "7844128478898999787753931567020345192665389",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "N43",
+      "modules": "f4de820c1e8280fb663ee5e1a0f50a9061cf3b55d0a281ee6cc5247e0c71bd10"
+    },
+    {
+      "alphabet": "digits",
+      "data": "5767957869878889778897634395388977978879740089899998",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "N52",
+      "modules": "bc768fa534fd10498cad9035efa6e80483f2c0760ba21439c5ecb34c3af83aa2"
+    },
+    {
+      "alphabet": "digits",
+      "data": "79995446697669924138986561294796894899999999999888977897689996728",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 5,
+      "size": 33,
+      "segments": "N65",
+      "modules": "e4547f179fa47b4f8082e750b2b1004c1724ab271184c7419f30cf8bcd4af617"
+    },
+    {
+      "alphabet": "digits",
+      "data": "8799888777895",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "N13",
+      "modules": "436deda899caa9963462d9b7ec72a95d2f6436eeeaaed9f08f0a4e3cae095411"
+    },
+    {
+      "alphabet": "digits",
+      "data": "999099995987293479732682436477239788977787",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 1,
+      "size": 25,
+      "segments": "N42",
+      "modules": "0ff87993f5571ff54be0730aa5a3bb28531065130ccf159b619607489a75b122"
+    },
+    {
+      "alphabet": "digits",
+      "data": "7793743846737569685986786676869999999999994626499334241689888999894593546857687272188286",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 4,
+      "size": 29,
+      "segments": "N88",
+      "modules": "f391d7e62e98ddc14fc697fa1bfdf7db671785bac50ce24b95a2e170f8a74611"
+    },
+    {
+      "alphabet": "digits",
+      "data": "99799777648967777876696876744986489877",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 1,
+      "size": 29,
+      "segments": "N38",
+      "modules": "0cd5044c533a91d9aabedf2b18161d7d0158bd37bbeb12f5c615fdd0cd0454b0"
+    },
+    {
+      "alphabet": "digits",
+      "data": "72987998878778980899999999999889787999999999889961377977885599657968659589999719597129999677798998749823846659999999999655899999693902792210862388959988669999989989899999999999999999997342434165877473599244101368375929634633478868697889397649853776877157782976769599595557698775568587897678543753995559789698899999999999889999898745444798669969898958445778657999289996986868998889787769958879738865620978479443999999999999999927448737977898622427665538975957899872489334557873543864688827377999475769967886797688989879638696965299999981439987969823829679636769969987555558895689998357955477537657887979365378734581791523595567333699999428494594927977987889742229510041139267688282313799989898999987777797726320341721791776963527834525995888895437588989979",
+      "errorCorrection": "Q",
+      "version": 16,
+      "mask": 6,
+      "size": 81,
+      "segments": "N755",
+      "modules": "7a5c021c3a8748f3a57ff0598d3e9f803b75963a7e07fff7126b67d1c5de7cf4"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "%68.8 7$87:4:::::::+:.$7.QY-WJ . Y933314 %5NP+P6/+62$4* /87*7.-699:76 I:",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "A72",
+      "modules": "97f735e827d0c56143f26e355352032b38254beae81b974e852533d19690f35d"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "48 +.9:$.:$",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 4,
+      "size": 21,
+      "segments": "A11",
+      "modules": "98cc8bba4504cf7ad664d86c05e25ce204eaae8d12b435a32c884591817d20da"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "-+/.--*/%:*::::::::::::./%:*+*-060.4-5%.+/-+%:*7%%*%9/.8*:*%78075/45:62/3/",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "A74",
+      "modules": "8654b4a34576c646770e1b2d906918847533ee3dfb3ab94de77f936b4e056f5b"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "34/ Q%O 7 MY$7WW-T0P-V%Z34S8:--:+.+-/+:VBC/I/.+-+",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "A49",
+      "modules": "125177f2d0fbd8375268d60d1b2a0fd70abd4ef9acbdbc0164133d30779f1834"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "/+/.+-++-.+.F%",
+      "errorCorrection": "H",
+      "version": 2,
+      "mask": 2,
+      "size": 25,
+      "segments": "A14",
+      "modules": "711c0779be33f8e229b3bc0090dc1e81b5b803f37eda29bf1b558ce42813614c"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "N:89:+$-UZY1X:YO3*%R/-: *%%-TT36919*YLPLLN4W-+WU-1$0NWR9Q 6-66.+77 :1-1077216WY*/  ZRK",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 7,
+      "size": 33,
+      "segments": "A86",
+      "modules": "8db45b8c3fe9e66b9f7e80fc70b1e2a6b857366c65cd51f5ac05cffcbf823340"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "5-/7V WV%-*$*%-:-//",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 0,
+      "size": 25,
+      "segments": "A19",
+      "modules": "efabb27266cd91e4cfe725259b25254b0e61bab059295d22fa04e5a74cf1b557"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "VI**1W$K%F$4$*6:%*%../%*-*///3142::*://*/-++37Z82*5+58W6*2+2RR7:*843/6491151:$6--..:./-../.Y83XR.V3VN*49$/5 86.RV78%$68:74 :/:/:///X5W37* .:7/7: .*R:/.71L +UW$44*$23TRDY*9BY6:::::::::::QBVS-2.8ZK7821%32.X 3-0Y:%4%U1 789%*9%:.+38083:-%WT-:/:+*.++0::////0*+Q2+P$.*9$/%7--96XT 4/RQ21X15:66/%4. $78*Q.VX9:- %6+5 %1*3*--*:6/9*+/:/*98X6*7+3$554 U.2M57Y/./.:-::-.//-//.+*Q+XJ.+9M70W0%76Z5+3U.-.*/1/358:LRP/YKHOH7RKY%%*2WR3.1: 6:::.%2Y%Y$2RK 45U-P:/.///:/.++.+*+*.-:..*-%.+*GLFR4RX:-+* 7%-*-%-$.W:  7Z755U5W91*01/.%88+//:::/*%%++%+.+:/-. /$+:T*$%WY0TX1:V3-9VC**+436 $%8.:9:+*%37-ZUYQ.98Y2197$%3:::U8XN  5866%2548*4..+*-/+:.1XYY65.% :::::::::558698%5P*3P59+1S50+9$T L/X$//.-:51%+:/9::TV4/5++*-:UW:///::/6%5.%.7W1+$U0-65/SXWKKUNW++-./-/:-//49O%FXG6$2-:/.+..///.-/.-::-:- .47VV0%6/7IR1TI/4%+L- 97-99+*64*8/ .Q04YNV.1:71+$4*Y7*3S*/::*ISOGD$ IN:---/-/./.-.U679-9.$664NV72V9:9/T4/WX1..:://:/:/+5304TWL::::::::::: . S 63OX9TU*/../---+--///.NZ7 1RPN91XUT.4:/LJ008%+7*2Z13O+3*:.1U/ RZL5V26W+.+$.*/%$/.%W$%-2000Z9V35/:%30Z-$. .VTZTT7%1$J+P7G9Z.:+:::-+::9*82*% -//-9489$.-///://0%07.O%9.*V9.1G.+/--1+$14%:$2:O+MUNL816:+$2-X%Z07*/5/712%ZYXX77T3YQ8U.%6 8-Y1+22$+ 56:/*7$Q.:*974* 8-*.9Z:Q52*F.V8U*%--:JQMVO5*9863R+:+.*--*+.4/7:%.+2Z-:%T59TT:769%:5:7-/+//:+:--.::/:::/:////::XHNYWS668/.../:-::+/:/67/. /%-*%6-.635.*-**/---+. :$.Z42Z//*749*%0$VK:/-/--/9RR2O2/W0$3$ ./8%*44%:./8M:SUQ:U%:/:/:/-.-/::/:/3RUU+E7FO0HQ+ZX%$$3..886/.2R:$.$8%-9 :-+::%%.-:-62/50**+WX74Z $*.NLQ*$4 4X2VX  :1Y/0Z+X--.-/:$98%*$9ZY$967 8:P07-$W0+$WXZ+:**.+/+-+*.0QU49Z0/57/58%-.6.",
+      "errorCorrection": "L",
+      "version": 23,
+      "mask": 0,
+      "size": 109,
+      "segments": "A1527",
+      "modules": "5b19a6e745598bdcd245481a08982933a91413928ef1a4f97c46a5bdcab8d8ed"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "W5-%3:",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "A6",
+      "modules": "8084ccae3940be860b83c77d697c4ef187abaa070eb79503df2a40f3f3ff9c05"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "-V 90/9T++/+7R:P.+P5T-+-/1I1--*.7:-%6.9.7270+:.K3X*06-+*OHQHK$/KQ-6YW9-NVX Y8W:XZZ56 $",
+      "errorCorrection": "H",
+      "version": 7,
+      "mask": 5,
+      "size": 45,
+      "segments": "A86",
+      "modules": "87b14cc9ae420423a0a451ce451fe7ab9280711e3cd307aaf25cc24b22948c45"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "::88:--+.919026/X/ZU:S2V%*$1-$2V2W2::RZ8Z7*5896 /9 -$",
+      "errorCorrection": "H",
+      "version": 5,
+      "mask": 1,
+      "size": 37,
+      "segments": "A53",
+      "modules": "6ad96f451c6bada9bc9221a6fc67a1c0c4792b1af8d5c1453d6d671028c313bb"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": ":FGZ9+TPN*WLM5",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 6,
+      "size": 21,
+      "segments": "A14",
+      "modules": "1becf0a14e6b23378edad4e125391da0efe90cc92da51ad940747448ac85ff22"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "9$8%9//R7 NI$I25V4V0-%$40++$%Z%NIA:7F/:////*:.Q-%7+$$VZT-TS$1%/.U../4Z$%+5",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "A74",
+      "modules": "5f42b2f1e7d3f0dcf4bb42370a74531d133983842e754f32263fa2534a58e145"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "/$6%2+0U7386%8P9I60GCEZU7%*:96.*-$46$$$V$7YX%3.2%86$ 4*-2$*.258",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "A63",
+      "modules": "b93d0621c60e1600ae15f065ce4838e79b841e72b52ed46eb3c02b7f1883d1fd"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "1VQ VP9OM+ +7-. *:5334XWY5211.44 3",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "A34",
+      "modules": "e69293c27fcb66e6930013e992a1a5bd6dc5f1da605a0bd1aa9e46ce4cd1213c"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "./.:+19Y.59-75-WU1*:/....-R8TXM%+$6YZ+2VG-/%977+-++.:  $ +:+:/:/:/:://...:3T7Z0WR--+-.:Q.J T59V/$R0VW*P1Z8-X9 %$4+8+$X/8$RLLN.+TSRSY%PI%%72-:87.3*U9*U4%19+*.-.-/+/.-.-./-*.4ZW%UU5Y9P+XT79+4$5.-//UT53I17IH1M7* .+-$-+ 76$+1 $4:569:6IYAM6.UWSE4Y-1Y*$HMT-91%159$2+*99WYX7%+UZWMY3Q1:6VY$:4:%/ 9%+653:::::::::86*VYW1::::::::$EDMJG.TU/$U83T55-O8*9/$...%:Z %Q1+X2QP75:...7923+X0V8-72UV8:0 T-9S.Y%+32/3-9 %926.+.++LU2NPNW/*.+/*.//*:-Z7.16+749/..::S0:M3/9XY8U/-.::...:.:.::* 6:33Z5 2-0:::::W::::::5/$7699.C:$0S75XL46+*9 9**649Z-70-46921T6-.65O:-U1V83$63-1OW*P9U-+-.*+./:.:%-5V:*65Z0650/6$6W5Y5S2Y%.9Y98:OZS-8./-282 RS7RQ2-LHDZ1QQ:-++$3U518-++8.-S/S9T//:./..//:/+//:-/:.::://:/:%*:-8/VC%RQ/Z.HNU/:SWQ LMUF157/-72/-*7Q95V56:7XMO%X::::.69$ 5++%P*K7S:U/I3Y7/8+6 .+ % 6+8/+W5Z7.%6:::::GJF*.IZ95:1MZRN$/-$-.+$U5:3-.W+%2.:*%:$4$0-69+3P.98.+ 58%+96S/62ZNX3 *0U8TW773O*:::%+**/--/+.-:68$:-.$*5/-+.-.*%+:1969W770ZT: Y4-S3R QV--+///::::::::55RVN+*X:0 *$-143/: :/.:-/::-::+ -53U%--5$U6V8K1MMT22*7W-U:67*.//9Y7OX-PX3$:+0:3+*.3946L1Q3M4GXR8P::::::::R93947++X9%DRXWLWW",
+      "errorCorrection": "L",
+      "version": 18,
+      "mask": 0,
+      "size": 89,
+      "segments": "A1043",
+      "modules": "086bbd605b7f37189a62edf93cef0161f5cb15a400bf1e163a736e33b6acb8a5"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "%+82$% *%/T3P9S254-U76*/.%3HUMX3K8TQQK7P4PU//:.*O-03J",
+      "errorCorrection": "H",
+      "version": 5,
+      "mask": 1,
+      "size": 37,
+      "segments": "A53",
+      "modules": "8427c40c6930fbe702fb3f574a7bcc29c25642b6fd7156be111881977258c2da"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "-H 8/JM:SMPU%P.$/%-*NHU$4Y*$0-$JL$1T3*P7:6+07Y2/Z78$$ ZY+8%*Z:+4+:$7*8%/6",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "A73",
+      "modules": "8ed439179a8fd2f4f0ca82bafcfea71de20bef6e8e45a9a42972cec365cccfb5"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": ".*8Y0VWG/Y 7 SO2*6U4P:4SZ-*.*++%+.+.79/9%7Q*R69-%86+/-:+.::/::-/:/.:.*:*-*.+*:2 X QML",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "A85",
+      "modules": "e9e2aca86f426349efaafe67d4fce337cb727e151553fb75ee6ce3cfbe95f4a0"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "0PTLA%+%SM%PSSY*%NM8*+*/$/$/+/$:.VV9/ X44%X13STO//:.:/:./:..S9+",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 2,
+      "size": 33,
+      "segments": "A63",
+      "modules": "d1578e1f6e6a02ffb6b1902f098d63fd1dcab3828beb1c292f6171e865a4cc89"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "490P-.2%53JYV19EQ/K6SJORSIDF-NSMS7.-+++::.//-:://",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "A49",
+      "modules": "157fa2ab29a9cf7a331ccd0b34ef244e6f79ffa4915f12aa3a014a9be2199dfa"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "315+2Y7**%.6:48%618 /0$:%7988.78%/*-9::9../--/://97/ZY+:-656+--/U$YY",
+      "errorCorrection": "H",
+      "version": 6,
+      "mask": 0,
+      "size": 41,
+      "segments": "A68",
+      "modules": "7815f6b5892bb72ff1ec5c30800736d69ba867e7e326552239744c7a0640ad28"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "/://::5T/N9WRVYW*+ --81. 3*Y..%I34J 2://:/:://%U6761/ WW-6/:H7%:1/V9NRN7*$% *..",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "A79",
+      "modules": "ef533b076561407cbbce2584b51d7abf0b1972bdce357bf439d18190968416e4"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "0:3:::+%*::.:*4Z-3W5Z1-M8JX/8W2V/6Y8YS22N-4:::::::::: $6$%.999OJRKZ-68Z925-85YZ05455%9W*$W0-Y+-7 /781*7 .:%:  +6%-++.Z6/+*//-QV%P%:TWPU5:/:./.:////3TY*V%X*%6S:-* .+-:52Y1.4Z81$89:.8:$**-....-/.//:/1SSJ:NW73%13*/YTU%9%X9Y50615$6:95%$ ::::233YTS%P3Z.559ZM2:1393RV/ ../*:X%I-57MZ*W7UT./6 O58M+MJ6$0085:16-::/--:..*:%+-.-/4GZ*OEY :9",
+      "errorCorrection": "Q",
+      "version": 13,
+      "mask": 2,
+      "size": 69,
+      "segments": "A328",
+      "modules": "c9ebf2e896980f252f777eb587996848f9ec3e98ae1cb57bf3f81ee536b0de6a"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "2OTKSU10/65//:/::://://.",
+      "errorCorrection": "M",
+      "version": 2,
+      "mask": 0,
+      "size": 25,
+      "segments": "A24",
+      "modules": "cf5418bbefe7b1b436a084781a43db356293ef264a47e7abc849b314f573f3af"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "2.72...-2./%--*-/*+*.*-908$8.$*4OZ/./:/+-././YWQ5S+1%00US$P%7:../:.IWOR6GI-WSM $ 9238/+",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 0,
+      "size": 37,
+      "segments": "A87",
+      "modules": "d97d82ee8bf8b6c37cd4b53eb6d4830a85c4a9ed17cf57802b140820aeeb6321"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": ".+*:09*56-7L ++6-4%XS$$ .*87986%$+2X%N9:%./+.+",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 1,
+      "size": 33,
+      "segments": "A46",
+      "modules": "2f897c169e21b5a59fe7cef03ebc073d4bd895ee0e38af434da4696d76dee3e1"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "/**$%    ZWJFU4II2 *8:0*6V0:- 6$*79+.%./.:.::W+/*+URQR9:9Z0./%.7",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 1,
+      "size": 33,
+      "segments": "A64",
+      "modules": "3c55cb1f13618d6edd8bb42b9dacac19f08cec94816d46de846cc6a4c92e3bef"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "..%%:+/8:+9ZBR+SF6./T:%GQU5XN-NQ2UU3V//./84.IGLJ-677N4Q$WQ*IO6+$V7Z+.-.",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "A71",
+      "modules": "803f6473a0c5c3ea3500f389d10477579e82022ee6cdc257eea051bbb9871acb"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "::::::::::.4YQH",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "A15",
+      "modules": "5a0d09b39969fdf70c5fffd307acd1c743936e01c375a26f72dc283a8e0d52b6"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": ".%9$8677*-..::.:---274*+82:$1*/ 5V-+$6:%2$68$+.+.-%$*-.::/.",
+      "errorCorrection": "H",
+      "version": 5,
+      "mask": 7,
+      "size": 37,
+      "segments": "A59",
+      "modules": "6f074a468a3679b0d9bbb6296afa0a8f40846d86ba83bf54fd84061205a0526c"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "-/:+-.+--F++:::::2YV$W+2NW.-+/:/+%.99.8+7:Z 4-ZW0**05+%-443XZTY %FVGPWC1MMOU1/P :3 W1-035-7+/77/.7 *4X+2459- $--7OJ5$MP:MK/HY26Y%Z.7$Y46+ *9/ XVX8VTQ00R.:*+7%:P/HH0O6K4Y*5$./-.%-%.%.-+:-/*:+*%:.6%.YX3  8./*:..*9 /-..:7/XS6*/4T24UZ0.Z1S41:/./-. 5797/8-::+*+*-*/:145Z6 7:4.+87.$6-:5X 1I-7.VYV%X79W - ./-.-4:TQ7ZAMB:5/ .-%$014-XUP7LW.R-:-..//.ZG5+TVSZG/$$$+$$%80:../.-/-:::/7808 64$%. :-9::::::U.S:Z--2*.3Z6TZZNWT 0+ZY%..+$VYP*/.5 CS7: %1%VUT+$/ *8+41R:::::::::::18RVLSM MWI9:::::::::::::::::::::::::::::5.*2 U13+ -351.+*/.8-///:::/::/:.WU4S88.:975:*3::73$.93+07**86R2 /. WQUTOQ7M/:P3GXYY0W$6 /VV3/Z3S-5770%V/--T+:-../:+/:/:/44:+ :%.$+.:/ 2 +9/.$%*7  7367Y.--//:++./:%6% /69 33+8:7ZZX4XZJ/5:3 963++299+$/.8/7-*ZXO-77WSPRT3%-:/./:-105+*:*+** :-Z1- :WUZ XRZ43W2$U*7:/%7NV%$4M /*+%.:*.+/",
+      "errorCorrection": "M",
+      "version": 18,
+      "mask": 0,
+      "size": 89,
+      "segments": "A781",
+      "modules": "ae9aeecbdbe5fee21bf94d7906830c6071ec50991a21d41684b3ee38aefdfd19"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "W71 +7-.$*%24.9*17.%9$7+.+8/*/20 Z2.7S*$T0",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 3,
+      "size": 33,
+      "segments": "A42",
+      "modules": "bb436ad990ee8fb8502816a1e7470e2d794f6e571b0c587971f7902380b06915"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": ".V1+.V8-Y..:%..*:+:./-82XO*.%0 A$$..++/-:-.-/..-:/%X$:2W./%$ ./%./:/OR:O1538P9$/+.6*:",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "A85",
+      "modules": "cda3094168a61b379da1ffb8b3387ea62db89a2a9c741a9ed9c8566f786bcbba"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "*%.7-6T198I40N6BT72783$9/877587.1%$$7%1+3YO8T:*PX/-*: -:/+$",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "A59",
+      "modules": "488714614d34146df51eafc6906748c6dec1af1c8bc99b75a4d269cb1e32db8e"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "//:H.-%3*%75:14- 668*2:-$$*%/%--/.%/+ /$9666%4.-6$U22W/8%VY9L/8/3",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "A65",
+      "modules": "eebbbbb8ef231234f7a12b844e9b95d7908139b5c0762f3fc711a7e758c72d93"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "5%/$%4XP2OWZMT*VQ/44NNCF9RO*M-/JUX19 --:.98 U+--5X+8*J*I-9LX/VQXO.XX",
+      "errorCorrection": "H",
+      "version": 6,
+      "mask": 2,
+      "size": 41,
+      "segments": "A68",
+      "modules": "0bdba2ddd358fb5c4e89806cf8200c09bd901b71ec48580a374ca4e1ac248e8c"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "/:*.*.TVUFRGLFUE-+9$+9%8/.8I.Z87-7.96.1UZ$Q470U**/*:$*77-:+:.%",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "A62",
+      "modules": "0b9337598fe922b5166327423d044045267e17b6c7c1e2799bc9e53371dd5118"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "21XZ9Z/1*/: --9 - ISP4+3/X40T7/9.2-VYYZ472:3Q+:.69SSP3:/ % ::/:-7:$$$%6+8/:",
+      "errorCorrection": "H",
+      "version": 6,
+      "mask": 5,
+      "size": 41,
+      "segments": "A75",
+      "modules": "569d8ba663245ba10cd78c23faa6a875243f68b352ce4353fb4fd63c5d3ccf85"
+    },
+    {
+      "alphabet": "alphanumeric",
+      "data": "920$65*::: 3$.OMTJ: S*ZZW$.8TSQ-10 02364%6 %7. %5$:%6N+HH1K5VR .N-282$5-Y 5/+33*1.6.+7$+X$16TY%2:VXO+47X63H/4Z8$**/2Y$622M R0IACCL-$%ZT8/--8Z51$29 /7% 9*$/VQ7:/Z$97+. 9 9/58 ++%:/././..+-/-/+-.%$-.-/%VU2HD9A:8THF2*678.-9.-7+-997%*::++*/2W5%6IMH//*../*U VKE1-OH%P/./-/..:.$888*:.*-N-$ LOY$/%0Z-26Y0%8$*X 65+X3TY $:/./.:::::::::::3%30O4+N1UORP5YZ-T:X$788/-:/% /: ./0 00::%19VOO./+-*0TN:3TQ%88+/9% /1WMUP:O HHXQM0:U/+6. 1 7+3.//.-:-.-M:V-7VSQ195$68 Y14U2OS-::-..//+1:5310RU+.HK Z2Z6::..9+2$$*Y6%+088Z69/+/ -$8999%/::-$6VY86%T:T3+W3W% 16-5VN05PU7J2K*3:Z5/-80X-706%/0X%*L/9///-*/U9.$+ 9/*:.. V.%7QZ.4+:WQ00 **3Z1:::9+:-.+3%%/:-..%+:",
+      "errorCorrection": "M",
+      "version": 16,
+      "mask": 0,
+      "size": 81,
+      "segments": "A627",
+      "modules": "265ca0856e7184723ca414ee66335199a40dd8a37f23b0582846397dbf243b3b"
+    },
+    {
+      "alphabet": "url",
+      "data": "4_73=5_9965&7",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B13",
+      "modules": "7692baf57e1f9c25164d6063c76d515faf1043cc5e9708d7d89b88e98177d287"
+    },
+    {
+      "alphabet": "url",
+      "data": "?88432927&rn",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "B1 N8 B3",
+      "modules": "dcd072bd1c4594bd42e3d2d8845ff05265285009b3f5d7356f3609b921ee914e"
+    },
+    {
+      "alphabet": "url",
+      "data": "=x4x2mfn48jg5:.?67:&yqw:_4w&?-:.s?qt/?_?_&2_o1ris946vy9=78",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 6,
+      "size": 37,
+      "segments": "B58",
+      "modules": "8b326583b88e786e9c868bd490280bf1e692898a88d2efbc28c768048cfed235"
+    },
+    {
+      "alphabet": "url",
+      "data": "u:-y4z?u-===__ch4lvk-_&-==15rm_-km4y33:hw_7yyxx.66",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 2,
+      "size": 33,
+      "segments": "B50",
+      "modules": "4d968ddc7a255058bbf0ecf8611737ac5ac1ecfc876bb76aa38ccc358bcf6980"
+    },
+    {
+      "alphabet": "url",
+      "data": "koz8s=o=tvl3shr:y.x1q-f_ply0gsg28-=-::?_&8/:821r3543/ysz620yx?5m9kn=5_/p&=&9&?8-78.::?",
+      "errorCorrection": "M",
+      "version": 6,
+      "mask": 2,
+      "size": 41,
+      "segments": "B86",
+      "modules": "4b1215a12dd9b0a80eb69309f3aa83eca7b8367753a804d289c2a07eefdeff67"
+    },
+    {
+      "alphabet": "url",
+      "data": "y&5nz/-?8_=?&-59/t??02&-&5yj/6___-=90:=:9_/&5niymlo-=pp8y?-&2--",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 3,
+      "size": 41,
+      "segments": "B63",
+      "modules": "6e224070ae0a5fff0924c0b9c7603e2dd716b6c1a30aeadfd62d701cb9379b8c"
+    },
+    {
+      "alphabet": "url",
+      "data": ".__--?/8=-_1?9_?&-_&::459.9---&-_&__9r&.-8r65w56vv_vs30l7l",
+      "errorCorrection": "H",
+      "version": 6,
+      "mask": 2,
+      "size": 41,
+      "segments": "B58",
+      "modules": "5b11928ed9e883afd4990c0a71866919b3b61fa451b21cf2cf4f63fa06870687"
+    },
+    {
+      "alphabet": "url",
+      "data": "_?-&-//xy-4_?=9w1cs-myi_o/ypz?:._8/844m40--q_ox6t&t&674_69.7:z61_61/7-?_________.???9_=?=.9=-98&&:y9/p0?7467:_5?=.?--&&-&__-__-_713v50?pw&8hpdgip8n:7l=967/984&__=82-::?1:l&.&-=9/:=847-&85=?9ir-:?5ruqp.z&760145_:_..&//8_=4304:?4.=sul8-y960l6/=-.:/0/z1lol=km8utz.1x/r-=??_=._-28sgy//py_kz_.y:.44tg6_1dt-/:4=9-2.fj3=yfm08gnqe8p98_?88:-&-&_-&_&_-&8&9=::95=-:2/1fy.zt82mpvn3_&3yxzke79-8=7===?_-523/.4=u83v/=-_:-..-&34=:7w_zjr?__.&32.su/km2y&:&u:8qo68k.1-?1yz=12x/ro31t2/?y92=:2749w&=877=&&/.//=_&-=-?&9/?_=//&-__4r387=6u10:280/9q9yy159-?mp61&-&&?-.:01::_&__?=&=5p:155__=-95_:33z0:z8..8-??&-?-&=/&-:=89=:9&.?/?0th3mmi/n&-22120579&_16?/7_6:7_:_v?8_______/:?yxz_nz.r____625?2-&m_80389?8983_6=27?8??2:/vx485810x/4-.7.2vzz.q:46rg=&5vnzw1lq0.8km:vs95979_8?-&?87:?n7?7qs97-fpvz.w926yx8:y:_/_/:f.&&_&?4-/n?jsvtk_x43_3.&540=&&-03z0__red=.r.&q77?y-42xso445/2o-1yp0wjtuxys&=:9=./.?5_4mw440r7qqmpu9t8u.:7-z_.9.xl9-o6::=7_=79&_-&=?-_&&&-_-_-&_6m=x54-r=__-__-_-__--s019-=7-81?&3tw60g6t_zosvgui--_-=&=&=_?==___--_?_2mrq=y/n__-_&&--&_to7-v/wl/&w7/w3_05_90263slk8920u2w&t8/14t.?&5:?8&2=?4/:885/51z/3x8&9?_f2x1?_li&h&t3&=&--_-_2=_.s8wx_&___-&-&=5uz2_-vl5x141pfoq9.1lnt5qlzf7??.__//__.=:9.:53&_/v./=?/=?-.&yr&rx8--/_9/427o5t.w84",
+      "errorCorrection": "M",
+      "version": 29,
+      "mask": 2,
+      "size": 133,
+      "segments": "B1204",
+      "modules": "760c15436cef14672648ba51597883f00dbb0aa1ede54dc8784bbe7444b08c17"
+    },
+    {
+      "alphabet": "url",
+      "data": "s=v1wz3ef.o_w?su:7:5v4:&/:-/.99-_-&_-3&2tx&vv7-96=:2&:867_5/72-",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "B63",
+      "modules": "e3286875756e97c5ddd3c19b926dd761407bd076381c3843dd868d3471f779b0"
+    },
+    {
+      "alphabet": "url",
+      "data": "8912gd_x=i:==-?-&3u8.94pm9__=-9/=/&",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "N4 B31",
+      "modules": "4822bf1e0d6dfbf437ff95a4575c6b0f59e1555778754c9fd33d46bb31530f05"
+    },
+    {
+      "alphabet": "url",
+      "data": "/&=?-______n5lirfk7&=-?_?=??-_-_&&-___&_47_y4w2=v-=&&?_?&&=-",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "B60",
+      "modules": "146ac6211c59eef68c688e0abaa674db67071e34ef6c097b632d8942bd493ceb"
+    },
+    {
+      "alphabet": "url",
+      "data": "t?k9fv9eygj4",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 4,
+      "size": 21,
+      "segments": "B12",
+      "modules": "3d2441ae18f705112750f49c2f187ca8ca7e58ebbe28c745231d616a8c348bfc"
+    },
+    {
+      "alphabet": "url",
+      "data": "x26?&t/469qx5p4ixzjl:.-6t924/=26-=pg0-4ot-67ey_________253?0z8=61=&",
+      "errorCorrection": "H",
+      "version": 8,
+      "mask": 7,
+      "size": 49,
+      "segments": "B67",
+      "modules": "7fc9782b9d49d78e2a07ffde47ff547bcd761dfbe6c9cfaf19528ba1d1902942"
+    },
+    {
+      "alphabet": "url",
+      "data": "5._02.9/08.-&=90w-47nqr0w5w=xy3=_=--==?-=-=5:&7:.-=:932_/4/7/9/8.8996/8:7_:6?",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "B56 A17 B4",
+      "modules": "bcb7dc92cd010d454824f972280716c4859b70479ba863466e45a5d3c6dba5ea"
+    },
+    {
+      "alphabet": "url",
+      "data": "x.oj/qkj5r2/q2/&-&u?fv/7ovv?.??-??_-?_??&5hh9jquq?:lm7p.8/=?=98_797-_-___",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 6,
+      "size": 41,
+      "segments": "B73",
+      "modules": "d0990dd0c5594cc8a7a261516f895596a79e45fe8851cf234f37b72fdcbac972"
+    },
+    {
+      "alphabet": "url",
+      "data": "b80pq6c",
+      "errorCorrection": "H",
+      "version": 1,
+      "mask": 7,
+      "size": 21,
+      "segments": "B7",
+      "modules": "d25525bbda707758b68576cc1c30f2b6bd4a632a4f4aa96e9f6ab29f33ab481c"
+    },
+    {
+      "alphabet": "url",
+      "data": "8&.9.15-27y",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B11",
+      "modules": "9a9d3d58bc505ea4e4e0c9563eb37332f02ec62590d9c90a82c0c00d57edb9de"
+    },
+    {
+      "alphabet": "url",
+      "data": "7&/2==5=:2?9x?1=w48--&&44l2&gct4z5y90wy7&-_==&&=56-_16qek8oj666=9&66z",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 2,
+      "size": 41,
+      "segments": "B69",
+      "modules": "89e7842c10f8c6d2e87027aa13c25398100503557b168ec6f0fd826e6b0ead3a"
+    },
+    {
+      "alphabet": "url",
+      "data": "9??ubu6=2up:8p7&=8.9:98-&71h/ej60p2lv0:8_7:4&_7v-rjn_4m74msj?6_v558z_ytr138-0:/u",
+      "errorCorrection": "L",
+      "version": 5,
+      "mask": 3,
+      "size": 37,
+      "segments": "B80",
+      "modules": "dc10e661daca747e6b32b8f742b25cdce04cb3874e323e78430543e885dbc489"
+    },
+    {
+      "alphabet": "url",
+      "data": "o01r6sw8z=68_95595628wa&c72x7:_._-:.",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 4,
+      "size": 33,
+      "segments": "B13 N8 B15",
+      "modules": "1739afa598c5e6a249cb4d05e27cfd4cff7c25e04470bbd4c8d8a09a9e1f1f0e"
+    },
+    {
+      "alphabet": "url",
+      "data": "/9x0_rw7xzwl?s/u?/.?_.________/-/63/=l928/th80.7____",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 0,
+      "size": 37,
+      "segments": "B52",
+      "modules": "f19611bfcc45e879e62db7b174f88f0fc20fe9b41da4c3d213e1e7a4575f4a70"
+    },
+    {
+      "alphabet": "url",
+      "data": "896637:53.&6&&/:.:_90euun1-vo=7ol&p1&3_9?:/ird0t==9/9--r=",
+      "errorCorrection": "Q",
+      "version": 5,
+      "mask": 6,
+      "size": 37,
+      "segments": "N6 B51",
+      "modules": "3b98b9f568da4017237c0eaf1f9bb0094f7cf66190951382148f9f26d92df335"
+    },
+    {
+      "alphabet": "url",
+      "data": ".&9vmur98:/85noy=ru2v:=:_---_____",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 3,
+      "size": 33,
+      "segments": "B33",
+      "modules": "35a49a9ff122e4f6ec61468ad03d1d9f9408cbe2ae34cafb79533a3f004b1a3c"
+    },
+    {
+      "alphabet": "url",
+      "data": "_=-?-=7sv8=::.:=/_.//::5?wx78w1&-&.-?.&-=?&?_x/?772&/w-_--&_.&_=..?._-_5852v9:0y2862--2&?8:?8_.=et?m07eon8&7.0692_25mn:033:40=q_819=8317.4=7:877y0:=&_:4-&=676xq74?xhk0-hz/1pbsxws6.ll5o1p/8jvpmh?18/1k9:8=-1.2d804.2e62_f:oei=yltvjp_l?-7r7s63ywpt=y5?/&72422:2-72=u.&_?=&164?srju&7.:7&jsx934hng:nty&8v=8r84u/:9-_?&07l&l9c.8&y47p7-_-_---_-yrq5=u14z1&6:.u/49s7:_.::-98skr=ul02:r.?_-:q0?/s17iqv.-:/??:-=-vo-tktl46z1/4&7_7?8&us:2wp83==.n=oy=?uonn&=5-./8.:2./?xg=6-z6_4995937yhp8zmgj44_y1_25&--34753&&&&-67/1ovv8v__-_------&i.knn=9u-r_=_=&=&&&--5=.?9_3/8624=8/1&&-_-&5_19&?75.926.9:rmn1u8k8_7=69//8--_el:-l68vuv=4u_42?x1y83:.=-&===-&-?.rt0tg2j9--&__--58?&:-___=?=867r6x.7ws:z77v0uw7w84:9x=_-==39?=5./-:=_=.:&/=yg-m5tp_5=?&&=.65?y26883rpy",
+      "errorCorrection": "M",
+      "version": 22,
+      "mask": 2,
+      "size": 105,
+      "segments": "B728",
+      "modules": "80d31d130439d219d76ec1698ae159206d8968f838cde609e354ac8162fe2de9"
+    },
+    {
+      "alphabet": "url",
+      "data": "_y92?&z8",
+      "errorCorrection": "H",
+      "version": 2,
+      "mask": 0,
+      "size": 25,
+      "segments": "B8",
+      "modules": "212598b762a6c914425e9b95c0590c6a2a0abb6bdc52b8f9162441df2cceafcd"
+    },
+    {
+      "alphabet": "url",
+      "data": "586?28786?/:=:6563_________9/9620?&_hgsh5ysl7yy7w.",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "N3 B47",
+      "modules": "80ae7596b549f7caa4f2a719e1706d163e6754b6cbe5a207c047b40b59f6692c"
+    },
+    {
+      "alphabet": "url",
+      "data": "-wqyw3jrxpk",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B11",
+      "modules": "26febeebc82c6898efe58508d01cad21397521b2a7638e133997a805e89fce4b"
+    },
+    {
+      "alphabet": "url",
+      "data": "6:8688=_=?&?.-_=3&4/72&1z3=_v6.9zvt.:=&/.?&_9?:.8?6p--=-0394:5xv2?52&-_3.7=827x/819-17_",
+      "errorCorrection": "Q",
+      "version": 8,
+      "mask": 6,
+      "size": 49,
+      "segments": "B87",
+      "modules": "eb61821713d523a3b38d649b181707c9419858f89071615c89f1c9da5d9bbe15"
+    },
+    {
+      "alphabet": "url",
+      "data": "_3./9/16_-5899-44?=3-m6.hp.0_/_-1974.&-92-5-545.&_.z_84v852&/u_-&-_-_&_-034w0=___4o",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "B83",
+      "modules": "e0aaccfd1203eb5b0e90caa8a7ccb3afe58f2135b9f68c9e920056cb777361b0"
+    },
+    {
+      "alphabet": "url",
+      "data": "0/5/-?--?.=&//&sv7rym/y",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 6,
+      "size": 29,
+      "segments": "B23",
+      "modules": "091b9c1cbb9e4e72b4047d5c3c54bcb98a051e56000c27fb84836a018eb50cc1"
+    },
+    {
+      "alphabet": "url",
+      "data": "-&&ju:w==-g=_?=9-=.&_=&=?.-",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 1,
+      "size": 33,
+      "segments": "B27",
+      "modules": "ccf1fbb5306c9cd50131f965c63af65399dcf2929f8fdfde534f93ff2bb7a719"
+    },
+    {
+      "alphabet": "url",
+      "data": "z1_8w37:5y=8-09=_/-=/=_&8u?v==.:/:_/&-&&zhohtctxvgb=.:rvxlu/?mlv4?34=&:299.:zo=wi76xwzu1/84-275?_z1xu95.u6ry/18&_88?1/:/=4&&--_-&&&&_-:_5__----__:.&=//:_zur3:epi_3?&::22??=?/v6/81p/zky2&yuy=2593/1.6r_02xy0w5tt=u&99:=_=-&&-=-&=_=__-_-_---&uqo60675&46xutx1z7:9x0ws1=-/2=8_m/:7-2r7_37u9s166xz_4===?&&=&&_=_&==&?_:/-..:/=?26hjf:..?&.=.-=.9?9?:99:?-&&&?48y3__zwzzzz88/?&-/qn/7.46&47&g.p/2rqvt/9906-m/=5?61-997&50/.0.9=&7z.8nnix35=&87.&/:??-?5_=.:ow.t9mk66.?16476u:v_-_=-_-&&&_---___5ny-wws:p/p42./.&&/:=57/:6:__-_.=---________u&9.&&&787:6/=x2mxc..k&?=-?_fcjlseyk&/.2&&72:77=6_:=_&?./..-?:8?98_5/1_yu:53u32..--=/99==:________&r9&u_vl=e5qb:0h1xkz25swquon15h?o._vu:z2vuym??krz7p_8..7_696_-zs&=239?&--./_=_==?_5.94wy?m459255z=_&=&?&:_??=?-:-&___=-_-7vn.tuy-r4q.1/2y._z_5x6:/?.?&9._0&zwy3307=-&=2=2?7/99/.88?=/8=9997.4v5u:ff.bx&-?-.-/7________mzrn3u8:og0plkc/9q/n__hdpv6_qj:_--___6k8w5_.70z50/=9t63/2&.p-__w005y0=3=?3.:1&678z5=6w5682&_-=--=&-==_=&931?0-6=:?04________:qrqon8g1x&2i-&-&&&=_&?===??q:z/wwwo_",
+      "errorCorrection": "H",
+      "version": 36,
+      "mask": 2,
+      "size": 161,
+      "segments": "B994",
+      "modules": "ad6174b73d9c3cf60047be0f09d3220e3593c5867d65855aac063ebf55e5fa6b"
+    },
+    {
+      "alphabet": "url",
+      "data": "-=_87//&.",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 7,
+      "size": 21,
+      "segments": "B9",
+      "modules": "e739dc75ec0ddfb0f37665f73ae6588998982c279e7f0b1cec9f787e9feb55d1"
+    },
+    {
+      "alphabet": "url",
+      "data": "?=--_&.",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B7",
+      "modules": "c39852d7f313dfaf58f773ac36b82a64f52b3a01852007008341951df3345e06"
+    },
+    {
+      "alphabet": "url",
+      "data": "n",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 3,
+      "size": 21,
+      "segments": "B1",
+      "modules": "73fb5476c97663e763a286df33ec8d2609093ca3b2e7c339f7b7ee5b731fb64a"
+    },
+    {
+      "alphabet": "url",
+      "data": "68r8_&86_:/7124w0-0/2t63_________---.=..=_??/&&?&-&?.-79-89:?8.z71&",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "B67",
+      "modules": "4dc723458405eb02b8624c260e7b659e176003e5256b903d496ab55440c7ebb1"
+    },
+    {
+      "alphabet": "url",
+      "data": "9=:=7:9?&:30_8273_74:.__.0?_x=y0.m?./zt7vr2120_3w/&0",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "B52",
+      "modules": "314bb3e68fdbf87c5cad10e9cd8ba653bba91bc2b65796e1a12e962eea7f4a1d"
+    },
+    {
+      "alphabet": "url",
+      "data": "1.l5pk&3=63-54:q52f:8?v-8=928?&-58/91/&1.?39&66yt879_w8keu.x3f9/1.7699423==9",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 2,
+      "size": 33,
+      "segments": "B66 N7 B3",
+      "modules": "299b97b1bbe79e103817468278a7ae19443b6a0ec7a50193d32ffa0c32755661"
+    },
+    {
+      "alphabet": "url",
+      "data": "8.2_-=_=_?:-&_?4r0m2w1p_&_xj7&7",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "B31",
+      "modules": "86605055e7fcc5afcd651be08374f0fdfbc0d96763a1d96ae28a04a37b823421"
+    },
+    {
+      "alphabet": "url",
+      "data": "69_-l9j16x9q8qo/t_-8_--&__=?__-_=_/.j:w875_9:.36.53_87nx3u0ivhwu3x/zcb8ksmt-tty4k0l/tl8v34-.?.??_8",
+      "errorCorrection": "L",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "B98",
+      "modules": "ba9e2e05e9a0a9828ea031b3ec5beb5bf0d039ab068a6d33c1e1c01501315048"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "}{{#___AaA9z%B$Y/xy-/-*z{{@}c_ }+b*_b%@xa}ya#:z+a$C6*:ay_{cc{@}$/6",
+      "errorCorrection": "H",
+      "version": 8,
+      "mask": 5,
+      "size": 49,
+      "segments": "B66",
+      "modules": "ed29b94ea18801f03b09f78d1b25922bce831029ef082762c3aee71898b6db04"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "b7C}XC7{Y_#@}_#}_}z+._zb*y-_{zc}#xcxb9y.{xX@X:..@@@@@@@@b@Z+.6::@0_##y{{@#",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "B74",
+      "modules": "49c993f76b96316dd58f3b4eadc49531442abafb07af4614eb2b72f2ef883728"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "_@#a*x7/*zz$ -%y#_z@@###@###@#@@@@xy_c{{z.#{#xy_#y}c@@yc{@x}}b*aa+@$x% bX%+#}#",
+      "errorCorrection": "Q",
+      "version": 7,
+      "mask": 0,
+      "size": 45,
+      "segments": "B78",
+      "modules": "ed246a48e8eda67624748b4e679c0e78657e70a1f032e58dac867f20d7ae921d"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "0:_/6#_#@*{5%/x{@#@#Byxzzzxc}y",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 6,
+      "size": 29,
+      "segments": "B30",
+      "modules": "2d351a6521c6291c7f06430cd01243a303112dd4a7f551d47be2e5baec017ee9"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "cb-@CB/$}$A{-x#@+zacZx{%#@##_@___#+*9.}c_@Cya_5AX*b%a/_-+zcybb:a_",
+      "errorCorrection": "H",
+      "version": 8,
+      "mask": 6,
+      "size": 49,
+      "segments": "B65",
+      "modules": "8192421e55049acc338b82da8bfb4c23dd00cf1269b2cb94bcdf47a4a1b8db0d"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "x#cZ@78b{##_@##@+{{ZBbZ{A C$X%:+c}#@#____@_##@0xb#ya@aXb#y{",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 0,
+      "size": 33,
+      "segments": "B59",
+      "modules": "47e0f0bf0cb00f785418fc56a3231a91819885b8cc7edd5d79adafa260838140"
+    },
+    {
+      "alphabet": "mixed",
+      "data": ":_zcyc%c}/{.@__}#_#__@@@@##:x/_}-+}x:_bC88z",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 2,
+      "size": 33,
+      "segments": "B43",
+      "modules": "eb53bd30b86fff34a406f63b2e6e7568a61661db9f28b43c66b6f93ab42d0bb6"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "b_@a}_8b:B0{-y$xz#{c.X:-A_.-y#x/.@#}@89:c{96#8xb.@@#_#@@#@xabz/z@@_ybc__}@{{@{{{}{}@@_@#@@_#____ -*ZY8B:Ac//{/:.%}c%Y/#YZb+}%Xa@b998Bcxb*$c76$/98A}7X2xX$9Y8@-zzbb%/A@Z8:*.9Z+$Y {_{c:@ # YyZ}Y.a@@#{b_x_b}_ -+x$z$ZB9zz8$ _ Z/cCC_ x..z_.__%a}b}:_z##__%xy:/%}$b{@Z5{bz1}a{_c%@:z}_}#z@4z}_ */axx/-Xc67ZxBB5z{@}@z##xzx##z@_28CY#BAa:zz@x#_*_/:+.y--_ax}7+#%.ZY-{869-_-{c #@}__}@@}_}_@$aca +%.x/x###z#z_yz#_@}_#@%#@#x}@{z#{az_XxB %+xY%{.x++@a:-}@{___}b:Zy:%Y/Y}x/#xz@{{{xxy.#-:/y}_c{5#_A:+6*%/_{#@_{}}}{{}@{{_{@}}_@@_}_b@.4*$X_Zy4@{yc@zzx a@:Zx%YZX86Z*6%z68X:_/b7a}#c@z_/}%B{#zbbb_c.x8$b A+aC_C+z+y:#zz}c#yb.Z%{@zx-x8:a:by#4}b@@@@@@@@@@@}_@@__z__cz{}_-YBC/ *$_#aa#/ccy_____}@@_}_}##@YZz:$yZ{zzcc:+a%}B69c}#{+z}}{__z{$$z@}{_}}{zzCyx-z:z}@a#zzy*$b }y*z@Xb%z_}*y*c}yb}x@_##@#_@_+cz$b54_*c_-44x$}@{-#:}b_*@{-BcAb+z{c-a{#_#_###_}ba##a}_#}_}#y@#@@#####@@-6:1 z6Z/xx}/+}a#{__a}$c$%._{+}_zZXB#C}#-$+9@:y*yZ@#:#_@_/$/@ccy_cc#zy}c#@@@@@@@@@@_}}}}Y}} .}@{}_@@#{##{aAx$8#Ay$*xc*{a#*@xx{x{_#}#{{{##}x{@y#yZx xbxa@@y:xa@z*/:b@c:_.zy-.+@#-+$xc%_@#@#@####@##{#@}_@#@{_@_C_X%a${C.zzxxbb_y}#c#z*/cY:__}zc+#%yx}{}:az+. Za*:c@cy_@}za+*.xB:*{z4Yb$ xyycxca_x-}{{+#Yb###z}#_#@z{@#@#_#_@@@X$a/ Aa{._%_#@:@{xx/@@{#y@{#@X}Ycbb+%/:yx_+{a+##8%y%}_5c8cA:._}{{yz}@zyyyy@:_cz*c_cy{#}z*.-@$}{@}#@_${b@@@@@@@-5bAz1#@@##@@@@@@@#{:bxb}@@@@@@#*_x:_c8B$Axb9X{*_z/_-#/*+_{:bbzy#+%.yyy%yya@}}}-c%+9 Zc:#$/y@y@@{_}{x#}@{}@}#@@}6xZ4z#4*y%*9:%a*Xc{x{/xc-@@@@zxx{#@{yyy",
+      "errorCorrection": "Q",
+      "version": 37,
+      "mask": 0,
+      "size": 165,
+      "segments": "B1417",
+      "modules": "f7d626804a4d3c0cd0be34ef1b075578f209628d718cf6494cd04dafa4725a0e"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "y.{/b$ za.c%9Y**8zXX-yzx#y#x@}zz@+@}/b.# ",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 2,
+      "size": 33,
+      "segments": "B41",
+      "modules": "7fcf6ecb79cc4edb17b06b9691a1e5b1af90ec958713423966597301cea78f99"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "##xx/c_c@/z}#_#c#-x#y._ 8}+y+{YZ-* -y xZ#:.X Y @%{@z+_}}}#@#_}_@# B_76#b##{@ybxbb{x.",
+      "errorCorrection": "L",
+      "version": 5,
+      "mask": 2,
+      "size": 37,
+      "segments": "B84",
+      "modules": "33524ea35c3cadff4771bc9575e4ac5c31bb2e43318de60e0cd8102d5ae1fd8e"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "@@@b.xcA76 x@B%@@@@@_}#_}}@}@a_zaxbX*Xc.y#y.y_}",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 0,
+      "size": 33,
+      "segments": "B47",
+      "modules": "b89c1cac6b15cdc88faaf9ae0ca1a4e494804dfbbdec8713d497be38de549e87"
+    },
+    {
+      "alphabet": "mixed",
+      "data": " $zy*c/-x+a/z+x#@@_@yz@#-6}X/x{%_{@_xyxY-/aC{/ Z{**-}b:5*/7bz}y{@}{x{z@#8yy_$+X-9c.-Y+a x}",
+      "errorCorrection": "M",
+      "version": 6,
+      "mask": 1,
+      "size": 41,
+      "segments": "B90",
+      "modules": "0677a0b3c4d6c96515278f5d99153db03d52cb88caaeebe28257ca88b4e72f19"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "_/z{a.$@@@@@@zyz}z#z}y}:#_##a:cb}cbyyxx//_%:-:zz.._xxy#}z##x@@x#$.:@%z_/%+*az_::$b}b{",
+      "errorCorrection": "M",
+      "version": 6,
+      "mask": 3,
+      "size": 41,
+      "segments": "B85",
+      "modules": "8c2cea3b80b875e4edf8cb7daf825d14d5de3c6471454a9ab060d1f43e36386e"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "ac++4.Yxybax:Z*Y",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 7,
+      "size": 21,
+      "segments": "B16",
+      "modules": "01aad577435b244ab471bd0ff5bb9b9f86b161e78b10f29f97db77b5c71a1f86"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "@@@@###@@@###{_z%*xb/$X4X4A1B}93@@@@@@##@@9ZZ#}++z{xb#bxc}*$$y +*X_:}@#_a_z.:.{_}z%z:a",
+      "errorCorrection": "Q",
+      "version": 7,
+      "mask": 4,
+      "size": 45,
+      "segments": "B86",
+      "modules": "da8e8bd93cb0f28a6bfcfc05f29843ea774d4b29195a422c6f3105c70eebbd1d"
+    },
+    {
+      "alphabet": "mixed",
+      "data": " }z:}*-}}z_Cb@-/*Yc8a/}4@6ZA}c X/+}#+{_{#_{#__@@}{.by{}.}++-}*cyc/{b@:/{_{}2*yZ@#8{cc_#@%+C}_c_b}c{c{c{ybz:}ZC+@9}y{_ZY _y{y}8#:% 7@@#__#}a/*/Yy_-a_{@#}@@_}##x}c}+x_-_y#b:@c__}bY8B2% 6##/@Zy8x74+489-@axc#:}#/a8b${_c*+Z_zz{#_z{{$ac%.XBX{*zx5*ca088X.c/a#z}a{z+b%y}$#b@@y{{z++zz}x{x_@ccz{_7c_/%@@X/%.{#}z+.y@y@{{{yzz_{_BA} 5bC3C2@/# A$bC.b..#c{y_5-#8.xc{A}By.#}y#:z./%533b#+$/z:C#x }b9x@#@}$*yy.@b}:#a._x}c$a#% }.yya:}xa/B-a__c_y@@@@y{x#/x#_/+Z%yx}{#z./-@.y:XZ$-y_@Zb..8yx}{A$. a 3 {}zy@@}_#}zc{Ya/#/4#@@@__##*-:x}.4XA3_#x/+:x}x$@_@@#zz@ay#xa@A9x9}X#Z#y/{-}}.//c@@x#bzb}_@@@@@}#y##zz@##+{#6}@z$Z_c.x%B8/{{__@@@@#}{{@{z}{}}-y*/a#{x}x-cb_:._}{_#6c:#-/@:a/:{_z@::##___@#{@____@xx}_z_@%Z:#x+* }}@@yyzy#a_}bbb+z#:Y/_#y9*B8.az9+###@@@@{ccx}cya#}c#%yx$YY:*az{__%z{**$bz@@{@}_}}#yzx#cyy}z@}}@_}_@@___@#}{y_bx{{Yzx.a{x+$byxax%}*-/*c8$*/@##_@@%%@%{Z-@/.}#yy.b@@{.}-*b${99. Y7#%@@@@@Y$}xxA.@cYx}$y*@a-xb{{..b**cZ@z#* /_Z${x}c}{_%.z*_z+%YcB%{{yY_##_#___@x#a@.bc#{:z@a_c@cbzc}:xc_@@_@_#3CC_%8a#}}##6A#a{A#@___@##@/} - /xyx#zcbx#b_x}}xy}Y5-a: :}z.#/*:_Y+{b$*_*:%}:+@}_aZX/x_@z+Z  x_}y/--.{z##y{#.za__/.$% {x{{}zy{_{y#.$ZY@xx @#@#@@@@##@#@@@:}c+by@:@a:ca{bbbYXZ%XXb.${+{a $}/.a:{% @yc AX-@7 Ax:X@+B/.}##+zC@C9:zcz$/*_%@+}*$b.C_@#@a}#}_@@x/bcya+{}{{@#{_}}z}yY+$7_#}_@@_##@##@@B}/X2_b@zyayz}z#}*5@#_@}_%8z#{}#@@c xa/by{}@#_{{zy_{_@c#x@@c{ -%a*zb@##}##@xx_@_{@@@*xa@@@@@@@@@@@_}/#ycyb}Z+{/+/Y -b-$/b@9xCbb@:/x-xz+* {@y@y}{#/}_}c+cb{/:}@/*B@xc$7_XYA48z@8}X8}@_cz__BYXc-9##_8}a#_##@@#z@/{{/x@ab}b-Ab5-a:#A4{#_}{_##{_{{.b#*$/BzX}_}@}}@z#x/9/x*Xaxx#}zb#b__}y@{{zz}@{{_z{. +y%$xz8{yY9A*y%ccz-@x:c{b{#{8_Z@@@@@@@@%AaZa/@_#@#:#$Y%@99{z/%Y%zaxc{{_ya{y}Z73#B:z%_a:b}{{#{_zzz",
+      "errorCorrection": "L",
+      "version": 30,
+      "mask": 1,
+      "size": 137,
+      "segments": "B1644",
+      "modules": "16418512ec80a1cab78d3798ad527b305f07ccc5b642417fd64a366d56a96ef2"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "Z_C{:*:{cz{{#:*x_c{%{ -/a*#ZX:xx_Y*5@y}@_#zz@{{_+-x_CzY$c$.%%c.a",
+      "errorCorrection": "H",
+      "version": 7,
+      "mask": 0,
+      "size": 45,
+      "segments": "B64",
+      "modules": "ab83991ff566beaa7910bd0598f6be488b24ce8f6a5625504a3e65b138210f38"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "{Yb:++ {+Za@--z:@Z}YXC:$.@.cX_zzb}-%zcy/::/{+#X:$.*xZc{:CY89#y}ac@@#_###_@###@+c. $#",
+      "errorCorrection": "H",
+      "version": 8,
+      "mask": 2,
+      "size": 49,
+      "segments": "B84",
+      "modules": "9cc17f8ed5aaa827c8da03d296e6b70a13b6691a0a4d756847fecd5134d20fde"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "#@@}-%}}.$}+:Z#7+9y-Y.+#@Y}#z/y}Y.c.*X#@#_@@_@##@x#{zy@#A",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 0,
+      "size": 33,
+      "segments": "B57",
+      "modules": "b3c3c8191a0e29f3b4a7718f41ad993da13e7dc93f1c95b725f3d2f6eeec7c89"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "%_ }@-*_#a*y#@c${bx%c9}c}yy@#_z#@{_yzz@.$_bbx###_#@@@@@@@@@_#}}@%YZ_ .y",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 0,
+      "size": 41,
+      "segments": "B71",
+      "modules": "3b2cffb523469981a8aba75849a4ebb2492087af708ec50aef9ec31af0a0d2d6"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "-}:b//a@@@{@}#_}{}#z}zb.x/b.by*7$X:@@@@@@@@@xz//:B6B**c*x@cy%$b.*}",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 7,
+      "size": 33,
+      "segments": "B66",
+      "modules": "67ca6b4e8269d39c5b96aebffb014dd3e0fb75731ef1603edae0e6acf131269c"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "/:{{//bx_}xaX9#b6#@@@_@@@#_}y#@C-a-68{@#z_",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "B42",
+      "modules": "cf825619b2686530449250f764c230bcad15e8be548964f34a83247b7f27773d"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "z+  _y_@*$b:{2:a*{}}@}_c%#}z@z:/}:A}@#z}##x}}{x#y{{_",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 3,
+      "size": 29,
+      "segments": "B52",
+      "modules": "928251d0f7f18794a378852e656d0d914b79912973ef0fb01744a88d6fe15f4e"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "zC:.#:#}__xZBb#/%z3aZy-@#z/_*z####__#_##A9_{xY+5:+.-:b:c_cz{#{z#}xBB{ca}x{cx}zXyY-czA-B-*b#$b@a}xa{cyb#@}_}}_}#yYZxXyA:#_{#z}{{#{#}#$}./y#zXZ+{}{z_@#_}xz{-b%bA}C.}.{//y:$+_cb:xxa_c_caAY@@ay8$:X###@# aCY{C*:zb#zc2B6a0zy11c#: X cy+5Z}*_x:A8x5#XaZ3c#_$czzX#% a#.z#y:#_@3cx35}{.{*++/$b:xxy@/___#@@_*@b/@Y/X%C9c}{@@_{}}B{c#_$zc% .*{%}}-%:_$}{:*x_Zb+*b}{{-/_Z$CC#6xbcxzyyx{{##_c_x+-y/.cA%yy}#@@}@XZ/AxbbZc}x*/}*#+zZb+.+@/ cB6ZCc.{x6/{68{6789Y%bxc}}{_yZX{#*#_#@@@_@@###_@__#{{azza@zc-$acc_Z9z$_}Y#@@@Xx:CyY@z@+x#/9z{/  :x}:/yb#@8.*b_$a9+/:c:}#yyz_zy}_yy}_a+/}b.x_}@+#cxc*__@_#_@__#_##@@#}#@}##__#@_@@@##@_aACc@zYC{Xax{y@{{#@b@_}cc%a9*y}:%#}@_x##@###@@@@#@b::8{YY+6x{Y4@YZy/A:YZ{_  _@b@xcy.zC##@#az+-$:B}{_@_zzy_z/Y:_CC{#{#xxY@zy-##/yb+{:}y-z:xa_@#x_@b_..@*@{/}7#_a.5/*z_:bz_{@_@@@###@##:_.#{c{/y/c:-0$#_2+#{}bbx_@#y@xa@bcC.@%*ZcACya##@@##a@*a*y-9*@x/x$5+#@#x:x@*+*+}@@{@ZZYy-c}{$$@:b/$ycb#:z$@a@_zxb_axzz_}y}##@@a#/#@_}_#@__#}@#ab:xX:_$/{{@yy@_#{@b{}ca-ay-8*.y#}___{{{yz/a-/#-@+y##zz@x#@@z+Y@y}c_}b{_@9$9X_-C+X*:+b.{_X/ {$6@}}#{#",
+      "errorCorrection": "M",
+      "version": 26,
+      "mask": 0,
+      "size": 121,
+      "segments": "B1022",
+      "modules": "a466b581e2881ec44bc474c0a70677fd18c8b2be01dec49e7688413b39f32efb"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "}#",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B2",
+      "modules": "9c63d25b060e21653aa481a9933223088ae75cf6a7c66c56a6b8d30362bc71df"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "a:a/a*b*__}}}#@#}{{@_Cba#9:$@yz%}y._%:}#y#__###@_##@X#@c_x}c{{@@cz}@",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 5,
+      "size": 37,
+      "segments": "B68",
+      "modules": "0aff82d21672af9af14276e090d82357962e68f97514671d175d1b7089a17584"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "@yxX@:",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 2,
+      "size": 21,
+      "segments": "B6",
+      "modules": "098869b1fc8ce5103eab225cd14b9f54f3b9ba13d507cc407e3790e221e1bd40"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "cy#{c%$XC:X_**-}#y@@bz_@_c_}y@@@@@@@@@%_}b@@@@@@@@@@@@Xc. {b#:xz__",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 0,
+      "size": 37,
+      "segments": "B66",
+      "modules": "ff743dcfc5ab3fb410bb1688f5a876527183f41b8bf51c6ff82ca9a89e32da9a"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "{{{{_z__x}@}_}}",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 4,
+      "size": 25,
+      "segments": "B15",
+      "modules": "ca7bb7e1067d388bdf3e4ac8c7182751d585c654ffe0e3899dfd26a6c1819d19"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "7/B_+AX}z}{#c{#zx#cz*X{@@@@@@@@",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 7,
+      "size": 29,
+      "segments": "B31",
+      "modules": "5f4e05a64bb08b170304d3a9136b6ab544467d39c62d9942c23508b9d20f7746"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "}:y#@@@@@@@@@@@4 _*79z/c{1",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 0,
+      "size": 33,
+      "segments": "B26",
+      "modules": "d0d96860bb65c87cdb272bfa49806192f23cf2e9f4d9cc30acac1d99a688c2ad"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "ay}#baz@{_y{{}{{y8_zxzc{__@@#_@@@@#__##{y{{y}__{@}{_#{{@YB%x:# #c**5._:ba_}}_#}@@_#@_:{a*-b%z_${$y/*zZ-czx::_{@:bx-/}}{y:}-.*_@.a y_x_b_bzy}@$_yz@bx##b.9:8C}z@cc#bcy#}#bbx{y:}{__##z2c 6ax%_8%/%}a#%bz/x}zz}:{@-9B_cZ$####@#@@@##Za.$bZ}:}/B:$7y*y_{}#y@zz{{+-_/-%*+@#_}#@}x@@{cz#y#{{_@}x_xb##}}a2xx@z@}{+aaa_%*x+_*_BXBaxa/xx%.xc$}{}z}#aY .#@}_@x@yx}{}B#9_Z+7-#_67xa%/@}#@__#%_@#@a:#:y}{c a:_:Y}Zz}}#ab@:/##b+*#-+X{Y. }xx}@yxx}{}}@zy____##@#@@@@@@_@#zz/}ZCa@+z@_#_#a}#b{y%{Y#/95{c:_9{B6a/###@##B- zBc**}://+:+Zza{a@#@_{}c}/%x#zb$%B z${Y-{.a#bx+zY+aC -*{yYX-xzazA{c#b+/-Y{9C+/cA__@_@_@##@_-c}bz:bc@#@#_@#{}_y.@Y-Y}Z_$b-+-@#@#@@####@@@#_@@_@_#@#{a}_cbz}_@{c#{#{yx}z{@a_@___@#@#:x/a{B6{5#{_}#@{_@##_##@@@@@yz{#Z-./ab#_../x#@_z{yz}c}{z#@:/cb-@.b}ab:-*ax #A4:b@X$}xYb#$B+%*/y_b_{#}}*9/y7%/-6Az#}@_-__x@c_zc @#+cbz$ @% yzybb}}z#}_bxY- y:X+# Z*//}-.+:}+*zcz#:yx.}c/yz/aca/xyzc x@z%zb+@_: AC#4}B/y{%a{}_{}#__@@}@Yz*bc##}%_A@@@@@@@@@@@@ay@Y+:yz$_Z-#:y{/_:x}:#@_@_#@#@@a/x_@a@AA@/b{B3:Zz}B#@@@@__Z}ZX _%cx@#@/byxY{ 8Y.$cba}z_ycc@:.#**6bA@}Z7* {6+-24-+8 /y5A:5@@#$yzx_z _a{6:*@*}--}Y%b @Zb8+$by{y@@@}yz#*-{zc@**a-*+ya/}@c@y@x_@}}yzcy}Y@zb+Z/C#_@#*c{_%--z@@c#-* .yx__bb{a{+#c{.}{a@CY..7z*@.####@}y}@#b@zy@##{{{@_#__#{_}@_}y_x%_x.._#y_#y/-z//@8YAZ-Z_b__aaya#ac_}Y6Y6c@@#@#z@@@/@}@yxx5#b:a.b- %/+@:Z+a@c:-{+y%z$:.x+#%:#@@#_@#@#@b:}@@{axyzby_x{x{y}{}__}#}y6.b}@@@@@@@@@@@@z %_*_.az@Cc#Axb }+xb}z@a-bz##@#_y}}#cz{x{$.xYza#*/Ca%*%xc#{z}{_#.##+_yc}x{c#}z}z 6/0baZ.b+{/@#bBA5:%Z**az}{{6+X*$}c_ayb.x@@x_/x+%*/cYY.-yz.#-#--._#-a@#___@@@_:_:_b{_z#_@@____@_##c{{b/@{_#:+a.%x*#%z+y2@z.#+c+_zb.bz@:##{:_y//@bz#A:c/._:9@c@*%/#bzb/-x{#@%y:Y/cc}yzy_z:5/BBzY{C{#.bx",
+      "errorCorrection": "H",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "/@{yY #}z_@y_}#}",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 7,
+      "size": 21,
+      "segments": "B16",
+      "modules": "393f439c1660d8a33af38f308203f4f6a61466634c13491fbeb643ca5e55b592"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "%czz_#{:.bb#:*a_+{}a/#@ zZ_}@-X_Zz+$__@##",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "B41",
+      "modules": "cc0d486e30062a41ade6740fc1bd08d1e59d33b11318112cbaaa4eb8a65816eb"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "}z_{+a/}-x@Z:a%@_:{@B 8aZCy_zXb/:}y{",
+      "errorCorrection": "H",
+      "version": 5,
+      "mask": 0,
+      "size": 37,
+      "segments": "B36",
+      "modules": "a17bb0e195278d45a5a7a9409cba99e2da2c2ca1a5225245e68a386fe81197ed"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "yx{{}#y:3y8_#%6",
+      "errorCorrection": "Q",
+      "version": 2,
+      "mask": 6,
+      "size": 25,
+      "segments": "B15",
+      "modules": "60662211e3a15d487a41b1240eb263138b056724d6b0bc953ca160192af6f1e7"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "z*c$_YC$}.@-c#xa%a$/+y_Zz{}}#y}bb.-./a:@zB}6c*9x%%-. @-#_}_#-:/#ca#Axz/cB7#xz@z{#y%6%yyX",
+      "errorCorrection": "H",
+      "version": 9,
+      "mask": 3,
+      "size": 53,
+      "segments": "B88",
+      "modules": "8af07286a4e8bf6a9fdb1b8562766a5f906a4ca20e2a7814aac0b24f04f3a3f5"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "{zbbab{@_{{}{:@ZbZ %Zb+__#@@##@#@_@###@#@####-_z@zy#zxy",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 0,
+      "size": 33,
+      "segments": "B55",
+      "modules": "f170febe65590ec9ab1d24027d1037db6cc4bea30633e9549b0a04d331f23279"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "#@#}y#}#{@8 b:+.*{aa*b} x",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 6,
+      "size": 33,
+      "segments": "B25",
+      "modules": "6babfb78feaeb34a9b2b8f52df5cfdf7420f8cd3e36ceb65494e1225f7a1ab1c"
+    },
+    {
+      "alphabet": "mixed",
+      "data": "#xy*}}Z-c.XYz*yx+::a_c4$%9{+x}+a:::_%/b}%y_/._@_@#}}__#//#_A9$C--a+-ZX9Y99{9A@zc_#b$@#_{cb/y{z@cxcc.:{b{Zxaa.x{XZ3@@_#@@+yzcXY.{{8c:@y#}{z@z@#z@}z@#y-%Y%+*cCY:Xay}:#_ax}_}x}{-Z.Ya@@@#@@ //}@%@_@a}.za*#{y+/}AX}XC 8%/A* azc_cc{Ax/$c_CYXc_cczxa##_aay}.{_x_z@}_zB___@_@@#_#_@//b_y$Y@.}@}@#}_cy+__a{#y_zyzyy_zy#}y_}ybbay/@@@@@@@@@aaB6*y-b+xxb--z#bA8by$#x@y}#x.6-+.z3Yc@#+_}z#x_{yczyxbx}_zx{@_@{###9@8B7+%.@@Z%b /y.:{:c:c:cb@z#z#yz*+b:$*@aa*xZ.b*c$y{_y{##}xzyz@#@#b#}acZ3.3*@y@z#z}x{}zy{_:b}@#_{a@@{b:a@9b+-z_c_67Z_%#2CA48zC@_/}xb}#__##@#}}}{c99/yx:xXbx.@+Z{z}*zbZz%X{/bzz.*:+cbyac_c$@//@x@}z._z/{/1 Y$%c.:bzxay/#}x-a:x##-}z/a:@@zzc_xbb@b@0x7{:Cz_zyy#@#}_}*ax#@@:xa}+@y:{@{x@y_yz_#@######@@#@@@zb8z#}____}}/-+yy4yy@_#@}#{{z5cya ya5}77 +92#/b2#@ ./@a$*{+:+@z}-c}@{z###}}z:b{++:+*B_Ay:9/y b/xb$a{bb@{-y_Y_#cc xX/b*YBa.-@z@}@c@:{za/x@a*/B7}cXZ++b@{{y_y{{y#_}{X%8A3y#c#c}ZCc*_#}z{}_z} *@+y6x#y*@@#@@#@@@2@x_@/$#0$_yy@#_y_y@_zz_zc-__* +AyyA{y--z:.#z{z#z}_}y@{zz#_#$*z3Xbb$#-*c-*z %yXb{{@#_}x7C{X+@+A:yA-b#@###@@@@#Zbz@X#_cb9/7-c#@/z@a/@_@@@@@@@@@@@}x_}zz#yy@}_{@.c+YCY:CzyxBb-x:z}b/a-z_6/aay1y#{z{zY.a%-#90%Cb{c:x##ya:bx@-:%:B59c@@####{+ACYX-%b#_{_@@@@@@@@@@@@ay+y2}_@@###@@@@# b_X %ba15@ @##a@yc@@####cy}8:aCBZ@%:czyz{}}#z#%}84 ZX3+@-{#@#_@@##_###z:zc--#@}ba:}{6x8#_*8b}#cac__-_#/yz}//ba a}{z-+$@X9+}- {{-:/+@by}/b+_{@}#z#{z_{z@cz}:}_@yyx7a99.z46z#_y@x_@zazz_#z/ @xY:.$ /@/Z*#B:_by@ *C{-B}}z}::bc}#@@@}_#}@#}#}z{-a.c__}_}}@#@@@@3+B2.9#2CyY9{}#ccx}xc}}}_yc.-xxx@*z/BX/a}/:}#:a_:}}#@@}_cz@{baz{y}@ca#@} zx*b@{{_}z_#}{z@#7%{x#}yzc+By##_}/zxy%:@X@$Y+az-@__@__#@ 2_9._0+y@____@@_c{xxc_z_#}}#y#{#y @+__120 9B:bZa_@y$%_:za%_*7az*x9.B.{*4y219ZA:z@B-6X4yCZBxY_-A:}XY}:.:Cc_c@@{x{::b:@}###z/:::4y9:bZ7 C6}Az#y-}abazz#A$z/++/By#@#}@_@xyy{cxyz_xb}z@{@Y_yZaYb*$}{ Y:cxa{:%*..y+#c%cxbcb$@##@@@#@###_}x::ZY#xBB{}xc_yyc-y-XZb}+-Xz /_z_:acy:*{%:z/$Y-{#a{9.C yZ%#z_yz#@_b#CX{z}@{{#}#ba7_-ba:z}a_@b{yc{*8{4%c{/:Z-b}z@-*/yY$}9*#66B*X5b#y@#}#@yy_}:b}#___@{###_@##@#_{}z###_",
+      "errorCorrection": "Q",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "--7-ßa\n\na7aaaZ7-7--€日-ß日  7ZZ 7",
+      "errorCorrection": "Q",
+      "version": 4,
+      "mask": 1,
+      "size": 33,
+      "segments": "B32 A7",
+      "modules": "4b5c3d41619452be32ecf878e8b1599375980dc83110970c836e91a5c44429f3"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "-Z-😀a- Z😀7aa本7a7 a-日-Z語7-😀",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "B41",
+      "modules": "eb027fa1e01f5289e7272d2b25c12788598e7e015d96b7d7fc8408de4d5dd493"
+    },
+    {
+      "alphabet": "unicode",
+      "data": " - --- -",
+      "errorCorrection": "M",
+      "version": 1,
+      "mask": 6,
+      "size": 21,
+      "segments": "A8",
+      "modules": "3751f238a85f7fe249cd25f6e26300403e21182e6b90eef9d2b8f7690c469c8d"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "7-a😀😀7Z 語\n語\n😀-語7  -7-\n7  Zaa語a\n\n-語\n7語Z語-  -Zaa Z a-",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 3,
+      "size": 37,
+      "segments": "B74",
+      "modules": "4d7dfd3cd818d571676951a9414b794457f241bf4e2e6d619e0010304b6ae2df"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "a😀本7本-語7日日 語aaaZa  €ß7é\na Z\n本€",
+      "errorCorrection": "H",
+      "version": 6,
+      "mask": 5,
+      "size": 41,
+      "segments": "B53",
+      "modules": "4bf9f91b0c970e53c60b41d6086ab2a40fa9bd5cab6f14c29d368ce92be02fa7"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "本\nZ\n--------Z-Z-Z7777-7 😀語7Z日語7  Z-Zß語--本a -77 -   - Z7-Z\nZ",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 0,
+      "size": 41,
+      "segments": "B6 A20 B32 A15 B2",
+      "modules": "9b81c0b2c8323a18cabd98e68a873693f634bf7dd8dbfe424d9776adf7117bd3"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "77-a7ZZ 7  --- -a\na\n-ZZ  7 - -7 7aa --Za a-\na -\n Za-Za-77Z7----------- - -7-7\n😀-😀a日 語 日",
+      "errorCorrection": "M",
+      "version": 6,
+      "mask": 1,
+      "size": 41,
+      "segments": "B4 A12 B4 A13 B21 A23 B22",
+      "modules": "97888e4fb490d2a2e478ac56bcea9f284caa3c3ee5fa40eec4012ecd5d4a211d"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "Z\naa語😀-ß本\nß€😀a😀\n7a aZZ7-Za-語Z😀7日7😀😀日\n本 -77  ---- -- Z\n 語7-日--\nZ語a😀7- -    -\n7 7Z語-語 日Z ß語 7a語本Z  語\n 本7--本ß7-aZZZa\n a😀a-語語Z 本-語語77 \na -Z 日本 Z Z Z - 7Z   - -- - --  Z \n-\n\nZ本-\n語7Z7Z\n\naa 7a --7ZZ- a 語      77 7😀7😀\n😀--  --7-Z777本😀7a\na語a7Z------------7  ----7\n本日ß日 ß ß\n----------7------------ 7  77---7-- -\n7 77Z\naZ\nZZa-語ZZ 本本- 日a77\n7\nZ😀-語7a😀Z- \nZZ\n😀7😀Z7本--- -7-Z7a7 77- Z   -7---- -- Z-a😀Z本7本  7 éa😀7a a a 7 7Z-😀\na7😀  -\n😀---Z7   7 - -777😀-\n語a語7Z7\nZ語 -  7ZZaa-aZ - -  --7  ----  ------€aßß-Z語----- 77  7----------ßZé日a\n本-Zé😀€  \n-Z7Z\n7\n\n😀 ZZ77- 77 ----😀7\n語7 😀😀--\n語Z語本- -語a7日7\n-7Z\n - 😀ZZ----aaZZZ7-7- -- - -7ZZ- aZ777Z7 -77本😀-- 本-7-7  7aZa--😀7 Z\n-語a\nZa7-Z Z77 Z7Za7語-\n\n😀Z--ZZ--77\n😀語本語😀😀Z😀7  7-7- 7- Z語\n----€7Zß-語ß €---  -aZa 😀-😀Z語語日-Z  -a- a--7\n日 ß日ß  本本😀語-7--77  ---  - --    ---  a日a7 -----7-7  -   ------------日日   €7ßZ😀\nZ語 - 7  - 7😀日😀Z77語    Z\nZ\nZ-aZZ-7 😀-  7  - a\n日7Z\n -  ---- -ZZZa- \n😀7-a 語😀 - ----- 7😀a😀-\n 7Z-Z  7- Z  -- ---- 77 7 Z-Z--  - -- 7  \n本Zé😀7a本本é€Z  Za7 本😀日Z-本\naa77\n  7😀本7-\n -7a7本Z😀77-Z-\nZ語a😀Z\n語Z7語-日\n日ß日本本ß \n-語-  7a\n日Za語\n\n😀 😀aZZ-😀7  -a 😀Za--- 語7  \n a7\n 7a7a Z語語😀-本本ZZZ   77日本a日本aß本  Z7Z-----7 - -  日aa7 7 日\na語-Z7-7Z7-Zß7\n😀-a7 7 本日a\n日😀€😀7日本7Z \n😀Z77Z語 a日 a\n😀-  ---- -- - ------------   -Z日\n 😀-Z€----------  - 777777Z-7ZZa  77 Z-a7語Z語a😀語7-😀 日  語\na a語7a本本-本😀\n語😀本7é ß\n a語Z\n 語😀本ß--a77--Z-😀Z\n a Z-😀ß日€\n日Za-€--aZ \n Zé😀\n7-\naZ7a -\n語77 7 7-7 -7",
+      "errorCorrection": "Q",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "-Z7😀-Za- a\n7 😀\n😀-😀 Z Z-語\n-語語😀😀Z-😀a--\n\n😀語a😀  😀本 😀7😀😀語Z - Z\n",
+      "errorCorrection": "Q",
+      "version": 9,
+      "mask": 0,
+      "size": 53,
+      "segments": "B109",
+      "modules": "a51a9e407b30b424c57ce8cdba21987be4cdb6616905c4a7cd76bad6200bde96"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "-a-7a-7a7\nZ  77-7- 本日 é \n--\nZ😀7Z\na7語a -語7Z \n\n-a\na\n-\na\n---    -ß😀日aa 😀日77日ß€-Z----",
+      "errorCorrection": "H",
+      "version": 10,
+      "mask": 5,
+      "size": 57,
+      "segments": "B103 A6",
+      "modules": "6fe5b116e9ee16693d653af3f157d753ef317f8ebd98759bf3cbc29f4377d5ba"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "- --  --7 7- - - -----a\n😀 Z\n😀---語語-本😀Z日😀 語😀a 77-7-Z- - 7 😀😀語語本€€\n7a\n- --",
+      "errorCorrection": "Q",
+      "version": 8,
+      "mask": 4,
+      "size": 49,
+      "segments": "A22 B91",
+      "modules": "bc8fa53e8e518d7c8b99387ffb257931a3e46238d38d8683d856f3dd9af3b9c3"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "777-7-7- --7Z-7\n Z\n-ZZ語\naZ7aa\n-7 a日Z本a-Z日a日-7 - - -77 \n7Z77-",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 5,
+      "size": 41,
+      "segments": "A15 B38 A11 B6",
+      "modules": "980ccc0db8f00ed2aa184085dfa817ac2c0969cce77a64585e0b44770c074f63"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "7  7  -7 77Z€-   -- \n\n7--7aZZ\nZ\n本-€ß日aZ7Z-\nZ-\n- a7-aZa\nZ語7日a日Za本  7 \nZZ-Z\n7-Z7 ",
+      "errorCorrection": "H",
+      "version": 9,
+      "mask": 1,
+      "size": 53,
+      "segments": "A12 B84",
+      "modules": "1e4e8e542480124e3447004a2be2fc71159f025a92593bbe338a398a3f1a95f7"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "Z語😀Z 😀\n\n-本\n-",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 6,
+      "size": 25,
+      "segments": "B22",
+      "modules": "acfe1012b2a48f4dc14ef634359de148a22296591eb43113fab7c185f659c310"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "7     77Z 本\n -7a-Z😀",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 5,
+      "size": 29,
+      "segments": "A10 B14",
+      "modules": "04047e3df8d16901b3b3ad660243957f9b3a074f7f763e3e74fab987a78a0fd2"
+    },
+    {
+      "alphabet": "unicode",
+      "data": " 語a本ß7😀a本- 日 7Z 日7-7-😀 - -7ZZ-ZZ777   -7日ßZ\n-7------------語7 -7語語-€a本  7 7- -本 日Z語😀Za 7-😀-77--Z--aßa€-é 日aßéZZ  -------a\n77 \n ZZ😀😀a-語a語7a777Za-a-a7  本a😀ßé 本Zß-Z7 77-Z---  ---ß日Zß7\n日Z語日 é本ß€7ß€\n7--€\nZ語€😀 😀本-ßZaß  ---7-日語語語77Z7-a ZZa-Zßa a本a-ßé7-7 7😀\n7a777ZZ--a- 7aßZ   Z --        - 日a日本ß\n7777 a😀Za-aa-a7-7 77777 -7  aa-7\nZ7- 7ZZa7- Z -7Z 7Z7Z語a77Z- \nZa\n -77語Z本本日本\n \na日-語-😀本-a7 -- \nZa a- 7 -ZZ- Z-  -77 Z--7777- Zaaa7--- --- -- 7\n -\n -7 Z語-語\n本本7--😀  \nZ 本7-日本Z😀日Z日7語 -- - ---😀\nZa--語aß日ß 7  ZZ7-Z- - 77 -  \n-a77aa- ---- -😀7日€7Z€7-a é😀",
+      "errorCorrection": "Q",
+      "version": 26,
+      "mask": 1,
+      "size": 121,
+      "segments": "B39 A18 B171 A16 B142 A18 B134 A27 B107 A19 B41",
+      "modules": "2f23d5b9246c08cdfbfc875934312edff13508a171b8a709d9d72ef08463246e"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "Z------------ --7- - Z€本語ßé€€本\n 7Z-7 7 7-77€€7€語Z\n7---------- --a本ßaZa 語 Z\n7- -  - ",
+      "errorCorrection": "H",
+      "version": 10,
+      "mask": 1,
+      "size": 57,
+      "segments": "A22 B80 A8",
+      "modules": "aaa076b00aa6f193f30f9dce0885728ec83b75322c111ca62c28cc2a9c0c4d3f"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "77 ---  -  -7a-語 77Z7Z-- 77 777 a-7語-\n-",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "A13 B5 A16 B9",
+      "modules": "3baf476f615fc6a1c7ce332f2e41cbb9a6c80a998c604b4cee3ea823b2120a2e"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "a7a7Za😀本語日本本é本日ß本7a語-77-77 7-7日\n😀a日a日7aa😀aZ😀 語Zßa本日-ß語😀- 語",
+      "errorCorrection": "L",
+      "version": 6,
+      "mask": 3,
+      "size": 41,
+      "segments": "B111",
+      "modules": "6305774e2897e2bf198f51e7e429fe386428d9f1248fae1db4fc8a77d5b2c17c"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "7語😀Z語-😀Z-語7-7-7-77 --7-- 77 7-77語 \n-日日\n \n Z ",
+      "errorCorrection": "L",
+      "version": 4,
+      "mask": 0,
+      "size": 33,
+      "segments": "B22 A22 B18",
+      "modules": "1b891954b1ae5343dcc2733aa19da1abd056c0b2601c7c2553456c4d0f7173a7"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "7 --7- 7 77 本a語7日€ß日日-😀€Z\na -語語 aaa\nZ語😀Z-   ",
+      "errorCorrection": "H",
+      "version": 8,
+      "mask": 5,
+      "size": 49,
+      "segments": "A12 B59",
+      "modules": "5a0a025230b13607e8cd6f1f1cdafed3dd2188d58b3cc221df7cdf97baaaa791"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "7本日ZZ\néZß語\nZ  7a😀日日a日日Z",
+      "errorCorrection": "L",
+      "version": 3,
+      "mask": 7,
+      "size": 29,
+      "segments": "B42",
+      "modules": "8946cce2f789f86c34e7fcf9d476148fbbe7cff43a87bd095fed2f9ac7705990"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "😀語語😀7語語7",
+      "errorCorrection": "L",
+      "version": 2,
+      "mask": 3,
+      "size": 25,
+      "segments": "B22",
+      "modules": "bc464e0a97bff71e35cf3c68af7dd4fa75fb6b09619cc734b97263a1f1c4a8e1"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "Z 本本-  7--  777    -   ---------a77",
+      "errorCorrection": "H",
+      "version": 4,
+      "mask": 3,
+      "size": 33,
+      "segments": "B8 A28 B3",
+      "modules": "1fb0c6f5f017460935eda961d133a043339a82b50c8bbf9caf8eb7cd65ae4dc0"
+    },
+    {
+      "alphabet": "unicode",
+      "data": " 7 Z--  ZZZa7 \naa\nZ77é😀😀€é7   Z😀7€ 7語€ß語\n-- \n - 77----",
+      "errorCorrection": "M",
+      "version": 5,
+      "mask": 1,
+      "size": 37,
+      "segments": "A11 B56 A9",
+      "modules": "b7591b6b9a9dc9cdf9d989f1dc821eba8692368a7ac9ee42c15d1951adf3409d"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "\n😀a語 -a ß日本-本-ß\n a7Z7ZZ-77ZZ7  ----------本Z😀--------7-本€€本日 ",
+      "errorCorrection": "H",
+      "version": 8,
+      "mask": 6,
+      "size": 49,
+      "segments": "B31 A23 B34",
+      "modules": "eea601baf1a4abf3fe3ed9dfc6a3cd183a5d73a8fcc5bff28bf77ff928eda45d"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "--------a7a aZ\naa  aaZ -本7",
+      "errorCorrection": "M",
+      "version": 3,
+      "mask": 0,
+      "size": 29,
+      "segments": "A8 B20",
+      "modules": "e830f1d52d2db678cfbd279cfdd4253a30a0975eecabde99ae38e97d399adc2c"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "Z- \n7Z-\n a",
+      "errorCorrection": "Q",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B10",
+      "modules": "4139855ac9367f53da6a7bb94c80bcdcfc87d4cd1d016b81aa3764374b67f464"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "日7語 é語😀7日ßß7😀Z\n7 \n a-----7本日€ 😀€ZßZ --日語7- - -77a本 Z😀\n   7---7a7 -日Zßßa😀語€語日7Z\na7\n7 ",
+      "errorCorrection": "M",
+      "version": 8,
+      "mask": 1,
+      "size": 49,
+      "segments": "B137",
+      "modules": "f3081b7d10ae685dcf0bf61ecd689336c459644e457251590b0b02a4459ca072"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "\n a-aZ--",
+      "errorCorrection": "L",
+      "version": 1,
+      "mask": 0,
+      "size": 21,
+      "segments": "B8",
+      "modules": "fec65d50ab8272268774357c5da6ce7586dfae84b5184c0be64f1a4c4ff7a533"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "  -Zaaa-Z\nZZZa Z\n\na😀Z",
+      "errorCorrection": "Q",
+      "version": 3,
+      "mask": 4,
+      "size": 29,
+      "segments": "B24",
+      "modules": "cbecc84e665fa7d5651d36927554e997048850472fcd5cd0a8450344336535c1"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "語\na-😀é本€語-語  \n7 \n7 語-Z7a😀a\n7 -ZZZZa-aZ\na 😀語\n語😀7  \n😀7😀 --   - -日😀日aZ77 Z -Z --\n😀a 😀7Z----ß\nZéé日\n😀---------😀Z😀-\nZ\n77\n😀-7😀\n7-- - -77-  --a 77a-Z 7a-7-Z7Z --Za\n-\nZ7 \n \na7Z7\naZ語😀本Zß------ --😀\n7a\n7-語 Z😀\n\n7-Z日語ßZaZZa7-a\nZ -7-Z7- - Za😀-7 7😀a--7 a aaa    語Za 日  7  77 ZZ7aZZ---Z7a77a語😀本 本本 -7 7a 😀Z\n---Z\n7 -本😀語Z語 Zß本語éa\nß\nZ本-日€Z7-ZZ7-本😀語a a7Za日本語Z\nZZ7 \n7\n-\n\n7-語Z\na------ -😀  ----   -  ------7-€ß語本7😀-😀7-日\n 😀\n-Z7- aa\n------😀7-\n\n😀 a -7  7 aé本\n😀 本\n-語語a77-\n\n\n7   --   Z  7 -日日😀Z- -\n7-\n😀Z本a本\n語-7 \n \n 😀😀a  7\n -語😀語本本日 本\n€a7Za7😀77ZZ 7 \nZ  7\na ZaZ -aa - Z777 77 😀\n-  - -      ZZ-Z-77 7--本語語aa-日本\n\n-aZ77Z77Z😀日\n7 \n7aa-- 77777 7-77a -- Z-😀\n€Z- Z7語本\nZ本語aZ Z😀\n語aa7a-\n----------Z語日7a7日語😀7Z- --  ---  7 7😀語7😀\na7語\n日ß  Zß------ 7-ZZ😀7 -😀-----------😀-Za語-語語語7aZ-😀😀Z 7😀-7a--7-7-語本本日😀7日Za語7--\n\n語語7\na語Z\n😀\n----------- -   aZ-Z--    ----a \nZZ77----  -7日77a 日-日本日😀語😀Z\n-本------Z-Z--------------😀7 -語Z 語a\n語- a-Z-aaaZ7--語語 Z  \n😀-77😀7本-語a Z- a 7Z😀- ZZ\n\n7\n\n7Za7日ß7\na日ßß -     ------------  7-7😀a7\n-😀😀aZaa7-  7本-\n語7本 \n😀語語Z本 a7Z日😀 語a \n😀Za-aa7語a語😀日a€€ - --    --7a語本77aZa7-a -😀-a😀Z-\nZ日------日-Z語本a7-😀a-----------aa Z-😀\n7€\nß本😀-7-77- 77-語a--語 7 aZ a語😀 - -- 7--- aaa-a😀 \n Z-a\n-7aZ-a7ß本€ Z😀Z日 ------Z- 7-Z ZZ  7   7 ZZ7  ZZ-----本éß- 😀7😀\nß 日Z日\n 😀😀 a語-  ---  -  --語😀\né-77   \nß-語é日a €ß7-Z\né\nßa本7\n€éZ-7a \n7  a\n-- - --  - 7   -  - a\nZ😀 😀7Z\n😀\n777-a-Z\n-\n-😀 7--😀7- 日 Z語\n aZ-\nZ7Za- aaßZß 本ß😀---本\n-Z7Z語😀 a7Za-7Z7\n本-a😀-a é€a€😀é本é€ß語本 😀 - - - -7-ZZZß😀---日\n7Z--    - 7 7-7  77 ß語本\n本7Za-本 本-語- -----------------------7 7--77a本Z本語7本\n- \n\na語Z\nZaa\n\n77a 本-本語語😀a\n 7 7- 7 --- -\naZa\n😀Z\n-\n   aZZ本------------Z語a7😀語本 -  - --Z😀\n語😀本7-7-  --語語7ZZ本日日 語😀語- \n語a7a\n\n語日7Z€本 😀 aZ\n a😀7ß語€ 😀-   \naZ- 7ZßZ€7 --- -   --  😀\naß\n-\nZßa語a7\né€€語7é --Z7-\n\nZ-  -Z\n- -\n77-a 7ß本ß😀語本語Z7\n本- -  - 7 -  \n😀\n本ß語😀日a-aZ-Z77 7-a -€日ßZZZ \n- -本😀ß\n語€a ---a7 \n\n77aaZaaZ\n 7  😀a 本-語€日😀a  Z Z語  - --- 日\n€日7Z€Z\n本aß 7😀  77 -7 -語7Z \n77Z7a- -\n\n7Z- 77 -Za----   --- ",
+      "errorCorrection": "H",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "-😀  --- a Z7a-\n-a 😀日😀---   -7-語7-日\nZ語 77-- ---- 7",
+      "errorCorrection": "Q",
+      "version": 6,
+      "mask": 6,
+      "size": 41,
+      "segments": "B54 A12",
+      "modules": "2b1b68296dd5ec1b2e350b8ad82ebe22ab99e5bf6642203b71999313cc6e8c0b"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "-- --\n-7- a--77ZaZ",
+      "errorCorrection": "H",
+      "version": 3,
+      "mask": 2,
+      "size": 29,
+      "segments": "B18",
+      "modules": "2739391374d6b9912e4e11d337348ae9dc2f0b7ab3bb59e87202b4026e390d1e"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "\n Z a -Z\n\n 本- 😀 Z\na77Z Z-777Z本😀7本a\n本本  ----   -",
+      "errorCorrection": "M",
+      "version": 4,
+      "mask": 3,
+      "size": 33,
+      "segments": "B24 A10 B19 A10",
+      "modules": "64407a8b8780627886ed378e110423602d09797450e70d96d86940ee312d56bc"
+    },
+    {
+      "alphabet": "unicode",
+      "data": " --- --  - - 😀 \n \n \n 77a7 a7\n\n------------7  --7Z-7 \nZ😀😀 77 ßß語 語a7 本\nß- - Z--ZZ7-😀Z😀",
+      "errorCorrection": "M",
+      "version": 6,
+      "mask": 0,
+      "size": 41,
+      "segments": "A13 B20 A22 B34 A11 B9",
+      "modules": "40f60e3d5bd08cd01d5fe205c8a980b9ffc6a2069b0a5348c0293294a8b165c3"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "  7 7😀 😀Z日 😀7日a-本7語Za€日\nZ---   - --- ZZ -a",
+      "errorCorrection": "H",
+      "version": 7,
+      "mask": 6,
+      "size": 45,
+      "segments": "A5 B40 A17 B1",
+      "modules": "a1b40ea0aeaa761cc2675f8d1743e4652de50581f548b3e2259e150758a73818"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "本 77本-\nZ本a-77\n7  -777-本-Za語7本7-😀ß😀---😀a Za---77\n77  -77-7語  語\n日 ß-",
+      "errorCorrection": "Q",
+      "version": 8,
+      "mask": 4,
+      "size": 49,
+      "segments": "B95",
+      "modules": "762321f8b5e4f6d49c47f2d6fa4a1630d5f2fc3345696d68a731404fd9919a95"
+    },
+    {
+      "alphabet": "unicode",
+      "data": " --7-7\n\n\n7本Zaa語本😀本本-a  7語本語7----a語-語---- --777Z-7-Zß本 Z7Z7\nZ ZZZa - Z7 --",
+      "errorCorrection": "H",
+      "version": 9,
+      "mask": 6,
+      "size": 53,
+      "segments": "A6 B53 A15 B17 A8",
+      "modules": "a09df8e2198a5c8a4cf1de0c345342f77779a77e2c28f351c8f6e841a8229745"
+    },
+    {
+      "alphabet": "unicode",
+      "data": "- - - --aZa -ZZ-  7-a7 aa日-Z語 7€😀a- --語語語ß-😀- --  -  -- Z😀\n7 😀\n本 日😀é  7 本語-ß語本\n語-語7\n7-  a7本-a\n日日\n日7日  a- a\n😀😀日--日語 本\n€Z日日7 Za\n本😀- a 本7a €語-7-7 ZZZ  77語😀日日aa\n- Z\n語語Z本本a\n-本本-😀-😀a日😀Z日語\n本😀- - 77Z-Z----77 7😀-a-😀😀a Z😀7aZ😀本語\n  7  7-777-ééZ語a語 a語7\n-7-77a本本a\n日😀a7本-a- Z  -7 ------   -7---😀😀😀😀\n7a-\n7ß日 😀7-Za------------------- 😀Z\n😀7😀Z😀 7a語-😀a---- a😀語ß語7日\n 本-aaa語a 語本😀7ß \n7aa7a Z\n-aZ77a😀😀😀日-----a😀語本本7\nZ7a-a-  7 -     77a本\n語日語Zß7本語日  Zßa7aß😀😀😀😀😀a本Z7\n \naa-\n😀aZZ語a7-a 😀\n7 -   -- 7Z 7 ßßa😀  Z--\n77😀aZZß 日ßZß語a-本a本7本é本-Z-------7  -- a7Z-aa\n\n本語aaZ Z日語😀--日aa--a😀- a😀\n a- ZZ-語7\n7 a7-😀ß7語----------ß本本😀 Z😀\n本😀ß7--------\n😀77-77- 日日本語Z-日日7-a aa\n語 ZZ-       Z 7-a-日77-語a日\n日a7ß😀\n\n 本ßa本日本日本  本\n語語  a日\n\nZa----  ---Z \n7a本😀本語Z  \n aZ語\né😀ß€------------語-語Z😀--Z  - -     - - --  ---- -7-ZZ --Z 7語a語語本Z本本本😀\n語 éß-\n😀本日a \n ZZ\n a7-Z- 7 7-\n語 77😀Z😀😀😀7-\n--77a77\nZZ aZ\n7-Z----日\n😀本\n\n7本a7 日本😀\n7-a\n語-----aZ \nZ語語\n7Z  語 Z 本ß語a😀😀 日語\n  7 éß\n本ßa😀7- 7-Z-a  \n7 a😀語€-7€ 日a\n語\nZZ 77Zé本ZZ 77 -7Z😀日本Z7日語€ \n\n\nZ語77\n\n7a語€€日-7語\n語-語€-€ZZa日Z ß\n😀😀語a本-\n-本Za😀本-Z-aZ本aa本7-Z\n\n- Zaaa7Za\na😀😀7\nZ--7日\n日-日 a\n日😀本語Z本😀\n-😀\nZ\n😀-Z7 😀7a本\n日ßZa日日a😀Za😀\n\na-- -ZaZ語\n😀a  7\n a本 €€ß😀-aZ\n😀語ß€日 ß7-€Z語😀語 \na語日ß Z\n7Z  \n€ 日本😀\n😀本Z\nß😀日ßZ7\n\n\n 😀\n7 語a7--  -   -Z7\n😀77\n77本a日😀Zß -\n語--Z-a語\n\n- -日aaa 7-77😀777  😀 ---😀本7😀\n😀\n---\n\n7Z😀日😀-本--- ZZ7 語Z 日€-a本😀\n Z 7Z-Z----😀-7 Z\na7ZZ7 7本-----本€😀--é7😀7語7ZaZ\n語 - -aaZaa-77- 7-Z-ZZZ  €-€Z€日本日aZ-😀Z \n77日Zßa-😀 --7 7 -77--7日77本 7ßa\n語\n語€日\n aa-  \n\n   a 7\n\n77 7\n7語ßa本本語a€\n本日a本-ZZ7-Z -7-77-日本日\n  語--😀Z日7a-\naZa7a- \n語本\nZ😀\n😀€7ZZ\naZ Z7------   日a😀a日日7 77Z7-Za😀ß日-ß本日😀😀本😀-😀- 😀Z\n 語a - -- --   -本 \n語本-本7-   日 Z\n-Z77 7Z -Z7-aaZ-----Z語€本7日--Za7😀7\n  😀 aZ7777Za77-\n7 a\naZ-\nZa本- 😀a語ß語7  Z😀ZZ-7-7Z 7Z7---------7ZaZ--Zaa7aa  \n  éé日7日ß   日本\n\nZ77a- \n-7-\nZa -€€Zé ---  -- -  77Z a7Z\nZaZ   Z Z-  7--777aa- 日7日aa7-- Z-  --7-\n\n\n😀 -日7😀\n7\n-€Z7\n----------\n77-Z\n\nZaa--77\na本Z  語€a本7日語-\n😀a本ß-ZZ語-語語7😀😀 7 7  - -   -\n😀😀\n7\naZZ----------- a-  7-Z😀-Z😀Z7-a語\n😀\n-",
+      "errorCorrection": "Q",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    },
+    {
+      "alphabet": "too long",
+      "data": "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+      "errorCorrection": "H",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    },
+    {
+      "alphabet": "too long",
+      "data": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "errorCorrection": "L",
+      "error": "The amount of data is too big to be stored in a QR Code"
+    }
+  ]
+}
