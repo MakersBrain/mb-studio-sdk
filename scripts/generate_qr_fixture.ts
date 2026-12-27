@@ -112,7 +112,7 @@ const ALPHABETS: Record<string, string[]> = {
   url: [...'abcdefghijklmnopqrstuvwxyz0123456789:/.?=&-_'],
   // Runs of every class, so that the segmentation has choices to make.
   mixed: [...'0123456789ABCXYZ $%*+-./:abcxyz{}_#@'],
-  unicode: ['é', '€', 'ß', '日', '本', '語', '😀', '\n', 'a', 'Z', '7', ' ', '-'],
+  unicode: ['é', '€', 'ß', '日', '本', '語', '\u{20BB7}', '\n', 'a', 'Z', '7', ' ', '-'],
 };
 const word = (alphabet: string[], length: number) => {
   let text = '';

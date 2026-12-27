@@ -2006,13 +2006,13 @@
     },
     {
       "alphabet": "unicode",
-      "data": "-Z-😀a- Z😀7aa本7a7 a-日-Z語7-😀",
+      "data": "-Z-𠮷a- Z𠮷7aa本7a7 a-日-Z語7-𠮷",
       "errorCorrection": "M",
       "version": 3,
-      "mask": 0,
+      "mask": 1,
       "size": 29,
       "segments": "B41",
-      "modules": "eb027fa1e01f5289e7272d2b25c12788598e7e015d96b7d7fc8408de4d5dd493"
+      "modules": "69c5060f4989ca8881934ee860b4ffe27fdeebef35aedd6ae5fcdfc6bd5c948c"
     },
     {
       "alphabet": "unicode",
@@ -2026,79 +2026,79 @@
     },
     {
       "alphabet": "unicode",
-      "data": "7-a😀😀7Z 語\n語\n😀-語7  -7-\n7  Zaa語a\n\n-語\n7語Z語-  -Zaa Z a-",
+      "data": "7-a𠮷𠮷7Z 語\n語\n𠮷-語7  -7-\n7  Zaa語a\n\n-語\n7語Z語-  -Zaa Z a-",
       "errorCorrection": "M",
       "version": 5,
-      "mask": 3,
+      "mask": 1,
       "size": 37,
       "segments": "B74",
-      "modules": "4d7dfd3cd818d571676951a9414b794457f241bf4e2e6d619e0010304b6ae2df"
+      "modules": "0ccb39b3e9b5e39c79217b0eb303e30550953887802dc95fd67c325f4b79db66"
     },
     {
       "alphabet": "unicode",
-      "data": "a😀本7本-語7日日 語aaaZa  €ß7é\na Z\n本€",
+      "data": "a𠮷本7本-語7日日 語aaaZa  €ß7é\na Z\n本€",
       "errorCorrection": "H",
       "version": 6,
       "mask": 5,
       "size": 41,
       "segments": "B53",
-      "modules": "4bf9f91b0c970e53c60b41d6086ab2a40fa9bd5cab6f14c29d368ce92be02fa7"
+      "modules": "f0837fb892ddd50d0c1d112e64974041923142b9e5df41418d4aaac96adce459"
     },
     {
       "alphabet": "unicode",
-      "data": "本\nZ\n--------Z-Z-Z7777-7 😀語7Z日語7  Z-Zß語--本a -77 -   - Z7-Z\nZ",
+      "data": "本\nZ\n--------Z-Z-Z7777-7 𠮷語7Z日語7  Z-Zß語--本a -77 -   - Z7-Z\nZ",
       "errorCorrection": "Q",
       "version": 6,
       "mask": 0,
       "size": 41,
       "segments": "B6 A20 B32 A15 B2",
-      "modules": "9b81c0b2c8323a18cabd98e68a873693f634bf7dd8dbfe424d9776adf7117bd3"
+      "modules": "4e7479565f80007b85b9aa35eee3fbd0ed44ed44ee49b94c62efae99c3a7ce7b"
     },
     {
       "alphabet": "unicode",
-      "data": "77-a7ZZ 7  --- -a\na\n-ZZ  7 - -7 7aa --Za a-\na -\n Za-Za-77Z7----------- - -7-7\n😀-😀a日 語 日",
+      "data": "77-a7ZZ 7  --- -a\na\n-ZZ  7 - -7 7aa --Za a-\na -\n Za-Za-77Z7----------- - -7-7\n𠮷-𠮷a日 語 日",
       "errorCorrection": "M",
       "version": 6,
-      "mask": 1,
+      "mask": 0,
       "size": 41,
       "segments": "B4 A12 B4 A13 B21 A23 B22",
-      "modules": "97888e4fb490d2a2e478ac56bcea9f284caa3c3ee5fa40eec4012ecd5d4a211d"
+      "modules": "d8ee7b7d71a8990f6ae88bbedbbbf9797849b34af0d7ecd573cb58d5b02421ec"
     },
     {
       "alphabet": "unicode",
-      "data": "Z\naa語😀-ß本\nß€😀a😀\n7a aZZ7-Za-語Z😀7日7😀😀日\n本 -77  ---- -- Z\n 語7-日--\nZ語a😀7- -    -\n7 7Z語-語 日Z ß語 7a語本Z  語\n 本7--本ß7-aZZZa\n a😀a-語語Z 本-語語77 \na -Z 日本 Z Z Z - 7Z   - -- - --  Z \n-\n\nZ本-\n語7Z7Z\n\naa 7a --7ZZ- a 語      77 7😀7😀\n😀--  --7-Z777本😀7a\na語a7Z------------7  ----7\n本日ß日 ß ß\n----------7------------ 7  77---7-- -\n7 77Z\naZ\nZZa-語ZZ 本本- 日a77\n7\nZ😀-語7a😀Z- \nZZ\n😀7😀Z7本--- -7-Z7a7 77- Z   -7---- -- Z-a😀Z本7本  7 éa😀7a a a 7 7Z-😀\na7😀  -\n😀---Z7   7 - -777😀-\n語a語7Z7\nZ語 -  7ZZaa-aZ - -  --7  ----  ------€aßß-Z語----- 77  7----------ßZé日a\n本-Zé😀€  \n-Z7Z\n7\n\n😀 ZZ77- 77 ----😀7\n語7 😀😀--\n語Z語本- -語a7日7\n-7Z\n - 😀ZZ----aaZZZ7-7- -- - -7ZZ- aZ777Z7 -77本😀-- 本-7-7  7aZa--😀7 Z\n-語a\nZa7-Z Z77 Z7Za7語-\n\n😀Z--ZZ--77\n😀語本語😀😀Z😀7  7-7- 7- Z語\n----€7Zß-語ß €---  -aZa 😀-😀Z語語日-Z  -a- a--7\n日 ß日ß  本本😀語-7--77  ---  - --    ---  a日a7 -----7-7  -   ------------日日   €7ßZ😀\nZ語 - 7  - 7😀日😀Z77語    Z\nZ\nZ-aZZ-7 😀-  7  - a\n日7Z\n -  ---- -ZZZa- \n😀7-a 語😀 - ----- 7😀a😀-\n 7Z-Z  7- Z  -- ---- 77 7 Z-Z--  - -- 7  \n本Zé😀7a本本é€Z  Za7 本😀日Z-本\naa77\n  7😀本7-\n -7a7本Z😀77-Z-\nZ語a😀Z\n語Z7語-日\n日ß日本本ß \n-語-  7a\n日Za語\n\n😀 😀aZZ-😀7  -a 😀Za--- 語7  \n a7\n 7a7a Z語語😀-本本ZZZ   77日本a日本aß本  Z7Z-----7 - -  日aa7 7 日\na語-Z7-7Z7-Zß7\n😀-a7 7 本日a\n日😀€😀7日本7Z \n😀Z77Z語 a日 a\n😀-  ---- -- - ------------   -Z日\n 😀-Z€----------  - 777777Z-7ZZa  77 Z-a7語Z語a😀語7-😀 日  語\na a語7a本本-本😀\n語😀本7é ß\n a語Z\n 語😀本ß--a77--Z-😀Z\n a Z-😀ß日€\n日Za-€--aZ \n Zé😀\n7-\naZ7a -\n語77 7 7-7 -7",
+      "data": "Z\naa語𠮷-ß本\nß€𠮷a𠮷\n7a aZZ7-Za-語Z𠮷7日7𠮷𠮷日\n本 -77  ---- -- Z\n 語7-日--\nZ語a𠮷7- -    -\n7 7Z語-語 日Z ß語 7a語本Z  語\n 本7--本ß7-aZZZa\n a𠮷a-語語Z 本-語語77 \na -Z 日本 Z Z Z - 7Z   - -- - --  Z \n-\n\nZ本-\n語7Z7Z\n\naa 7a --7ZZ- a 語      77 7𠮷7𠮷\n𠮷--  --7-Z777本𠮷7a\na語a7Z------------7  ----7\n本日ß日 ß ß\n----------7------------ 7  77---7-- -\n7 77Z\naZ\nZZa-語ZZ 本本- 日a77\n7\nZ𠮷-語7a𠮷Z- \nZZ\n𠮷7𠮷Z7本--- -7-Z7a7 77- Z   -7---- -- Z-a𠮷Z本7本  7 éa𠮷7a a a 7 7Z-𠮷\na7𠮷  -\n𠮷---Z7   7 - -777𠮷-\n語a語7Z7\nZ語 -  7ZZaa-aZ - -  --7  ----  ------€aßß-Z語----- 77  7----------ßZé日a\n本-Zé𠮷€  \n-Z7Z\n7\n\n𠮷 ZZ77- 77 ----𠮷7\n語7 𠮷𠮷--\n語Z語本- -語a7日7\n-7Z\n - 𠮷ZZ----aaZZZ7-7- -- - -7ZZ- aZ777Z7 -77本𠮷-- 本-7-7  7aZa--𠮷7 Z\n-語a\nZa7-Z Z77 Z7Za7語-\n\n𠮷Z--ZZ--77\n𠮷語本語𠮷𠮷Z𠮷7  7-7- 7- Z語\n----€7Zß-語ß €---  -aZa 𠮷-𠮷Z語語日-Z  -a- a--7\n日 ß日ß  本本𠮷語-7--77  ---  - --    ---  a日a7 -----7-7  -   ------------日日   €7ßZ𠮷\nZ語 - 7  - 7𠮷日𠮷Z77語    Z\nZ\nZ-aZZ-7 𠮷-  7  - a\n日7Z\n -  ---- -ZZZa- \n𠮷7-a 語𠮷 - ----- 7𠮷a𠮷-\n 7Z-Z  7- Z  -- ---- 77 7 Z-Z--  - -- 7  \n本Zé𠮷7a本本é€Z  Za7 本𠮷日Z-本\naa77\n  7𠮷本7-\n -7a7本Z𠮷77-Z-\nZ語a𠮷Z\n語Z7語-日\n日ß日本本ß \n-語-  7a\n日Za語\n\n𠮷 𠮷aZZ-𠮷7  -a 𠮷Za--- 語7  \n a7\n 7a7a Z語語𠮷-本本ZZZ   77日本a日本aß本  Z7Z-----7 - -  日aa7 7 日\na語-Z7-7Z7-Zß7\n𠮷-a7 7 本日a\n日𠮷€𠮷7日本7Z \n𠮷Z77Z語 a日 a\n𠮷-  ---- -- - ------------   -Z日\n 𠮷-Z€----------  - 777777Z-7ZZa  77 Z-a7語Z語a𠮷語7-𠮷 日  語\na a語7a本本-本𠮷\n語𠮷本7é ß\n a語Z\n 語𠮷本ß--a77--Z-𠮷Z\n a Z-𠮷ß日€\n日Za-€--aZ \n Zé𠮷\n7-\naZ7a -\n語77 7 7-7 -7",
       "errorCorrection": "Q",
       "error": "The amount of data is too big to be stored in a QR Code"
     },
     {
       "alphabet": "unicode",
-      "data": "-Z7😀-Za- a\n7 😀\n😀-😀 Z Z-語\n-語語😀😀Z-😀a--\n\n😀語a😀  😀本 😀7😀😀語Z - Z\n",
+      "data": "-Z7𠮷-Za- a\n7 𠮷\n𠮷-𠮷 Z Z-語\n-語語𠮷𠮷Z-𠮷a--\n\n𠮷語a𠮷  𠮷本 𠮷7𠮷𠮷語Z - Z\n",
       "errorCorrection": "Q",
       "version": 9,
-      "mask": 0,
+      "mask": 4,
       "size": 53,
       "segments": "B109",
-      "modules": "a51a9e407b30b424c57ce8cdba21987be4cdb6616905c4a7cd76bad6200bde96"
+      "modules": "00d3939637c4e05d8455e1bc384b0085686ee3dddd03568e69961138068c51ba"
     },
     {
       "alphabet": "unicode",
-      "data": "-a-7a-7a7\nZ  77-7- 本日 é \n--\nZ😀7Z\na7語a -語7Z \n\n-a\na\n-\na\n---    -ß😀日aa 😀日77日ß€-Z----",
+      "data": "-a-7a-7a7\nZ  77-7- 本日 é \n--\nZ𠮷7Z\na7語a -語7Z \n\n-a\na\n-\na\n---    -ß𠮷日aa 𠮷日77日ß€-Z----",
       "errorCorrection": "H",
       "version": 10,
-      "mask": 5,
+      "mask": 0,
       "size": 57,
       "segments": "B103 A6",
-      "modules": "6fe5b116e9ee16693d653af3f157d753ef317f8ebd98759bf3cbc29f4377d5ba"
+      "modules": "7507f9adeab81e71b36f7760c993518ac12e8dc1ce8be6d00f978a47c2911c94"
     },
     {
       "alphabet": "unicode",
-      "data": "- --  --7 7- - - -----a\n😀 Z\n😀---語語-本😀Z日😀 語😀a 77-7-Z- - 7 😀😀語語本€€\n7a\n- --",
+      "data": "- --  --7 7- - - -----a\n𠮷 Z\n𠮷---語語-本𠮷Z日𠮷 語𠮷a 77-7-Z- - 7 𠮷𠮷語語本€€\n7a\n- --",
       "errorCorrection": "Q",
       "version": 8,
-      "mask": 4,
+      "mask": 0,
       "size": 49,
       "segments": "A22 B91",
-      "modules": "bc8fa53e8e518d7c8b99387ffb257931a3e46238d38d8683d856f3dd9af3b9c3"
+      "modules": "240272240350f45f9b4c90c346a006068e76fb847f40b8358a3e7999f84831fb"
     },
     {
       "alphabet": "unicode",
@@ -2122,33 +2122,33 @@
     },
     {
       "alphabet": "unicode",
-      "data": "Z語😀Z 😀\n\n-本\n-",
+      "data": "Z語𠮷Z 𠮷\n\n-本\n-",
       "errorCorrection": "L",
       "version": 2,
-      "mask": 6,
+      "mask": 1,
       "size": 25,
       "segments": "B22",
-      "modules": "acfe1012b2a48f4dc14ef634359de148a22296591eb43113fab7c185f659c310"
+      "modules": "450cb2567205e730a8c6a9fa185bb794158c149b419b42c43fc83898efd158aa"
     },
     {
       "alphabet": "unicode",
-      "data": "7     77Z 本\n -7a-Z😀",
+      "data": "7     77Z 本\n -7a-Z𠮷",
       "errorCorrection": "Q",
       "version": 3,
-      "mask": 5,
+      "mask": 6,
       "size": 29,
       "segments": "A10 B14",
-      "modules": "04047e3df8d16901b3b3ad660243957f9b3a074f7f763e3e74fab987a78a0fd2"
+      "modules": "68a930a0f848de0cf0e21886f494578e09872d5b620914af9d156e3e554e4d51"
     },
     {
       "alphabet": "unicode",
-      "data": " 語a本ß7😀a本- 日 7Z 日7-7-😀 - -7ZZ-ZZ777   -7日ßZ\n-7------------語7 -7語語-€a本  7 7- -本 日Z語😀Za 7-😀-77--Z--aßa€-é 日aßéZZ  -------a\n77 \n ZZ😀😀a-語a語7a777Za-a-a7  本a😀ßé 本Zß-Z7 77-Z---  ---ß日Zß7\n日Z語日 é本ß€7ß€\n7--€\nZ語€😀 😀本-ßZaß  ---7-日語語語77Z7-a ZZa-Zßa a本a-ßé7-7 7😀\n7a777ZZ--a- 7aßZ   Z --        - 日a日本ß\n7777 a😀Za-aa-a7-7 77777 -7  aa-7\nZ7- 7ZZa7- Z -7Z 7Z7Z語a77Z- \nZa\n -77語Z本本日本\n \na日-語-😀本-a7 -- \nZa a- 7 -ZZ- Z-  -77 Z--7777- Zaaa7--- --- -- 7\n -\n -7 Z語-語\n本本7--😀  \nZ 本7-日本Z😀日Z日7語 -- - ---😀\nZa--語aß日ß 7  ZZ7-Z- - 77 -  \n-a77aa- ---- -😀7日€7Z€7-a é😀",
+      "data": " 語a本ß7𠮷a本- 日 7Z 日7-7-𠮷 - -7ZZ-ZZ777   -7日ßZ\n-7------------語7 -7語語-€a本  7 7- -本 日Z語𠮷Za 7-𠮷-77--Z--aßa€-é 日aßéZZ  -------a\n77 \n ZZ𠮷𠮷a-語a語7a777Za-a-a7  本a𠮷ßé 本Zß-Z7 77-Z---  ---ß日Zß7\n日Z語日 é本ß€7ß€\n7--€\nZ語€𠮷 𠮷本-ßZaß  ---7-日語語語77Z7-a ZZa-Zßa a本a-ßé7-7 7𠮷\n7a777ZZ--a- 7aßZ   Z --        - 日a日本ß\n7777 a𠮷Za-aa-a7-7 77777 -7  aa-7\nZ7- 7ZZa7- Z -7Z 7Z7Z語a77Z- \nZa\n -77語Z本本日本\n \na日-語-𠮷本-a7 -- \nZa a- 7 -ZZ- Z-  -77 Z--7777- Zaaa7--- --- -- 7\n -\n -7 Z語-語\n本本7--𠮷  \nZ 本7-日本Z𠮷日Z日7語 -- - ---𠮷\nZa--語aß日ß 7  ZZ7-Z- - 77 -  \n-a77aa- ---- -𠮷7日€7Z€7-a é𠮷",
       "errorCorrection": "Q",
       "version": 26,
       "mask": 1,
       "size": 121,
       "segments": "B39 A18 B171 A16 B142 A18 B134 A27 B107 A19 B41",
-      "modules": "2f23d5b9246c08cdfbfc875934312edff13508a171b8a709d9d72ef08463246e"
+      "modules": "dfe2f407f29c55af5c6795f50124610c062fa4f97ae11f0b73f2b6c9ea651ffa"
     },
     {
       "alphabet": "unicode",
@@ -2172,53 +2172,53 @@
     },
     {
       "alphabet": "unicode",
-      "data": "a7a7Za😀本語日本本é本日ß本7a語-77-77 7-7日\n😀a日a日7aa😀aZ😀 語Zßa本日-ß語😀- 語",
+      "data": "a7a7Za𠮷本語日本本é本日ß本7a語-77-77 7-7日\n𠮷a日a日7aa𠮷aZ𠮷 語Zßa本日-ß語𠮷- 語",
       "errorCorrection": "L",
       "version": 6,
       "mask": 3,
       "size": 41,
       "segments": "B111",
-      "modules": "6305774e2897e2bf198f51e7e429fe386428d9f1248fae1db4fc8a77d5b2c17c"
+      "modules": "6b002752c739d44ef8d94c52aa2ce3bda488aa06271d956db0ffac23b8123eb1"
     },
     {
       "alphabet": "unicode",
-      "data": "7語😀Z語-😀Z-語7-7-7-77 --7-- 77 7-77語 \n-日日\n \n Z ",
+      "data": "7語𠮷Z語-𠮷Z-語7-7-7-77 --7-- 77 7-77語 \n-日日\n \n Z ",
       "errorCorrection": "L",
       "version": 4,
       "mask": 0,
       "size": 33,
       "segments": "B22 A22 B18",
-      "modules": "1b891954b1ae5343dcc2733aa19da1abd056c0b2601c7c2553456c4d0f7173a7"
+      "modules": "c2be0105db1c46fc1e2aecc638ab695c5aee11287ad4923678c2ba9e3c9f874d"
     },
     {
       "alphabet": "unicode",
-      "data": "7 --7- 7 77 本a語7日€ß日日-😀€Z\na -語語 aaa\nZ語😀Z-   ",
+      "data": "7 --7- 7 77 本a語7日€ß日日-𠮷€Z\na -語語 aaa\nZ語𠮷Z-   ",
       "errorCorrection": "H",
       "version": 8,
-      "mask": 5,
+      "mask": 0,
       "size": 49,
       "segments": "A12 B59",
-      "modules": "5a0a025230b13607e8cd6f1f1cdafed3dd2188d58b3cc221df7cdf97baaaa791"
+      "modules": "82be0b89fbd5822c292d4536ca3f785199ffcf02e79e85d781f651d69649c639"
     },
     {
       "alphabet": "unicode",
-      "data": "7本日ZZ\néZß語\nZ  7a😀日日a日日Z",
+      "data": "7本日ZZ\néZß語\nZ  7a𠮷日日a日日Z",
       "errorCorrection": "L",
       "version": 3,
       "mask": 7,
       "size": 29,
       "segments": "B42",
-      "modules": "8946cce2f789f86c34e7fcf9d476148fbbe7cff43a87bd095fed2f9ac7705990"
+      "modules": "6c7de9cdcc055fe6feb2c45c41d80f8017fc5d44421d67750164745fe5d89fec"
     },
     {
       "alphabet": "unicode",
-      "data": "😀語語😀7語語7",
+      "data": "𠮷語語𠮷7語語7",
       "errorCorrection": "L",
       "version": 2,
       "mask": 3,
       "size": 25,
       "segments": "B22",
-      "modules": "bc464e0a97bff71e35cf3c68af7dd4fa75fb6b09619cc734b97263a1f1c4a8e1"
+      "modules": "4e8ff8d23d81b61cae6f448e5611d96957f3e6ad3cdc7f3ed9a049f02b6857a9"
     },
     {
       "alphabet": "unicode",
@@ -2232,23 +2232,23 @@
     },
     {
       "alphabet": "unicode",
-      "data": " 7 Z--  ZZZa7 \naa\nZ77é😀😀€é7   Z😀7€ 7語€ß語\n-- \n - 77----",
+      "data": " 7 Z--  ZZZa7 \naa\nZ77é𠮷𠮷€é7   Z𠮷7€ 7語€ß語\n-- \n - 77----",
       "errorCorrection": "M",
       "version": 5,
       "mask": 1,
       "size": 37,
       "segments": "A11 B56 A9",
-      "modules": "b7591b6b9a9dc9cdf9d989f1dc821eba8692368a7ac9ee42c15d1951adf3409d"
+      "modules": "696b4f80508742370ccaa211e34c0907fd514f874575cfad048abc9d0f71703d"
     },
     {
       "alphabet": "unicode",
-      "data": "\n😀a語 -a ß日本-本-ß\n a7Z7ZZ-77ZZ7  ----------本Z😀--------7-本€€本日 ",
+      "data": "\n𠮷a語 -a ß日本-本-ß\n a7Z7ZZ-77ZZ7  ----------本Z𠮷--------7-本€€本日 ",
       "errorCorrection": "H",
       "version": 8,
-      "mask": 6,
+      "mask": 0,
       "size": 49,
       "segments": "B31 A23 B34",
-      "modules": "eea601baf1a4abf3fe3ed9dfc6a3cd183a5d73a8fcc5bff28bf77ff928eda45d"
+      "modules": "bf10ac478f07dc03857c2e1f4468c8f89e756261a8dd0f353b3fa8742c6aa3e3"
     },
     {
       "alphabet": "unicode",
@@ -2272,13 +2272,13 @@
     },
     {
       "alphabet": "unicode",
-      "data": "日7語 é語😀7日ßß7😀Z\n7 \n a-----7本日€ 😀€ZßZ --日語7- - -77a本 Z😀\n   7---7a7 -日Zßßa😀語€語日7Z\na7\n7 ",
+      "data": "日7語 é語𠮷7日ßß7𠮷Z\n7 \n a-----7本日€ 𠮷€ZßZ --日語7- - -77a本 Z𠮷\n   7---7a7 -日Zßßa𠮷語€語日7Z\na7\n7 ",
       "errorCorrection": "M",
       "version": 8,
-      "mask": 1,
+      "mask": 3,
       "size": 49,
       "segments": "B137",
-      "modules": "f3081b7d10ae685dcf0bf61ecd689336c459644e457251590b0b02a4459ca072"
+      "modules": "17cf5edc550f22e7de3b619e9128ee4f21cc3daaa61b8bf10c3178441bcd73a0"
     },
     {
       "alphabet": "unicode",
@@ -2292,29 +2292,29 @@
     },
     {
       "alphabet": "unicode",
-      "data": "  -Zaaa-Z\nZZZa Z\n\na😀Z",
+      "data": "  -Zaaa-Z\nZZZa Z\n\na𠮷Z",
       "errorCorrection": "Q",
       "version": 3,
       "mask": 4,
       "size": 29,
       "segments": "B24",
-      "modules": "cbecc84e665fa7d5651d36927554e997048850472fcd5cd0a8450344336535c1"
+      "modules": "490601113c537b40c6eb3f054b7f09fceb8c2795ebe440d64c6369fb1a8bfdcd"
     },
     {
       "alphabet": "unicode",
-      "data": "語\na-😀é本€語-語  \n7 \n7 語-Z7a😀a\n7 -ZZZZa-aZ\na 😀語\n語😀7  \n😀7😀 --   - -日😀日aZ77 Z -Z --\n😀a 😀7Z----ß\nZéé日\n😀---------😀Z😀-\nZ\n77\n😀-7😀\n7-- - -77-  --a 77a-Z 7a-7-Z7Z --Za\n-\nZ7 \n \na7Z7\naZ語😀本Zß------ --😀\n7a\n7-語 Z😀\n\n7-Z日語ßZaZZa7-a\nZ -7-Z7- - Za😀-7 7😀a--7 a aaa    語Za 日  7  77 ZZ7aZZ---Z7a77a語😀本 本本 -7 7a 😀Z\n---Z\n7 -本😀語Z語 Zß本語éa\nß\nZ本-日€Z7-ZZ7-本😀語a a7Za日本語Z\nZZ7 \n7\n-\n\n7-語Z\na------ -😀  ----   -  ------7-€ß語本7😀-😀7-日\n 😀\n-Z7- aa\n------😀7-\n\n😀 a -7  7 aé本\n😀 本\n-語語a77-\n\n\n7   --   Z  7 -日日😀Z- -\n7-\n😀Z本a本\n語-7 \n \n 😀😀a  7\n -語😀語本本日 本\n€a7Za7😀77ZZ 7 \nZ  7\na ZaZ -aa - Z777 77 😀\n-  - -      ZZ-Z-77 7--本語語aa-日本\n\n-aZ77Z77Z😀日\n7 \n7aa-- 77777 7-77a -- Z-😀\n€Z- Z7語本\nZ本語aZ Z😀\n語aa7a-\n----------Z語日7a7日語😀7Z- --  ---  7 7😀語7😀\na7語\n日ß  Zß------ 7-ZZ😀7 -😀-----------😀-Za語-語語語7aZ-😀😀Z 7😀-7a--7-7-語本本日😀7日Za語7--\n\n語語7\na語Z\n😀\n----------- -   aZ-Z--    ----a \nZZ77----  -7日77a 日-日本日😀語😀Z\n-本------Z-Z--------------😀7 -語Z 語a\n語- a-Z-aaaZ7--語語 Z  \n😀-77😀7本-語a Z- a 7Z😀- ZZ\n\n7\n\n7Za7日ß7\na日ßß -     ------------  7-7😀a7\n-😀😀aZaa7-  7本-\n語7本 \n😀語語Z本 a7Z日😀 語a \n😀Za-aa7語a語😀日a€€ - --    --7a語本77aZa7-a -😀-a😀Z-\nZ日------日-Z語本a7-😀a-----------aa Z-😀\n7€\nß本😀-7-77- 77-語a--語 7 aZ a語😀 - -- 7--- aaa-a😀 \n Z-a\n-7aZ-a7ß本€ Z😀Z日 ------Z- 7-Z ZZ  7   7 ZZ7  ZZ-----本éß- 😀7😀\nß 日Z日\n 😀😀 a語-  ---  -  --語😀\né-77   \nß-語é日a €ß7-Z\né\nßa本7\n€éZ-7a \n7  a\n-- - --  - 7   -  - a\nZ😀 😀7Z\n😀\n777-a-Z\n-\n-😀 7--😀7- 日 Z語\n aZ-\nZ7Za- aaßZß 本ß😀---本\n-Z7Z語😀 a7Za-7Z7\n本-a😀-a é€a€😀é本é€ß語本 😀 - - - -7-ZZZß😀---日\n7Z--    - 7 7-7  77 ß語本\n本7Za-本 本-語- -----------------------7 7--77a本Z本語7本\n- \n\na語Z\nZaa\n\n77a 本-本語語😀a\n 7 7- 7 --- -\naZa\n😀Z\n-\n   aZZ本------------Z語a7😀語本 -  - --Z😀\n語😀本7-7-  --語語7ZZ本日日 語😀語- \n語a7a\n\n語日7Z€本 😀 aZ\n a😀7ß語€ 😀-   \naZ- 7ZßZ€7 --- -   --  😀\naß\n-\nZßa語a7\né€€語7é --Z7-\n\nZ-  -Z\n- -\n77-a 7ß本ß😀語本語Z7\n本- -  - 7 -  \n😀\n本ß語😀日a-aZ-Z77 7-a -€日ßZZZ \n- -本😀ß\n語€a ---a7 \n\n77aaZaaZ\n 7  😀a 本-語€日😀a  Z Z語  - --- 日\n€日7Z€Z\n本aß 7😀  77 -7 -語7Z \n77Z7a- -\n\n7Z- 77 -Za----   --- ",
+      "data": "語\na-𠮷é本€語-語  \n7 \n7 語-Z7a𠮷a\n7 -ZZZZa-aZ\na 𠮷語\n語𠮷7  \n𠮷7𠮷 --   - -日𠮷日aZ77 Z -Z --\n𠮷a 𠮷7Z----ß\nZéé日\n𠮷---------𠮷Z𠮷-\nZ\n77\n𠮷-7𠮷\n7-- - -77-  --a 77a-Z 7a-7-Z7Z --Za\n-\nZ7 \n \na7Z7\naZ語𠮷本Zß------ --𠮷\n7a\n7-語 Z𠮷\n\n7-Z日語ßZaZZa7-a\nZ -7-Z7- - Za𠮷-7 7𠮷a--7 a aaa    語Za 日  7  77 ZZ7aZZ---Z7a77a語𠮷本 本本 -7 7a 𠮷Z\n---Z\n7 -本𠮷語Z語 Zß本語éa\nß\nZ本-日€Z7-ZZ7-本𠮷語a a7Za日本語Z\nZZ7 \n7\n-\n\n7-語Z\na------ -𠮷  ----   -  ------7-€ß語本7𠮷-𠮷7-日\n 𠮷\n-Z7- aa\n------𠮷7-\n\n𠮷 a -7  7 aé本\n𠮷 本\n-語語a77-\n\n\n7   --   Z  7 -日日𠮷Z- -\n7-\n𠮷Z本a本\n語-7 \n \n 𠮷𠮷a  7\n -語𠮷語本本日 本\n€a7Za7𠮷77ZZ 7 \nZ  7\na ZaZ -aa - Z777 77 𠮷\n-  - -      ZZ-Z-77 7--本語語aa-日本\n\n-aZ77Z77Z𠮷日\n7 \n7aa-- 77777 7-77a -- Z-𠮷\n€Z- Z7語本\nZ本語aZ Z𠮷\n語aa7a-\n----------Z語日7a7日語𠮷7Z- --  ---  7 7𠮷語7𠮷\na7語\n日ß  Zß------ 7-ZZ𠮷7 -𠮷-----------𠮷-Za語-語語語7aZ-𠮷𠮷Z 7𠮷-7a--7-7-語本本日𠮷7日Za語7--\n\n語語7\na語Z\n𠮷\n----------- -   aZ-Z--    ----a \nZZ77----  -7日77a 日-日本日𠮷語𠮷Z\n-本------Z-Z--------------𠮷7 -語Z 語a\n語- a-Z-aaaZ7--語語 Z  \n𠮷-77𠮷7本-語a Z- a 7Z𠮷- ZZ\n\n7\n\n7Za7日ß7\na日ßß -     ------------  7-7𠮷a7\n-𠮷𠮷aZaa7-  7本-\n語7本 \n𠮷語語Z本 a7Z日𠮷 語a \n𠮷Za-aa7語a語𠮷日a€€ - --    --7a語本77aZa7-a -𠮷-a𠮷Z-\nZ日------日-Z語本a7-𠮷a-----------aa Z-𠮷\n7€\nß本𠮷-7-77- 77-語a--語 7 aZ a語𠮷 - -- 7--- aaa-a𠮷 \n Z-a\n-7aZ-a7ß本€ Z𠮷Z日 ------Z- 7-Z ZZ  7   7 ZZ7  ZZ-----本éß- 𠮷7𠮷\nß 日Z日\n 𠮷𠮷 a語-  ---  -  --語𠮷\né-77   \nß-語é日a €ß7-Z\né\nßa本7\n€éZ-7a \n7  a\n-- - --  - 7   -  - a\nZ𠮷 𠮷7Z\n𠮷\n777-a-Z\n-\n-𠮷 7--𠮷7- 日 Z語\n aZ-\nZ7Za- aaßZß 本ß𠮷---本\n-Z7Z語𠮷 a7Za-7Z7\n本-a𠮷-a é€a€𠮷é本é€ß語本 𠮷 - - - -7-ZZZß𠮷---日\n7Z--    - 7 7-7  77 ß語本\n本7Za-本 本-語- -----------------------7 7--77a本Z本語7本\n- \n\na語Z\nZaa\n\n77a 本-本語語𠮷a\n 7 7- 7 --- -\naZa\n𠮷Z\n-\n   aZZ本------------Z語a7𠮷語本 -  - --Z𠮷\n語𠮷本7-7-  --語語7ZZ本日日 語𠮷語- \n語a7a\n\n語日7Z€本 𠮷 aZ\n a𠮷7ß語€ 𠮷-   \naZ- 7ZßZ€7 --- -   --  𠮷\naß\n-\nZßa語a7\né€€語7é --Z7-\n\nZ-  -Z\n- -\n77-a 7ß本ß𠮷語本語Z7\n本- -  - 7 -  \n𠮷\n本ß語𠮷日a-aZ-Z77 7-a -€日ßZZZ \n- -本𠮷ß\n語€a ---a7 \n\n77aaZaaZ\n 7  𠮷a 本-語€日𠮷a  Z Z語  - --- 日\n€日7Z€Z\n本aß 7𠮷  77 -7 -語7Z \n77Z7a- -\n\n7Z- 77 -Za----   --- ",
       "errorCorrection": "H",
       "error": "The amount of data is too big to be stored in a QR Code"
     },
     {
       "alphabet": "unicode",
-      "data": "-😀  --- a Z7a-\n-a 😀日😀---   -7-語7-日\nZ語 77-- ---- 7",
+      "data": "-𠮷  --- a Z7a-\n-a 𠮷日𠮷---   -7-語7-日\nZ語 77-- ---- 7",
       "errorCorrection": "Q",
       "version": 6,
-      "mask": 6,
+      "mask": 5,
       "size": 41,
       "segments": "B54 A12",
-      "modules": "2b1b68296dd5ec1b2e350b8ad82ebe22ab99e5bf6642203b71999313cc6e8c0b"
+      "modules": "78104b72c5e67385b131ae0c9de928d0538236e113fbfea974c4877d3c852ed8"
     },
     {
       "alphabet": "unicode",
@@ -2328,57 +2328,57 @@
     },
     {
       "alphabet": "unicode",
-      "data": "\n Z a -Z\n\n 本- 😀 Z\na77Z Z-777Z本😀7本a\n本本  ----   -",
+      "data": "\n Z a -Z\n\n 本- 𠮷 Z\na77Z Z-777Z本𠮷7本a\n本本  ----   -",
       "errorCorrection": "M",
       "version": 4,
-      "mask": 3,
+      "mask": 1,
       "size": 33,
       "segments": "B24 A10 B19 A10",
-      "modules": "64407a8b8780627886ed378e110423602d09797450e70d96d86940ee312d56bc"
+      "modules": "9e0ee908295951422df819478737f2d3f722ac62d14b5971ad145546af855424"
     },
     {
       "alphabet": "unicode",
-      "data": " --- --  - - 😀 \n \n \n 77a7 a7\n\n------------7  --7Z-7 \nZ😀😀 77 ßß語 語a7 本\nß- - Z--ZZ7-😀Z😀",
+      "data": " --- --  - - 𠮷 \n \n \n 77a7 a7\n\n------------7  --7Z-7 \nZ𠮷𠮷 77 ßß語 語a7 本\nß- - Z--ZZ7-𠮷Z𠮷",
       "errorCorrection": "M",
       "version": 6,
-      "mask": 0,
+      "mask": 2,
       "size": 41,
       "segments": "A13 B20 A22 B34 A11 B9",
-      "modules": "40f60e3d5bd08cd01d5fe205c8a980b9ffc6a2069b0a5348c0293294a8b165c3"
+      "modules": "4cb7762ff4ab76ce3753b3892e31559073f64ddd29951d1ea2f9cea08e8c589e"
     },
     {
       "alphabet": "unicode",
-      "data": "  7 7😀 😀Z日 😀7日a-本7語Za€日\nZ---   - --- ZZ -a",
+      "data": "  7 7𠮷 𠮷Z日 𠮷7日a-本7語Za€日\nZ---   - --- ZZ -a",
       "errorCorrection": "H",
       "version": 7,
-      "mask": 6,
+      "mask": 0,
       "size": 45,
       "segments": "A5 B40 A17 B1",
-      "modules": "a1b40ea0aeaa761cc2675f8d1743e4652de50581f548b3e2259e150758a73818"
+      "modules": "97cab75f7be00eae5236c56f8b706d433467ef44a1fc8d517f7dc47a41939f19"
     },
     {
       "alphabet": "unicode",
-      "data": "本 77本-\nZ本a-77\n7  -777-本-Za語7本7-😀ß😀---😀a Za---77\n77  -77-7語  語\n日 ß-",
+      "data": "本 77本-\nZ本a-77\n7  -777-本-Za語7本7-𠮷ß𠮷---𠮷a Za---77\n77  -77-7語  語\n日 ß-",
       "errorCorrection": "Q",
       "version": 8,
-      "mask": 4,
+      "mask": 3,
       "size": 49,
       "segments": "B95",
-      "modules": "762321f8b5e4f6d49c47f2d6fa4a1630d5f2fc3345696d68a731404fd9919a95"
+      "modules": "5a5defac106fcd37163a6d519405416e01cd7246d05ddd542f09d1cbfef4f778"
     },
     {
       "alphabet": "unicode",
-      "data": " --7-7\n\n\n7本Zaa語本😀本本-a  7語本語7----a語-語---- --777Z-7-Zß本 Z7Z7\nZ ZZZa - Z7 --",
+      "data": " --7-7\n\n\n7本Zaa語本𠮷本本-a  7語本語7----a語-語---- --777Z-7-Zß本 Z7Z7\nZ ZZZa - Z7 --",
       "errorCorrection": "H",
       "version": 9,
       "mask": 6,
       "size": 53,
       "segments": "A6 B53 A15 B17 A8",
-      "modules": "a09df8e2198a5c8a4cf1de0c345342f77779a77e2c28f351c8f6e841a8229745"
+      "modules": "85a3af33c7488d73bfd1c70efbce29d376e3bc2471a595b92cb72399021340d2"
     },
     {
       "alphabet": "unicode",
-      "data": "- - - --aZa -ZZ-  7-a7 aa日-Z語 7€😀a- --語語語ß-😀- --  -  -- Z😀\n7 😀\n本 日😀é  7 本語-ß語本\n語-語7\n7-  a7本-a\n日日\n日7日  a- a\n😀😀日--日語 本\n€Z日日7 Za\n本😀- a 本7a €語-7-7 ZZZ  77語😀日日aa\n- Z\n語語Z本本a\n-本本-😀-😀a日😀Z日語\n本😀- - 77Z-Z----77 7😀-a-😀😀a Z😀7aZ😀本語\n  7  7-777-ééZ語a語 a語7\n-7-77a本本a\n日😀a7本-a- Z  -7 ------   -7---😀😀😀😀\n7a-\n7ß日 😀7-Za------------------- 😀Z\n😀7😀Z😀 7a語-😀a---- a😀語ß語7日\n 本-aaa語a 語本😀7ß \n7aa7a Z\n-aZ77a😀😀😀日-----a😀語本本7\nZ7a-a-  7 -     77a本\n語日語Zß7本語日  Zßa7aß😀😀😀😀😀a本Z7\n \naa-\n😀aZZ語a7-a 😀\n7 -   -- 7Z 7 ßßa😀  Z--\n77😀aZZß 日ßZß語a-本a本7本é本-Z-------7  -- a7Z-aa\n\n本語aaZ Z日語😀--日aa--a😀- a😀\n a- ZZ-語7\n7 a7-😀ß7語----------ß本本😀 Z😀\n本😀ß7--------\n😀77-77- 日日本語Z-日日7-a aa\n語 ZZ-       Z 7-a-日77-語a日\n日a7ß😀\n\n 本ßa本日本日本  本\n語語  a日\n\nZa----  ---Z \n7a本😀本語Z  \n aZ語\né😀ß€------------語-語Z😀--Z  - -     - - --  ---- -7-ZZ --Z 7語a語語本Z本本本😀\n語 éß-\n😀本日a \n ZZ\n a7-Z- 7 7-\n語 77😀Z😀😀😀7-\n--77a77\nZZ aZ\n7-Z----日\n😀本\n\n7本a7 日本😀\n7-a\n語-----aZ \nZ語語\n7Z  語 Z 本ß語a😀😀 日語\n  7 éß\n本ßa😀7- 7-Z-a  \n7 a😀語€-7€ 日a\n語\nZZ 77Zé本ZZ 77 -7Z😀日本Z7日語€ \n\n\nZ語77\n\n7a語€€日-7語\n語-語€-€ZZa日Z ß\n😀😀語a本-\n-本Za😀本-Z-aZ本aa本7-Z\n\n- Zaaa7Za\na😀😀7\nZ--7日\n日-日 a\n日😀本語Z本😀\n-😀\nZ\n😀-Z7 😀7a本\n日ßZa日日a😀Za😀\n\na-- -ZaZ語\n😀a  7\n a本 €€ß😀-aZ\n😀語ß€日 ß7-€Z語😀語 \na語日ß Z\n7Z  \n€ 日本😀\n😀本Z\nß😀日ßZ7\n\n\n 😀\n7 語a7--  -   -Z7\n😀77\n77本a日😀Zß -\n語--Z-a語\n\n- -日aaa 7-77😀777  😀 ---😀本7😀\n😀\n---\n\n7Z😀日😀-本--- ZZ7 語Z 日€-a本😀\n Z 7Z-Z----😀-7 Z\na7ZZ7 7本-----本€😀--é7😀7語7ZaZ\n語 - -aaZaa-77- 7-Z-ZZZ  €-€Z€日本日aZ-😀Z \n77日Zßa-😀 --7 7 -77--7日77本 7ßa\n語\n語€日\n aa-  \n\n   a 7\n\n77 7\n7語ßa本本語a€\n本日a本-ZZ7-Z -7-77-日本日\n  語--😀Z日7a-\naZa7a- \n語本\nZ😀\n😀€7ZZ\naZ Z7------   日a😀a日日7 77Z7-Za😀ß日-ß本日😀😀本😀-😀- 😀Z\n 語a - -- --   -本 \n語本-本7-   日 Z\n-Z77 7Z -Z7-aaZ-----Z語€本7日--Za7😀7\n  😀 aZ7777Za77-\n7 a\naZ-\nZa本- 😀a語ß語7  Z😀ZZ-7-7Z 7Z7---------7ZaZ--Zaa7aa  \n  éé日7日ß   日本\n\nZ77a- \n-7-\nZa -€€Zé ---  -- -  77Z a7Z\nZaZ   Z Z-  7--777aa- 日7日aa7-- Z-  --7-\n\n\n😀 -日7😀\n7\n-€Z7\n----------\n77-Z\n\nZaa--77\na本Z  語€a本7日語-\n😀a本ß-ZZ語-語語7😀😀 7 7  - -   -\n😀😀\n7\naZZ----------- a-  7-Z😀-Z😀Z7-a語\n😀\n-",
+      "data": "- - - --aZa -ZZ-  7-a7 aa日-Z語 7€𠮷a- --語語語ß-𠮷- --  -  -- Z𠮷\n7 𠮷\n本 日𠮷é  7 本語-ß語本\n語-語7\n7-  a7本-a\n日日\n日7日  a- a\n𠮷𠮷日--日語 本\n€Z日日7 Za\n本𠮷- a 本7a €語-7-7 ZZZ  77語𠮷日日aa\n- Z\n語語Z本本a\n-本本-𠮷-𠮷a日𠮷Z日語\n本𠮷- - 77Z-Z----77 7𠮷-a-𠮷𠮷a Z𠮷7aZ𠮷本語\n  7  7-777-ééZ語a語 a語7\n-7-77a本本a\n日𠮷a7本-a- Z  -7 ------   -7---𠮷𠮷𠮷𠮷\n7a-\n7ß日 𠮷7-Za------------------- 𠮷Z\n𠮷7𠮷Z𠮷 7a語-𠮷a---- a𠮷語ß語7日\n 本-aaa語a 語本𠮷7ß \n7aa7a Z\n-aZ77a𠮷𠮷𠮷日-----a𠮷語本本7\nZ7a-a-  7 -     77a本\n語日語Zß7本語日  Zßa7aß𠮷𠮷𠮷𠮷𠮷a本Z7\n \naa-\n𠮷aZZ語a7-a 𠮷\n7 -   -- 7Z 7 ßßa𠮷  Z--\n77𠮷aZZß 日ßZß語a-本a本7本é本-Z-------7  -- a7Z-aa\n\n本語aaZ Z日語𠮷--日aa--a𠮷- a𠮷\n a- ZZ-語7\n7 a7-𠮷ß7語----------ß本本𠮷 Z𠮷\n本𠮷ß7--------\n𠮷77-77- 日日本語Z-日日7-a aa\n語 ZZ-       Z 7-a-日77-語a日\n日a7ß𠮷\n\n 本ßa本日本日本  本\n語語  a日\n\nZa----  ---Z \n7a本𠮷本語Z  \n aZ語\né𠮷ß€------------語-語Z𠮷--Z  - -     - - --  ---- -7-ZZ --Z 7語a語語本Z本本本𠮷\n語 éß-\n𠮷本日a \n ZZ\n a7-Z- 7 7-\n語 77𠮷Z𠮷𠮷𠮷7-\n--77a77\nZZ aZ\n7-Z----日\n𠮷本\n\n7本a7 日本𠮷\n7-a\n語-----aZ \nZ語語\n7Z  語 Z 本ß語a𠮷𠮷 日語\n  7 éß\n本ßa𠮷7- 7-Z-a  \n7 a𠮷語€-7€ 日a\n語\nZZ 77Zé本ZZ 77 -7Z𠮷日本Z7日語€ \n\n\nZ語77\n\n7a語€€日-7語\n語-語€-€ZZa日Z ß\n𠮷𠮷語a本-\n-本Za𠮷本-Z-aZ本aa本7-Z\n\n- Zaaa7Za\na𠮷𠮷7\nZ--7日\n日-日 a\n日𠮷本語Z本𠮷\n-𠮷\nZ\n𠮷-Z7 𠮷7a本\n日ßZa日日a𠮷Za𠮷\n\na-- -ZaZ語\n𠮷a  7\n a本 €€ß𠮷-aZ\n𠮷語ß€日 ß7-€Z語𠮷語 \na語日ß Z\n7Z  \n€ 日本𠮷\n𠮷本Z\nß𠮷日ßZ7\n\n\n 𠮷\n7 語a7--  -   -Z7\n𠮷77\n77本a日𠮷Zß -\n語--Z-a語\n\n- -日aaa 7-77𠮷777  𠮷 ---𠮷本7𠮷\n𠮷\n---\n\n7Z𠮷日𠮷-本--- ZZ7 語Z 日€-a本𠮷\n Z 7Z-Z----𠮷-7 Z\na7ZZ7 7本-----本€𠮷--é7𠮷7語7ZaZ\n語 - -aaZaa-77- 7-Z-ZZZ  €-€Z€日本日aZ-𠮷Z \n77日Zßa-𠮷 --7 7 -77--7日77本 7ßa\n語\n語€日\n aa-  \n\n   a 7\n\n77 7\n7語ßa本本語a€\n本日a本-ZZ7-Z -7-77-日本日\n  語--𠮷Z日7a-\naZa7a- \n語本\nZ𠮷\n𠮷€7ZZ\naZ Z7------   日a𠮷a日日7 77Z7-Za𠮷ß日-ß本日𠮷𠮷本𠮷-𠮷- 𠮷Z\n 語a - -- --   -本 \n語本-本7-   日 Z\n-Z77 7Z -Z7-aaZ-----Z語€本7日--Za7𠮷7\n  𠮷 aZ7777Za77-\n7 a\naZ-\nZa本- 𠮷a語ß語7  Z𠮷ZZ-7-7Z 7Z7---------7ZaZ--Zaa7aa  \n  éé日7日ß   日本\n\nZ77a- \n-7-\nZa -€€Zé ---  -- -  77Z a7Z\nZaZ   Z Z-  7--777aa- 日7日aa7-- Z-  --7-\n\n\n𠮷 -日7𠮷\n7\n-€Z7\n----------\n77-Z\n\nZaa--77\na本Z  語€a本7日語-\n𠮷a本ß-ZZ語-語語7𠮷𠮷 7 7  - -   -\n𠮷𠮷\n7\naZZ----------- a-  7-Z𠮷-Z𠮷Z7-a語\n𠮷\n-",
       "errorCorrection": "Q",
       "error": "The amount of data is too big to be stored in a QR Code"
     },
