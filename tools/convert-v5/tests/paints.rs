@@ -23,6 +23,7 @@ const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 fn options() -> Options {
     Options {
         converted_at: Some(CONVERTED_AT.parse().unwrap()),
+        ..Options::default()
     }
 }
 

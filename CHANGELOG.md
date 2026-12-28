@@ -234,3 +234,17 @@ These changes make the first release, 0.1.0.
   `scripts/generate_template_v6_fixture.ts` writes the file again from an
   mb-studio checkout with Bun, or checks it with `--check`. The package, the
   v5 functions and their results do not change.
+- `tests/package_folder.rs` runs the `.mbs` package's reference reader over
+  every `.mbs` file of the folder `MB_PACKAGE_FOLDER` names and writes one
+  JSON line for each, its code and `details.item` or its notices, to the
+  file `MB_PACKAGE_RESULTS` names (story E3-18, proposed with E3-17): so
+  mb-studio records the reference's results for its reader's differential
+  test and for the packages its writer makes, without a crate of its own.
+  Without the variable the test reads the committed fixtures.
+- `convert-v5 --allow-over-flat-limit` (`Options::allow_over_flat_limit`)
+  writes a document larger than the 16 MiB a flat `.mbs.json` may be,
+  instead of refusing it with `document.too_large`, when it is valid as a
+  `.mbs` package would hold it, for mb-studio's
+  `tools/convert-drive --package` to write as a package (story E3-18). The
+  converter still refuses such a document by default, and the option
+  changes nothing for a document within the limit.

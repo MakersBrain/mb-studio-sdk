@@ -31,8 +31,9 @@ rules, with nothing invented to make it.
 
 ```sh
 cargo run -p convert-v5 -- <input.mbs.json> -o <output.mbs.json> \
-    [--report <report.json>] [--converted-at <date-time>]
-cargo run -p convert-v5 -- <input-folder> -o <output-folder> [--converted-at <date-time>]
+    [--report <report.json>] [--converted-at <date-time>] [--allow-over-flat-limit]
+cargo run -p convert-v5 -- <input-folder> -o <output-folder> [--converted-at <date-time>] \
+    [--allow-over-flat-limit]
 ```
 
 Given a folder, it converts every `*.mbs.json` file directly in it (not in
@@ -581,6 +582,28 @@ check is what is left. A v5 file reaches it in two ways:
   error is listed too. The message says that a flat `.mbs.json` may be at
   most 16 MiB, that the converter writes flat files only, and that E3 writes
   such a document as a `.mbs` package.
+
+### Documents over the flat limit (`--allow-over-flat-limit`)
+
+By default the converter writes flat files only, so it refuses a document
+over 16 MiB as above. `--allow-over-flat-limit`
+(`Options::allow_over_flat_limit`) writes such a document instead, for a
+package writer to turn into a `.mbs` package: mb-studio's
+`tools/convert-drive --package` writes it with the package writer of story
+E3-18 (E3-31, question 5). The output is still the flat form, with each
+resource's `dataBase64`, in the canonical form; only its size passes the
+flat limit. It is written only when it is valid as a package would hold
+it: its `document.json`, without the resources' `dataBase64`, passes
+`model::validate` as a package's with the default limits, and the whole
+document passes as a flat file with no limit on its size, which checks the
+resources' bytes against their hashes and lengths (rule 7), the step the
+first check stops before. A document that fails either is refused exactly
+as without the option. P10's limits on the package as a whole (500 MB in
+all) are the package writer's to keep. The option changes nothing for a
+document within 16 MiB: every corpus file converts to the same bytes and
+report with it (`tests/output.rs`). The command says on stderr when it
+wrote a document over the limit; `tests/cli.rs` runs both cases, and
+mb-studio's tool looks for the option in `--help` before it asks for one.
 
 `tests/support/mod.rs` (`assert_valid`) still checks every output of the
 tests from outside, on the bytes as written.

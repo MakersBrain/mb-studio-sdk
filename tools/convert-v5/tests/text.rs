@@ -31,6 +31,7 @@ const KNOWN: [&str; 4] = [
 fn options() -> Options {
     Options {
         converted_at: Some(CONVERTED_AT.parse().unwrap()),
+        ..Options::default()
     }
 }
 

@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use convert_v5::{ConvertedAt, Options, convert};
+use mb_studio_render::model::MAX_DOCUMENT_BYTES;
 
 const USAGE: &str = "\
 usage: convert-v5 <input.mbs.json> -o <output.mbs.json> [--report <report.json>] [--converted-at <date-time>]
-       convert-v5 <input-folder> -o <output-folder> [--converted-at <date-time>]
+                  [--allow-over-flat-limit]
+       convert-v5 <input-folder> -o <output-folder> [--converted-at <date-time>] [--allow-over-flat-limit]
 
 Converts v5 label files to Studio v6 documents, offline and the same bytes on
 every run. Given a folder, it converts every *.mbs.json file directly in it
@@ -22,8 +24,16 @@ and writes <name>.mbs.json and <name>.report.json into the output folder.
       --converted-at <time>   the RFC 3339 time for a file without valid
                               times in its editor state; such a file is
                               refused without it
+      --allow-over-flat-limit write a document larger than the 16 MiB a
+                              flat .mbs.json may be, for a package writer
+                              to write as a .mbs package, when it is valid
+                              as a package would hold it; such a document
+                              is refused with document.too_large without it
   -h, --help                  this help
 ";
+
+/// The flag of [`Options::allow_over_flat_limit`].
+const ALLOW_OVER_FLAT_LIMIT: &str = "--allow-over-flat-limit";
 
 /// Exit status when a file was refused or could not be read or written.
 const REFUSED: u8 = 1;
@@ -47,6 +57,7 @@ fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
     let mut output = None;
     let mut report = None;
     let mut converted_at = None;
+    let mut allow_over_flat_limit = false;
     let mut positional_only = false;
     let mut arguments = arguments.into_iter();
     while let Some(argument) = arguments.next() {
@@ -70,6 +81,16 @@ fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
             }
             _ => (text.to_owned(), None),
         };
+        if flag == ALLOW_OVER_FLAT_LIMIT {
+            if inline.is_some() {
+                return Err(format!("{flag} takes no value"));
+            }
+            if allow_over_flat_limit {
+                return Err(format!("{flag} is given twice"));
+            }
+            allow_over_flat_limit = true;
+            continue;
+        }
         let slot = match flag.as_str() {
             "-o" | "--output" => &mut output,
             "--report" => &mut report,
@@ -102,7 +123,10 @@ fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
         input,
         output,
         report: report.map(PathBuf::from),
-        options: Options { converted_at },
+        options: Options {
+            converted_at,
+            allow_over_flat_limit,
+        },
     }))
 }
 
@@ -149,7 +173,8 @@ fn convert_file(input: &Path, output: &Path, report: Option<&Path>, options: &Op
             return false;
         }
     };
-    if let Err(error) = fs::write(output, conversion.document_json()) {
+    let document = conversion.document_json();
+    if let Err(error) = fs::write(output, &document) {
         eprintln!("convert-v5: {}: {error}", output.display());
         return false;
     }
@@ -159,8 +184,15 @@ fn convert_file(input: &Path, output: &Path, report: Option<&Path>, options: &Op
         eprintln!("convert-v5: {}: {error}", report.display());
         return false;
     }
+    // Only with --allow-over-flat-limit: the converter refuses such a
+    // document otherwise.
+    let package = if document.len() > MAX_DOCUMENT_BYTES {
+        "; larger than a flat .mbs.json may be: write it as a .mbs package"
+    } else {
+        ""
+    };
     eprintln!(
-        "convert-v5: {} -> {} ({} notices)",
+        "convert-v5: {} -> {} ({} notices{package})",
         input.display(),
         output.display(),
         conversion.report.notices.len()
