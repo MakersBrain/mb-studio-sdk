@@ -44,7 +44,13 @@
 //! exception is the column of a JSON syntax error after an emptied resource,
 //! which counts the shorter text the module was given; it is in the error's
 //! text only, which never leaves WebAssembly.
-#![forbid(unsafe_code)]
+// No unsafe code, but for the PDF module's allocator (wasm/alloc_watch.rs,
+// story E3-51), in the build of the PDF module alone.
+#![cfg_attr(
+    not(all(target_arch = "wasm32", feature = "import-pdf")),
+    forbid(unsafe_code)
+)]
+#![cfg_attr(all(target_arch = "wasm32", feature = "import-pdf"), deny(unsafe_code))]
 use mb_studio_render::model;
 use mb_studio_render::store::{ResourceStore, StoreError, is_sha256};
 use mb_studio_render::v5::{
@@ -59,7 +65,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU16;
 
 mod error;
-pub use error::{ErrorCode, ErrorDetails, PrintLimit, StudioError};
+pub use error::{ErrorCode, ErrorDetails, Limit, StudioError};
 mod outputs;
 mod print;
 pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print_json};
@@ -1147,6 +1153,9 @@ pub(crate) fn mono_page(
         },
     })
 }
+#[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
+#[path = "wasm/alloc_watch.rs"]
+mod alloc_watch;
 #[cfg(all(target_arch = "wasm32", feature = "studio"))]
 #[path = "wasm/bindings.rs"]
 mod bindings;

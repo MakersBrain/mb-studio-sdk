@@ -416,6 +416,66 @@ These changes make the first release, 0.1.0.
   dimensions, so a PDF that inflates to gigabytes can exhaust the module's
   memory, as it could before ("Open for E2 and E4"); that needs a story of
   its own.
+- CI's `rust-tests` job installs Ghostscript, poppler's tools and qpdf
+  (the Ubuntu packages `ghostscript`, `poppler-utils` and `qpdf`) before
+  `cargo test`, for the PDF tests of E4 (story E4-47).
+  `mb-studio-render`'s `tests/pdf_support` finds them on `PATH`, runs them,
+  and reads Ghostscript's `tiffsep` plates, under their spot names decoded,
+  and poppler's grey render; both fail on a file the tool repairs or reads
+  only in part. `tests/pdf_tools.rs` runs each tool on a page written by
+  hand, whose spot colour overprints a black band in one place and knocks
+  it out in another, and on damaged variants of it. A test that cannot find a tool skips and names the command that
+  provides it, `nix shell nixpkgs#ghostscript nixpkgs#poppler-utils
+  nixpkgs#qpdf -c cargo test --workspace --all-features --locked`; the job
+  sets `MB_STUDIO_REQUIRE_PDF_TOOLS` (any value except empty or `0` counts),
+  under which it fails instead. The
+  crates and the package do not change.
+- The PDF module bounds what one PDF can cost (story E3-51), where hayro
+  bounds neither the bytes a stream inflates to nor the size of an image a
+  page embeds. The module is linked with a memory maximum of 512 MiB, which
+  every instance enforces, in Node and in browsers; legitimate PDFs
+  measured peak at 240 MiB. `@makersbrain/studio-sdk/pdf` becomes the
+  package's wrapper of the module: `normalizePdf`, `extractLaPostePdf`,
+  `importPdf` and `importLaPoste` return promises and take an optional
+  `{signal}` after the module's arguments, and each call runs in a worker
+  and an instance of its own, a module worker in a browser and a worker
+  thread in Node, which the wrapper terminates once the call is answered,
+  one call at a time for each importer. The export's conditions are now
+  `node` and `default`: it has lost its `require` condition, so CommonJS
+  code loads it with `import()`, or with `require` from Node 20.19 and
+  22.12. A call copies its PDF bytes when it is made and transfers the copy
+  to its worker, and refuses bytes over the module's 16 MiB input limit
+  (`PDF_INPUT_BYTES`) at once with the module's `request.too_large`. A PDF
+  that runs out of the module's memory rejects with `pdf.too_large` and
+  `details.limit` `"memory"`, and one that has not answered after 32 s with
+  `"time"` (three times the slowest legitimate import measured when it was
+  set, 2.64 s on a desktop, at the four times slower CPU of a mid-range
+  phone; a 600 dpi CMYK scan measured later leaves two to two and a half
+  times); any other trap, a stack overflow included, is `pdf.invalid`, and
+  a cancelled call rejects with its signal's reason. No code is added.
+  `details.limit` (`Limit`, renamed from `PrintLimit`) takes `"memory"` and
+  `"time"` beside `"request"` and `"document"`. The module itself answers
+  `pdf.too_large`, `"memory"`, for a call during which an allocation
+  failed, which its allocator notes (the crate's only unsafe code, in the
+  PDF module's build alone), and its other panics throw `pdf.invalid`
+  instead of trapping. `createPdfImporter({module, startWorker, timeMs})`
+  takes a compiled module and a way to start the worker, the new export
+  `@makersbrain/studio-sdk/pdf/worker`. `/pdf/web` and `/pdf/node` stay the
+  module itself, synchronous, with its memory maximum but no worker and no
+  time limit; an instance of them is dropped once it has refused a PDF for
+  memory, panicked or trapped. The 30 PDFs of `fixtures/pdf-bombs`, the
+  review's and ours, are each answered within 5 s in Node and Chromium,
+  17 of them refused with `"memory"`, a Node process growing by 508 MiB at
+  most; the 396 PDFs of the review's corpus import as before. A 600 dpi A4
+  scan with a soft mask of the page's size is refused at 300 dpi (531 MiB
+  in grey, 601 MiB in colour, which is refused at 203 dpi too), since
+  hayro expands such an image to RGBA at its own resolution before it
+  scales it, and so is a 600 dpi A4 scan as a 16-bit RGB PNG. A worker
+  adds 29 to 48 ms to a call in Node and 6 ms in Chromium.
+  `docs/engine-api.md` describes the bounds ("The PDF module's bounds").
+  Natively `mb_studio_render::import::pdf` stays unbounded: a native caller
+  that takes untrusted PDFs runs the import in a child process with a
+  memory limit and a timeout.
 - The v5 renderer draws an ellipse's outline as the band `strokeWidth` wide
   about the ellipse that runs half the outline's width inside its box: the
   dots whose centre is within half the outline's width of that ellipse, as
