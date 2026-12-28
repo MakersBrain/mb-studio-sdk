@@ -1092,6 +1092,19 @@ fn a_crop_is_written_in_source_pixels() {
         store: Some(&store),
         ..THERMAL
     };
+    // An empty `dataBase64` leaves the bytes out too, as the page sends a
+    // resource the store holds.
+    let mut empty = package.clone();
+    empty.resources[0].data_base64 = Some(String::new());
+    let error = project(&empty).unwrap_err();
+    assert_eq!(
+        (error.code, error.element),
+        (ProjectErrorCode::ResourceMissing, Some(0))
+    );
+    assert_eq!(
+        crop_of(&first_page(&empty, &options).unwrap()),
+        Some([1, 2, 6, 4])
+    );
     let mut stored = first_page(&package, &options).unwrap();
     assert_eq!(crop_of(&stored), Some([1, 2, 6, 4]));
     assert!(stored.resources[0].data_base64.is_empty());

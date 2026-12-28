@@ -1048,7 +1048,13 @@ impl<'d> Projection<'d> {
             .and_then(|store| store.get(resource.sha256.as_str()))
         {
             header_size(&stored.bytes)
-        } else if let Some(data) = &resource.data_base64 {
+        } else if let Some(data) = resource
+            .data_base64
+            .as_deref()
+            .filter(|data| !data.is_empty())
+        {
+            // An empty `dataBase64` leaves the bytes out, as an absent one
+            // does: the page sends a resource that way when the store holds it.
             base64_header_size(data)
         } else {
             return Err(self.error(ProjectErrorCode::ResourceMissing, Some(index)));

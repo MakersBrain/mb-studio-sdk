@@ -294,3 +294,8 @@ These changes make the first release, 0.1.0.
   v5 exports that render or measure had the same fault. An underline visits
   only the rows and columns inside its box. Every record, golden and
   fixture is unchanged.
+- The v6 projection reads an empty `dataBase64` as bytes left out, as it
+  reads an absent one, so a cropped image whose bytes are only in the store
+  gives `project.resource_missing` and Studio's worker sends the page's
+  resources and asks again; it gave `project.image_size` before (found in
+  story E3-04's Studio half). An uncropped image was not affected.
