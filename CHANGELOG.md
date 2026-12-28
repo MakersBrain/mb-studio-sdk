@@ -431,8 +431,9 @@ These changes make the first release, 0.1.0.
   under which it fails instead. The
   crates and the package do not change.
 - CI checks the sizes of the WebAssembly modules (story E4-03).
-  `scripts/build_wasm_packages.sh` writes the raw and brotli sizes it prints
-  to `target/wasm-sizes.json`, and `scripts/check_wasm_size.py`, which
+  `scripts/build_wasm_packages.sh` measures every module of `pkg/web` and
+  writes the raw and brotli sizes it prints to `target/wasm-sizes.json`
+  (removing an earlier build's first), and `scripts/check_wasm_size.py`, which
   `npm-wasm-runtime` runs after `npm run build`, holds them to
   `scripts/wasm-size-ceilings.json`: it fails when a module is over its raw
   or brotli ceiling, when the build wrote a module that has no ceiling, or
@@ -441,9 +442,14 @@ These changes make the first release, 0.1.0.
   for a small inline module. The Studio module's ceiling is story E2-05's
   6,100,000 bytes raw and 2,000,000 brotli, so today the trigger fires only
   with the failure, until a later change raises that ceiling. The PDF
-  module's is its size on `main` at `e81de47` plus 10 %, rounded up:
-  3,831,030 bytes raw and 1,459,086 brotli, from 3,482,754 and 1,326,441.
-  The Studio module was 3,451,438 bytes raw and 975,047 brotli at the same
-  commit; it records the commit it is built from (`buildInfo`), so its
-  brotli size moves by some tens of bytes from one commit to the next. The
-  modules, the crates and the package do not change.
+  module's is its size on `main` at `e81de47`, from a local `npm run build`
+  with Rust 1.98.0, plus 10 %, rounded up: 3,831,030 bytes raw and 1,459,086
+  brotli, from 3,482,754 and 1,326,441. The Studio module was 3,451,438
+  bytes raw and 975,047 brotli in the same local build. CI's build of that
+  commit gave 3,451,920 and 975,056 for the Studio module and 3,483,245 and
+  1,325,639 for the PDF module: about 490 bytes more raw, which the paths
+  of the build machine in panic messages likely explain. The Studio module
+  records the commit it is built from (`buildInfo`), so its brotli size
+  moves by up to about 1.5 KB from one commit to the next. A unit test
+  holds CI to running the check after the build. The modules, the crates
+  and the package do not change.

@@ -16,9 +16,10 @@
       "name": "The PDF module",
       "raw": 3831030,
       "brotli": 1459086,
-      "basis": "Story E4-03: the PDF module's size on mb-studio-sdk main at e81de47, built by npm run build, plus 10 percent, rounded up to a whole byte.",
+      "basis": "Story E4-03: the PDF module's size on mb-studio-sdk main at e81de47, from a local npm run build with Rust 1.98.0, plus 10 percent, rounded up to a whole byte. CI's build of the same commit gave 3483245 bytes raw and 1325639 brotli.",
       "measured": {
         "commit": "e81de47",
+        "build": "local npm run build",
         "raw": 3482754,
         "brotli": 1326441
       }

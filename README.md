@@ -109,14 +109,18 @@ the Node bindings of a printer package built in mb-printer-sdk,
 `npm run test:wasm-node` also plans every E2-02 document record from the
 pages of this module in that printer module, as the editor prints.
 
-`npm run build` prints the raw and brotli size of each module and writes them
-to `target/wasm-sizes.json`. `scripts/check_wasm_size.py` reads that file and
-fails when a module is over a ceiling of `scripts/wasm-size-ceilings.json`, or
-when the build wrote a module that has no ceiling; it warns when the Studio
-module passes 2 MB brotli, spike S3's trigger for a small inline module. CI
-runs it after the build in `npm-wasm-runtime`, where a warning shows as an
-annotation. A change that moves a module records its new sizes in its pull
-request, and one that needs a higher ceiling changes the file and says why.
+`npm run build` prints the raw and brotli size of every module of `pkg/web`
+and writes them to `target/wasm-sizes.json`. `scripts/check_wasm_size.py`
+reads that file and fails when a module is over a ceiling of
+`scripts/wasm-size-ceilings.json`, or when the build wrote a module that has no
+ceiling; it warns when the Studio module passes 2 MB brotli, spike S3's trigger
+for a small inline module. CI runs it after the build in `npm-wasm-runtime`,
+where a warning shows as an annotation. A change that moves a module records
+its new sizes in its pull request, and one that needs a higher ceiling changes
+the file and says why. Sizes from a local build differ a little from CI's (CI's
+modules are about 490 bytes larger raw), and the Studio module records the
+commit it is built from, so its brotli size moves by up to about 1.5 KB from
+one commit to the next.
 
 `THIRD_PARTY_LICENSES.md` lists every dependency and its licence; regenerate it
 with `scripts/generate_dependency_inventory.py` when a dependency changes.
