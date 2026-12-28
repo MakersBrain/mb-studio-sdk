@@ -39,7 +39,7 @@ use std::num::NonZeroU16;
 
 use mb_studio_render::model::{self, OutputProfile, StudioDocument};
 use mb_studio_render::project::{ProjectError, ProjectErrorCode, ProjectOptions, project_page};
-use mb_studio_render::store::MAX_RESOURCE_BYTES;
+use mb_studio_render::store::{MAX_RESOURCE_BYTES, ResourceStore};
 use mb_studio_render::template::{self as templates, MaterializeError, Quantity, ZoneBatchError};
 use mb_studio_render::v5::document::Bounds;
 use mb_studio_render::v5::{Document, limits::ProcessingLimits, limits::WireLimits, render};
@@ -481,39 +481,59 @@ pub(crate) fn projected(
     thermal: bool,
     limits: &ProcessingLimits,
 ) -> Result<Document, StudioError> {
-    let mut projected = STORE
-        .with(|store| {
-            project_page(
-                document,
-                page,
-                profile,
-                &ProjectOptions {
-                    dpi,
-                    thermal,
-                    store: Some(&store.borrow()),
-                },
-            )
+    STORE.with(|store| {
+        projected_in(
+            &store.borrow(),
+            document,
+            page,
+            profile,
+            dpi,
+            thermal,
+            limits,
+        )
+    })
+}
+
+/// [`projected`], its resources read from `store` instead of the module's
+/// store: the v6 export (story E3-05) projects through a copy of it that
+/// also holds the document's inline resources.
+pub(crate) fn projected_in(
+    store: &ResourceStore,
+    document: &StudioDocument,
+    page: &str,
+    profile: &str,
+    dpi: Option<u16>,
+    thermal: bool,
+    limits: &ProcessingLimits,
+) -> Result<Document, StudioError> {
+    let mut projected = project_page(
+        document,
+        page,
+        profile,
+        &ProjectOptions {
+            dpi,
+            thermal,
+            store: Some(store),
+        },
+    )
+    .map_err(|error| projection_error(&error, document))?;
+    projected.resolve_resources(store).map_err(|missing| {
+        let field = projected
+            .resources
+            .get(missing.index)
+            .and_then(|resource| resource_field(document, &resource.sha256));
+        StudioError::new(
+            ErrorCode::ResourceMissing,
+            format!(
+                "resource missing from the store: {}",
+                field.as_deref().unwrap_or_default()
+            ),
+        )
+        .with_details(ErrorDetails {
+            field,
+            ..ErrorDetails::default()
         })
-        .map_err(|error| projection_error(&error, document))?;
-    STORE
-        .with(|store| projected.resolve_resources(&store.borrow()))
-        .map_err(|missing| {
-            let field = projected
-                .resources
-                .get(missing.index)
-                .and_then(|resource| resource_field(document, &resource.sha256));
-            StudioError::new(
-                ErrorCode::ResourceMissing,
-                format!(
-                    "resource missing from the store: {}",
-                    field.as_deref().unwrap_or_default()
-                ),
-            )
-            .with_details(ErrorDetails {
-                field,
-                ..ErrorDetails::default()
-            })
-        })?;
+    })?;
     projected
         .validate_with_limits(limits)
         .map_err(|errors| invalid_document(&errors))?;
@@ -557,42 +577,8 @@ pub fn render_page(
     page: &str,
     options_json: &str,
 ) -> Result<RgbaPage, StudioError> {
-    enforce_json_wire(&[page, options_json])?;
-    let mut document = parse(document)?;
-    let options: RenderOptionsWire = serde_json::from_str(options_json).map_err(invalid_json)?;
-    if let Some(record) = options.record {
-        let record = match record {
-            RecordWire::Index(index) => stored_record(&document, index)?,
-            RecordWire::Row(row) => row,
-        };
-        document = templates::materialize(
-            &document,
-            &record,
-            templates::Options {
-                locale: &options.locale,
-                current_date: &options.current_date,
-            },
-        )
-        .map_err(|error| template_failure(&error, None))?
-        .document;
-    }
-    if let Some(profile) = document
-        .outputs
-        .iter_mut()
-        .find(|profile| profile.id.as_str() == options.profile)
-        && !is_mono(profile)
-    {
-        profile.dpi = None;
-    }
     let limits = limits();
-    let projected = projected(
-        &document,
-        page,
-        &options.profile,
-        Some(options.dpi.get()),
-        true,
-        &limits,
-    )?;
+    let projected = render_projection(document, page, options_json, &limits)?;
     // Four bytes a dot: a page whose RGBA would be over the output limit is
     // refused before it is drawn, as the canvas is the page's dots.
     let dots = |micrometres| {
@@ -633,6 +619,53 @@ pub fn render_page(
             continuous: projected.media.continuous,
         },
     })
+}
+
+/// The page [`render_page`] draws, projected and validated within `limits`:
+/// the document read, filled with the record of `options_json`, and the
+/// page projected through its profile at the dpi [`render_page`] says.
+/// `renderMonoPageV6` (story E3-05) draws the same page.
+pub(crate) fn render_projection(
+    document: &[u8],
+    page: &str,
+    options_json: &str,
+    limits: &ProcessingLimits,
+) -> Result<Document, StudioError> {
+    enforce_json_wire(&[page, options_json])?;
+    let mut document = parse(document)?;
+    let options: RenderOptionsWire = serde_json::from_str(options_json).map_err(invalid_json)?;
+    if let Some(record) = options.record {
+        let record = match record {
+            RecordWire::Index(index) => stored_record(&document, index)?,
+            RecordWire::Row(row) => row,
+        };
+        document = templates::materialize(
+            &document,
+            &record,
+            templates::Options {
+                locale: &options.locale,
+                current_date: &options.current_date,
+            },
+        )
+        .map_err(|error| template_failure(&error, None))?
+        .document;
+    }
+    if let Some(profile) = document
+        .outputs
+        .iter_mut()
+        .find(|profile| profile.id.as_str() == options.profile)
+        && !is_mono(profile)
+    {
+        profile.dpi = None;
+    }
+    projected(
+        &document,
+        page,
+        &options.profile,
+        Some(options.dpi.get()),
+        true,
+        limits,
+    )
 }
 
 /// `Engine.measure`: the laid-out bounds of the elements of each page, as

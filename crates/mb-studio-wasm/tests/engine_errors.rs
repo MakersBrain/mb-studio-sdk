@@ -253,6 +253,12 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         "projectForPrint" => {
             mb_studio_wasm::project_for_print_json(&bytes(&args[0]), &text(1), &text(2)).map(drop)
         }
+        // Story E3-05.
+        "exportDocument" => mb_studio_wasm::export_document(&bytes(&args[0]), &text(1)).map(drop),
+        "planSheetV6" => mb_studio_wasm::plan_sheet_v6_json(&text(0)).map(drop),
+        "renderMonoPageV6" => {
+            mb_studio_wasm::render_mono_page_v6(&bytes(&args[0]), &text(1), &text(2)).map(drop)
+        }
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
@@ -555,8 +561,9 @@ fn engine_errors_match_the_exports() {
         // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
         // (story E2-39), `putResource` (story E2-35), `validate` (story
         // E2-40), `retainResources` (story E2-47), the seven v6 functions
-        // of story E3-04 and `projectForPrint` (story E3-06).
-        25,
+        // of story E3-04, `projectForPrint` (story E3-06) and the three of
+        // story E3-05.
+        28,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]

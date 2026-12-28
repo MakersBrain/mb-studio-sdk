@@ -1,0 +1,126 @@
+{
+  "description": "The plans of the records of fixtures/thermal-plan/records.json whose goldens print the v6 raster of their thermal records on purpose (images and image-crop-small, E1 question 4), story E3-05: each page drawn by renderMonoPageV6 from the converted golden and planned by the printer module, the plan's length and SHA-256 or its error text. Written by crates/mb-studio-wasm/tests/engine_print.rs; run it with UPDATE_ENGINE_PRINT=1 to rewrite; wasm-node-equivalence.cjs holds the module and the printer module to it.",
+  "records": [
+    {
+      "name": "defaults v5/image-crop-small p12",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small m02-pro",
+      "plan": {
+        "length": 23153,
+        "sha256": "82831d718442ef9387c46ed8f599ac413e04819446ca436ca3a31774043a7fd4"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small m03",
+      "plan": {
+        "length": 17013,
+        "sha256": "5ca73d9ce2a4d28eb74006c760003d9d77955107630d2a8a2b1b7835b72d550c"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small m04s-53",
+      "plan": {
+        "length": 22656,
+        "sha256": "39f79570ec97c335f7fe4611986c0aad34a579b615f9143ab18e088eff758fc8"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small m110",
+      "plan": {
+        "length": 15488,
+        "sha256": "eac5b6b2cf89945c1b119d03f36b7c9eea56770b8983a299b45c875d07e6ea7e"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small pm241",
+      "plan": {
+        "length": 52954,
+        "sha256": "f5b21d00c62230cd7a90fe854ca0f632b4e3a238722d6ce760046d3ba2594ced"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small d-series",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small ql-1100",
+      "plan": {
+        "length": 6785,
+        "sha256": "cdc4329c6e5fc64b0983d48e3ae875ea228aca8c124c6bd1d4d895e501fbb589"
+      }
+    },
+    {
+      "name": "defaults v5/image-crop-small ql-1110nwb",
+      "plan": {
+        "length": 6785,
+        "sha256": "cdc4329c6e5fc64b0983d48e3ae875ea228aca8c124c6bd1d4d895e501fbb589"
+      }
+    },
+    {
+      "name": "defaults v5/images p12",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/images m02-pro",
+      "plan": {
+        "length": 52933,
+        "sha256": "d21f8e0fb62dbcf70575481625eba100d7bc7b28403bddfc77bde190e4bdbf98"
+      }
+    },
+    {
+      "name": "defaults v5/images m03",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/images m04s-53",
+      "plan": {
+        "length": 51764,
+        "sha256": "4faa53b303f514f90213149115fb0fd242cf00024ea7e8d2406830468d2ec593"
+      }
+    },
+    {
+      "name": "defaults v5/images m110",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/images pm241",
+      "plan": {
+        "length": 92978,
+        "sha256": "430fa5346dcf03963e7e8f0823296b0ccc36604d966a0efcad78527281c9fdfa"
+      }
+    },
+    {
+      "name": "defaults v5/images d-series",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "name": "defaults v5/images ql-1100",
+      "plan": {
+        "length": 41286,
+        "sha256": "5eb8f21f10963e197c043e607e27c31377c33a301445c6380367bd2b342cc12c"
+      }
+    },
+    {
+      "name": "defaults v5/images ql-1110nwb",
+      "plan": {
+        "length": 41286,
+        "sha256": "5eb8f21f10963e197c043e607e27c31377c33a301445c6380367bd2b342cc12c"
+      }
+    }
+  ],
+  "spdxLicense": "AGPL-3.0-or-later"
+}

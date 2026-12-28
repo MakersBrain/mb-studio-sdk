@@ -964,6 +964,7 @@ dependencies = [
  "base64",
  "image",
  "js-sys",
+ "mb-printer-core",
  "mb-studio-render",
  "serde",
  "serde_json",

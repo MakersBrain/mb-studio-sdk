@@ -58,9 +58,11 @@ use std::num::NonZeroU16;
 
 mod error;
 pub use error::{ErrorCode, ErrorDetails, PrintLimit, StudioError};
+mod outputs;
 mod print;
 pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print_json};
 mod v6;
+pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{
     RgbaPage, fields_json, layout_version, limits as v6_limits, materialize_json,
     materialize_zone_batch_v6_json, measure_json, plan_zone_batch_v6_json, render_page,
@@ -896,14 +898,26 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, StudioError> {
             "batch document count exceeds processing limit",
         ));
     }
+    batch_pdf(&documents.iter().collect::<Vec<_>>(), &limits)
+}
+
+/// The PDF of `documents`, one page each in their order, as `renderBatchPdf`
+/// writes it: each document validated within `limits` and rendered, at most
+/// `max_total_pixels` in all (`render.too_large`), then every raster written
+/// at its document's physical size. The v6 export (story E3-05) writes its
+/// batch PDFs with it.
+pub(crate) fn batch_pdf(
+    documents: &[&Document],
+    limits: &ProcessingLimits,
+) -> Result<Vec<u8>, StudioError> {
     let mut rasters = Vec::with_capacity(documents.len());
     let mut total_pixels = 0u64;
-    for document in &documents {
+    for document in documents {
         document
-            .validate_with_limits(&limits)
+            .validate_with_limits(limits)
             .map_err(|errors| invalid_document(&errors))?;
         let raster =
-            render::render_with_limits(document, document_render_options(document), &limits)
+            render::render_with_limits(document, document_render_options(document), limits)
                 .map_err(render_error)?;
         total_pixels = total_pixels
             .checked_add(u64::from(raster.width) * u64::from(raster.height))
@@ -915,14 +929,14 @@ pub fn render_batch_pdf(input: &str) -> Result<Vec<u8>, StudioError> {
     }
     let pages = rasters
         .iter()
-        .zip(&documents)
+        .zip(documents)
         .map(|(raster, document)| export::PdfPage {
             raster,
             width_um: document.media.width,
             height_um: document.media.height,
         })
         .collect::<Vec<_>>();
-    export::pdf_pages_physical_with_limits(&pages, &limits).map_err(export_error)
+    export::pdf_pages_physical_with_limits(&pages, limits).map_err(export_error)
 }
 
 /// The encoded input limit of the sheet calls, counting also `stored` bytes
@@ -1100,7 +1114,17 @@ pub struct MonoPage {
 pub fn render_mono_page(input: &str) -> Result<MonoPage, StudioError> {
     let limits = processing_limits();
     let document = parse_document(input, &limits)?;
-    let raster = render::render_with_limits(&document, document_render_options(&document), &limits)
+    mono_page(&document, &limits)
+}
+
+/// The page of a validated v5 document as [`render_mono_page`] renders it,
+/// within `limits`; `renderMonoPageV6` (story E3-05) renders a projected v6
+/// page with it.
+pub(crate) fn mono_page(
+    document: &Document,
+    limits: &ProcessingLimits,
+) -> Result<MonoPage, StudioError> {
+    let raster = render::render_with_limits(document, document_render_options(document), limits)
         .map_err(render_error)?;
     // The render is a valid one-bit raster within the document limits, so
     // packing it cannot fail; the printer module refuses an invalid page with

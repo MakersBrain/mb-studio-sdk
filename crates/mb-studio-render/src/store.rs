@@ -186,6 +186,20 @@ impl ResourceStore {
         }
     }
 
+    /// A copy of this store that holds at most `ceiling` bytes in all. It
+    /// shares every resource's bytes with this store, so making it copies
+    /// no byte, and a put into either leaves the other as it was. The v6
+    /// export (story E3-05) puts a document's inline resources into such a
+    /// copy, so that every page it projects shares their bytes.
+    #[must_use]
+    pub fn clone_with_ceiling(&self, ceiling: usize) -> Self {
+        Self {
+            entries: self.entries.clone(),
+            held: self.held,
+            ceiling,
+        }
+    }
+
     /// Stores `bytes` under `sha256`, with their media type.
     ///
     /// The store keeps the vector it is given, without copying its bytes

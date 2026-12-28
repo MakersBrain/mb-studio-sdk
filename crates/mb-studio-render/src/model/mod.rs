@@ -61,6 +61,9 @@ mod validate;
 
 pub use error::{ErrorCode, ErrorDetails, ModelError};
 pub use generated::{Element, Font, OutputProfile, Page, Resource, Story, StudioDocument, Swatch};
+// The imposition of a label sheet, which `impose::sheet_definition` reads,
+// and the size of a label, for the v6 `planSheet` (story E3-05).
+pub use generated::{OutputProfileImposition, OutputProfileKind, Sheet, Size};
 #[cfg(all(feature = "schema", not(target_arch = "wasm32")))]
 pub use reference::conforms_with_jsonschema;
 pub use schema::{check_schema, is_date_time};

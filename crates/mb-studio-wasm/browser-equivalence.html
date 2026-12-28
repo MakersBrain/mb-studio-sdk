@@ -15,8 +15,8 @@ try {
   const info = JSON.parse(wasm.buildInfo());
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  const v6Exports = ["renderPage", "measure", "materialize", "planZoneBatchV6", "materializeZoneBatchV6", "fields", "resolveRecord"];
-  if (exportCount !== 27 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.projectForPrint !== "function" || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
+  const v6Exports = ["renderPage", "measure", "materialize", "planZoneBatchV6", "materializeZoneBatchV6", "fields", "resolveRecord", "exportDocument", "planSheetV6", "renderMonoPageV6"];
+  if (exportCount !== 30 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.projectForPrint !== "function" || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   // One allocation per put (story E2-46): the module keeps the block the glue
@@ -276,6 +276,21 @@ try {
     const [resource] = printed.resources;
     if (more.length || page !== "page" || Object.keys(rest).length || new TextEncoder().encode(JSON.stringify(printed)).length !== bytes || resource.sha256 !== hash || resource.dataBase64.length !== Math.ceil(image.length / 3) * 4) throw new Error("projectForPrint did not write the image from the store");
     if (await sha256(Uint8Array.from(atob(resource.dataBase64), character => character.charCodeAt(0))) !== hash) throw new Error("projectForPrint wrote other bytes than the store's");
+  }
+  // The outputs of a v6 document (story E3-05), as in Node: each call of
+  // fixtures/engine-outputs.json returns the bytes, or the text, whose
+  // SHA-256 the fixture records natively.
+  const engineOutputs = await fetch("../../fixtures/engine-outputs.json").then(response => response.json());
+  for (const test of engineOutputs.calls) {
+    const args = [];
+    for (const value of test.args) {
+      if (typeof value === "string") args.push(value);
+      else if ("$file" in value) args.push(new Uint8Array(await fetch(`../../${value.$file}`).then(response => response.arrayBuffer())));
+      else if ("$document" in value) args.push(new TextEncoder().encode(JSON.stringify(engineOutputs.documents[value.$document])));
+      else args.push(JSON.stringify(value.$json));
+    }
+    const output = wasm[test.export](...args);
+    if (await sha256(typeof output === "string" ? new TextEncoder().encode(output) : output) !== test.sha256) throw new Error(`v6 output ${test.name}`);
   }
   result.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {

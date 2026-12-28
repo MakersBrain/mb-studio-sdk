@@ -335,3 +335,49 @@ These changes make the first release, 0.1.0.
   integers, in `isEngineError` and `EngineErrorDetails`; and shows the
   message with `{service}` replaced by the name of the route the job goes
   through.
+- `@makersbrain/studio-sdk` writes the outputs of a v6 document (story
+  E3-05). `exportDocument(document, requestJson)` is `Engine.export`: a
+  batch PDF with `renderBatchPdf`'s code, the PDF of a `label-sheet`
+  profile's imposition with `buildSheetPdf`'s, or a PNG with `renderPng`'s,
+  of each page of each record projected through the profile, at the
+  profile's `dpi` or 300 (a PNG may name its own); `svg` and `cut` are
+  refused with the new code `export.unsupported`, "This export format is
+  not available yet.", until E4 and E6b. `planSheetV6(requestJson)` is
+  `Engine.planSheet` on a profile's imposition in micrometres, with the
+  plan of the v5 `planSheet`. `renderMonoPageV6(document, page,
+  optionsJson)` draws a page as `renderPage` does, as the `MonoPage` that
+  the printer module's `plan` takes, for the worker's `Engine.planPrint`,
+  whose planning stays in the worker. The batch PDF and the sheet PDF of
+  the `template` golden with three records equal, byte for byte, those
+  today's editor gets for the v5 `template` file
+  (`fixtures/engine-outputs-today.json`, written from an mb-studio checkout
+  by `scripts/generate_outputs_today_fixture.ts`), and the E2-02 plan
+  records of the v5 corpus, replayed from the converted goldens, give the
+  recorded plans (`tests/engine_print.rs`, with `mb-printer-core` as a
+  dev-dependency of `mb-studio-wasm`). The labels of a sheet are projected
+  at the `dpi` of the document's `thermal` profile, so a fitted QR code
+  prints as today's sheet prints it, or at the sheet's without one. The sheet layouts and the plan move
+  from `mb_studio_render::v5::sheet` to the version-neutral
+  `mb_studio_render::impose`, which also reads a v6 imposition
+  (`sheet_definition`); `v5::sheet` re-exports them, and
+  `mb_studio_render::model` re-exports `OutputProfileImposition`,
+  `OutputProfileKind`, `Sheet` and `Size`. An export fills and projects
+  record by record, borrows each label once for all its copies, and
+  shares the bytes of every resource among its pages: an inline resource's
+  data is decoded once into a copy of the module's store
+  (`ResourceStore::clone_with_ceiling`), so that 1,000 labels of a 3 MB
+  document with an inline image take about 110 MiB natively, where they
+  took 3 GB and stopped the module (found in review); data it cannot share
+  is refused with `request.too_large` over 64 MiB in all, and an error of a
+  record's page carries the record's `item`. `docs/engine-api.md` describes
+  them ("The v6 outputs"); `fixtures/engine-outputs.json` records what the
+  Node and Chromium runs hold the module to, `fixtures/engine-print.json`
+  the plans of the 18 records of `images` and `image-crop-small`, whose v6
+  rasters differ on purpose, and `fixtures/engine-errors.json` lists 51
+  codes, `export.unsupported` at index 50 after `print.too_large`, and
+  four cases of the three exports. The v5 functions and their results do
+  not change but in one way: `planSheet` and `buildSheetPdf` refuse with
+  `sheet.geometry_overflow` a length whose dots overflow 64 bits, which no
+  sheet has, where the v5 conversion wrapped it to another number of dots.
+  When mb-studio re-pins past this change, it adds `export.unsupported` to
+  `STUDIO_ERROR_CODES`, at index 50 after `print.too_large`.

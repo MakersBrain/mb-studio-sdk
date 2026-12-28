@@ -80,7 +80,8 @@ export type StudioErrorCode =
     | "resource.hash_mismatch"
     | "resource.too_large"
     | "resource.store_full"
-    | "print.too_large";
+    | "print.too_large"
+    | "export.unsupported";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

@@ -1,0 +1,474 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The outputs of a v6 document (story E3-05) against the native code, for the Node and Chromium runs of @makersbrain/studio-sdk: crates/mb-studio-wasm/tests/engine_outputs.rs holds the native functions to today's PDFs (fixtures/engine-outputs-today.json), to the v5 exports and to the documents, and wasm-node-equivalence.cjs and browser-equivalence.html hold the module to the SHA-256 of what each call returns natively: the bytes of an export, the UTF-8 of a plan. documents.template is the template golden (tools/convert-v5/fixtures/expected/template.mbs.json) with a third record, a label-sheet profile of 3 x 12 labels of 60 x 22 mm on A4 from slot 1, and a pdf profile without dpi. Arguments are {\"$document\": name}, the JSON of a document here, as bytes; {\"$file\": path}, a file's bytes; and {\"$json\": value}, the value's JSON text.",
+  "documents": {
+    "template": {
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "data": {
+        "derived": [
+          {
+            "expression": "{{name}} at {{price}}",
+            "name": "caption"
+          }
+        ],
+        "fields": [
+          {
+            "key": "name",
+            "label": "Product"
+          },
+          {
+            "key": "price",
+            "label": "Price"
+          },
+          {
+            "key": "qty",
+            "label": "Copies"
+          }
+        ],
+        "previewRecord": 1,
+        "quantityField": "qty",
+        "records": [
+          {
+            "name": "Alpha",
+            "price": "1.00",
+            "qty": "2"
+          },
+          {
+            "name": "Beta",
+            "price": "2.50",
+            "qty": "1"
+          },
+          {
+            "name": "Gamma",
+            "price": "3.75",
+            "qty": "1"
+          }
+        ]
+      },
+      "fonts": [
+        {
+          "family": "Built-in 8x8",
+          "id": "bitmap-8x8",
+          "source": {
+            "builtin": "bitmap-8x8"
+          },
+          "style": "normal",
+          "weight": 400
+        }
+      ],
+      "format": "makersbrain.studio",
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000011",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "outputs": [
+        {
+          "colour": {
+            "space": "mono",
+            "spots": "process"
+          },
+          "dpi": 203,
+          "id": "thermal",
+          "kind": "thermal",
+          "name": "Thermal 60 × 22 mm, 203 dpi",
+          "raster": {
+            "dither": "auto",
+            "threshold": 128
+          }
+        },
+        {
+          "colour": {
+            "space": "mono"
+          },
+          "id": "sheet",
+          "imposition": {
+            "fillOrder": "row-major",
+            "firstSlot": 1,
+            "sheet": {
+              "columns": 3,
+              "gapX": 5000,
+              "gapY": 2000,
+              "kind": "grid",
+              "labelHeight": 22000,
+              "labelWidth": 60000,
+              "marginLeft": 10000,
+              "marginTop": 5500,
+              "paperHeight": 297000,
+              "paperWidth": 210000,
+              "rows": 12
+            }
+          },
+          "kind": "label-sheet",
+          "name": "A4, 3 x 12 labels of 60 x 22 mm",
+          "raster": {
+            "dither": "auto",
+            "threshold": 128
+          }
+        },
+        {
+          "colour": {
+            "space": "srgb"
+          },
+          "id": "pdf",
+          "kind": "pdf",
+          "name": "PDF"
+        }
+      ],
+      "pages": [
+        {
+          "bleed": 0,
+          "elements": [
+            {
+              "id": "name",
+              "inset": 0,
+              "locked": false,
+              "name": "name",
+              "opacity": 1000,
+              "overflow": "word-wrap",
+              "story": "name",
+              "transform": {
+                "height": 6000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 2000
+              },
+              "type": "text",
+              "verticalAlign": "top",
+              "visible": true
+            },
+            {
+              "id": "price",
+              "inset": 0,
+              "locked": false,
+              "name": "price",
+              "opacity": 1000,
+              "overflow": "word-wrap",
+              "story": "price",
+              "transform": {
+                "height": 5000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 9000
+              },
+              "type": "text",
+              "verticalAlign": "top",
+              "visible": true
+            },
+            {
+              "id": "caption",
+              "inset": 0,
+              "locked": false,
+              "name": "caption",
+              "opacity": 1000,
+              "overflow": "word-wrap",
+              "story": "caption",
+              "transform": {
+                "height": 5000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 15000
+              },
+              "type": "text",
+              "verticalAlign": "top",
+              "visible": true
+            },
+            {
+              "data": "{{name}}",
+              "errorCorrection": "M",
+              "fitToBox": true,
+              "id": "record-qr",
+              "locked": false,
+              "name": "record-qr",
+              "opacity": 1000,
+              "quietZone": 4,
+              "transform": {
+                "height": 16000,
+                "rotation": 0,
+                "width": 16000,
+                "x": 40000,
+                "y": 2000
+              },
+              "type": "qr-code",
+              "visible": true
+            }
+          ],
+          "id": "page-1",
+          "safeArea": {
+            "height": 22000,
+            "width": 60000,
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "height": 22000,
+            "width": 60000
+          }
+        }
+      ],
+      "stories": [
+        {
+          "defaults": {
+            "align": "left",
+            "font": "bitmap-8x8",
+            "lineHeight": 1200,
+            "size": 4000
+          },
+          "id": "name",
+          "text": "{{name}}"
+        },
+        {
+          "defaults": {
+            "align": "left",
+            "font": "bitmap-8x8",
+            "lineHeight": 1200,
+            "size": 3000
+          },
+          "id": "price",
+          "text": "{{price}} EUR"
+        },
+        {
+          "defaults": {
+            "align": "left",
+            "font": "bitmap-8x8",
+            "lineHeight": 1200,
+            "size": 3000
+          },
+          "id": "caption",
+          "text": "{{caption}}"
+        }
+      ],
+      "title": "Template",
+      "version": 6
+    }
+  },
+  "calls": [
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "format": "pdf",
+            "profile": "thermal",
+            "records": {
+              "indices": [
+                0,
+                1,
+                2
+              ]
+            }
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "the batch PDF of the template golden with three records",
+      "sha256": "d155ad92d0c4df25f5ecca0072e37cea4f6894e7876c01922e8aec24a9cdd9d9"
+    },
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "format": "pdf",
+            "profile": "sheet",
+            "records": {
+              "indices": [
+                0,
+                1,
+                2
+              ]
+            }
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "the sheet PDF of the template golden with three records, from the profile's first slot",
+      "sha256": "b7550034d45abcdf3fcd5404334eba98d279414db4c59952ce0b0a86094dc6dd"
+    },
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "copies": 2,
+            "currentDate": "2026-12-28",
+            "firstSlot": 34,
+            "format": "pdf",
+            "locale": "fr",
+            "profile": "sheet",
+            "records": {
+              "rows": [
+                {
+                  "name": "Delta",
+                  "price": "9.99",
+                  "qty": "1"
+                },
+                {
+                  "name": "Epsilon",
+                  "price": "0.50",
+                  "qty": "3"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "a sheet PDF of two rows, two copies each, from slot 34, over two sheets",
+      "sha256": "97aa4fb9adcf047010ea7df3ffdf28eaf64660cca86e73664d085ac7e888b4fd"
+    },
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "format": "pdf",
+            "profile": "pdf"
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "the PDF of a pdf profile without dpi, the document as stored",
+      "sha256": "a3f8b96bf69524cc0a0ec8bc1182ea80837d0a52a79e55f4207a95528aa5b77b"
+    },
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "format": "png",
+            "profile": "thermal",
+            "records": {
+              "indices": [
+                1
+              ]
+            }
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "a PNG of the second record through the thermal profile",
+      "sha256": "bd64d01ebc39149fd6c643a1cbf754974a1273703b9f4bda70bfa22dda2c2fd9"
+    },
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "dpi": 300,
+            "format": "png",
+            "profile": "thermal"
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "a PNG at 300 dpi through the thermal profile",
+      "sha256": "e9766d6e845f1f0987eab742799e0bcc1c71e19f06cd26794589d8e041c8eb7f"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/resources.mbs.json"
+        },
+        {
+          "$json": {
+            "format": "png",
+            "profile": "thermal"
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "a PNG of a converted golden with images",
+      "sha256": "5419062b48e024825390b804ca6480056857a9aa98f326ddca12209121fc8787"
+    },
+    {
+      "args": [
+        {
+          "$json": {
+            "imposition": {
+              "fillOrder": "column-major",
+              "firstSlot": 2,
+              "sheet": {
+                "columns": 2,
+                "gapX": 3000,
+                "gapY": 2000,
+                "kind": "grid",
+                "labelHeight": 20000,
+                "labelWidth": 40000,
+                "marginLeft": 5000,
+                "marginTop": 4000,
+                "paperHeight": 80000,
+                "paperWidth": 100000,
+                "rows": 3
+              }
+            },
+            "itemCount": 7,
+            "label": {
+              "height": 20000,
+              "width": 40000
+            }
+          }
+        }
+      ],
+      "export": "planSheetV6",
+      "name": "a sheet plan of a grid, column-major, from slot 2",
+      "sha256": "abe3699d63ed53a143efd56dbaaf74aa48ce156278e89f2473b971b93e813c07"
+    },
+    {
+      "args": [
+        {
+          "$json": {
+            "dpi": 600,
+            "imposition": {
+              "sheet": {
+                "kind": "explicit",
+                "paperHeight": 80000,
+                "paperWidth": 100000,
+                "slots": [
+                  {
+                    "height": 20000,
+                    "width": 40000,
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "height": 20000,
+                    "width": 40000,
+                    "x": 50000,
+                    "y": 0
+                  },
+                  {
+                    "height": 20000,
+                    "width": 40000,
+                    "x": 0,
+                    "y": 30000
+                  }
+                ]
+              }
+            },
+            "itemCount": 4,
+            "label": {
+              "height": 20000,
+              "width": 40000
+            }
+          }
+        }
+      ],
+      "export": "planSheetV6",
+      "name": "a sheet plan of explicit slots at 600 dpi",
+      "sha256": "1fe977042d4256b9ca38948a645e29560a44350cb5da15c70726c120d9336202"
+    }
+  ]
+}

@@ -201,6 +201,10 @@
     {
       "code": "print.too_large",
       "message": "This design is too large to print through {service}. Use smaller images, or print from this device."
+    },
+    {
+      "code": "export.unsupported",
+      "message": "This export format is not available yet."
     }
   ],
   "hostCodes": [
@@ -4644,6 +4648,155 @@
           "bytes": 712,
           "limitBytes": 100
         }
+      }
+    },
+    {
+      "name": "an svg export of a v6 document",
+      "export": "exportDocument",
+      "args": [
+        {
+          "$utf8": "e2-36-marker"
+        },
+        {
+          "$json": {
+            "format": "svg",
+            "profile": "e2-36-marker"
+          }
+        }
+      ],
+      "native": true,
+      "text": "the svg export is not written until E4",
+      "error": {
+        "version": 1,
+        "code": "export.unsupported",
+        "message": "This export format is not available yet."
+      }
+    },
+    {
+      "name": "a cut export of a v6 document",
+      "export": "exportDocument",
+      "args": [
+        {
+          "$utf8": "e2-36-marker"
+        },
+        {
+          "$json": {
+            "format": "cut",
+            "pages": [
+              "e2-36-marker"
+            ],
+            "profile": "e2-36-marker"
+          }
+        }
+      ],
+      "native": true,
+      "text": "the cut export is not written until E6b",
+      "error": {
+        "version": 1,
+        "code": "export.unsupported",
+        "message": "This export format is not available yet."
+      }
+    },
+    {
+      "name": "a v6 sheet plan of a preset sheet",
+      "export": "planSheetV6",
+      "args": [
+        {
+          "$json": {
+            "imposition": {
+              "sheet": {
+                "preset": "e2-36-marker"
+              }
+            },
+            "itemCount": 1,
+            "label": {
+              "height": 22000,
+              "width": 60000
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "a preset sheet must be sent as its grid or slots: the module has no sheet presets",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a v6 mono page of a page the document lacks",
+      "export": "renderMonoPageV6",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "data": {
+                "derived": [
+                  {
+                    "expression": "{{e2-36-marker}}",
+                    "name": "e2-36-marker"
+                  }
+                ],
+                "fields": [
+                  {
+                    "key": "e2-36-marker"
+                  }
+                ]
+              },
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        "e2-36-marker-elsewhere",
+        {
+          "$json": {
+            "dpi": 203,
+            "profile": "thermal"
+          }
+        }
+      ],
+      "native": true,
+      "text": "project.unknown_page: The page is not in the document.",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
       }
     }
   ],

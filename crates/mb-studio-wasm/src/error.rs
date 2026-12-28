@@ -154,11 +154,15 @@ pub enum ErrorCode {
     /// `details.limitBytes` the limit (story E3-06). Deleted by C2, with
     /// `projectForPrint`.
     PrintTooLarge,
+    // Story E3-05.
+    /// `export.unsupported`: an export to a format the module does not
+    /// write yet, `svg` or `cut` (story E3-05), until E4 and E6b.
+    ExportUnsupported,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 51] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -209,6 +213,8 @@ impl ErrorCode {
         Self::ResourceTooLarge,
         Self::ResourceStoreFull,
         Self::PrintTooLarge,
+        // Story E3-05.
+        Self::ExportUnsupported,
     ];
 
     /// The dotted lower-case code.
@@ -264,6 +270,8 @@ impl ErrorCode {
             Self::ResourceTooLarge => "resource.too_large",
             Self::ResourceStoreFull => "resource.store_full",
             Self::PrintTooLarge => "print.too_large",
+            // Story E3-05.
+            Self::ExportUnsupported => "export.unsupported",
         }
     }
 
@@ -353,6 +361,8 @@ impl ErrorCode {
                 "This design is too large to print through {service}. Use smaller images, or \
                  print from this device."
             }
+            // Story E3-05.
+            Self::ExportUnsupported => "This export format is not available yet.",
         }
     }
 }
@@ -646,6 +656,8 @@ mod tests {
                 ErrorCode::ResourceTooLarge => 47,
                 ErrorCode::ResourceStoreFull => 48,
                 ErrorCode::PrintTooLarge => 49,
+                // Story E3-05.
+                ErrorCode::ExportUnsupported => 50,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

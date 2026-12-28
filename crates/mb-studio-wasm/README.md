@@ -145,6 +145,22 @@ written. `docs/engine-api.md` describes it ("The print form until C2").
 const job = JSON.parse(projectForPrint(bytes, "thermal", JSON.stringify({ records: { indices: [0, 1] } })));
 ```
 
+The outputs of a v6 document (story E3-05): `exportDocument(document,
+requestJson)` returns the bytes of a PDF or a PNG of the pages of each
+record (`ExportRequest`, `{"format": "pdf", "profile": "sheet", "records":
+{"indices": [0, 1]}}`), drawn through the output profile at its `dpi` or
+300, onto the sheets of a `label-sheet` profile's imposition; `svg` and
+`cut` throw `export.unsupported`. `planSheetV6(requestJson)` returns the
+sheet plan of an imposition (`SheetPlanRequest`), and
+`renderMonoPageV6(document, page, optionsJson)` the `MonoPage` of a page,
+as `renderMonoPage` returns it for a v5 document, for the printer module's
+`plan`. `docs/engine-api.md` describes them ("The v6 outputs").
+
+```js
+const pdf = exportDocument(bytes, JSON.stringify({ format: "pdf", profile: "thermal", records: { indices: [0, 1] } }));
+const mono = renderMonoPageV6(bytes, "page-1", JSON.stringify({ dpi: 203, profile: "thermal", record: 1 }));
+```
+
 ## Errors
 
 Every export that can fail throws a plain object, the `StudioError` of the

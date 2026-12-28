@@ -69,13 +69,13 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
 | `Engine.measure` | worker | `measure(document: &[u8], options_json: &str) -> Result<String, JsValue>` (story E3-04) | `project::project_page`, then `layout::measure` (`mb_studio_render::v5::render::measure_with_limits` until E4) |
 | `Engine.renderPage` | worker | `render_page(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderPage`, which returns an `RgbaPage` (story E3-04) | `template::materialize` for a record, `project::project_page`, then `scene` and `backend::raster` (`mb_studio_render::v5::render::render_with_limits` until E4) |
-| `Engine.export` | worker | `export_document(document_json: &str, request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument`; the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize`, `scene`, `impose` for a label sheet, then `backend::pdf`, `svg`, `raster` or `cut` (`export::pdf_pages_physical_with_limits`, `sheet::pdf`, `export::png_with_limits`) |
+| `Engine.export` | worker | `export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument` (story E3-05; see "The v6 outputs"); the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize` for records, `project::project_page`, `impose` for a label sheet, then `scene` and `backend::pdf`, `svg`, `raster` or `cut`; until E4 the v5 backends of the PDF and PNG exports (`export::pdf_pages_physical_with_limits` as `renderBatchPdf` writes it, `sheet::pdf` as `buildSheetPdf` does, `export::png_with_limits` as `renderPng` does), and `svg` and `cut` refused (`export.unsupported`) |
 | `Engine.materialize` | worker | `materialize(document: &[u8], request_json: &str) -> Result<String, JsValue>` (story E3-04) | `template::materialize` (story E3-03), for each record |
 | `Engine.planZoneBatch` | worker | `plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = planZoneBatchV6` while the v5 `planZoneBatch` stays (story E3-04) | `template::plan_zone_batch` (story E3-04), the plan of `mb_studio_render::v5::materialize::plan_zone_batch` |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = materializeZoneBatchV6` while the v5 `materializeZoneBatch` stays (story E3-04) | `template::materialize_zone_batch` (story E3-04), each copy filled by `template::materialize` |
 | `Engine.projectForPrint` | worker; deleted by C2 | `project_for_print(document: &[u8], profile: &str, request_json: &str) -> Result<String, JsValue>`, `js_name = projectForPrint` (story E3-06; see "The print form until C2") | `template::materialize` for each record, `project::project_page` with `thermal` off, then `v5::Document::resolve_resources`, each stored resource's base64 written straight into the result |
-| `Engine.planSheet` | worker | `plan_sheet(request_json: &str) -> Result<String, JsValue>` | `impose::plan` (`mb_studio_render::v5::sheet::plan`) |
-| `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module | none; see below |
+| `Engine.planSheet` | worker | `plan_sheet_v6(request_json: &str) -> Result<String, JsValue>`, `js_name = planSheetV6` while the v5 `planSheet` stays (story E3-05) | `impose::sheet_definition` of the imposition, then `impose::plan` (story E3-05, lifted from `mb_studio_render::v5::sheet::plan`) |
+| `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module; on v6 it renders each page with `render_mono_page_v6(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderMonoPageV6`, which returns a `MonoPage` (story E3-05) | none; see below |
 | `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
 | `Engine.importLaPoste` | worker, PDF module | `import_laposte(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::laposte::extract` after `import::pdf` (`mb_studio_render::v5::laposte::extract`) |
 
@@ -90,6 +90,23 @@ cancelled frees its pages (`dropPrint`). It has no export, so its errors
 are those of the three exports it calls: `materialize_record`'s and
 `render_mono_page`'s `EngineError`s, and the `plan` errors of
 `fixtures/printer-errors.json` in mb-printer-sdk.
+
+On v6 (story E3-05) the planning stays in the worker, as E2-45a put it: the
+worker walks the `PrintSource`, each document's pages for its profile or the
+template's pages for each record, keeps the parts of 16 and the copies, and
+calls the printer module's `plan`. The Studio module only draws each page,
+with `renderMonoPageV6(document, page, options)`: the page `renderPage`
+draws (`options` is `RenderOptions`, its `record` an index or a row), as the
+`MonoPage` that `renderMonoPage` returns for a v5 document and `plan` takes.
+`plan` takes only `mono` pages, so the worker cannot plan `renderPage`'s
+RGBA page; `renderMonoPageV6` stands in for `renderMonoPage` until the v5
+exports go. Its errors are `renderPage`'s, but the limit of an RGBA page.
+Every record of story E2-02 whose documents are of the v5 corpus, replayed
+from their converted goldens through `renderMonoPageV6` and `plan`, gives
+the recorded plan bytes or error text (`tests/engine_print.rs` natively,
+`wasm-node-equivalence.cjs` with the printer module's Node build), but those
+of `images` and `image-crop-small`, which print another raster on v6 on
+purpose (question 4 of mb-studio's E1 stories).
 
 A `Result<String, JsValue>` returns JSON text that holds no bulk bytes. A
 result with bytes is a `Vec<u8>` (a fresh `Uint8Array` in JavaScript), or a
@@ -298,6 +315,113 @@ which stays in mb-studio).
   record by record and page by page, the record's `template.*` error, the
   projection's errors, the validation of the projected page, then the two
   limits.
+
+## The v6 outputs
+
+Story E3-05 exports `Engine.export` and `Engine.planSheet` on v6, and the
+page `Engine.planPrint` plans (above). They are in `src/outputs.rs` of
+`mb-studio-wasm`. `exportDocument` reads its document as the functions of
+story E3-04 do, from the bytes of its JSON, with their limits and store; the
+v5 `planSheet` stays beside the v6 one, exported as `planSheetV6`, until the
+editor's sheet panel moves to v6 (mb-studio's E3-21).
+
+- **`exportDocument(document, request)`.** `request` is `ExportRequest`
+  (`{"format": "pdf", "profile": "thermal", "records": {"indices": [0, 1]},
+  "copies": 2}`) with the `locale` and `currentDate` that fill the records
+  (`en` and `1970-01-01` when absent). The pages are `pages`, else the
+  profile's, else every page. Without `records` the document is written as
+  stored; with them each record fills it as `materialize` does and repeats
+  the pages. Each record is written `copies` times (1 when absent), its
+  pages in order each time; a record's `quantityField` is the caller's to
+  apply. Each page is projected through the profile in the print form, as
+  `renderPage` projects it.
+  - `pdf` through a `label-sheet` profile writes the labels onto the sheets
+    of its imposition, from `firstSlot` (the imposition's when the request
+    has none), at the profile's `dpi` or 300, with `buildSheetPdf`'s code
+    (`sheet::pdf`). Each label is projected at the `dpi` of the document's
+    first `thermal` profile, which a converted v5 document has with its v5
+    `media.dpi`, and drawn on the sheet at the sheet's dpi, as today's sheet
+    panel draws a v5 label at 300 dpi: a fitted QR code is snapped to the
+    dots of that `dpi`, so the sheet holds the QR code today's sheet holds.
+    A document without a `thermal` profile is projected at the sheet's dpi.
+    This is for E4 and E7 to revisit, when a design is drawn on paper at
+    its own resolution. A preset sheet is refused with
+    `request.invalid_json`: the module has no sheet catalogue, so the
+    editor sends the preset's grid or slots. The profile's `marks` are not
+    drawn yet.
+  - `pdf` through any other profile writes one page per label at its
+    physical size, at the profile's `dpi` or 300, with `renderBatchPdf`'s
+    code, so a `pdf` profile without `dpi` is drawn at 300 dpi.
+  - `png` writes one page of at most one record, once, at the request's
+    `dpi`, else the profile's, else 300, with `renderPng`'s code.
+  - `svg` and `cut` are refused with `export.unsupported`, "This export
+    format is not available yet.", before the document is read, until E4
+    and E6b; the editor's SVG export stays `formats/svg-export.ts`.
+
+  The request is refused with `request.invalid_json` for a profile the
+  document lacks, `dpi` on another format than `png`, `firstSlot` on
+  another output than a label sheet, an empty `pages`, or a `png` of more
+  than one page, record or copy; with `request.empty_batch` for no record;
+  with `request.too_many_documents` for more than 1,000 records, 100 PDF
+  pages or 1,000 sheet labels; with the `sheet.*` codes of the layout and
+  its plan, checked before any label is drawn; with `request.too_large`
+  where it would copy over 64 MiB of resource data into its pages (below);
+  then with the errors of the records, the projection and the validation,
+  record by record, a page's with `item`, its record's index in the
+  request, as a record that does not fill has it, and with those of the v5
+  export.
+
+  Each record is filled and its pages projected in turn, and the labels of
+  a sheet are borrowed once for all their copies. Each page projected
+  shares the bytes of the document's resources: a resource from the store
+  as every v6 function shares it, and an inline resource too, whose
+  `dataBase64` the export decodes once into a copy of the module's store
+  that every page reads (`ResourceStore::clone_with_ceiling`), where
+  copying its data into each page took some 3 GB for a 2.25 MB image on
+  1,000 labels and stopped the module. Only data that is not the canonical
+  base64 of bytes with the resource's SHA-256 is still copied, which the
+  validation then refuses; the export is refused with `request.too_large`
+  before any record is filled when that data times the pages projected is
+  over 64 MiB. A sheet of 1,000 labels takes about 110 MiB natively with or
+  without such an image (`tests/export_memory.rs`), and some 8 to 14 s in
+  the module, in one synchronous call; a batch PDF stops at 100 pages, so
+  the editor exports a larger batch in parts.
+
+  The batch PDF and the sheet PDF of the `template` golden filled with three
+  records equal, byte for byte, the PDFs that today's editor gets from
+  `renderBatchPdf` and `buildSheetPdf` for the corpus's v5 `template` file
+  with the same records (`fixtures/engine-outputs-today.json`, which
+  `scripts/generate_outputs_today_fixture.ts` writes from an mb-studio
+  checkout by running its batch and sheet panels' code; the PDFs have no
+  creation metadata). Every converted golden whose thermal record is its v5
+  raster exports through its thermal profile the PNG and the PDF that
+  `renderPng` and `renderBatchPdf` write of its `thermal-input` document
+  (`tests/engine_outputs.rs`).
+- **`planSheetV6(request)`.** `request` is `SheetPlanRequest`
+  (`{"itemCount": 5, "label": {"width": 60000, "height": 22000},
+  "imposition": {...}}`, every length in micrometres, as the profile holds
+  it), with `dpi`, the dpi of the sheets, which the raster limits read: the
+  profile's, 300 when absent. The imposition is read as a layout by
+  `mb_studio_render::impose::sheet_definition`: a grid in its `fillOrder`,
+  explicit slots in the order the profile lists them (a v5 explicit layout
+  has no fill order), the first sheet from its `firstSlot`. It returns the
+  `SheetPlan` of the v5 `planSheet` for the same layout, with the layout's
+  id the sheet's kind (`grid` or `explicit`), since a v6 imposition has no
+  layout id, and the same `sheet.*` codes; a preset sheet is
+  `request.invalid_json`, more than 1,000 labels
+  `request.too_many_documents`.
+
+The sheet layouts and the plan moved from `mb_studio_render::v5::sheet` to
+the version-neutral `mb_studio_render::impose` (E2 question 2), which builds
+with the `model` or `v5` feature; `v5::sheet` re-exports the types and wraps
+the plan under its names and error texts, and still draws the sheets of v5
+documents. One v5 result changes: a length whose dots overflow 64 bits,
+which no sheet has (some 7 x 10^18 micrometres at 65,535 dpi), gives
+`sheet.geometry_overflow` from `planSheet` and `buildSheetPdf`, where the
+v5 conversion wrapped it to another number of dots.
+`fixtures/engine-outputs.json` records the SHA-256 of what a few
+calls return natively, for `wasm-node-equivalence.cjs` and
+`browser-equivalence.html` to hold the module to.
 
 ## PrinterClient
 
@@ -697,6 +821,7 @@ module. The codes:
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
+| export (E3-05) | `export.unsupported`: an `exportDocument` to `svg` or `cut`, until E4 and E6b |
 
 The materialization, zone batch and sheet codes are those the five structured
 functions returned before. Three sheet codes that no request could reach
@@ -736,6 +861,10 @@ Story E2-47 added `resource.store_full`, "The label engine has no room for
 more images or fonts.", the fixture's fixed sentence. The editor shows no
 text of its own for it: its worker writes a refused resource's data into each
 call that needs it, so the call's outcome does not change.
+
+Story E3-06 added `print.too_large`, index 49 of the fixture's codes, and
+story E3-05 `export.unsupported`, "This export format is not available
+yet.", index 50, the last.
 
 ## Open for E2 and E4
 
@@ -820,11 +949,12 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 27 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 30 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12; `putResource` since story E2-35, `validate` since
 story E2-40, `retainResources` since story E2-47, the seven v6 functions
-since story E3-04, `projectForPrint` since story E3-06), in the order of
-that file, and the `Engine` methods that
+since story E3-04, `projectForPrint` since story E3-06, the three v6 output
+functions since story E3-05), in the order of that file, and the `Engine`
+methods that
 replace it or that it is. `normalizePdf` and
 `extractLaPostePdf` moved to the PDF module (story E2-38, below). Fifteen
 are the Studio functions of the table above,
@@ -838,7 +968,7 @@ may reject with `resource.missing` ("Resource store" above). `putResource`,
 store or a v6 validation. So are the seven v6 functions of story E3-04
 ("The v6 functions" above), which are the `Engine` methods themselves, and
 `projectForPrint` (story E3-06, "The print form until C2" above), which C2
-deletes.
+deletes, and the three of story E3-05 ("The v6 outputs" above).
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
 takes. `extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
@@ -866,7 +996,7 @@ story E2-18 on.
 | `renderBatchPdf` | `Engine.export` with format `pdf` and records |
 | `planSheet` | `Engine.planSheet` |
 | `buildSheetPdf` | `Engine.export` with format `pdf` and a `label-sheet` profile |
-| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |
+| `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6; for `Engine.planPrint`, `renderMonoPageV6` on v6 (story E3-05) |
 | `renderPage` | `Engine.renderPage` (story E3-04) |
 | `measure` | `Engine.measure` (story E3-04) |
 | `materialize` | `Engine.materialize` (story E3-04) |
@@ -875,6 +1005,9 @@ story E2-18 on.
 | `fields` | `Engine.fields`, which the inline host calls, and the worker for a page without one (story E3-04) |
 | `resolveRecord` | `Engine.resolveRecord`, as `fields` (story E3-04) |
 | `projectForPrint` | `Engine.projectForPrint` until C2, which deletes both (story E3-06) |
+| `exportDocument` | `Engine.export` (story E3-05) |
+| `planSheetV6` | `Engine.planSheet` (story E3-05) |
+| `renderMonoPageV6` | `Engine.planPrint`, which renders each page with it (story E3-05) |
 
 ## The PDF module's functions
 
