@@ -49,7 +49,11 @@ export function runPdfCall(glue, message) {
     if (error instanceof WebAssembly.RuntimeError) {
       return { answer: { kind: "trap", memory: /unreachable/i.test(String(error.message)) }, transfer: [] };
     }
-    if (error instanceof RangeError) return { answer: { kind: "trap", memory: false }, transfer: [] };
+    // An engine's fault: a stack overflow is a RangeError in V8 and
+    // JavaScriptCore, and an InternalError ("too much recursion") in Firefox.
+    if (error instanceof RangeError || error?.name === "InternalError") {
+      return { answer: { kind: "trap", memory: false }, transfer: [] };
+    }
     return {
       answer: { kind: "thrown", name: String(error?.name ?? "Error"), message: String(error?.message ?? error) },
       transfer: [],
