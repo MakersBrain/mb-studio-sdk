@@ -1,0 +1,812 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Story E4-04: `scene::build_page`, the scene of one page. Every page of the
+//! five valid documents of `fixtures/v6/valid` builds the scene that
+//! `fixtures/scene/valid/` holds, and each rule of the module documentation
+//! holds on a small document. `tests/scene_corpus.rs` does the same for the
+//! converted goldens of the corpus.
+#![cfg(feature = "model")]
+
+mod scene_support;
+
+use std::path::Path;
+
+use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
+use mb_studio_render::scene::{
+    Cap, Clip, Colour, Crop, Dither, Fit, Geometry, Group, Item, Join, PageScene, Paint,
+    PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode, SceneOptions, Shape, Size,
+    Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page, build_page_partial,
+};
+use mb_studio_render::template::{Options, materialize_zone_batch};
+use serde_json::{Value, json};
+
+use scene_support::{Named, check_set, fixture, fixture_folder, read_documents};
+
+fn valid_documents() -> Vec<Named> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/v6/valid");
+    let documents = read_documents(&folder, ".json");
+    let names: Vec<&str> = documents.iter().map(|named| named.name.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "label-thermal",
+            "leaflet-a5",
+            "price-tags-batch",
+            "shape-sampler-sheets",
+            "sticker-print-and-cut"
+        ]
+    );
+    documents
+}
+
+fn read_value(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/v6/valid")
+        .join(name);
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn validated(value: Value) -> StudioDocument {
+    validate_value(value, Container::Flat, &DocumentLimits::default())
+        .unwrap_or_else(|errors| panic!("{errors:?}"))
+}
+
+fn colour(hex: &str) -> Colour {
+    Colour::from_hex(hex).unwrap()
+}
+
+/// The groups at the top of a scene: one per element drawn.
+fn groups(scene: &PageScene) -> Vec<&Group> {
+    scene
+        .items
+        .iter()
+        .map(|item| match item {
+            Item::Group(group) => group,
+            other => panic!("not an element's group: {other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn every_page_of_the_valid_documents_builds_its_fixture_scene() {
+    check_set("valid", &valid_documents());
+}
+
+#[test]
+fn a_scene_reads_back_from_its_json_form_and_builds_the_same_on_two_runs() {
+    for named in valid_documents() {
+        let first = fixture(&named);
+        let second = fixture(&named);
+        for (page, again) in first.pages.iter().zip(&second.pages) {
+            let text = page.scene.to_json();
+            assert_eq!(text, again.scene.to_json(), "{}", named.name);
+            let read = PageScene::from_json(&text).unwrap();
+            assert_eq!(read.to_json(), text, "{} page {}", named.name, page.page);
+        }
+    }
+    assert!(fixture_folder("valid").is_dir());
+}
+
+/// A small scene and its JSON text, which the fixtures and every reader of
+/// them rely on: a change to this text is a change to the scene's JSON form.
+#[test]
+fn the_json_form_is_stable() {
+    let red = colour("#ff000080");
+    let spot = Colour {
+        rgba: [255, 0, 255, 255],
+        spot: Some(Box::new(Spot {
+            swatch: "sw-cut".into(),
+            name: "CutContour".into(),
+            role: SpotRole::Cut,
+        })),
+    };
+    let bounds = Rect {
+        x: 1000.0,
+        y: 2000.0,
+        width: 3000.0,
+        height: 4000.0,
+    };
+    let scene = PageScene {
+        size: Size {
+            width: 50000.0,
+            height: 30000.0,
+        },
+        trim: Trim::Round,
+        bleed: 2000.0,
+        dpi: Some(203),
+        background: Some(Paint::Linear {
+            angle: 45000,
+            stops: vec![
+                Stop {
+                    offset: 0,
+                    colour: red.clone(),
+                },
+                Stop {
+                    offset: 1000,
+                    colour: spot.clone(),
+                },
+            ],
+        }),
+        items: vec![
+            Item::Group(Group {
+                element: Some(0),
+                locked: true,
+                transform: Some(Transform::Rotate {
+                    millidegrees: 15000,
+                    centre: bounds.centre(),
+                }),
+                clip: Some(Clip::Rect(bounds)),
+                items: vec![Item::Shape(Shape {
+                    bounds,
+                    geometry: Geometry::Path {
+                        commands: vec![
+                            PathCommand::MoveTo(Point { x: 1.0, y: 2.0 }),
+                            PathCommand::QuadTo(Point { x: 3.0, y: 4.0 }, Point { x: 5.0, y: 6.5 }),
+                            PathCommand::Close,
+                        ],
+                        fill_rule: mb_studio_render::scene::FillRule::Evenodd,
+                    },
+                    fill: Some(Paint::Solid { colour: spot }),
+                    stroke: Some(Stroke {
+                        paint: Paint::Solid { colour: red },
+                        width: 300.0,
+                        dash: vec![3000.0, 2000.0],
+                        cap: Cap::Round,
+                        join: Join::Bevel,
+                    }),
+                    alpha: 240,
+                })],
+            }),
+            Item::Group(Group {
+                element: Some(1),
+                locked: false,
+                transform: None,
+                clip: None,
+                items: vec![Item::Image(mb_studio_render::scene::Image {
+                    bounds,
+                    resource: "ab".into(),
+                    fit: Fit::Cover,
+                    crop: Some(Crop {
+                        x: 250,
+                        y: 250,
+                        width: 500,
+                        height: 500,
+                    }),
+                    hint: Some(RasterHint {
+                        dither: Some(Dither::FloydSteinberg),
+                        threshold: None,
+                        invert: true,
+                    }),
+                    alpha: 1000,
+                })],
+            }),
+        ],
+    };
+    let expected = json!({
+        "size": {"width": 50000.0, "height": 30000.0},
+        "trim": {"shape": "round"},
+        "bleed": 2000.0,
+        "dpi": 203,
+        "background": {
+            "type": "linear",
+            "angle": 45000,
+            "stops": [
+                {"offset": 0, "colour": "#ff000080"},
+                {"offset": 1000, "colour": {
+                    "rgba": "#ff00ff",
+                    "spot": {"swatch": "sw-cut", "name": "CutContour", "role": "cut"}
+                }}
+            ]
+        },
+        "items": [
+            {
+                "type": "group",
+                "element": 0,
+                "locked": true,
+                "transform": {"kind": "rotate", "millidegrees": 15000, "centre": {"x": 2500.0, "y": 4000.0}},
+                "clip": {"kind": "rect", "x": 1000.0, "y": 2000.0, "width": 3000.0, "height": 4000.0},
+                "items": [{
+                    "type": "shape",
+                    "bounds": {"x": 1000.0, "y": 2000.0, "width": 3000.0, "height": 4000.0},
+                    "geometry": {
+                        "kind": "path",
+                        "commands": [
+                            {"M": {"x": 1.0, "y": 2.0}},
+                            {"Q": [{"x": 3.0, "y": 4.0}, {"x": 5.0, "y": 6.5}]},
+                            "Z"
+                        ],
+                        "fillRule": "evenodd"
+                    },
+                    "fill": {"type": "solid", "colour": {
+                        "rgba": "#ff00ff",
+                        "spot": {"swatch": "sw-cut", "name": "CutContour", "role": "cut"}
+                    }},
+                    "stroke": {
+                        "paint": {"type": "solid", "colour": "#ff000080"},
+                        "width": 300.0,
+                        "dash": [3000.0, 2000.0],
+                        "cap": "round",
+                        "join": "bevel"
+                    },
+                    "alpha": 240
+                }]
+            },
+            {
+                "type": "group",
+                "element": 1,
+                "items": [{
+                    "type": "image",
+                    "bounds": {"x": 1000.0, "y": 2000.0, "width": 3000.0, "height": 4000.0},
+                    "resource": "ab",
+                    "fit": "cover",
+                    "crop": {"x": 250, "y": 250, "width": 500, "height": 500},
+                    "hint": {"dither": "floyd-steinberg", "invert": true},
+                    "alpha": 1000
+                }]
+            }
+        ]
+    });
+    let text = scene.to_json();
+    assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), expected);
+    // Fields in the order the types declare them, indented by two spaces,
+    // ended by a line feed (`json!` sorts its keys, so it shows none of it).
+    assert!(text.starts_with(
+        "{\n  \"size\": {\n    \"width\": 50000.0,\n    \"height\": 30000.0\n  },\n  \"trim\""
+    ));
+    assert!(text.contains("\"type\": \"group\",\n      \"element\": 0,\n      \"locked\": true,"));
+    assert!(text.ends_with("}\n") && !text.ends_with("\n\n"));
+    assert_eq!(PageScene::from_json(&text).unwrap(), scene);
+}
+
+#[test]
+fn a_colour_with_alpha_and_a_gradient_background_reach_the_scene_unchanged() {
+    let mut value = read_value("label-thermal.json");
+    value["swatches"] = json!([
+        {"id": "sw-gold", "name": "Gold", "color": "#C9A227"},
+        {"id": "sw-white", "name": "White ink", "color": "#FFFFFF", "spot": {"name": "White", "role": "white"}}
+    ]);
+    value["pages"][0]["background"] = json!({
+        "type": "linear",
+        "angle": 30000,
+        "stops": [
+            {"offset": 0, "color": "#FF000080"},
+            {"offset": 400, "color": {"swatch": "sw-gold"}},
+            {"offset": 1000, "color": {"swatch": "sw-white"}}
+        ]
+    });
+    value["pages"][0]["elements"][0]["fill"] = json!({"type": "solid", "color": "#11223344"});
+    let document = validated(value);
+    let (scene, _) =
+        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+    assert_eq!(
+        scene.background,
+        Some(Paint::Linear {
+            angle: 30000,
+            stops: vec![
+                Stop {
+                    offset: 0,
+                    colour: Colour {
+                        rgba: [0xff, 0, 0, 0x80],
+                        spot: None
+                    },
+                },
+                Stop {
+                    offset: 400,
+                    colour: Colour {
+                        rgba: [0xc9, 0xa2, 0x27, 0xff],
+                        spot: None
+                    },
+                },
+                Stop {
+                    offset: 1000,
+                    colour: Colour {
+                        rgba: [0xff, 0xff, 0xff, 0xff],
+                        spot: Some(Box::new(Spot {
+                            swatch: "sw-white".into(),
+                            name: "White".into(),
+                            role: SpotRole::White,
+                        })),
+                    },
+                },
+            ],
+        })
+    );
+    let Item::Shape(border) = &groups(&scene)[0].items[0] else {
+        panic!("the border is a shape");
+    };
+    assert_eq!(
+        border.fill,
+        Some(Paint::Solid {
+            colour: Colour {
+                rgba: [0x11, 0x22, 0x33, 0x44],
+                spot: None
+            }
+        })
+    );
+}
+
+/// The projection refuses a page whose background is not a solid paint with
+/// `project.unsupported`; the scene draws it.
+#[cfg(feature = "v5")]
+#[test]
+fn the_scene_builds_a_page_the_projection_refuses() {
+    use mb_studio_render::project::{ProjectErrorCode, ProjectOptions, project_page};
+
+    let mut value = read_value("label-thermal.json");
+    value["pages"][0]["background"] = json!({
+        "type": "radial",
+        "stops": [{"offset": 0, "color": "#FFFFFF"}, {"offset": 1000, "color": "#00000080"}]
+    });
+    let document = validated(value);
+    let refused = project_page(&document, "p1", "o-m110", &ProjectOptions::default()).unwrap_err();
+    assert_eq!(refused.code, ProjectErrorCode::Unsupported);
+    let (scene, _) =
+        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+    assert!(matches!(scene.background, Some(Paint::Radial { .. })));
+}
+
+#[test]
+fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
+    let document = validated(read_value("label-thermal.json"));
+    // The title is element 2, a text frame; the QR code and the barcode
+    // follow it.
+    let error = build_page(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
+    assert_eq!(
+        error,
+        SceneError {
+            code: SceneErrorCode::TextPending,
+            page: Some(0),
+            element: Some(2),
+        }
+    );
+    assert_eq!(error.code.as_str(), "scene.text_pending");
+    assert!(error.code.is_pending());
+    assert_eq!(
+        error.to_string(),
+        "scene.text_pending: The scene does not draw text yet. (page 0, element 2)"
+    );
+    let (scene, pending) =
+        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+    let codes: Vec<_> = pending
+        .iter()
+        .map(|error| (error.element.unwrap(), error.code))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            (2, SceneErrorCode::TextPending),
+            (3, SceneErrorCode::CodePending),
+            (4, SceneErrorCode::CodePending)
+        ]
+    );
+    // Each undrawn element keeps its group, empty, in paint order.
+    let groups = groups(&scene);
+    let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
+    assert_eq!(elements, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
+    assert!(groups[2..].iter().all(|group| group.items.is_empty()));
+
+    // Every other code the scene has not drawn yet, each on its kind.
+    let mut value = read_value("shape-sampler-sheets.json");
+    value["pages"][0]["elements"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|element| element["type"] != "triangle");
+    let document = validated(value);
+    let error = build_page(&document, "front", "o-front-pdf", &SceneOptions::default());
+    assert_eq!(error.unwrap_err().code, SceneErrorCode::SvgPending);
+    let (_, pending) =
+        build_page_partial(&document, "front", "o-front-pdf", &SceneOptions::default()).unwrap();
+    let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
+    assert_eq!(
+        codes,
+        [SceneErrorCode::SvgPending, SceneErrorCode::ShapePending]
+    );
+    let mut value = read_value("sticker-print-and-cut.json");
+    value["pages"][0]["elements"][1]["path"] = json!({"element": "flourish"});
+    let document = validated(value);
+    let error = build_page(&document, "sticker", "o-pdf", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::TextPathPending);
+    assert_eq!(error.element, Some(1));
+}
+
+/// A document whose profile outputs only its large page, with printable
+/// bounds that fit it, and a small second page with two zones. `validate`
+/// checks the printable bounds only against the pages the profile outputs.
+fn two_sizes() -> StudioDocument {
+    validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "two-sizes",
+        "title": "Two sizes",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [
+            {"id": "large", "size": {"width": 100000, "height": 100000}, "elements": []},
+            {
+                "id": "small",
+                "size": {"width": 60000, "height": 30000},
+                "zones": [
+                    {"id": "left", "bounds": {"x": 0, "y": 0, "width": 30000, "height": 30000}},
+                    {"id": "right", "bounds": {"x": 30000, "y": 0, "width": 30000, "height": 30000}}
+                ],
+                "elements": [
+                    {
+                        "id": "mark",
+                        "type": "rectangle",
+                        "transform": {"x": 1000, "y": 1000, "width": 5000, "height": 5000},
+                        "constraints": {"zone": "left"},
+                        "fill": {"type": "solid", "color": "#000000"}
+                    }
+                ]
+            }
+        ],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "data": {"fields": [{"key": "name"}], "derived": [], "records": []},
+        "outputs": [
+            {
+                "id": "large-only",
+                "name": "Large page",
+                "kind": "thermal",
+                "colour": {"space": "mono"},
+                "dpi": 203,
+                "pages": ["large"],
+                "media": {"printableBounds": {"x": 0, "y": 0, "width": 90000, "height": 90000}}
+            }
+        ]
+    }))
+}
+
+#[test]
+fn every_page_is_held_to_its_profile_printable_bounds_zone_batch_pages_included() {
+    let document = two_sizes();
+    let options = SceneOptions::default();
+    assert!(build_page(&document, "large", "large-only", &options).is_ok());
+    let error = build_page(&document, "small", "large-only", &options).unwrap_err();
+    assert_eq!(
+        error,
+        SceneError {
+            code: SceneErrorCode::PrintableBounds,
+            page: Some(1),
+            element: None,
+        }
+    );
+    // No profile outputs the zone page, so the batch keeps the default
+    // profile, now listing the batch page, whose document is not validated
+    // again (E3-04 left its printable bounds unchecked).
+    let records = vec![std::collections::BTreeMap::new(); 3];
+    let batch = materialize_zone_batch(
+        &document,
+        &records,
+        &["left".to_owned(), "right".to_owned()],
+        Options::default(),
+    )
+    .unwrap();
+    assert_eq!(batch.len(), 2);
+    for page in &batch {
+        assert_eq!(page.outputs.len(), 1);
+        let page_id = page.pages[0].id.as_str();
+        let error = build_page(page, page_id, "large-only", &options).unwrap_err();
+        assert_eq!(error.code, SceneErrorCode::PrintableBounds);
+    }
+    // Without printable bounds the same batch pages build: two marks on the
+    // first, one per record, each from its zone's origin.
+    let mut value = serde_json::to_value(&document).unwrap();
+    value["outputs"][0].as_object_mut().unwrap().remove("media");
+    let document = validated(value);
+    let batch = materialize_zone_batch(
+        &document,
+        &records,
+        &["left".to_owned(), "right".to_owned()],
+        Options::default(),
+    )
+    .unwrap();
+    let page_id = batch[0].pages[0].id.as_str();
+    let scene = build_page(&batch[0], page_id, "large-only", &options).unwrap();
+    let lefts: Vec<f64> = groups(&scene)
+        .iter()
+        .map(|group| match &group.items[0] {
+            Item::Shape(shape) => shape.bounds.x,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(lefts, [1000.0, 31000.0]);
+}
+
+#[test]
+fn unknown_pages_and_profiles_are_refused() {
+    let document = validated(read_value("label-thermal.json"));
+    let options = SceneOptions::default();
+    let error = build_page(&document, "nope", "o-m110", &options).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::UnknownPage);
+    assert_eq!(error.page, None);
+    let error = build_page(&document, "p1", "nope", &options).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::UnknownProfile);
+    assert_eq!(error.page, Some(0));
+}
+
+/// A page of the shapes the scene draws: a rotated rectangle in a group
+/// whose zone it takes and which a second zone clones, a hidden and a locked
+/// group, a dotted line and a 3D box whose faces have their own fills.
+#[test]
+fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
+    let document = validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "walk",
+        "title": "Walk",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{
+            "id": "page",
+            "size": {"width": 80000, "height": 40000},
+            "bleed": 1500,
+            "trim": {"shape": "rectangle", "cornerRadius": 3000},
+            "zones": [
+                {"id": "front", "bounds": {"x": 0, "y": 0, "width": 40000, "height": 40000}},
+                {"id": "back", "bounds": {"x": 40000, "y": 0, "width": 40000, "height": 40000}, "cloneOf": "front"}
+            ],
+            "elements": [
+                {
+                    "id": "turned",
+                    "type": "rectangle",
+                    "transform": {"x": 2000, "y": 3000, "width": 10000, "height": 6000, "rotation": -90000},
+                    "opacity": 500,
+                    "cornerRadius": 1000,
+                    "fill": {"type": "solid", "color": "#336699"}
+                },
+                {
+                    "id": "gone",
+                    "type": "ellipse",
+                    "transform": {"x": 0, "y": 0, "width": 1000, "height": 1000},
+                    "fill": {"type": "solid", "color": "#000000"}
+                },
+                {
+                    "id": "rule",
+                    "type": "line",
+                    "transform": {"x": 1000, "y": 20000, "width": 30000, "height": 2},
+                    "locked": false,
+                    "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 400, "dash": "dotted", "cap": "round"}
+                },
+                {
+                    "id": "box",
+                    "type": "path",
+                    "transform": {"x": 10000, "y": 25000, "width": 10000, "height": 10000},
+                    "commands": [
+                        {"kind": "M", "values": [0, 0]}, {"kind": "L", "values": [1, 0]}, {"kind": "Z"},
+                        {"kind": "M", "values": [0, 1]}, {"kind": "C", "values": [0.5, 0.5, 0.25, 0.75, 1, 1]},
+                        {"kind": "M", "values": [0.5, 0.5]}, {"kind": "Q", "values": [0.1, 0.2, 0.3, 0.4]}
+                    ],
+                    "fill": {"type": "solid", "color": "#FF0000"},
+                    "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 200},
+                    "generator": {
+                        "kind": "box3d", "perspective": "one-point",
+                        "vanishing": [{"x": 500, "y": -500}], "depth": 1000,
+                        "faceFills": ["#111111", "#22222280"]
+                    }
+                },
+                {"id": "zoned", "type": "group", "transform": {"x": 2000, "y": 3000, "width": 10000, "height": 6000}, "opacity": 800, "constraints": {"zone": "front"}, "children": ["turned"]},
+                {"id": "hidden", "type": "group", "transform": {"x": 0, "y": 0, "width": 1000, "height": 1000}, "visible": false, "children": ["gone"]},
+                {"id": "fixed", "type": "group", "transform": {"x": 0, "y": 0, "width": 40000, "height": 40000}, "locked": true, "children": ["rule", "box"]}
+            ]
+        }],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "pdf", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }));
+    let scene = build_page(
+        &document,
+        "page",
+        "pdf",
+        &SceneOptions {
+            dpi: Some(300),
+            store: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        scene.trim,
+        Trim::Rectangle {
+            corner_radius: 3000.0
+        }
+    );
+    assert_eq!(scene.bleed, 1500.0);
+    assert_eq!(scene.dpi, Some(300));
+    assert_eq!(
+        scene.bleed_box(),
+        Rect {
+            x: -1500.0,
+            y: -1500.0,
+            width: 83000.0,
+            height: 43000.0
+        }
+    );
+    let groups = groups(&scene);
+    let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
+    // The rectangle twice, from the front zone and the back one that clones
+    // it; the hidden ellipse not at all; the groups themselves never.
+    assert_eq!(elements, [Some(0), Some(0), Some(2), Some(3)]);
+    for (group, left) in groups[..2].iter().zip([2000.0, 42000.0]) {
+        let bounds = Rect {
+            x: left,
+            y: 3000.0,
+            width: 10000.0,
+            height: 6000.0,
+        };
+        assert_eq!(
+            group.transform,
+            Some(Transform::Rotate {
+                millidegrees: 270_000,
+                centre: Point {
+                    x: left + 5000.0,
+                    y: 6000.0
+                },
+            })
+        );
+        assert!(!group.locked);
+        assert_eq!(
+            group.items,
+            [Item::Shape(Shape {
+                bounds,
+                geometry: Geometry::Rect { radius: 1000.0 },
+                fill: Some(Paint::Solid {
+                    colour: colour("#336699")
+                }),
+                stroke: None,
+                // 500 times the zone group's 800.
+                alpha: 400,
+            })]
+        );
+    }
+    assert!(groups[2].locked && groups[3].locked);
+    assert_eq!(
+        groups[2].items,
+        [Item::Shape(Shape {
+            bounds: Rect {
+                x: 1000.0,
+                y: 20000.0,
+                width: 30000.0,
+                height: 2.0
+            },
+            geometry: Geometry::Line {
+                from: Point {
+                    x: 1000.0,
+                    y: 20001.0
+                },
+                to: Point {
+                    x: 31000.0,
+                    y: 20001.0
+                },
+            },
+            fill: None,
+            stroke: Some(Stroke {
+                paint: Paint::Solid {
+                    colour: colour("#000000")
+                },
+                width: 400.0,
+                dash: vec![600.0, 1400.0],
+                cap: Cap::Round,
+                join: Join::Miter,
+            }),
+            alpha: 1000,
+        })]
+    );
+    // Three faces: the first two take the face fills, the third none; each
+    // keeps the outline; the path's own fill is not drawn.
+    let faces: Vec<(Option<Paint>, Vec<PathCommand>)> = groups[3]
+        .items
+        .iter()
+        .map(|item| match item {
+            Item::Shape(Shape {
+                geometry: Geometry::Path { commands, .. },
+                fill,
+                stroke: Some(_),
+                ..
+            }) => (fill.clone(), commands.clone()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    let at = |x: f64, y: f64| Point {
+        x: 10000.0 + x * 10000.0,
+        y: 25000.0 + y * 10000.0,
+    };
+    assert_eq!(
+        faces,
+        [
+            (
+                Some(Paint::Solid {
+                    colour: colour("#111111")
+                }),
+                vec![
+                    PathCommand::MoveTo(at(0.0, 0.0)),
+                    PathCommand::LineTo(at(1.0, 0.0)),
+                    PathCommand::Close
+                ]
+            ),
+            (
+                Some(Paint::Solid {
+                    colour: colour("#22222280")
+                }),
+                vec![
+                    PathCommand::MoveTo(at(0.0, 1.0)),
+                    PathCommand::CubicTo(at(0.5, 0.5), at(0.25, 0.75), at(1.0, 1.0))
+                ]
+            ),
+            (
+                None,
+                vec![
+                    PathCommand::MoveTo(at(0.5, 0.5)),
+                    PathCommand::QuadTo(at(0.1, 0.2), at(0.3, 0.4))
+                ]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn an_image_keeps_its_resource_fit_crop_and_hint() {
+    let document = validated(read_value("label-thermal.json"));
+    let (scene, _) =
+        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+    assert_eq!(scene.dpi, Some(203));
+    assert_eq!(
+        groups(&scene)[1].items,
+        [Item::Image(mb_studio_render::scene::Image {
+            bounds: Rect {
+                x: 3000.0,
+                y: 3000.0,
+                width: 5000.0,
+                height: 5000.0
+            },
+            resource: "e9d97f0607ac9c11dc93eedaca183e7a4ec1fe76668b551cb3f709f2ac008dec".into(),
+            fit: Fit::Contain,
+            crop: Some(Crop {
+                x: 125,
+                y: 125,
+                width: 750,
+                height: 750
+            }),
+            hint: Some(RasterHint {
+                dither: Some(Dither::FloydSteinberg),
+                threshold: None,
+                invert: false
+            }),
+            alpha: 1000,
+        })]
+    );
+    // An image whose resource the document does not hold names nothing.
+    let mut value = read_value("label-thermal.json");
+    value["pages"][0]["elements"][1]["resource"] = json!("00".repeat(32));
+    let document: StudioDocument = serde_json::from_value(value).unwrap();
+    let error = build_page_partial(&document, "p1", "o-m110", &SceneOptions::default());
+    assert_eq!(
+        error.unwrap_err(),
+        SceneError {
+            code: SceneErrorCode::Reference,
+            page: Some(0),
+            element: Some(1),
+        }
+    );
+}
+
+#[test]
+fn colours_read_and_write_their_hex_text() {
+    assert_eq!(colour("#FFaa00").rgba, [255, 170, 0, 255]);
+    assert_eq!(colour("#FFaa0080").rgba, [255, 170, 0, 128]);
+    assert_eq!(colour("#FFaa00").hex(), "#ffaa00");
+    assert_eq!(colour("#FFaa00FF").hex(), "#ffaa00");
+    assert_eq!(colour("#ffaa0001").hex(), "#ffaa0001");
+    for text in [
+        "ffaa00",
+        "#ffaa0",
+        "#ffaa000",
+        "#ffaa00ff00",
+        "#ffaa0g",
+        "#\u{e9}\u{e9}aa00",
+        "",
+    ] {
+        assert_eq!(Colour::from_hex(text), None, "{text}");
+    }
+    assert!(serde_json::from_str::<Colour>("\"#12345\"").is_err());
+}

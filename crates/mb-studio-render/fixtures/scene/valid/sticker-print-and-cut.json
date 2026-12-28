@@ -1,0 +1,151 @@
+{
+  "pages": [
+    {
+      "page": "sticker",
+      "profile": "o-silhouette",
+      "pending": [
+        {
+          "element": 1,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 70000.0,
+          "height": 70000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 2000.0,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 3000.0,
+                  "y": 3000.0,
+                  "width": 64000.0,
+                  "height": 64000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "radial",
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#f4e9df"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#b87333"
+                    }
+                  ]
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 15000.0,
+                  "y": 44000.0,
+                  "width": 40000.0,
+                  "height": 4000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 15000.0,
+                        "y": 45640.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 55000.0,
+                        "y": 45964.752
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 55000.0,
+                        "y": 46084.752
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 15000.0,
+                        "y": 46040.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#ffffff"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 3,
+            "locked": true,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 5000.0,
+                  "width": 60000.0,
+                  "height": 60000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": {
+                      "rgba": "#ff00ff",
+                      "spot": {
+                        "swatch": "sw-cut",
+                        "name": "CutContour",
+                        "role": "cut"
+                      }
+                    }
+                  },
+                  "width": 100.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
