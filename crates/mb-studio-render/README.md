@@ -80,4 +80,11 @@ hold the reference reader of the `.mbs` package contract,
 `schema/studio-package.md` (`tests/package_contract.rs`), whose fixtures
 `examples/write_package_fixtures.rs` writes.
 
+The PDF tests check their files with Ghostscript, poppler's tools and qpdf,
+programs they find on `PATH` through `tests/pdf_support` (story E4-47);
+`tests/pdf_tools.rs` runs each of them on a page written by hand. A test
+without a tool it needs skips, naming the `nix shell` command that provides
+it, and fails instead when `MB_STUDIO_REQUIRE_PDF_TOOLS` is set, as CI sets
+it; the repository's README gives the command ("Building and testing").
+
 Licensed under AGPL-3.0-or-later; see `LICENSE` at the repository root.
