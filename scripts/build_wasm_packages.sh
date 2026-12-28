@@ -83,8 +83,9 @@ fi
 # alone (spike S3). Each module is a build of its own, with its own features,
 # into the same target file, so each is bound before the next is built.
 wasm="$sdk_root/target/wasm32-unknown-unknown/wasm-release/$lib.wasm"
-# A fresh pkg/, so that nothing of an earlier build stays.
-rm -rf "$crate/pkg"
+# A fresh pkg/ and no sizes file, so that nothing of an earlier build stays.
+sizes="$sdk_root/target/wasm-sizes.json"
+rm -rf "$crate/pkg" "$sizes"
 # build_module <output name> [<cargo feature arguments>...]
 build_module() {
   name=$1
@@ -113,16 +114,24 @@ cp "$sdk_root/LICENSE" "$crate/LICENSE"
 cp "$sdk_root/schema/mb-label-v4.schema.json" "$crate/dist/mb-label-v4.schema.json"
 cp "$sdk_root/schema/mb-label-v5.schema.json" "$crate/dist/mb-label-v5.schema.json"
 # Brotli at quality 11 with a 16 MiB window, as `brotli -q 11` compresses.
+# The sizes also go to target/wasm-sizes.json, keyed by each module's path
+# from the repository, which scripts/check_wasm_size.py holds to
+# scripts/wasm-size-ceilings.json (story E4-03).
 # shellcheck disable=SC2016
 node -e '
 const fs = require("node:fs");
+const path = require("node:path");
 const zlib = require("node:zlib");
 const {BROTLI_PARAM_QUALITY, BROTLI_PARAM_LGWIN, BROTLI_PARAM_SIZE_HINT} = zlib.constants;
-for (const file of process.argv.slice(1)) {
+const [sizesFile, root, ...files] = process.argv.slice(1);
+const sizes = {};
+for (const file of files) {
   const bytes = fs.readFileSync(file);
   const brotli = zlib.brotliCompressSync(bytes, {params: {
     [BROTLI_PARAM_QUALITY]: 11, [BROTLI_PARAM_LGWIN]: 24, [BROTLI_PARAM_SIZE_HINT]: bytes.length,
   }}).length;
   console.log(`${file.split("/crates/").pop()}: ${bytes.length} bytes raw, ${brotli} bytes brotli`);
+  sizes[path.relative(root, file)] = {raw: bytes.length, brotli};
 }
-' "$crate/pkg/web/${lib}_bg.wasm" "$crate/pkg/web/mb_studio_pdf_bg.wasm"
+fs.writeFileSync(sizesFile, JSON.stringify(sizes, null, 2) + "\n");
+' "$sizes" "$sdk_root" "$crate/pkg/web/${lib}_bg.wasm" "$crate/pkg/web/mb_studio_pdf_bg.wasm"
