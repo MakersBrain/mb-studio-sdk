@@ -66,10 +66,11 @@ get no entry. The settings count against the copy's 128 MiB, at the
 length of their JSON.
 
 The `scene` module, with `model`, builds the scene of one page of a v6
-document through one of its output profiles (story E4-04):
+document through an output profile (story E4-04):
 `scene::build_page` returns a `PageScene`, the page's items in paint order
-in micrometres, with paints resolved and each item's alpha multiplied down
-its groups, which the backends of E4 are to draw. The module documentation
+in micrometres, one group per element, which every backend composites once
+at the element's alpha, its opacity multiplied down its groups, with paints
+resolved: what the backends of E4 are to draw. The module documentation
 says how a page becomes a scene and what it does not draw yet.
 `fixtures/scene/` holds the scenes of the converted goldens (`corpus`) and
 of `fixtures/v6/valid` (`valid`), which `tests/scene_corpus.rs` and
