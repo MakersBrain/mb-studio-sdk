@@ -97,6 +97,7 @@ The npm package is built and tested from its folder:
 cd crates/mb-studio-wasm
 npm ci
 npm run build              # scripts/build_wasm_packages.sh mb-studio-wasm
+python3 ../../scripts/check_wasm_size.py
 npm run test:schema
 npm run test:wasm-node
 npm run test:wasm-browser  # headless Chromium; CHROMIUM_BIN names it
@@ -107,6 +108,15 @@ git-ignored `.tools/` when they are missing. With `MB_PRINTER_SDK_NODE` set to
 the Node bindings of a printer package built in mb-printer-sdk,
 `npm run test:wasm-node` also plans every E2-02 document record from the
 pages of this module in that printer module, as the editor prints.
+
+`npm run build` prints the raw and brotli size of each module and writes them
+to `target/wasm-sizes.json`. `scripts/check_wasm_size.py` reads that file and
+fails when a module is over a ceiling of `scripts/wasm-size-ceilings.json`, or
+when the build wrote a module that has no ceiling; it warns when the Studio
+module passes 2 MB brotli, spike S3's trigger for a small inline module. CI
+runs it after the build in `npm-wasm-runtime`, where a warning shows as an
+annotation. A change that moves a module records its new sizes in its pull
+request, and one that needs a higher ceiling changes the file and says why.
 
 `THIRD_PARTY_LICENSES.md` lists every dependency and its licence; regenerate it
 with `scripts/generate_dependency_inventory.py` when a dependency changes.
