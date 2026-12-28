@@ -131,6 +131,7 @@ pub enum Trim {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Item {
+#[non_exhaustive]
     /// A filled or stroked shape.
     Shape(Shape),
     /// A raster image.
@@ -143,19 +144,28 @@ pub enum Item {
     Group(Group),
 }
 
-/// Items placed and clipped together. A group has no opacity: every item in
-/// it carries its own alpha, its element's opacity multiplied down the chain
-/// of the element's groups (decision 9), and no backend composites a group
-/// in isolation.
+/// Items placed and clipped together.
+///
+/// A group at the top of the scene, whose [`element`](Self::element) is set,
+/// is one placement of one element, and the unit every backend composites:
+/// its items are drawn as one, opaque, and the result is composited once
+/// over what is below at the alpha they share, as v5 blends each element
+/// back (`v5/render.rs`, `blend_back`) and the canvas draws each element at
+/// its opacity. So the fill and the outline of a translucent shape, or two
+/// glyphs that overlap, do not darken where they cross. A v6 group is never
+/// composited: it is not in the scene, and its opacity multiplies into the
+/// alpha of each element in it (decision 9). A group has no opacity of its
+/// own; a group inside an element's items (a placed SVG's, story E4-07) is
+/// drawn as part of its element.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
     /// The index, in the page's `elements`, of the element this group draws.
     /// Each element the page draws is one group at the top of the scene, two
-    /// or more when a zone that clones the element's zone draws it again;
-    /// the groups inside an element's items (a placed SVG's, a code's) have
-    /// none. Every item of one element's group has the same alpha, so the
-    /// dots backend blends the group back once, as v5 blends each element.
+    /// or more when a zone that clones the element's zone draws it again,
+    /// each composited on its own as v5 blends each placement; the groups
+    /// inside an element's items (a placed SVG's, a code's) have none. Every
+    /// item of one element's group has the same alpha, the element's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub element: Option<usize>,
     /// The element's locking with its groups applied: a locked group locks
@@ -167,9 +177,9 @@ pub struct Group {
     /// rotation about the centre of its box. `None`: as they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform: Option<Transform>,
-    /// What the items are clipped to, in the group's parent coordinates
-    /// before [`transform`](Self::transform) applies, that is in the same
-    /// coordinates as the items. `None`: nothing but the bleed box.
+    /// What the items are clipped to, in the items' coordinates; the
+    /// [`transform`](Self::transform) turns the clip with them. `None`:
+    /// nothing but the bleed box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<Clip>,
     /// The items, bottom first.
@@ -186,6 +196,7 @@ fn is_false(value: &bool) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Transform {
+#[non_exhaustive]
     /// Turned about `centre`, clockwise on the page (y grows downwards):
     /// an element's rotation. It stays in millidegrees, from 0 to 359,999,
     /// so that the dots backend turns it with v5's integer rotation
@@ -218,6 +229,7 @@ pub enum Transform {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Clip {
+#[non_exhaustive]
     /// An upright rectangle: a text frame whose overflow is `clip`.
     Rect(Rect),
     /// The inside of a path, for a placed SVG's clip paths (story E4-07).
@@ -246,19 +258,27 @@ pub struct Shape {
     /// The outline. `None`: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke: Option<Stroke>,
-    /// The opacity the shape is drawn with, in permille (see
-    /// [`Group`]). The fill and the outline are drawn as one, the outline
-    /// over the fill, and the result at this alpha.
+    /// The alpha, in permille, of the element the shape belongs to: its
+    /// opacity times its v6 groups'. The shape is drawn opaque with the rest
+    /// of its element's group, the outline over the fill, and the group is
+    /// composited once at this alpha (see [`Group`]); it is not applied to
+    /// the fill and the outline one by one.
     pub alpha: u16,
 }
 
 /// A shape's kind, kept so that the dots backend draws the kinds v5 draws
 /// with v5's integer rules (story E4-17), and its outline, which the PDF and
 /// SVG backends write as paths. Story E4-05 gives every kind the geometry
-/// the canvas draws, and where its outline runs.
+/// the canvas draws.
+///
+/// Where the outline runs depends on the kind, as the canvas draws it (story
+/// E4-05, task 2; `element-style.ts`): a rectangle's and an ellipse's lies
+/// inside [`Shape::bounds`], inset by half its width, so the shape keeps to
+/// its box; every other kind's is centred on its edges.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Geometry {
+#[non_exhaustive]
     /// A rectangle filling [`Shape::bounds`].
     Rect {
         /// Its corner radius, as the document writes it.
@@ -321,13 +341,15 @@ pub enum FillRule {
     Evenodd,
 }
 
-/// An outline.
+/// An outline. Where it runs, inside the box or centred on the edges, is
+/// the shape's kind's (see [`Geometry`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Stroke {
     /// Its paint.
     pub paint: Paint,
-    /// Its width.
+    /// Its width: inside the box for a rectangle or an ellipse, half each
+    /// side of the edges for the other kinds.
     pub width: f64,
     /// Its dashes, in micrometres: on, off, on and so on, from the start of
     /// each subpath, whatever the width, as the canvas draws them
@@ -371,6 +393,7 @@ pub enum Join {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Paint {
+#[non_exhaustive]
     /// One colour.
     Solid {
         /// The colour.
@@ -378,14 +401,15 @@ pub enum Paint {
     },
     /// A linear gradient.
     Linear {
-        /// Its direction, in millidegrees, as the document writes it.
+        /// Its direction, in millidegrees, as the document writes it. The
+        /// canvas turns it in the box's unit square (story E4-06).
         angle: i64,
-        /// Its stops, with offsets that do not decrease.
+        /// Its stops, in the document's order.
         stops: Vec<Stop>,
     },
     /// A radial gradient, from the box's centre.
     Radial {
-        /// Its stops, with offsets that do not decrease.
+        /// Its stops, in the document's order.
         stops: Vec<Stop>,
     },
     /// A repeated tile.
@@ -567,7 +591,8 @@ pub struct Image {
     /// from the profile's `raster` (story E4-17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<RasterHint>,
-    /// The opacity it is drawn with, in permille (see [`Group`]).
+    /// Its element's alpha, in permille, at which its element's group is
+    /// composited (see [`Group`]).
     pub alpha: u16,
 }
 
@@ -648,7 +673,8 @@ pub struct GlyphRun {
     pub glyphs: Vec<Glyph>,
     /// The text the glyphs' clusters index.
     pub text: String,
-    /// The opacity the run is drawn with, in permille (see [`Group`]).
+    /// Its element's alpha, in permille, at which its element's group is
+    /// composited (see [`Group`]).
     pub alpha: u16,
 }
 
@@ -686,7 +712,8 @@ pub struct BitmapText {
     pub colour: Colour,
     /// The characters.
     pub cells: Vec<BitmapCell>,
-    /// The opacity the text is drawn with, in permille (see [`Group`]).
+    /// Its element's alpha, in permille, at which its element's group is
+    /// composited (see [`Group`]).
     pub alpha: u16,
 }
 

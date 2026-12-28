@@ -17,7 +17,8 @@
 //!
 //! - **Paint order.** The page's `elements` in array order, bottom first
 //!   (W2). Each element the page draws becomes one [`Group`] whose
-//!   [`element`](Group::element) is its index, holding its items. A v6 group
+//!   [`element`](Group::element) is its index, holding its items: the unit
+//!   every backend composites (see "Opacity", below). A v6 group
 //!   draws nothing itself and moves none of its children, which are placed
 //!   on the page in their own place in paint order (the projection writes a
 //!   group at 0, 0, unrotated, as the editor does): it gives them its
@@ -26,13 +27,19 @@
 //!   them (`project.rs`, `effective`): a hidden group hides its children,
 //!   which the scene leaves out, and a locked one locks them
 //!   ([`Group::locked`]).
-//! - **Opacity** multiplies down the chain of groups and is applied to each
-//!   item ([`Shape::alpha`] and the other items' `alpha`), as the schema says
+//! - **Opacity.** Each element's group at the top of the scene is the
+//!   compositing unit: its items are drawn as one, opaque, and composited
+//!   once over what is below at the alpha they share, as v5 blends each
+//!   element back (`v5/render.rs`, `blend_back`) and the canvas draws each
+//!   element at its opacity, so a translucent shape's outline does not
+//!   darken its fill where they cross. That alpha, carried by each item
+//!   ([`Shape::alpha`] and the other items' `alpha`), is the element's
+//!   opacity multiplied down the chain of its v6 groups, as the schema says
 //!   (`schema/studio-v6.md`: "Opacities multiply down the chain of groups")
-//!   and v5 does (`v5/render.rs`, `effective_opacity`): the element's own
-//!   opacity times each group's, innermost first, each product truncated to
-//!   a whole permille as v5 truncates it. A group has no opacity in the
-//!   scene, and no backend composites one in isolation (decision 9).
+//!   and v5 does (`v5/render.rs`, `effective_opacity`): its own opacity
+//!   times each group's, innermost first, each product truncated to a whole
+//!   permille as v5 truncates it. A v6 group is never composited: it has no
+//!   opacity and no item in the scene (decision 9).
 //! - **Zones.** An element with a zone, its own or its nearest group's, is
 //!   placed from the zone's origin, and drawn again from the origin of every
 //!   zone whose `cloneOf` leads to that zone, each one more group, as v5
