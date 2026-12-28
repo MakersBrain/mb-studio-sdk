@@ -867,6 +867,79 @@ fn a_line_is_written_across_the_middle_of_its_box() {
     assert!(svg.unwrap().contains(r#"viewBox="0 0 8 6""#));
 }
 
+/// A drawn line whose box has no height and whose outline is no wider than
+/// a 96 dpi pixel, 0.2646 mm, declares its drawing 8 times its size
+/// (`drawingScale`), so that resvg draws the outline whole rather than as a
+/// hairline, which a box as tall as the outline loses: it prints every row
+/// of its box, each whole. A wider outline's drawing keeps its size.
+#[test]
+fn a_thin_drawn_line_prints_the_rows_of_its_box() {
+    let line = |width: i64, extra: Value| {
+        let mut stroke = stroke(extra);
+        stroke["width"] = json!(width);
+        with_shape(json!({"type": "line", "stroke": stroke,
+                          "transform": {"x": 10000, "y": 4000, "width": 8000, "height": 2}}))
+    };
+    for (width, extra, declared, expected) in [
+        (
+            100,
+            json!({"dash": "dashed"}),
+            "64mm\" height=\"0.8mm",
+            vec![(32, 47)],
+        ),
+        (
+            100,
+            json!({"cap": "round"}),
+            "64mm\" height=\"0.8mm",
+            vec![(32, 64)],
+        ),
+        (
+            200,
+            json!({"dash": "dotted"}),
+            "64mm\" height=\"1.6mm",
+            vec![(31, 20), (32, 18)],
+        ),
+        (
+            250,
+            json!({"cap": "square"}),
+            "64mm\" height=\"2mm",
+            vec![(31, 64), (32, 64)],
+        ),
+        (
+            300,
+            json!({"dash": "dashed"}),
+            "8mm\" height=\"0.3mm",
+            vec![(31, 48), (32, 47)],
+        ),
+    ] {
+        let projected = project(&line(width, extra)).unwrap();
+        let Element::Svg { resource, .. } = &projected.elements[1] else {
+            panic!("a drawing");
+        };
+        let svg = svg_text(&projected, resource);
+        assert!(
+            svg.contains(&format!("width=\"{declared}\"")),
+            "{width}: {svg}"
+        );
+        let raster = render::render(&projected, render::options_for_document(&projected)).unwrap();
+        // The rows with a dot right of the ellipse, from 10 mm, and their dots.
+        let width_px = raster.width as usize;
+        let inked: Vec<(usize, usize)> = raster
+            .pixels
+            .chunks(width_px)
+            .enumerate()
+            .map(|(row, pixels)| {
+                (
+                    row,
+                    pixels[80..].iter().filter(|&&pixel| pixel == 1).count(),
+                )
+            })
+            .filter(|&(_, dots)| dots > 0)
+            .collect();
+        assert_eq!(inked, expected, "{width}");
+    }
+}
+
 /// The text of a drawing is the editor's (`thermalSvgResource`), number
 /// formatting included: a dashed rectangle with rounded corners and a
 /// stroke 0.3 mm wide, half transparent, and an opaque gradient stop beside

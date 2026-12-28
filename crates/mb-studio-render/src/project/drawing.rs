@@ -81,6 +81,8 @@ struct Shape<'e> {
     id: &'e str,
     width: f64,
     height: f64,
+    /// How many times its size the drawing declares ([`line_scale`]).
+    scale: f64,
     fill: Option<&'e Paint>,
     stroke: Option<&'e Stroke>,
     opacity: f64,
@@ -161,6 +163,22 @@ pub(super) fn line_box(transform: v5::Transform, width: i64, drawn: bool) -> v5:
             height: flat,
             ..transform
         }
+    }
+}
+
+/// How many times its box's size the drawing of a line that [`line_box`]
+/// made as tall as its stroke `width` declares (`drawingScale`,
+/// `core/geometry/line-geometry.ts`). resvg draws a drawing at the size it
+/// declares, at 96 dpi, and draws an outline no wider than one such pixel,
+/// 0.2646 mm, as a faint hairline, which a box that thin loses: such an
+/// outline's drawing declares 8 times its size, or the smallest whole number
+/// of times above that which makes the outline wider than a pixel, and
+/// prints every row of its box. A wider outline's keeps its size, 1.
+pub(super) fn line_scale(width: i64) -> i64 {
+    if width <= 0 || width * 96 > 25_400 {
+        1
+    } else {
+        (25_400 / (96 * width) + 1).max(8)
     }
 }
 
@@ -280,10 +298,22 @@ impl Projection<'_> {
             return Ok(None);
         }
         let (id, fill, stroke, opacity) = shape;
+        // A line whose box `line_box` made as tall as its stroke.
+        let scale = match element {
+            Element::Line {
+                stroke, transform, ..
+            } if i64::try_from(transform.height.0.get()).ok() != Some(placed.height) => {
+                line_scale(stroke.width.0)
+            }
+            _ => 1,
+        };
         let shape = Shape {
             id: id.as_str(),
             width: fraction(placed.width),
             height: fraction(placed.height),
+            // A whole number of at most 265.
+            #[allow(clippy::cast_precision_loss)]
+            scale: scale as f64,
             fill,
             stroke,
             opacity: fraction(opacity.0),
@@ -473,10 +503,11 @@ impl Projection<'_> {
             }
             Some(Paint::Solid { .. }) | None => String::new(),
         };
+        let (declared_width, declared_height) = (n(width * shape.scale), n(height * shape.scale));
         let (width, height) = (n(width), n(height));
         Ok(format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" \
-             width=\"{width}mm\" height=\"{height}mm\"><defs>{defs}</defs>{content}</svg>"
+             width=\"{declared_width}mm\" height=\"{declared_height}mm\"><defs>{defs}</defs>{content}</svg>"
         ))
     }
 
