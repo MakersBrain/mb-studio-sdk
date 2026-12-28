@@ -1,108 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Deterministic imposition of physical label documents onto paper sheets.
+//!
+//! The layouts and the plan moved to the version-neutral [`crate::impose`]
+//! (story E3-05); this module re-exports their types and wraps the plan under
+//! the names and errors it has always had, and draws the sheets of v5
+//! documents.
 
+use crate::impose::{self, PlanError};
+pub use crate::impose::{
+    FillOrder, SheetDefinition, SheetGrid, SheetLayout, SheetOptions, SheetPlacement, SheetPlan,
+    SheetPlanInput, SheetSlot,
+};
 use crate::v5::document::{Document, ValidationError};
 use crate::v5::export::{self, ExportError, PackedPdfPage};
 use crate::v5::limits::ProcessingLimits;
 use crate::v5::raster::{MonoRaster, PackedMonoRaster, RasterError};
 use crate::v5::render::{self, RenderError};
-use serde::{Deserialize, Serialize};
 use std::num::NonZeroU16;
 use thiserror::Error;
 
-const MAX_LAYOUT_ID_BYTES: usize = 128;
 const CUT_MARK_LENGTH_UM: i64 = 2_000;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum FillOrder {
-    RowMajor,
-    ColumnMajor,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetSlot {
-    pub x_um: i64,
-    pub y_um: i64,
-    pub width_um: i64,
-    pub height_um: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetGrid {
-    pub id: String,
-    pub paper_width_um: i64,
-    pub paper_height_um: i64,
-    pub rows: u16,
-    pub columns: u16,
-    pub label_width_um: i64,
-    pub label_height_um: i64,
-    pub margin_left_um: i64,
-    pub margin_top_um: i64,
-    pub gap_x_um: i64,
-    pub gap_y_um: i64,
-    pub fill_order: FillOrder,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetLayout {
-    pub id: String,
-    pub paper_width_um: i64,
-    pub paper_height_um: i64,
-    pub slots: Vec<SheetSlot>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub enum SheetDefinition {
-    Grid {
-        #[serde(flatten)]
-        grid: SheetGrid,
-    },
-    Explicit {
-        #[serde(flatten)]
-        layout: SheetLayout,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetOptions {
-    pub first_slot: usize,
-    pub dpi: NonZeroU16,
-}
 
 /// Non-serialized decorations for the legacy CLI raster compatibility path.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SheetRasterOptions {
     pub cut_marks: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetPlanInput {
-    pub item_count: u32,
-    pub label_width_um: i64,
-    pub label_height_um: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetPlacement {
-    pub item: usize,
-    pub page: usize,
-    pub slot: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct SheetPlan {
-    pub page_count: usize,
-    pub layout: SheetLayout,
-    pub placements: Vec<SheetPlacement>,
 }
 
 /// A pre-rendered label for hosts that apply content transforms before imposition.
@@ -166,164 +88,67 @@ pub enum SheetError {
     Export(#[from] ExportError),
 }
 
-pub fn normalize_layout(definition: &SheetDefinition) -> Result<SheetLayout, SheetError> {
-    normalize_layout_with_limits(definition, &ProcessingLimits::default())
-}
-
-fn normalize_layout_with_limits(
-    definition: &SheetDefinition,
-    limits: &ProcessingLimits,
-) -> Result<SheetLayout, SheetError> {
-    match definition {
-        SheetDefinition::Explicit { layout } => {
-            validate_layout_with_limits(layout, limits)?;
-            Ok(layout.clone())
-        }
-        SheetDefinition::Grid { grid } => {
-            if grid.rows == 0
-                || grid.columns == 0
-                || grid.label_width_um <= 0
-                || grid.label_height_um <= 0
-                || grid.margin_left_um < 0
-                || grid.margin_top_um < 0
-                || grid.gap_x_um < 0
-                || grid.gap_y_um < 0
-            {
-                return Err(SheetError::InvalidGrid);
-            }
-            let count = usize::from(grid.rows)
-                .checked_mul(usize::from(grid.columns))
-                .ok_or(SheetError::GeometryOverflow)?;
-            if count > limits.max_sheet_slots {
-                return Err(SheetError::LimitExceeded);
-            }
-            let mut slots = Vec::with_capacity(count);
-            let mut push = |row: u16, column: u16| -> Result<(), SheetError> {
-                let pitch_x = grid
-                    .label_width_um
-                    .checked_add(grid.gap_x_um)
-                    .ok_or(SheetError::GeometryOverflow)?;
-                let pitch_y = grid
-                    .label_height_um
-                    .checked_add(grid.gap_y_um)
-                    .ok_or(SheetError::GeometryOverflow)?;
-                let x_um = i64::from(column)
-                    .checked_mul(pitch_x)
-                    .and_then(|value| grid.margin_left_um.checked_add(value))
-                    .ok_or(SheetError::GeometryOverflow)?;
-                let y_um = i64::from(row)
-                    .checked_mul(pitch_y)
-                    .and_then(|value| grid.margin_top_um.checked_add(value))
-                    .ok_or(SheetError::GeometryOverflow)?;
-                slots.push(SheetSlot {
-                    x_um,
-                    y_um,
-                    width_um: grid.label_width_um,
-                    height_um: grid.label_height_um,
-                });
-                Ok(())
-            };
-            match grid.fill_order {
-                FillOrder::RowMajor => {
-                    for row in 0..grid.rows {
-                        for column in 0..grid.columns {
-                            push(row, column)?;
-                        }
-                    }
-                }
-                FillOrder::ColumnMajor => {
-                    for column in 0..grid.columns {
-                        for row in 0..grid.rows {
-                            push(row, column)?;
-                        }
-                    }
-                }
-            }
-            let layout = SheetLayout {
-                id: grid.id.clone(),
-                paper_width_um: grid.paper_width_um,
-                paper_height_um: grid.paper_height_um,
-                slots,
-            };
-            validate_layout_with_limits(&layout, limits)?;
-            Ok(layout)
+impl From<PlanError> for SheetError {
+    /// The plan's refusal as the variant of the same name, with the same
+    /// text.
+    fn from(error: PlanError) -> Self {
+        match error {
+            PlanError::EmptyJob => Self::EmptyJob,
+            PlanError::EmptyLayout => Self::EmptyLayout,
+            PlanError::InvalidLayoutId => Self::InvalidLayoutId,
+            PlanError::InvalidPaper {
+                width_um,
+                height_um,
+            } => Self::InvalidPaper {
+                width_um,
+                height_um,
+            },
+            PlanError::InvalidGrid => Self::InvalidGrid,
+            PlanError::SlotOutsidePaper { index } => Self::SlotOutsidePaper { index },
+            PlanError::OverlappingSlots { left, right } => Self::OverlappingSlots { left, right },
+            PlanError::InvalidFirstSlot { first_slot } => Self::InvalidFirstSlot { first_slot },
+            PlanError::LabelSizeMismatch {
+                item,
+                actual_width_um,
+                actual_height_um,
+                expected_width_um,
+                expected_height_um,
+            } => Self::LabelSizeMismatch {
+                item,
+                actual_width_um,
+                actual_height_um,
+                expected_width_um,
+                expected_height_um,
+            },
+            PlanError::RasterTooLarge => Self::RasterTooLarge,
+            PlanError::LimitExceeded => Self::LimitExceeded,
+            PlanError::GeometryOverflow => Self::GeometryOverflow,
         }
     }
+}
+
+impl From<&ProcessingLimits> for impose::Limits {
+    /// The processing limits a sheet plan reads.
+    fn from(limits: &ProcessingLimits) -> Self {
+        Self {
+            max_sheet_slots: limits.max_sheet_slots,
+            max_sheet_items: limits.max_sheet_items,
+            max_pages: limits.max_pages,
+            max_canvas_pixels: limits.max_canvas_pixels,
+            max_total_pixels: limits.max_total_pixels,
+        }
+    }
+}
+
+pub fn normalize_layout(definition: &SheetDefinition) -> Result<SheetLayout, SheetError> {
+    Ok(impose::normalize_layout(
+        definition,
+        &impose::Limits::default(),
+    )?)
 }
 
 pub fn validate_layout(layout: &SheetLayout) -> Result<(), SheetError> {
-    validate_layout_with_limits(layout, &ProcessingLimits::default())
-}
-
-fn validate_layout_with_limits(
-    layout: &SheetLayout,
-    limits: &ProcessingLimits,
-) -> Result<(), SheetError> {
-    if layout.id.is_empty() || layout.id.len() > MAX_LAYOUT_ID_BYTES {
-        return Err(SheetError::InvalidLayoutId);
-    }
-    if layout.paper_width_um <= 0 || layout.paper_height_um <= 0 {
-        return Err(SheetError::InvalidPaper {
-            width_um: layout.paper_width_um,
-            height_um: layout.paper_height_um,
-        });
-    }
-    if layout.slots.is_empty() {
-        return Err(SheetError::EmptyLayout);
-    }
-    if layout.slots.len() > limits.max_sheet_slots {
-        return Err(SheetError::LimitExceeded);
-    }
-    for (index, slot) in layout.slots.iter().enumerate() {
-        let right = slot
-            .x_um
-            .checked_add(slot.width_um)
-            .ok_or(SheetError::GeometryOverflow)?;
-        let bottom = slot
-            .y_um
-            .checked_add(slot.height_um)
-            .ok_or(SheetError::GeometryOverflow)?;
-        if slot.x_um < 0
-            || slot.y_um < 0
-            || slot.width_um <= 0
-            || slot.height_um <= 0
-            || right > layout.paper_width_um
-            || bottom > layout.paper_height_um
-        {
-            return Err(SheetError::SlotOutsidePaper { index });
-        }
-    }
-    for left in 0..layout.slots.len() {
-        for right in left + 1..layout.slots.len() {
-            if overlaps(layout.slots[left], layout.slots[right])? {
-                return Err(SheetError::OverlappingSlots { left, right });
-            }
-        }
-    }
-    Ok(())
-}
-
-fn overlaps(left: SheetSlot, right: SheetSlot) -> Result<bool, SheetError> {
-    let left_right = left
-        .x_um
-        .checked_add(left.width_um)
-        .ok_or(SheetError::GeometryOverflow)?;
-    let right_right = right
-        .x_um
-        .checked_add(right.width_um)
-        .ok_or(SheetError::GeometryOverflow)?;
-    let left_bottom = left
-        .y_um
-        .checked_add(left.height_um)
-        .ok_or(SheetError::GeometryOverflow)?;
-    let right_bottom = right
-        .y_um
-        .checked_add(right.height_um)
-        .ok_or(SheetError::GeometryOverflow)?;
-    Ok(left.x_um < right_right
-        && right.x_um < left_right
-        && left.y_um < right_bottom
-        && right.y_um < left_bottom)
+    Ok(impose::validate_layout(layout, &impose::Limits::default())?)
 }
 
 pub fn plan(
@@ -339,67 +164,7 @@ pub fn plan(
         first_slot = options.first_slot
     );
     let _entered = span.enter();
-    if input.item_count == 0 {
-        return Err(SheetError::EmptyJob);
-    }
-    if input.item_count > limits.max_sheet_items {
-        return Err(SheetError::LimitExceeded);
-    }
-    let layout = normalize_layout_with_limits(definition, limits)?;
-    if options.first_slot >= layout.slots.len() {
-        return Err(SheetError::InvalidFirstSlot {
-            first_slot: options.first_slot,
-        });
-    }
-    let (paper_width, paper_height) = paper_dots(&layout, options.dpi, limits)?;
-    let pixels_per_page = u64::from(paper_width)
-        .checked_mul(u64::from(paper_height))
-        .ok_or(SheetError::GeometryOverflow)?;
-    let first_capacity = layout.slots.len() - options.first_slot;
-    let item_count = usize::try_from(input.item_count).map_err(|_| SheetError::LimitExceeded)?;
-    let remaining = item_count.saturating_sub(first_capacity);
-    let additional_pages = if remaining == 0 {
-        0
-    } else {
-        remaining.div_ceil(layout.slots.len())
-    };
-    let page_count = 1usize
-        .checked_add(additional_pages)
-        .ok_or(SheetError::GeometryOverflow)?;
-    if page_count > usize::try_from(limits.max_pages).map_err(|_| SheetError::LimitExceeded)? {
-        return Err(SheetError::LimitExceeded);
-    }
-    let total_pixels = pixels_per_page
-        .checked_mul(u64::try_from(page_count).map_err(|_| SheetError::GeometryOverflow)?)
-        .ok_or(SheetError::GeometryOverflow)?;
-    if total_pixels > limits.max_total_pixels {
-        return Err(SheetError::RasterTooLarge);
-    }
-    let mut placements = Vec::with_capacity(item_count);
-    for item in 0..item_count {
-        let (page, slot) = if item < first_capacity {
-            (0, options.first_slot + item)
-        } else {
-            let offset = item - first_capacity;
-            (1 + offset / layout.slots.len(), offset % layout.slots.len())
-        };
-        let target = layout.slots[slot];
-        if input.label_width_um != target.width_um || input.label_height_um != target.height_um {
-            return Err(SheetError::LabelSizeMismatch {
-                item,
-                actual_width_um: input.label_width_um,
-                actual_height_um: input.label_height_um,
-                expected_width_um: target.width_um,
-                expected_height_um: target.height_um,
-            });
-        }
-        placements.push(SheetPlacement { item, page, slot });
-    }
-    Ok(SheetPlan {
-        page_count,
-        layout,
-        placements,
-    })
+    Ok(impose::plan(input, definition, options, &limits.into())?)
 }
 
 pub fn pdf(
@@ -407,6 +172,33 @@ pub fn pdf(
     definition: &SheetDefinition,
     options: SheetOptions,
     limits: &ProcessingLimits,
+) -> Result<Vec<u8>, SheetError> {
+    pdf_validated(documents, definition, options, limits, |document| {
+        document.validate()
+    })
+}
+
+/// [`pdf`], with each document validated within `limits` instead of the
+/// default limits, which [`pdf`] validates with whatever `limits` it is
+/// given. The v6 export (story E3-05) calls it with limits that take a
+/// resource of 50 MiB, the most a package holds.
+pub fn pdf_within_limits(
+    documents: &[Document],
+    definition: &SheetDefinition,
+    options: SheetOptions,
+    limits: &ProcessingLimits,
+) -> Result<Vec<u8>, SheetError> {
+    pdf_validated(documents, definition, options, limits, |document| {
+        document.validate_with_limits(limits)
+    })
+}
+
+fn pdf_validated(
+    documents: &[Document],
+    definition: &SheetDefinition,
+    options: SheetOptions,
+    limits: &ProcessingLimits,
+    validate: impl Fn(&Document) -> Result<(), Vec<ValidationError>>,
 ) -> Result<Vec<u8>, SheetError> {
     let first = documents.first().ok_or(SheetError::EmptyJob)?;
     if documents.len()
@@ -426,9 +218,7 @@ pub fn pdf(
     )?;
     for (item, document) in documents.iter().enumerate() {
         validate_document_limits(document, limits)?;
-        document
-            .validate()
-            .map_err(|errors| SheetError::InvalidDocument { item, errors })?;
+        validate(document).map_err(|errors| SheetError::InvalidDocument { item, errors })?;
         let target = plan.layout.slots[plan.placements[item].slot];
         ensure_size(item, document.media.width, document.media.height, target)?;
     }
@@ -611,17 +401,12 @@ fn ensure_size(
     actual_height_um: i64,
     target: SheetSlot,
 ) -> Result<(), SheetError> {
-    if actual_width_um == target.width_um && actual_height_um == target.height_um {
-        Ok(())
-    } else {
-        Err(SheetError::LabelSizeMismatch {
-            item,
-            actual_width_um,
-            actual_height_um,
-            expected_width_um: target.width_um,
-            expected_height_um: target.height_um,
-        })
-    }
+    Ok(impose::ensure_size(
+        item,
+        actual_width_um,
+        actual_height_um,
+        target,
+    )?)
 }
 
 fn paper_dots(
@@ -629,20 +414,11 @@ fn paper_dots(
     dpi: NonZeroU16,
     limits: &ProcessingLimits,
 ) -> Result<(u32, u32), SheetError> {
-    let width = dots_u32(layout.paper_width_um, dpi)?;
-    let height = dots_u32(layout.paper_height_um, dpi)?;
-    let pixels = u64::from(width)
-        .checked_mul(u64::from(height))
-        .ok_or(SheetError::GeometryOverflow)?;
-    if pixels > limits.max_canvas_pixels {
-        return Err(SheetError::RasterTooLarge);
-    }
-    Ok((width, height))
+    Ok(impose::paper_dots(layout, dpi, &limits.into())?)
 }
 
 fn dots_u32(value_um: i64, dpi: NonZeroU16) -> Result<u32, SheetError> {
-    let value = render::micrometres_to_dots(value_um, dpi.get());
-    u32::try_from(value).map_err(|_| SheetError::GeometryOverflow)
+    Ok(impose::dots(value_um, dpi)?)
 }
 
 fn draw_cut_marks(

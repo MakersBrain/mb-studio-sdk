@@ -43,6 +43,8 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
+#[cfg(any(feature = "model", feature = "v5"))]
+pub mod impose;
 #[cfg(all(feature = "model", feature = "v5"))]
 pub mod project;
 #[cfg(any(feature = "model", feature = "v5"))]
