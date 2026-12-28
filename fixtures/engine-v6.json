@@ -1,0 +1,771 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The v6 functions of the Studio module (story E3-04) against the native code, for the Node and Chromium runs of @makersbrain/studio-sdk: crates/mb-studio-wasm/tests/engine_v6.rs holds the native functions to the records and to the v6 template and zone batch code, and wasm-node-equivalence.cjs and browser-equivalence.html hold the module to this file. In pages, each converted golden of tools/convert-v5/fixtures/expected (which holds the four of fixtures/v6/converted), its one page and the options of renderPage that draw it through its one profile at the profile's dpi, and the raster of its thermal record that renderPage gives (the v6 raster where the record has one, E1 question 4, else the editor raster), as the thermal records describe a raster: width, height, black dots and the SHA-256 of the dots packed eight to a byte, most significant bit first, a black dot being an opaque black pixel; the Rust test writes pages from the records. In documents, the documents the calls name with {\"$document\": name}: zoned-template is the template golden on a page of four zones of its size, with a group. In calls, a call of an export, its args as in fixtures/engine-errors.json ({\"$file\": path} the bytes of the file at the path from the repository's root, {\"$document\": name} the bytes of the JSON of a document of documents, {\"$json\": value} the value's JSON text), and the SHA-256 of the text it returns natively, for measure without its layoutVersion member, which names the build, and for renderPage of the JSON of its raster as pages describes it, its keys in byte order (black, height, sha256, width). Run the Rust test with UPDATE_ENGINE_V6=1 to rewrite pages and the SHA-256s.",
+  "pages": [
+    {
+      "document": "tools/convert-v5/fixtures/expected/atelier-products.mbs.json",
+      "name": "atelier-products",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 5331,
+        "height": 160,
+        "sha256": "82bfe2f505e5d69da7d2b5529dbf3c8234b1717b3c4e02cd00e6c01aa2ae0a0d",
+        "width": 240
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/colours.mbs.json",
+      "name": "colours",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 28220,
+        "height": 200,
+        "sha256": "a0e469818f4b0a66b5a6897cf582a1e55f940fc44cd72d8b1bd0075bb41620a8",
+        "width": 527
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/common.mbs.json",
+      "name": "common",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 8968,
+        "height": 400,
+        "sha256": "fd61b4b5820534faf7e18140a211da14e6c417097a97002e010017ba825d187c",
+        "width": 575
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/elements.mbs.json",
+      "name": "elements",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 64188,
+        "height": 384,
+        "sha256": "df5b4fbc73ce2f78bd91e76cf79000767e5c17c840a9c32c70016e3d9b24d650",
+        "width": 719
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/example-label.mbs.json",
+      "name": "example-label",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 4647,
+        "height": 160,
+        "sha256": "4ea50b14341ade04000d0259741c6384a635f5d65e473edc8e8b97b4fc9dec70",
+        "width": 240
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/groups.mbs.json",
+      "name": "groups",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 11640,
+        "height": 320,
+        "sha256": "cb3fa20d62ab3a9ff56a5cc5868fc03792eddfbba4de38ff4e00f7594c09327b",
+        "width": 480
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/image-crop-small.mbs.json",
+      "name": "image-crop-small",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 6775,
+        "height": 128,
+        "sha256": "51b5d99b39e50accb07ff36bc4a65139e373bc9681f2d486dd191a1262c589f0",
+        "width": 176
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/images.mbs.json",
+      "name": "images",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 41953,
+        "height": 240,
+        "sha256": "7b311d1e1032cc8bb802ddcd59af4135f2d81d3beecf26f579909d5bdef8a52f",
+        "width": 575
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/media-continuous-fit.mbs.json",
+      "name": "media-continuous-fit",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 3185,
+        "height": 184,
+        "sha256": "238e526846e083a61f7f7a758bdf30fb6957e4c18bb0f09af76097477c171d1e",
+        "width": 400
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/media-continuous-fixed.mbs.json",
+      "name": "media-continuous-fixed",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 13049,
+        "height": 320,
+        "sha256": "022d207ff90ffa8125cd568b641018afc8f57beadc5b97a565052561e4bec787",
+        "width": 400
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/media-rectangle.mbs.json",
+      "name": "media-rectangle",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 18653,
+        "height": 320,
+        "sha256": "b235a7df214843e669192c139cf7044f30d992155fb84eab2d569a2be0c58902",
+        "width": 480
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/media-round.mbs.json",
+      "name": "media-round",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 2991,
+        "height": 320,
+        "sha256": "4f47bde04fd5d34989fdfa5ca6b3989c2436c172654495a69ace901d97bdd37d",
+        "width": 320
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/product-label.mbs.json",
+      "name": "product-label",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 5024,
+        "height": 160,
+        "sha256": "dffd4b574b9f544f8be2ace7a86d1a50da77060de847a0333a86527151813735",
+        "width": 240
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/resources.mbs.json",
+      "name": "resources",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 16029,
+        "height": 176,
+        "sha256": "208ee1f9fa4f96cac329f2798d0160afd119eb1402ff6004da3277f80d354651",
+        "width": 527
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/sdk-v5-text.mbs.json",
+      "name": "sdk-v5-text",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 1040,
+        "height": 271,
+        "sha256": "635d1261c7529c4157fb899276a2037c7630e682c9426d47e5115acff561c327",
+        "width": 508
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/shapes-drawn.mbs.json",
+      "name": "shapes-drawn",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 24798,
+        "height": 320,
+        "sha256": "9acba9377cedcdd01f6fa0ee3e52adec5325e74c97c83b412e55437d2e55323a",
+        "width": 559
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/template.mbs.json",
+      "name": "template",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 10081,
+        "height": 176,
+        "sha256": "ac8a75ae642f1c3407ed195d45f153ab84caaa37c3b65fa0c1b209a8246830e1",
+        "width": 480
+      }
+    },
+    {
+      "document": "tools/convert-v5/fixtures/expected/text.mbs.json",
+      "name": "text",
+      "options": {
+        "dpi": 203,
+        "profile": "thermal"
+      },
+      "page": "page-1",
+      "raster": {
+        "black": 19334,
+        "height": 400,
+        "sha256": "e2abbf31ce9e499680529ab1f8c7f3b5eee446260e757399d54df5aebe28dc5e",
+        "width": 639
+      }
+    }
+  ],
+  "documents": {
+    "zoned-template": {
+      "createdAt": "2026-12-21T09:00:00.000Z",
+      "data": {
+        "derived": [
+          {
+            "expression": "{{name}} at {{price}}",
+            "name": "caption"
+          }
+        ],
+        "fields": [
+          {
+            "key": "name",
+            "label": "Product"
+          },
+          {
+            "key": "price",
+            "label": "Price"
+          },
+          {
+            "key": "qty",
+            "label": "Copies"
+          }
+        ],
+        "previewRecord": 1,
+        "quantityField": "qty",
+        "records": [
+          {
+            "name": "Alpha",
+            "price": "1.00",
+            "qty": "2"
+          },
+          {
+            "name": "Beta",
+            "price": "2.50",
+            "qty": "1"
+          }
+        ]
+      },
+      "fonts": [
+        {
+          "family": "Built-in 8x8",
+          "id": "bitmap-8x8",
+          "source": {
+            "builtin": "bitmap-8x8"
+          },
+          "style": "normal",
+          "weight": 400
+        }
+      ],
+      "format": "makersbrain.studio",
+      "id": "9b0c2f0e-1111-4c6e-9a51-000000000012",
+      "modifiedAt": "2026-12-21T10:30:00.000Z",
+      "outputs": [
+        {
+          "colour": {
+            "space": "mono",
+            "spots": "process"
+          },
+          "dpi": 203,
+          "id": "thermal",
+          "kind": "thermal",
+          "name": "Thermal 120 x 44 mm, 203 dpi",
+          "raster": {
+            "dither": "auto",
+            "threshold": 128
+          }
+        }
+      ],
+      "pages": [
+        {
+          "bleed": 0,
+          "elements": [
+            {
+              "id": "name",
+              "inset": 0,
+              "locked": false,
+              "name": "name",
+              "opacity": 1000,
+              "overflow": "word-wrap",
+              "story": "name",
+              "transform": {
+                "height": 6000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 2000
+              },
+              "type": "text",
+              "verticalAlign": "top",
+              "visible": true
+            },
+            {
+              "id": "price",
+              "inset": 0,
+              "locked": false,
+              "name": "price",
+              "opacity": 1000,
+              "overflow": "word-wrap",
+              "story": "price",
+              "transform": {
+                "height": 5000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 9000
+              },
+              "type": "text",
+              "verticalAlign": "top",
+              "visible": true
+            },
+            {
+              "id": "caption",
+              "inset": 0,
+              "locked": false,
+              "name": "caption",
+              "opacity": 1000,
+              "overflow": "word-wrap",
+              "story": "caption",
+              "transform": {
+                "height": 5000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 15000
+              },
+              "type": "text",
+              "verticalAlign": "top",
+              "visible": true
+            },
+            {
+              "data": "{{name}}",
+              "errorCorrection": "M",
+              "fitToBox": true,
+              "id": "record-qr",
+              "locked": false,
+              "name": "record-qr",
+              "opacity": 1000,
+              "quietZone": 4,
+              "transform": {
+                "height": 16000,
+                "rotation": 0,
+                "width": 16000,
+                "x": 40000,
+                "y": 2000
+              },
+              "type": "qr-code",
+              "visible": true
+            },
+            {
+              "children": [
+                "name",
+                "price"
+              ],
+              "id": "titles",
+              "name": "titles",
+              "transform": {
+                "height": 12000,
+                "rotation": 0,
+                "width": 36000,
+                "x": 2000,
+                "y": 2000
+              },
+              "type": "group"
+            }
+          ],
+          "id": "page-1",
+          "safeArea": {
+            "height": 44000,
+            "width": 120000,
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "height": 44000,
+            "width": 120000
+          },
+          "zones": [
+            {
+              "bounds": {
+                "height": 22000,
+                "width": 60000,
+                "x": 0,
+                "y": 0
+              },
+              "id": "z1",
+              "name": "Slot 1"
+            },
+            {
+              "bounds": {
+                "height": 22000,
+                "width": 60000,
+                "x": 60000,
+                "y": 0
+              },
+              "id": "z2",
+              "name": "Slot 2"
+            },
+            {
+              "bounds": {
+                "height": 22000,
+                "width": 60000,
+                "x": 0,
+                "y": 22000
+              },
+              "id": "z3",
+              "name": "Slot 3"
+            },
+            {
+              "bounds": {
+                "height": 22000,
+                "width": 60000,
+                "x": 60000,
+                "y": 22000
+              },
+              "id": "z4",
+              "name": "Slot 4"
+            }
+          ]
+        }
+      ],
+      "stories": [
+        {
+          "defaults": {
+            "align": "left",
+            "font": "bitmap-8x8",
+            "lineHeight": 1200,
+            "size": 4000
+          },
+          "id": "name",
+          "text": "{{name}}"
+        },
+        {
+          "defaults": {
+            "align": "left",
+            "font": "bitmap-8x8",
+            "lineHeight": 1200,
+            "size": 3000
+          },
+          "id": "price",
+          "text": "{{price}} EUR"
+        },
+        {
+          "defaults": {
+            "align": "left",
+            "font": "bitmap-8x8",
+            "lineHeight": 1200,
+            "size": 3000
+          },
+          "id": "caption",
+          "text": "{{caption}}"
+        }
+      ],
+      "title": "Template on a sheet of four",
+      "version": 6
+    }
+  },
+  "calls": [
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        {
+          "$json": {
+            "records": {
+              "indices": [
+                0,
+                1
+              ]
+            }
+          }
+        }
+      ],
+      "export": "materialize",
+      "name": "the template golden filled with its two records",
+      "sha256": "6678f28b0746d797715dce0e11fd563cc464df5b4adc4a260c17eb5e77f069f8"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        {
+          "$json": {
+            "currentDate": "2026-12-24",
+            "locale": "fr-FR",
+            "records": {
+              "rows": [
+                {
+                  "name": "Alpha",
+                  "price": "1.00",
+                  "qty": "2"
+                },
+                {
+                  "name": "Beta",
+                  "price": "2.50",
+                  "qty": "1"
+                },
+                {
+                  "name": "Gamma",
+                  "price": "3",
+                  "qty": "0"
+                },
+                {
+                  "name": "Delta",
+                  "price": "4.75",
+                  "qty": "101"
+                },
+                {
+                  "name": "Epsilon",
+                  "price": "5",
+                  "qty": "abc"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "export": "materialize",
+      "name": "the template golden filled with five rows in French",
+      "sha256": "d5c9798a431cbaa13210391dedccdea6fbcfa719fbee65771306b65cadf5d301"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        }
+      ],
+      "export": "fields",
+      "name": "the template golden's fields",
+      "sha256": "2ba6dfaa9dc2e84470847fc6ae7689cd5436289654d588c23a630081ed6d8d6b"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        {
+          "$json": {
+            "name": "Gamma",
+            "price": "3"
+          }
+        },
+        {
+          "$json": {}
+        }
+      ],
+      "export": "resolveRecord",
+      "name": "a row with the template golden's derived column",
+      "sha256": "518f3230ee3584922643ab30b9a65cc90615ebf7de973a145e762d93fd730e21"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        {
+          "$json": {
+            "name": "Gamma"
+          }
+        },
+        {
+          "$json": {
+            "lenient": true
+          }
+        }
+      ],
+      "export": "resolveRecord",
+      "name": "a row without the field of the template golden's derived column, leniently",
+      "sha256": "ec797abb48f4e8b35f3ad0bd1f382065b228df03917074d94610551f45b5215a"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        {
+          "$json": {
+            "profile": "thermal"
+          }
+        }
+      ],
+      "export": "measure",
+      "name": "the template golden measured",
+      "sha256": "a3623840f13dbdb3a504f725b83639e219199c1aa07a0c701cb287ad47254497"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        "page-1",
+        {
+          "$json": {
+            "dpi": 203,
+            "profile": "thermal",
+            "record": 1
+          }
+        }
+      ],
+      "export": "renderPage",
+      "name": "the template golden filled with its second record, rendered",
+      "sha256": "919891c133799d17903ac8ce2bba63f0973bc5f6292060c1549a90a792318005"
+    },
+    {
+      "args": [
+        {
+          "$document": "zoned-template"
+        },
+        {
+          "$json": {
+            "recordCount": 5,
+            "zones": [
+              "z1",
+              "z2",
+              "z3",
+              "z4"
+            ]
+          }
+        }
+      ],
+      "export": "planZoneBatchV6",
+      "name": "five records in the four zones of a page",
+      "sha256": "0a754bc5a52a5d3bec35a8b25afc19035964b493059ffcac8305dbea27d1794c"
+    },
+    {
+      "args": [
+        {
+          "$document": "zoned-template"
+        },
+        {
+          "$json": {
+            "recordCount": 5,
+            "zones": [
+              "z2",
+              "z1"
+            ]
+          }
+        }
+      ],
+      "export": "planZoneBatchV6",
+      "name": "five records in two zones of a page, the second zone first",
+      "sha256": "ca70777569eb15453e1f0be8a7aaed41a14c68de0a47d6c22f417496818fb656"
+    },
+    {
+      "args": [
+        {
+          "$document": "zoned-template"
+        },
+        {
+          "$json": {
+            "records": {
+              "rows": [
+                {
+                  "name": "Alpha",
+                  "price": "1.00",
+                  "qty": "2"
+                },
+                {
+                  "name": "Beta",
+                  "price": "2.50",
+                  "qty": "1"
+                },
+                {
+                  "name": "Gamma",
+                  "price": "3",
+                  "qty": "0"
+                },
+                {
+                  "name": "Delta",
+                  "price": "4.75",
+                  "qty": "101"
+                },
+                {
+                  "name": "Epsilon",
+                  "price": "5",
+                  "qty": "abc"
+                }
+              ]
+            },
+            "zones": [
+              "z1",
+              "z2",
+              "z3",
+              "z4"
+            ]
+          }
+        }
+      ],
+      "export": "materializeZoneBatchV6",
+      "name": "five rows in the four zones of a page",
+      "sha256": "2c1e9326d46d3d137bd4087d755da218e2734740b873cb237fcfd95946fe376f"
+    }
+  ]
+}

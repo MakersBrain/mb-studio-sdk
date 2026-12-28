@@ -218,7 +218,11 @@ asks: a page or profile the document lacks, or a record index it lacks, is
 `request.invalid_json`; a projection the v5 code cannot draw yet (a stroke or
 background other than solid, a text inset, justified text), or a reference
 to nothing, is `document.invalid`; a value outside what v5 holds is
-`render.too_large`. `fixtures/engine-errors.json` has a case of each method.
+`render.too_large`. `fixtures/engine-errors.json` has a case of each method,
+and `fixtures/engine-v6.json` the rasters and results that
+`tests/engine_v6.rs` holds the native functions to and that
+`wasm-node-equivalence.cjs` and `browser-equivalence.html` hold the module
+to.
 
 ## PrinterClient
 

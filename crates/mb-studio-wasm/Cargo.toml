@@ -54,6 +54,10 @@ small-store = []
 mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["model", "v5"] }
 serde_json.workspace = true
 serde.workspace = true
+# The tests' JPEG of over 20 MB (story E3-04), encoded with the image crate
+# that mb-studio-render decodes images with.
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.127"
 js-sys = "0.3"
