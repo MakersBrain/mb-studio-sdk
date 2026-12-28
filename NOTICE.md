@@ -30,6 +30,10 @@ DejaVu Sans 2.37 as base64 data, and the package fixture
 resource. DejaVu Sans is under the Bitstream Vera Fonts
 licence and the Arev Fonts licence (Tavmjong Bah), with the DejaVu changes in
 the public domain; the subset keeps the font's copyright and licence strings.
+The soft hyphen test's faces, `crates/mb-studio-render/tests/soft_hyphen/`,
+are subsets of DejaVu Sans 2.37 Book and Bold to the characters of its corpus,
+under the same licences, with their text in `DejaVu-LICENSE.txt` beside them;
+the crate archive leaves them out.
 
 Third-party components retain their own copyrights and licenses. The generated
 inventory is in `THIRD_PARTY_LICENSES.md`; release artifacts additionally include

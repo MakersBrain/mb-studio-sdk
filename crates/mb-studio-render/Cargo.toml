@@ -247,3 +247,9 @@ required-features = ["v5"]
 [[test]]
 name = "dither_copies"
 required-features = ["v5"]
+
+# The soft hyphen fixes of the parley fork (story E4-01), which crates.io's
+# parley fails; the archive leaves the test out.
+[[test]]
+name = "soft_hyphen"
+required-features = ["text-layout"]
