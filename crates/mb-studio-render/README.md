@@ -92,6 +92,23 @@ data), and CI and the release test it with every other feature. When a
 parley release carries both fixes, the crate depends on it and the archive
 has text layout again.
 
+The `pdf` feature adds krilla 0.8.2 for the PDF backend of epic E4, without
+krilla's own text shaping and with its raster images (spike S4). The
+workspace takes krilla from the MakersBrain fork, which adds
+`Surface::push_overprint(fill, stroke)`, ended with `pop`, so that a spot
+colour such as a cut line, white ink or varnish overprints the inks under
+it instead of knocking them out (story E4-02). The fork has no test of its
+own: `tests/separations.rs` writes a page with a process fill, a spot fill
+and a spot line that overprint it, and a spot fill that knocks it out, and
+reads back Ghostscript's `tiffsep` plates. The `.crate` archive is as for
+parley: it resolves crates.io's krilla, which has no overprint switch, so
+`build.rs` turns `pdf` into a compile error that names the fork there, the
+archive leaves out the files only `pdf` compiles (`src/backend/pdf`, which
+story E4-23 writes, and `tests/separations.rs`), and CI and the release
+test it without `pdf`. When a krilla release can set overprint, the crate
+depends on it and the archive has PDF export again; if upstream has not
+taken the change by the end of E4, the fork stays and is reviewed at E6b.
+
 The `scene` module, with `model`, builds the scene of one page of a v6
 document through an output profile (story E4-04):
 `scene::build_page` returns a `PageScene`, the page's items in paint order
@@ -122,7 +139,9 @@ hold the reference reader of the `.mbs` package contract,
 
 The PDF tests check their files with Ghostscript, poppler's tools and qpdf,
 programs they find on `PATH` through `tests/pdf_support` (story E4-47);
-`tests/pdf_tools.rs` runs each of them on a page written by hand. A test
+`tests/pdf_tools.rs` runs each of them on a page written by hand, and
+`tests/separations.rs`, with `pdf`, reads the plates of a page krilla
+writes. A test
 without a tool it needs skips, naming the `nix shell` command that provides
 it, and fails instead when `MB_STUDIO_REQUIRE_PDF_TOOLS` is set to any value
 except empty or `0`, as CI sets it; the repository's README gives the command

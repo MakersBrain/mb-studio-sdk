@@ -15,9 +15,9 @@ TOOLS = ["tools/generate-types"]
 
 def origin(package: dict) -> str:
     """Where the package comes from: for a git source, such as the MakersBrain
-    fork of parley (story E4-01) or mb-printer-core, that repository and the
-    commit Cargo.lock pins, which its declared repository does not name;
-    otherwise its declared repository."""
+    forks of parley and krilla (stories E4-01 and E4-02) or mb-printer-core,
+    that repository and the commit Cargo.lock pins, which its declared
+    repository does not name; otherwise its declared repository."""
     source = package.get("source") or ""
     if source.startswith("git+"):
         url, _, commit = source.removeprefix("git+").partition("#")
@@ -58,9 +58,9 @@ lines = [
     "`Cargo.lock` of each build tool and `crates/mb-studio-wasm/package-lock.json`.",
     "Dependency licenses remain the property of their respective authors; this",
     "project is distributed under AGPL-3.0-or-later.", "",
-    "A package that comes from a git repository, such as the MakersBrain fork of",
-    "parley that the workspace patches in, lists that repository and the commit",
-    "`Cargo.lock` pins.", "", "## Rust", "", "| Package | Version | Declared license | Repository |",
+    "A package that comes from a git repository, such as those of the MakersBrain",
+    "forks of parley and krilla that the workspace patches in, lists that",
+    "repository and the commit `Cargo.lock` pins.", "", "## Rust", "", "| Package | Version | Declared license | Repository |",
     "|---|---:|---|---|",
 ]
 lines += [f"| {n} | {v} | {license} | {repo} |" for n, v, license, repo in rust]
