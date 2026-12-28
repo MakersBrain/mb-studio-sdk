@@ -518,8 +518,8 @@ module's bounds").
 
 Story E3-51 bounds what one PDF can cost the module that reads it, rather
 than what hayro decodes: a bound inside hayro's decoders would miss what is
-not decoding, such as a sampled function's table, an ICC profile, a
-shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
+not decoding, such as a sampled function's table, an ICC profile, a shading
+or a JBIG2 symbol dictionary, and every PDF that never finishes.
 
 - **Memory.** The PDF module is linked with a memory maximum of 512 MiB
   (`--max-memory=536870912`, `scripts/build_wasm_packages.sh`). Its memory
@@ -527,8 +527,8 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   and in browsers alike; `wasm-node-pdf-bounds.mjs` and `browser-pdf.html`
   check the section and a `memory.grow` past it. The Studio module has no
   maximum.
-- **A worker for each call.** `@makersbrain/studio-sdk/pdf` is the
-  package's wrapper of the module (`js/pdf_host.js`): `normalizePdf`,
+- **A worker for each call.** `@makersbrain/studio-sdk/pdf` is the package's
+  wrapper of the module (`js/pdf_host.js`): `normalizePdf`,
   `extractLaPostePdf`, `importPdf` and `importLaPoste` take the module's
   arguments, then an optional `{signal}`, and return promises. Each call
   runs in a worker of its own, a module worker in a browser and a worker
@@ -537,45 +537,44 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   never finishes costs one worker, and the next call starts clean. The
   module is compiled once and posted to each worker. A call copies its PDF
   bytes when it is made, to a buffer the worker is given, transferred, since
-  a view posted as it is would take its whole buffer with it; bytes over
-  the module's input limit, 16 MiB (`PDF_INPUT_BYTES`), reject at once with
-  the module's `request.too_large`, without a worker. Calls run one at a
-  time for each importer, the others waiting first in, first out, so an
-  importer holds one instance at a time; the four functions share the
-  default importer. A call whose signal fires while the module compiles
-  ends there and lets the next start; a host's `module` promise that never
-  settles leaves each call waiting until its signal fires.
-  `createPdfImporter({module, startWorker, timeMs})` makes one of its own, from a compiled module and a way to start the
-  worker for a host that makes them, such as mb-studio's engine worker,
-  which compiles the module itself. Its `startWorker` starts the export
-  `@makersbrain/studio-sdk/pdf/worker` as a module worker, served beside
-  the files it imports or bundled as a worker by the host's bundler. The
-  worker is a script of the package, so a policy of `worker-src 'self'`
-  allows it. `/pdf/web` and `/pdf/node` stay the module
-  itself, synchronous, without a worker or a time limit, for a host that
-  isolates it under the same bounds and for the tests of its results. Its
-  memory stops at 512 MiB too, but an instance that has refused a PDF for memory, thrown
-  from a panic or trapped is not used again: its memory stays grown, a
-  second panic aborts it, and a later call can trap.
+  a view posted as it is would take its whole buffer with it; bytes over the
+  module's input limit, 16 MiB (`PDF_INPUT_BYTES`), reject at once with the
+  module's `request.too_large`, without a worker. Calls run one at a time
+  for each importer, the others waiting first in, first out, so an importer
+  holds one instance at a time; the four functions share the default
+  importer. A call whose signal fires while the module compiles ends there
+  and lets the next start; a host's `module` promise that never settles
+  leaves each call waiting until its signal fires.
+  `createPdfImporter({module, startWorker, timeMs})` makes one of its own,
+  from a compiled module and a way to start the worker for a host that makes
+  them, such as mb-studio's engine worker, which compiles the module itself.
+  Its `startWorker` starts the export `@makersbrain/studio-sdk/pdf/worker`
+  as a module worker, served beside the files it imports or bundled as a
+  worker by the host's bundler. The worker is a script of the package, so a
+  policy of `worker-src 'self'` allows it. `/pdf/web` and `/pdf/node` stay
+  the module itself, synchronous, without a worker or a time limit, for a
+  host that isolates it under the same bounds and for the tests of its
+  results. Its memory stops at 512 MiB too, but an instance that has refused
+  a PDF for memory, thrown from a panic or trapped is not used again: its
+  memory stays grown, a second panic aborts it, and a later call can trap.
 - **Errors.** A call that runs out of the module's memory rejects with
   `pdf.too_large` and `details.limit` `"memory"`. It does so in three ways:
-  an allocation that cannot fail aborts the module, a trap the wrapper
-  reads as memory; one whose caller unwraps it panics, as hayro does when
-  its image scaler runs out, and the module's panic hook throws the error;
-  and one whose caller goes on without it ends a call that the module
-  answers with the error, since its result may lack what the allocation was
-  for. The module's allocator notes each allocation that fails
+  an allocation that cannot fail aborts the module, a trap the wrapper reads
+  as memory; one whose caller unwraps it panics, as hayro does when its
+  image scaler runs out, and the module's panic hook throws the error; and
+  one whose caller goes on without it ends a call that the module answers
+  with the error, since its result may lack what the allocation was for. The
+  module's allocator notes each allocation that fails
   (`wasm/alloc_watch.rs`, the crate's only unsafe code, in the PDF module's
   build alone). A call that has not answered when its time is up rejects
   with `pdf.too_large` and `details.limit` `"time"`. Any other panic of the
-  module throws `pdf.invalid`, and any other trap is `pdf.invalid`, a
-  stack overflow included, which is a `RangeError` in V8 and JavaScriptCore
-  and an `InternalError` in Firefox. No code
-  is added. The wrapper's errors are plain wire objects, as the module's
-  are. A worker that cannot start, or that stops without answering, rejects
-  with an `Error`, not a wire error, for the host to report as its own
-  failure. A call whose signal fires rejects at once with the signal's
-  reason, and its worker is terminated.
+  module throws `pdf.invalid`, and any other trap is `pdf.invalid`, a stack
+  overflow included, which is a `RangeError` in V8 and JavaScriptCore and an
+  `InternalError` in Firefox. No code is added. The wrapper's errors are
+  plain wire objects, as the module's are. A worker that cannot start, or
+  that stops without answering, rejects with an `Error`, not a wire error,
+  for the host to report as its own failure. A call whose signal fires
+  rejects at once with the signal's reason, and its worker is terminated.
 - **The time limit**, 32 s (`PDF_TIME_MS`): three times the slowest
   legitimate import measured when it was set, 2.64 s (`importPdf` of every
   page at 300 dpi of a logo of the review's corpus, in Node on an
@@ -585,9 +584,9 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   that desktop, and 3.2 to 3.9 s in that review's runs, so at the phone's
   factor the limit is two to two and a half times its import, not three.
   Firefox's own time is not measured: Playwright's Firefox ran the module
-  seven to ten times slower than Chromium, which says more of that
-  automated build than of Firefox. No PDF of `fixtures/pdf-bombs` reaches
-  the limit: the memory bound answers each within 0.7 s.
+  seven to ten times slower than Chromium, which says more of that automated
+  build than of Firefox. No PDF of `fixtures/pdf-bombs` reaches the limit:
+  the memory bound answers each within 0.7 s.
 - **What the bound costs.** Legitimate PDFs peak, in the memory of an
   instance of their own: at 167 MiB at most for the 396 PDFs of the review
   of story E3-51 (the first page at 300 dpi, every page at 300 dpi with
@@ -596,30 +595,30 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   600 dpi A4 scan in CCITT Group 4 or in grey JPEG, 208 MiB in colour JPEG
   and 240 MiB in CMYK JPEG, and 217 MiB for a vector page of 400 by 590 mm
   at 300 dpi, near the 33-megapixel limit of a page. The maximum is 2.13
-  times the largest. A
-  worker adds 29 to 48 ms to a call in Node and 6 ms in Chromium on that
-  desktop; the first page of `vector-a4.pdf` at 300 dpi takes 96 to 152 ms
-  in a worker and 53 to 85 ms in the module directly in Node, 74 and 54 ms
-  in Chromium. Over the bombs, a Node process grew by 508 MiB at most and
-  Chromium's renderer by 493 MiB; a worker alone grows a Node process by
-  about 9 MiB.
+  times the largest. A worker adds 29 to 48 ms to a call in Node and 6 ms in
+  Chromium on that desktop; the first page of `vector-a4.pdf` at 300 dpi
+  takes 96 to 152 ms in a worker and 53 to 85 ms in the module directly in
+  Node, 74 and 54 ms in Chromium. Over the bombs, a Node process grew by 508
+  MiB at most and Chromium's renderer by 493 MiB; a worker alone grows a
+  Node process by about 9 MiB.
 - **What it refuses.** A 600 dpi A4 scan with a soft mask of the page's
   size, which ImageMagick writes for an image with an alpha channel, needs
   531 MiB at 300 dpi in grey and 601 MiB in colour, and is refused with
-  `pdf.too_large`, `"memory"`; the grey one still imports at 203 dpi, in
-  397 MiB, and the colour one is refused there too (600 MiB). A 600 dpi A4
-  scan as a 16-bit RGB PNG, as img2pdf writes one (241 KB), is refused with
+  `pdf.too_large`, `"memory"`; the grey one still imports at 203 dpi, in 397
+  MiB, and the colour one is refused there too (600 MiB). A 600 dpi A4 scan
+  as a 16-bit RGB PNG, as img2pdf writes one (241 KB), is refused with
   `"memory"` too, after 6 to 9 s on the desktop, so on a phone it may reach
   the time limit first and be refused with `"time"`; without the maximum it
-  took 7.4 to 7.7 s and grew the process by 1,267 MiB. hayro expands an image with a soft mask to RGB and RGBA at its
-  own resolution before it scales it, some 13 bytes a pixel. Rendering a
-  page in parts would not help: the cost is the image's, which hayro
-  decodes whole for any part of a page. hayro scaling the image and its
-  mask apart, as it scales an image without one, would bring them to about
-  210 MiB; that is a change to hayro, left to a story of its own.
+  took 7.4 to 7.7 s and grew the process by 1,267 MiB. hayro expands an
+  image with a soft mask to RGB and RGBA at its own resolution before it
+  scales it, some 13 bytes a pixel. Rendering a page in parts would not
+  help: the cost is the image's, which hayro decodes whole for any part of a
+  page. hayro scaling the image and its mask apart, as it scales an image
+  without one, would bring them to about 210 MiB; that is a change to hayro,
+  left to a story of its own.
 - **Natively**, `mb_studio_render::import::pdf` is unbounded: memory is the
-  process's and time its caller's. A native caller that takes untrusted
-  PDFs runs the import in a child process with a memory limit, such as
+  process's and time its caller's. A native caller that takes untrusted PDFs
+  runs the import in a child process with a memory limit, such as
   `RLIMIT_AS` on Linux, and a timeout, and kills it past them.
 
 ## PrinterClient
