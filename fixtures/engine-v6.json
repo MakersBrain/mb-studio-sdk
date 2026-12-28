@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The v6 functions of the Studio module (story E3-04) against the native code, for the Node and Chromium runs of @makersbrain/studio-sdk: crates/mb-studio-wasm/tests/engine_v6.rs holds the native functions to the records and to the v6 template and zone batch code, and wasm-node-equivalence.cjs and browser-equivalence.html hold the module to this file. In pages, each converted golden of tools/convert-v5/fixtures/expected (which holds the four of fixtures/v6/converted), its one page and the options of renderPage that draw it through its one profile at the profile's dpi, and the raster of its thermal record that renderPage gives (the v6 raster where the record has one, E1 question 4, else the editor raster), as the thermal records describe a raster: width, height, black dots and the SHA-256 of the dots packed eight to a byte, most significant bit first, a black dot being an opaque black pixel; the Rust test writes pages from the records. In documents, the documents the calls name with {\"$document\": name}: zoned-template is the template golden on a page of four zones of its size, with a group. In calls, a call of an export, its args as in fixtures/engine-errors.json ({\"$file\": path} the bytes of the file at the path from the repository's root, {\"$document\": name} the bytes of the JSON of a document of documents, {\"$json\": value} the value's JSON text), and the SHA-256 of the text it returns natively, for measure without its layoutVersion member, which names the build, and for renderPage of the JSON of its raster as pages describes it, its keys in byte order (black, height, sha256, width). Run the Rust test with UPDATE_ENGINE_V6=1 to rewrite pages and the SHA-256s.",
+  "description": "The v6 functions of the Studio module (story E3-04) against the native code, for the Node and Chromium runs of @makersbrain/studio-sdk: crates/mb-studio-wasm/tests/engine_v6.rs holds the native functions to the records and to the v6 template and zone batch code, and wasm-node-equivalence.cjs and browser-equivalence.html hold the module to this file. In pages, each converted golden of tools/convert-v5/fixtures/expected (which holds the four of fixtures/v6/converted), its one page and the options of renderPage that draw it through its one profile at the profile's dpi, and the raster of its thermal record that renderPage gives (the v6 raster where the record has one, E1 question 4, else the editor raster), as the thermal records describe a raster: width, height, black dots and the SHA-256 of the dots packed eight to a byte, most significant bit first, a black dot being an opaque black pixel; the Rust test writes pages from the records. In documents, the documents the calls name with {\"$document\": name}: zoned-template is the template golden on a page of four zones of its size, with a group. In calls, a call of an export, its args as in fixtures/engine-errors.json ({\"$file\": path} the bytes of the file at the path from the repository's root, {\"$document\": name} the bytes of the JSON of a document of documents, {\"$json\": value} the value's JSON text), and the SHA-256 of the text it returns natively, for measure without its layoutVersion member, which names the build, and for renderPage of the JSON of its raster as pages describes it, its keys in byte order (black, height, sha256, width). The calls of projectForPrint (story E3-06) return the v5 documents of a print job, each resource's data written. Run the Rust test with UPDATE_ENGINE_V6=1 to rewrite pages and the SHA-256s.",
   "pages": [
     {
       "document": "tools/convert-v5/fixtures/expected/atelier-products.mbs.json",
@@ -766,6 +766,60 @@
       "export": "materializeZoneBatchV6",
       "name": "five rows in the four zones of a page",
       "sha256": "2c1e9326d46d3d137bd4087d755da218e2734740b873cb237fcfd95946fe376f"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/template.mbs.json"
+        },
+        "thermal",
+        {
+          "$json": {
+            "records": {
+              "indices": [
+                0,
+                1
+              ]
+            }
+          }
+        }
+      ],
+      "export": "projectForPrint",
+      "name": "the template golden printed with its two records",
+      "sha256": "b14bfac36e657416ecbd80f0195c23fde2f312d53df0dc0c80960567899aa89e"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/elements.mbs.json"
+        },
+        "thermal",
+        {
+          "$json": {}
+        }
+      ],
+      "export": "projectForPrint",
+      "name": "the elements golden printed, its fitted QR codes native",
+      "sha256": "0af1184e2befaf1d8b4d57e75d51fcc1129a968c69f9d92d26dac82cfa963c98"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/resources.mbs.json"
+        },
+        "thermal",
+        {
+          "$json": {
+            "limits": {
+              "documentBytes": 6291456,
+              "requestBytes": 8388608
+            }
+          }
+        }
+      ],
+      "export": "projectForPrint",
+      "name": "the resources golden printed within the agent's limits",
+      "sha256": "60ff91ec568fb7fd88559cfe9a71b0df94be66e2853ecca053b852cb90e766b5"
     }
   ]
 }

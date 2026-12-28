@@ -112,20 +112,20 @@ struct MeasureOptionsWire {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct IndicesWire {
+pub(crate) struct IndicesWire {
     indices: Vec<u64>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RowsWire {
+pub(crate) struct RowsWire {
     rows: Vec<BTreeMap<String, String>>,
 }
 
 /// `RecordSelection`: indices into `data.records`, or rows.
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
-enum RecordSelectionWire {
+pub(crate) enum RecordSelectionWire {
     Indices(IndicesWire),
     Rows(RowsWire),
 }
@@ -219,11 +219,20 @@ struct MeasureResultWire {
 
 /// A record's copies, as `materialize` writes them: a whole number from 0 to
 /// 100, or `"invalid"`.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Serialize)]
 #[serde(untagged)]
-enum CopiesWire {
+pub(crate) enum CopiesWire {
     Count(u8),
     Invalid(&'static str),
+}
+
+impl From<Quantity> for CopiesWire {
+    fn from(quantity: Quantity) -> Self {
+        match quantity {
+            Quantity::Copies(count) => Self::Count(count),
+            Quantity::Invalid => Self::Invalid("invalid"),
+        }
+    }
 }
 
 /// One record's document as `materialize` returns it, with its copies when
@@ -269,7 +278,7 @@ pub fn layout_version() -> String {
 /// valid against the schema (`document.invalid`, with the field of the
 /// first fault), and read with the model types (`request.invalid_json`), in
 /// the order `validate` checks them.
-fn parse(json: &[u8]) -> Result<StudioDocument, StudioError> {
+pub(crate) fn parse(json: &[u8]) -> Result<StudioDocument, StudioError> {
     if json.len() > model::MAX_DOCUMENT_BYTES {
         return Err(StudioError::new(
             ErrorCode::RequestTooLarge,
@@ -373,7 +382,7 @@ fn projection_error(error: &ProjectError, document: &StudioDocument) -> StudioEr
 /// A template that fails: its `template.*` code, with the derived column's
 /// expression or the element as the field, and `item`, the record's index in
 /// the call, where the call takes several.
-fn template_failure(error: &MaterializeError, item: Option<usize>) -> StudioError {
+pub(crate) fn template_failure(error: &MaterializeError, item: Option<usize>) -> StudioError {
     let field = match error {
         MaterializeError::Derived { index, .. } => format!("/data/derived/{index}/expression"),
         MaterializeError::Element { page, element, .. } => element_field(*page, *element),
@@ -431,7 +440,7 @@ fn stored_record(
 
 /// The records a selection names: at most the 1,000 of a call
 /// (`request.too_many_documents`).
-fn selected_records(
+pub(crate) fn selected_records(
     document: &StudioDocument,
     selection: RecordSelectionWire,
 ) -> Result<Vec<BTreeMap<String, String>>, StudioError> {
@@ -461,13 +470,15 @@ fn is_mono(profile: &OutputProfile) -> bool {
 }
 
 /// The page whose id is `page` projected through the profile whose id is
-/// `profile`, in the form the editor prints (`thermal`), its resources read
-/// from the store and validated within [`limits`].
-fn projected(
+/// `profile`, at `dpi` when the profile has none, in the form the editor
+/// prints (`thermal`) or the form of the local agent and the cloud, its
+/// resources read from the store and validated within [`limits`].
+pub(crate) fn projected(
     document: &StudioDocument,
     page: &str,
     profile: &str,
-    dpi: u16,
+    dpi: Option<u16>,
+    thermal: bool,
     limits: &ProcessingLimits,
 ) -> Result<Document, StudioError> {
     let mut projected = STORE
@@ -477,8 +488,8 @@ fn projected(
                 page,
                 profile,
                 &ProjectOptions {
-                    dpi: Some(dpi),
-                    thermal: true,
+                    dpi,
+                    thermal,
                     store: Some(&store.borrow()),
                 },
             )
@@ -578,7 +589,8 @@ pub fn render_page(
         &document,
         page,
         &options.profile,
-        options.dpi.get(),
+        Some(options.dpi.get()),
+        true,
         &limits,
     )?;
     // Four bytes a dot: a page whose RGBA would be over the output limit is
@@ -677,7 +689,14 @@ pub fn measure_json(document: &[u8], options_json: &str) -> Result<String, Studi
     let limits = limits();
     let mut measured = Vec::with_capacity(pages.len());
     for page in pages {
-        let projected = projected(&document, &page, &options.profile, MEASURE_DPI, &limits)?;
+        let projected = projected(
+            &document,
+            &page,
+            &options.profile,
+            Some(MEASURE_DPI),
+            true,
+            &limits,
+        )?;
         let measurement = render::measure_with_limits(&projected, &limits).map_err(render_error)?;
         measured.push(MeasuredPageWire {
             page,
@@ -739,10 +758,7 @@ pub fn materialize_json(document: &[u8], request_json: &str) -> Result<String, S
             .map_err(|error| template_failure(&error, Some(item)))?;
         let entry = MaterializedWire {
             document: &filled.document,
-            copies: filled.quantity.map(|quantity| match quantity {
-                Quantity::Copies(count) => CopiesWire::Count(count),
-                Quantity::Invalid => CopiesWire::Invalid("invalid"),
-            }),
+            copies: filled.quantity.map(CopiesWire::from),
         };
         let json = serde_json::to_string(&entry).map_err(|error| {
             StudioError::new(ErrorCode::MaterializeLimitExceeded, error.to_string())

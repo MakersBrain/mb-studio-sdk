@@ -16,7 +16,7 @@ try {
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
   const v6Exports = ["renderPage", "measure", "materialize", "planZoneBatchV6", "materializeZoneBatchV6", "fields", "resolveRecord"];
-  if (exportCount !== 26 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 27 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.projectForPrint !== "function" || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   // One allocation per put (story E2-46): the module keeps the block the glue
@@ -241,6 +241,41 @@ try {
       text = text.replace(`,"layoutVersion":${JSON.stringify(layoutVersion)}`, "");
     }
     if (await sha256(new TextEncoder().encode(text)) !== test.sha256) throw new Error(`v6 call ${test.name}: ${text.slice(0, 400)}`);
+  }
+  // projectForPrint (story E3-06), as in Node: a job with a 20 MB image from
+  // the store is refused with print.too_large and its details under the
+  // services' default limits; within 64 MiB its document carries the image.
+  {
+    const image = new Uint8Array(20 * 1000 * 1000 + 1);
+    let state = 0x2545f491;
+    for (let index = 0; index < image.length; index += 1) {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      image[index] = state & 255;
+    }
+    const hash = await sha256(image);
+    wasm.putResource(hash, "image/jpeg", image);
+    const document = new TextEncoder().encode(JSON.stringify({
+      createdAt: "2026-12-28T10:00:00Z", fonts: [], format: "makersbrain.studio", id: "large-image",
+      modifiedAt: "2026-12-28T10:00:00Z",
+      outputs: [{colour: {space: "mono"}, dpi: 203, id: "thermal", kind: "thermal", name: "Thermal 40 x 30 mm"}],
+      pages: [{
+        elements: [{fit: "cover", id: "photo", resource: hash, type: "image", transform: {height: 26000, width: 36000, x: 2000, y: 2000}}],
+        id: "page", size: {height: 30000, width: 40000},
+      }],
+      resources: [{byteLength: image.length, mediaType: "image/jpeg", sha256: hash}],
+      stories: [], title: "A large image", version: 6,
+    }));
+    const refused = outcome(() => wasm.projectForPrint(document, "thermal", "{}")).error;
+    const {item, limit, bytes, limitBytes, ...other} = refused?.details ?? {};
+    if (refused?.code !== "print.too_large" || refused.message !== "This design is too large to print through {service}. Use smaller images, or print from this device." || item !== 0 || limit !== "document" || limitBytes !== 6 * 1024 * 1024 || !(bytes > Math.ceil(image.length / 3) * 4) || Object.keys(other).length) throw new Error(`projectForPrint of a 20 MB image: ${JSON.stringify(refused)}`);
+    const wide = 64 * 1024 * 1024;
+    const text = wasm.projectForPrint(document, "thermal", JSON.stringify({limits: {requestBytes: wide, documentBytes: wide}}));
+    const [{document: printed, page, ...rest}, ...more] = JSON.parse(text);
+    const [resource] = printed.resources;
+    if (more.length || page !== "page" || Object.keys(rest).length || new TextEncoder().encode(JSON.stringify(printed)).length !== bytes || resource.sha256 !== hash || resource.dataBase64.length !== Math.ceil(image.length / 3) * 4) throw new Error("projectForPrint did not write the image from the store");
+    if (await sha256(Uint8Array.from(atob(resource.dataBase64), character => character.charCodeAt(0))) !== hash) throw new Error("projectForPrint wrote other bytes than the store's");
   }
   result.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {

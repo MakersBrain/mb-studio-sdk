@@ -21,6 +21,12 @@ export interface StudioErrorDetails {
     field?: string;
     /** The printer dots a QR code fitted to its box needs at least, for `render.qr_too_small`. */
     dots?: number;
+    /** The limit a print job is over, for `print.too_large`: the whole request or one document. */
+    limit?: "request" | "document";
+    /** The bytes of the request or the document over the limit, for `print.too_large`. */
+    bytes?: number;
+    /** The limit in bytes, for `print.too_large`. */
+    limitBytes?: number;
 }
 
 /** Every code the exports throw, in the order of fixtures/engine-errors.json. */
@@ -73,7 +79,8 @@ export type StudioErrorCode =
     | "resource.missing"
     | "resource.hash_mismatch"
     | "resource.too_large"
-    | "resource.store_full";
+    | "resource.store_full"
+    | "print.too_large";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

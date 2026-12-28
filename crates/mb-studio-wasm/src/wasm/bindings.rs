@@ -264,3 +264,18 @@ pub fn resolve_record(
 ) -> Result<String, JsValue> {
     super::resolve_record_json(document, record_json, options_json).map_err(wire)
 }
+/// `Engine.projectForPrint` until C2 (story E3-06): JSON `[{"document",
+/// "copies", "record", "page"}]`, the v5 documents of a print job for the
+/// local agent and the cloud, the pages of the output profile `profile` of a
+/// v6 document filled with the records of `requestJson`, every resource's
+/// data written from the store, within the service's limits of
+/// `requestJson`. Throws a `StudioError` when it fails, `print.too_large`
+/// for a job over the limits. C2 deletes it.
+#[wasm_bindgen(js_name=projectForPrint)]
+pub fn project_for_print(
+    document: &[u8],
+    profile: &str,
+    request_json: &str,
+) -> Result<String, JsValue> {
+    super::project_for_print_json(document, profile, request_json).map_err(wire)
+}
