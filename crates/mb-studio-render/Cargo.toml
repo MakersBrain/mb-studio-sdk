@@ -86,8 +86,10 @@ v5 = [
 import-pdf = ["v5", "dep:hayro"]
 # Text layout with parley (story E4-01; spike S2), from the MakersBrain fork
 # that the workspace's [patch.crates-io] pins. The crate archive cannot build
-# it: there it is a compile error that names the fork (build.rs).
-text-layout = ["dep:parley"]
+# it: there it is a compile error that names the fork (build.rs). The
+# `layout` module (story E4-09) reads v6 stories, so it takes `model`, and
+# unwraps WOFF and WOFF2 faces with wuff, as v5 does.
+text-layout = ["model", "dep:parley", "dep:wuff"]
 # Test builds only: `store::hash_count`, how many resources this thread has
 # hashed, for the tests that check each resource is hashed once (story E2-35).
 hash-count = []
