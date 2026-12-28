@@ -65,6 +65,18 @@ to the one before are dropped, and paragraphs at the end that set nothing
 get no entry. The settings count against the copy's 128 MiB, at the
 length of their JSON.
 
+The `scene` module, with `model`, builds the scene of one page of a v6
+document through one of its output profiles (story E4-04):
+`scene::build_page` returns a `PageScene`, the page's items in paint order
+in micrometres, with paints resolved and each item's alpha multiplied down
+its groups, which the backends of E4 are to draw. The module documentation
+says how a page becomes a scene and what it does not draw yet.
+`fixtures/scene/` holds the scenes of the converted goldens (`corpus`) and
+of `fixtures/v6/valid` (`valid`), which `tests/scene_corpus.rs` and
+`tests/scene.rs` compare; `UPDATE_SCENES=1` writes them again. The archive
+leaves out the corpus test and its scenes, since the goldens live in
+`tools/convert-v5`, outside the crate.
+
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6
 schema uses, so the wasm32 build validates exactly as the native one without

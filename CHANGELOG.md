@@ -416,3 +416,27 @@ These changes make the first release, 0.1.0.
   dimensions, so a PDF that inflates to gigabytes can exhaust the module's
   memory, as it could before ("Open for E2 and E4"); that needs a story of
   its own.
+- `mb-studio-render` builds the scene of one page of a v6 document (story
+  E4-04), the one drawing of the page that the backends of E4 are to draw:
+  `scene::build_page(document, page, profile, options)`, with `model`,
+  returns a `PageScene` in micrometres, its size, trim, bleed, dpi,
+  background and items in paint order, one group per element drawn (two or
+  more for an element that zones clone), each with the element's index.
+  Shapes keep their kind (rectangle, ellipse, triangle, line, path) and
+  images their resource, fit, crop in permille and raster hint. Paints are
+  resolved as the projection resolves them, but a colour keeps its alpha
+  and a spot swatch's colour its spot name and role, and the background may
+  be any paint. Visibility and locking follow the groups, and opacity
+  multiplies down them into each item's alpha, truncated as v5 truncates
+  it, with no opacity on a group. A profile's `printableBounds` outside the
+  page is refused for every page, so for a page of a zone batch too, which
+  E3-04 left unchecked. What the scene does not draw yet is a typed error
+  of its own (`scene.shape_pending` for polygons and stars,
+  `scene.svg_pending`, `scene.code_pending`, `scene.text_pending` and
+  `scene.text_path_pending`) until the story that draws it, never
+  `project.unsupported`; `scene::build_page_partial` builds the rest.
+  `fixtures/scene/` holds the scene of every page of the 18 converted
+  goldens and the five valid documents, which `tests/scene.rs` and
+  `tests/scene_corpus.rs` compare and `UPDATE_SCENES=1` writes. No
+  backend draws a scene yet, so no output, record or golden changes, and
+  the WebAssembly module does not change.
