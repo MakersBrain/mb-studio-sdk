@@ -187,7 +187,8 @@ pub struct Group {
     #[serde(default, skip_serializing_if = "is_false")]
     pub locked: bool,
     /// How the items are placed in the group's parent: an element's
-    /// rotation about the centre of its box. `None`: as they are.
+    /// rotation about the centre of its box, or the matrix that turns, skews
+    /// or mirrors an image a placed SVG embeds. `None`: as they are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transform: Option<Transform>,
     /// What the items are clipped to, in the items' coordinates; the
@@ -200,7 +201,9 @@ pub struct Group {
     /// group's items are drawn as one, inside their element, and composited
     /// at this opacity, as SVG composites them and as the canvas and v5
     /// (through resvg) draw a placed SVG. `None`: opaque. A group at the top
-    /// of the scene never has one (decision 9).
+    /// of the scene never has one: decision 9, which multiplies the
+    /// opacities of the document's groups, is about those, not about an
+    /// SVG's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<u16>,
     /// The items, bottom first.
@@ -405,9 +408,8 @@ pub struct Stroke {
     /// Its corners.
     pub join: Join,
     /// How long a mitred corner may be, as a ratio of the width, past which
-    /// it is bevelled: [`DEFAULT_MITER_LIMIT`], 4, as SVG and the canvas
-    /// have it, but where a placed SVG sets its own `stroke-miterlimit`
-    /// (story E4-07), in thousandths.
+    /// it is bevelled: [`DEFAULT_MITER_LIMIT`], 4, but where a placed SVG
+    /// sets its own `stroke-miterlimit` (story E4-07), in thousandths.
     #[serde(
         default = "default_miter_limit",
         skip_serializing_if = "is_default_miter_limit"
@@ -415,9 +417,10 @@ pub struct Stroke {
     pub miter_limit: f64,
 }
 
-/// The miter limit of an outline that sets none: 4, SVG's (and so the
-/// canvas's) `stroke-miterlimit`. A PDF's own default is 10, so the PDF
-/// backend writes it.
+/// The miter limit of an outline that sets none: 4, SVG's default
+/// `stroke-miterlimit`, with which resvg draws the projection's drawings
+/// for v5 today. A PDF's and a 2D canvas's own default is 10, so a backend
+/// that draws through either sets it.
 pub const DEFAULT_MITER_LIMIT: f64 = 4.0;
 
 fn default_miter_limit() -> f64 {

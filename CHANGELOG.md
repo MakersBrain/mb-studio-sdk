@@ -688,3 +688,49 @@ These changes make the first release, 0.1.0.
   E3-46's move to `fixtures/v6/corpus/` changes the paths there alone. The
   crate archive leaves the test out with the other tests that need
   mb-printer-core. No record, golden, output or module changes.
+- `mb-studio-render`'s scene draws images and placed SVGs (story E4-07).
+  An image is an `Image` of its resource with its size in pixels from its
+  header (`pixels`), its `source`, the document's crop in those pixels
+  exactly, and its `target`, where its fit as written places the source in
+  the element's box: each crop edge lies at its permille of the image, a
+  whole number of thousandths of a pixel, where the projection rounds it to
+  whole pixels, and `cover` covers the box, which the projection draws as a
+  stretch. Its alpha and raster hint travel with it. The permille `crop`
+  and the `Crop` type go. `scene::ImageCache` decodes a PNG or a JPEG once
+  per resource hash into 8-bit sRGB with straight alpha, for the backends
+  that draw pixels; the scene reads headers only, and an image of more than
+  25 megapixels (`scene::MAX_IMAGE_PIXELS`) is refused from its header with
+  `scene.image_too_large`. A placed SVG becomes the items of its usvg tree,
+  never a raster: paths as shapes (an outline under a transform that does
+  not scale evenly as the filled shape it covers), gradients as the new
+  `Paint::Axial` and `Paint::Elliptical`, laid out on the page, clip paths
+  as `Clip::Path`, `Clip::Union` and `Clip::Intersection`, a group's
+  opacity as a nested group's new `opacity`, which composites its items as
+  SVG, the canvas and v5 do, and embedded PNG and JPEG images as images
+  whose bytes the scene holds (`PageScene::embedded`), all contained in the
+  element's box and clipped to where the SVG lands. `Stroke` gains
+  `dashOffset` and `miterLimit`, 4 unless an SVG sets it. What the scene
+  cannot draw as vectors in every backend, text (usvg is built without
+  text, as v5's resvg is), filters, masks, blend modes, patterns and
+  embedded GIF and WebP images, it draws without and reports
+  (`PageScene::leftOut`). An SVG that refers outside itself is refused as v5
+  refuses it, with `scene.resource`, as is one that does not parse, and an
+  `<image>` whose reference is not a data URL is never read. A page's
+  placed SVGs draw at most 1,000,000 path commands and images
+  (`scene::MAX_SVG_COMMANDS`) and nest at most 32 deep
+  (`scene::MAX_SVG_NESTING`), past which `scene.limit`; bytes in neither
+  the store nor `dataBase64` give `scene.resource_missing`, and
+  `scene.svg_pending` goes. Every new length and coordinate is a whole
+  number of nanometres within `scene::MAX_COORDINATE`. The `scene` module
+  needs `v5` beside `model` now, as `project` does. The scenes of the pages
+  with images or placed SVGs change in `fixtures/scene/` (`common`,
+  `elements`, `image-crop-small`, `images`, `media-continuous-fixed`,
+  `media-rectangle`, `product-label` and `resources` of the corpus,
+  `label-thermal` and `shape-sampler-sheets` of the valid documents). No
+  backend draws the scene yet, so no thermal record, golden or output
+  changes, and the WebAssembly engine does not call the scene: the Studio
+  module is 3,452,458 bytes raw and 974,579 brotli, from 3,452,053 and
+  975,484 on main (`npm run build` from git archives, each stamped with its
+  commit), the few hundred bytes from v5's external-reference check, which
+  moves into a function the scene shares (`v5::resources::refers_outside`),
+  and the PDF module keeps its bytes.
