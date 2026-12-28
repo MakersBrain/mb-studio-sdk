@@ -541,10 +541,11 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   default importer. `createPdfImporter({module, startWorker, timeMs})`
   makes one of its own, from a compiled module and a way to start the
   worker for a host that makes them, such as mb-studio's engine worker,
-  which compiles the module itself and whose bundler must see
-  `new Worker(new URL("@makersbrain/studio-sdk/pdf/worker", import.meta.url), {type: "module"})`.
-  The worker is a script of the package, so a policy of
-  `worker-src 'self'` allows it. `/pdf/web` and `/pdf/node` stay the module
+  which compiles the module itself. Its `startWorker` starts the export
+  `@makersbrain/studio-sdk/pdf/worker` as a module worker, served beside
+  the files it imports or bundled as a worker by the host's bundler. The
+  worker is a script of the package, so a policy of `worker-src 'self'`
+  allows it. `/pdf/web` and `/pdf/node` stay the module
   itself, synchronous and unbounded, for a host that isolates it under the
   same bounds and for the tests of its results.
 - **Errors.** A call that runs out of the module's memory rejects with

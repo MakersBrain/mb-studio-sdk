@@ -72,7 +72,10 @@ whose bundler must see the worker it starts:
 import { createPdfImporter } from "@makersbrain/studio-sdk/pdf";
 const pdf = createPdfImporter({
   module: await WebAssembly.compileStreaming(fetch(pdfModuleUrl)),
-  startWorker: () => new Worker(new URL("@makersbrain/studio-sdk/pdf/worker", import.meta.url), { type: "module" }),
+  // pdfWorkerUrl: where the host serves `@makersbrain/studio-sdk/pdf/worker`
+  // (pkg/web/pdf_worker.js, beside the files it imports), or its bundler's
+  // worker chunk of it.
+  startWorker: () => new Worker(pdfWorkerUrl, { type: "module" }),
 });
 const content = await pdf.importPdf(pdfBytes, JSON.stringify({ dpi: 300, pages: [1] }));
 ```

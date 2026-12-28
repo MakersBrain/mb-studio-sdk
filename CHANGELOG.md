@@ -436,7 +436,7 @@ These changes make the first release, 0.1.0.
   `"memory"` and `"time"` beside `"request"` and `"document"`. The module
   itself answers `pdf.too_large`, `"memory"`, for a call during which an
   allocation failed, which its allocator notes (the crate's only unsafe
-  code, in the PDF module's build alone), and its panics throw
+  code, in the PDF module's build alone), and its other panics throw
   `pdf.invalid` instead of trapping. `createPdfImporter({module,
   startWorker, timeMs})` takes a compiled module and a way to start the
   worker, the new export `@makersbrain/studio-sdk/pdf/worker`.
