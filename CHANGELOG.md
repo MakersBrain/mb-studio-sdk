@@ -381,3 +381,38 @@ These changes make the first release, 0.1.0.
   sheet has, where the v5 conversion wrapped it to another number of dots.
   When mb-studio re-pins past this change, it adds `export.unsupported` to
   `STUDIO_ERROR_CODES`, at index 50 after `print.too_large`.
+- `@makersbrain/studio-sdk/pdf` imports a PDF in v6 terms (story E3-05).
+  `importPdf(bytes, optionsJson)` is `Engine.importPdf`: the pages
+  `PdfImportOptions` names, or every page, each of its size in micrometres
+  with one image element that covers it, stretched to it, whose id is
+  `pdf-page-<page>` (the editor re-ids it on insert, as for a paste), and
+  the images as resources, each once by SHA-256, with their bytes.
+  `importLaPoste(bytes, optionsJson)` is `Engine.importLaPoste`: the
+  occupied stamps of the `LaPosteImportOptions` format on the pages it
+  names, each with its page, slot, size and image. Each image is the grey
+  pixels of `normalizePdf` or `extractLaPostePdf` as an eight-bit grey PNG
+  of the import's dpi, encoded in Rust with the png crate of the PNG
+  export, where the editor encodes them on an `OffscreenCanvas` today. The
+  stamps of the L24A and L16A records of `fixtures/pdf-import/records.json`
+  decode to the pixels `extractLaPostePdf` cuts on the same platform, and in
+  Node and Chromium to the SHA-256s of `records.json`, which are the pixels
+  the editor's `inspectLaPoste` gives today; natively hayro draws 12 of the
+  55 stamps with other pixels than the module. Both
+  keep the old pair's limits, render only the pages asked for and drop
+  each page once encoded; `importPdf` also holds a page to the 25
+  megapixels of an image, and refuses a page over 100 m with
+  `pdf.too_large` and `details.page`; a listed page that is 0, listed
+  twice or past the last page is `request.invalid_json` with
+  `details.item`. No code is added. The La Poste crop, the PDF
+  normalisation and the grey raster move from `mb_studio_render::v5` to the
+  version-neutral `mb_studio_render::import`; `v5::laposte`,
+  `v5::pdf_import` and `v5::raster` re-export or wrap them, so the v5
+  functions, their results and their error texts do not change.
+  `docs/engine-api.md` describes them ("The v6 imports"), the package's
+  types add `ImportedContent`, `ImportedPage`, `ImportedImage`,
+  `ImportedResource`, `ImportedStamp` and `ImportedSize`, and
+  `fixtures/engine-errors.json` adds ten cases of the two exports. hayro
+  still bounds neither a stream's inflated size nor an embedded image's
+  dimensions, so a PDF that inflates to gigabytes can exhaust the module's
+  memory, as it could before ("Open for E2 and E4"); that needs a story of
+  its own.

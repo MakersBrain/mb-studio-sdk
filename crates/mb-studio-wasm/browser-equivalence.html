@@ -18,7 +18,7 @@ try {
   const v6Exports = ["renderPage", "measure", "materialize", "planZoneBatchV6", "materializeZoneBatchV6", "fields", "resolveRecord", "exportDocument", "planSheetV6", "renderMonoPageV6"];
   if (exportCount !== 30 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.projectForPrint !== "function" || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
-  if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
+  if (pdfExports.join() !== "extractLaPostePdf,importLaPoste,importPdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   // One allocation per put (story E2-46): the module keeps the block the glue
   // copies a Uint8Array into, so putting 32 MiB first, before any call leaves
   // a free block that large, grows the memory by at most 1.05 times that,
@@ -127,6 +127,129 @@ try {
   a4.elements[0].transform = {x:0,y:0,width:210000,height:297000};
   const stamps = pdfModule.extractLaPostePdf("L24A", wasm.renderPdf(JSON.stringify(a4)), 36);
   if (stamps.length !== 24 || stamps[0].sourcePage !== 1 || stamps[0].slot !== 1 || stamps[23].slot !== 24) throw new Error("La Poste PDF provenance");
+  // An eight-bit grey PNG's width, height and pixels, decoded synchronously:
+  // its IDAT inflated (RFC 1950 and 1951) and its rows unfiltered.
+  const inflate = (data, size) => {
+    const out = new Uint8Array(size);
+    let at = 2, held = 0, count = 0, written = 0;
+    const bits = n => {
+      while (count < n) {
+        if (at >= data.length) throw new Error("inflate: truncated");
+        held |= data[at++] << count;
+        count += 8;
+      }
+      const value = held & ((1 << n) - 1);
+      held >>>= n;
+      count -= n;
+      return value;
+    };
+    const table = lengths => {
+      const counts = new Uint16Array(16), offsets = new Uint16Array(16), symbols = new Uint16Array(lengths.length);
+      for (const length of lengths) counts[length]++;
+      counts[0] = 0;
+      for (let length = 1; length < 16; length++) offsets[length] = offsets[length - 1] + counts[length - 1];
+      lengths.forEach((length, symbol) => { if (length) symbols[offsets[length]++] = symbol; });
+      return {counts, symbols};
+    };
+    const decode = ({counts, symbols}) => {
+      let code = 0, first = 0, index = 0;
+      for (let length = 1; length < 16; length++) {
+        code |= bits(1);
+        if (code - counts[length] < first) return symbols[index + code - first];
+        index += counts[length];
+        first = (first + counts[length]) << 1;
+        code <<= 1;
+      }
+      throw new Error("inflate: bad code");
+    };
+    const lengthBase = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    const lengthExtra = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const distanceBase = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    const distanceExtra = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+    let last;
+    do {
+      last = bits(1);
+      const type = bits(2);
+      if (type === 0) {
+        held = 0;
+        count = 0;
+        const length = data[at] | (data[at + 1] << 8);
+        at += 4;
+        out.set(data.subarray(at, at + length), written);
+        at += length;
+        written += length;
+        continue;
+      }
+      let literals, distances;
+      if (type === 1) {
+        literals = table(Array.from({length: 288}, (_, symbol) => symbol < 144 ? 8 : symbol < 256 ? 9 : symbol < 280 ? 7 : 8));
+        distances = table(new Array(30).fill(5));
+      } else if (type === 2) {
+        const literalCount = bits(5) + 257, distanceCount = bits(5) + 1, codeCount = bits(4) + 4;
+        const codeLengths = new Array(19).fill(0);
+        for (let index = 0; index < codeCount; index++) codeLengths[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][index]] = bits(3);
+        const codes = table(codeLengths);
+        const lengths = [];
+        while (lengths.length < literalCount + distanceCount) {
+          const symbol = decode(codes);
+          if (symbol < 16) lengths.push(symbol);
+          else if (symbol === 16) for (let repeat = 3 + bits(2), previous = lengths[lengths.length - 1]; repeat > 0; repeat--) lengths.push(previous);
+          else for (let repeat = symbol === 17 ? 3 + bits(3) : 11 + bits(7); repeat > 0; repeat--) lengths.push(0);
+        }
+        literals = table(lengths.slice(0, literalCount));
+        distances = table(lengths.slice(literalCount));
+      } else throw new Error("inflate: bad block");
+      for (;;) {
+        const symbol = decode(literals);
+        if (symbol < 256) out[written++] = symbol;
+        else if (symbol === 256) break;
+        else {
+          const length = lengthBase[symbol - 257] + bits(lengthExtra[symbol - 257]);
+          const code = decode(distances);
+          const distance = distanceBase[code] + bits(distanceExtra[code]);
+          if (distance > written || written + length > size) throw new Error("inflate: bad match");
+          for (let copied = 0; copied < length; copied++, written++) out[written] = out[written - distance];
+        }
+      }
+    } while (!last);
+    if (written !== size) throw new Error(`inflate: ${written} bytes for ${size}`);
+    return out;
+  };
+  const greyPng = (png, dpi) => {
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    if ([...png.subarray(0, 8)].join() !== "137,80,78,71,13,10,26,10") throw new Error("not a PNG");
+    let header, density;
+    const data = [];
+    for (let at = 8; at < png.length;) {
+      const length = view.getUint32(at), type = String.fromCharCode(...png.subarray(at + 4, at + 8)), body = png.subarray(at + 8, at + 8 + length);
+      if (type === "IHDR") header = body;
+      if (type === "pHYs") density = body;
+      if (type === "IDAT") data.push(body);
+      at += 12 + length;
+    }
+    const headerView = new DataView(header.buffer, header.byteOffset, header.byteLength);
+    const width = headerView.getUint32(0), height = headerView.getUint32(4);
+    if (header[8] !== 8 || header[9] !== 0 || header[12] !== 0) throw new Error("not eight-bit grey without interlace");
+    const ppm = Math.floor((dpi * 10000 + 127) / 254), densityView = new DataView(density.buffer, density.byteOffset, density.byteLength);
+    if (densityView.getUint32(0) !== ppm || densityView.getUint32(4) !== ppm || density[8] !== 1) throw new Error(`not ${dpi} dpi`);
+    const joined = new Uint8Array(data.reduce((total, chunk) => total + chunk.length, 0));
+    data.reduce((at, chunk) => (joined.set(chunk, at), at + chunk.length), 0);
+    const rows = inflate(joined, height * (width + 1));
+    const pixels = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      const filter = rows[y * (width + 1)];
+      for (let x = 0; x < width; x++) {
+        const raw = rows[y * (width + 1) + 1 + x];
+        const left = x > 0 ? pixels[y * width + x - 1] : 0, up = y > 0 ? pixels[(y - 1) * width + x] : 0;
+        const corner = x > 0 && y > 0 ? pixels[(y - 1) * width + x - 1] : 0;
+        const p = left + up - corner, pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - corner);
+        const predictor = [0, left, up, (left + up) >> 1, pa <= pb && pa <= pc ? left : pb <= pc ? up : corner][filter];
+        if (predictor === undefined) throw new Error(`filter ${filter}`);
+        pixels[y * width + x] = (raw + predictor) & 255;
+      }
+    }
+    return {width, height, pixels};
+  };
   // The PDF module's imports against the records of the Studio module's results before E2-38, as in Node.
   const pdfRecords = await fetch("../../fixtures/pdf-import/records.json").then(response => response.json());
   for (const test of pdfRecords.cases) {
@@ -137,6 +260,31 @@ try {
     for (const {pixels, ...fields} of imported)
       rasters.push({...Object.fromEntries(Object.keys(fields).sort().map(key => [key, fields[key]])), pixelsSha256: await sha256(pixels)});
     if (JSON.stringify(rasters) !== JSON.stringify(test.rasters)) throw new Error(`PDF import diverged from its record: ${test.name}`);
+    // The v6 imports (story E3-05): each image, a grey PNG, decodes to the
+    // recorded pixels; the pixels are compared, not the PNG bytes. The page
+    // decodes the PNGs synchronously (greyPng below): an asynchronous decode
+    // such as createImageBitmap lets the virtual time of the headless run
+    // run out before it ends.
+    const images = [];
+    if (test.call === "normalizePdf") {
+      const content = pdfModule.importPdf(bytes, JSON.stringify(test.firstPageOnly ? {dpi: test.dpi, pages: [1]} : {dpi: test.dpi}));
+      for (const page of content.pages) {
+        const image = content.resources.find(({resource}) => resource.sha256 === page.elements[0].resource);
+        images.push({page: page.sourcePage, size: page.size, image, id: page.elements[0].id});
+      }
+    } else {
+      for (const stamp of pdfModule.importLaPoste(bytes, JSON.stringify({format: test.code, dpi: test.dpi}))) images.push({page: stamp.sourcePage, slot: stamp.slot, size: stamp.size, image: stamp.image});
+    }
+    if (images.length !== test.rasters.length) throw new Error(`v6 import ${test.name}: ${images.length} images`);
+    for (const [index, item] of images.entries()) {
+      const raster = test.rasters[index];
+      const {resource, bytes: png} = item.image;
+      if (!(png instanceof Uint8Array) || resource.sha256 !== await sha256(png) || resource.byteLength !== png.length || resource.mediaType !== "image/png") throw new Error(`v6 import ${test.name} image ${index}: resource`);
+      if (item.page !== raster.sourcePage || item.slot !== raster.slot || item.size.width !== raster.widthUm || item.size.height !== raster.heightUm || (item.id !== undefined && item.id !== `pdf-page-${item.page}`)) throw new Error(`v6 import ${test.name} image ${index}: fields`);
+      const {width, height, pixels: grey} = greyPng(png, test.dpi);
+      if (width !== raster.rasterWidth || height !== raster.rasterHeight) throw new Error(`v6 import ${test.name} image ${index}: size`);
+      if (await sha256(grey) !== raster.pixelsSha256) throw new Error(`v6 import ${test.name} image ${index}: other pixels than the record's`);
+    }
   }
   const sheetLayout = JSON.stringify({kind:"explicit",id:"browser-sheet",paperWidthUm:20000,paperHeightUm:10000,slots:[{xUm:1000,yUm:1000,widthUm:8000,heightUm:1000}]});
   const sheetPlan = JSON.parse(wasm.planSheet(JSON.stringify({itemCount:1,labelWidthUm:8000,labelHeightUm:1000}), sheetLayout, JSON.stringify({firstSlot:0,dpi:254})));
@@ -173,7 +321,7 @@ try {
     if (file !== undefined && !files.has(file)) files.set(file, new Uint8Array(await fetch(`../../${file}`).then(response => response.arrayBuffer())));
   }
   // The PDF import's cases run in the PDF module (story E2-38).
-  const pdfExportNames = ["normalizePdf", "extractLaPostePdf"];
+  const pdfExportNames = ["normalizePdf", "extractLaPostePdf", "importPdf", "importLaPoste"];
   // A case with a feature (resource.store_full, story E2-47) needs a test build with it: this shipped build skips it.
   for (const test of engineErrors.cases) {
     if (test.feature !== undefined) continue;

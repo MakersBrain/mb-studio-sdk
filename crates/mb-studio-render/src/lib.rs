@@ -12,6 +12,12 @@
 //! records, the renderer, the exports, sheets and La Poste stamps. The
 //! `import-pdf` feature adds `v5::pdf_import`.
 //!
+//! The `import` module, with either feature, holds the imports every
+//! document version shares (story E3-05): the La Poste stamps cut out of a
+//! page, and with `import-pdf` the PDF pages rendered to grey pixels, which
+//! `v5::laposte` and `v5::pdf_import` wrap; with `model` and `import-pdf` it
+//! also returns a PDF's pages and a La Poste sheet's stamps as v6 content.
+//!
 //! The `template` module, with either feature, holds the template
 //! expressions every document version shares (story E3-03); with `model` it
 //! also fills a v6 document with a record, computes its derived columns and
@@ -43,6 +49,8 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
+#[cfg(any(feature = "model", feature = "v5"))]
+pub mod import;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod impose;
 #[cfg(all(feature = "model", feature = "v5"))]

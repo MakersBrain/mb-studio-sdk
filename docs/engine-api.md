@@ -76,8 +76,8 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.projectForPrint` | worker; deleted by C2 | `project_for_print(document: &[u8], profile: &str, request_json: &str) -> Result<String, JsValue>`, `js_name = projectForPrint` (story E3-06; see "The print form until C2") | `template::materialize` for each record, `project::project_page` with `thermal` off, then `v5::Document::resolve_resources`, each stored resource's base64 written straight into the result |
 | `Engine.planSheet` | worker | `plan_sheet_v6(request_json: &str) -> Result<String, JsValue>`, `js_name = planSheetV6` while the v5 `planSheet` stays (story E3-05) | `impose::sheet_definition` of the imposition, then `impose::plan` (story E3-05, lifted from `mb_studio_render::v5::sheet::plan`) |
 | `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module; on v6 it renders each page with `render_mono_page_v6(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderMonoPageV6`, which returns a `MonoPage` (story E3-05) | none; see below |
-| `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
-| `Engine.importLaPoste` | worker, PDF module | `import_laposte(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::laposte::extract` after `import::pdf` (`mb_studio_render::v5::laposte::extract`) |
+| `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: Vec<u8>, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = importPdf`, which returns an `ImportedContent` (story E3-05; see "The v6 imports") | `import::pdf::import` (story E3-05, the normalisation lifted from `mb_studio_render::v5::pdf_import::normalize_with_limits`) |
+| `Engine.importLaPoste` | worker, PDF module | `import_laposte(bytes: Vec<u8>, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = importLaPoste`, which returns an `ImportedStamp[]` (story E3-05) | `import::laposte::import`: `import::laposte::extract`'s crop of each page `import::pdf` renders (story E3-05, lifted from `mb_studio_render::v5::laposte::extract`) |
 
 `Engine.planPrint` renders and plans one print job in one worker call: the
 worker materializes each record of a template, renders each page and plans
@@ -423,6 +423,96 @@ v5 conversion wrapped it to another number of dots.
 calls return natively, for `wasm-node-equivalence.cjs` and
 `browser-equivalence.html` to hold the module to.
 
+## The v6 imports
+
+Story E3-05 exports `Engine.importPdf` and `Engine.importLaPoste` from the
+PDF module, beside `normalizePdf` and `extractLaPostePdf`, which stay until
+the editor moves to the new pair. They are in `src/imports.rs` of
+`mb-studio-wasm`. Each takes the PDF's bytes and its options as JSON text,
+and returns what the editor inserts in v6 terms, where the old pair returns
+grey pixels that the editor encodes as PNGs itself on an `OffscreenCanvas`.
+Each image is the grey pixels of the old pair as an eight-bit grey PNG,
+with the pixel density of the import's dpi, encoded in Rust with the png
+crate of the PNG export, and comes with its bytes, a `Uint8Array`, and its
+`resource`: `image/png`, its length and its SHA-256, without a name or
+`dataBase64`, ready for `putResource` and the blob store.
+
+- **`importPdf(bytes, options)`.** `options` is `PdfImportOptions`
+  (`{"dpi": 300, "pages": [1]}`): the pages, counted from 1, in the order
+  to import them, or every page when absent. It returns `ImportedContent`:
+  each page with its `sourcePage`, its `size` in micrometres and one image
+  element that covers it, stretched to it (`fit` `stretch`, at 0,0 and of
+  the page's size), and the `resources` the elements show, each once, in
+  the order they first appear, so that two pages of the same pixels share
+  one. The element's id is `pdf-page-<page>`, from the page's number, so
+  that an import gives the same ids each time; the editor gives each
+  element a new id when it inserts it, as it does for a paste. The pages
+  are rendered as `normalizePdf` renders them, each page's pixels dropped
+  once its PNG is made.
+- **`importLaPoste(bytes, options)`.** `options` is `LaPosteImportOptions`
+  (`{"format": "L24A", "dpi": 203, "pages": [1]}`, `dpi` 203 when absent,
+  the format's code in any case, as `extractLaPostePdf` reads it). It
+  returns `ImportedStamp[]`: the occupied stamps of the pages, page by page
+  in slot order, each with its `sourcePage` and `slot`, both from 1, its
+  `size`, 63.5 by 33.9 mm, and its `image`, whose PNG decodes to the grey
+  pixels `extractLaPostePdf` cuts for the stamp on the same platform. It
+  renders only the pages it is given, so a page outside them that is not A4
+  does not refuse the import, and checks the format before it reads the
+  PDF. Where today's `inspectLaPoste` drops a listed page the PDF lacks,
+  `importLaPoste` refuses it, as `importPdf` does (below). A stamp has
+  no element: the editor makes the slot's document around it, as today.
+
+Both read the PDF within the limits of the old pair: 16 MiB of input
+(`request.too_large`), then 8 MiB of PDF, 100 pages whichever are asked
+for, and 33,554,432 pixels, a quarter of the output limit, for a page and
+for all the pages rendered (`pdf.too_large`), each checked before a page
+is rendered. `importPdf` also holds a page to the 25 megapixels of an image
+the renderer draws (`pdf.too_large`), since each page becomes an image: an
+A4 page at 300 dpi is 8.7 megapixels, at 520 dpi too many. The options are
+refused with `request.invalid_json` when they do not parse, for a `dpi` of
+0 or over 65,535, and for an empty `pages`; a listed page that is 0, listed
+twice or past the last page is `request.invalid_json` with `details.item`,
+its index in `pages`. A page over 100 m a side, which a v6 page cannot be,
+is `pdf.too_large` with `details.page`, its index from 0; a page under a
+micrometre is `pdf.invalid`, which hayro, which reads a page of less than a
+point as a point, never gives. The other refusals are those of the old
+pair, with the same codes. No refusal adds a code.
+
+The imports moved from `mb_studio_render::v5` to the version-neutral
+`mb_studio_render::import` (E2 question 2): `import::laposte`, which builds
+with the `model` or `v5` feature, holds the formats and the crop;
+`import::pdf`, with `import-pdf`, the rendering, with limits of its own
+that `v5::pdf_import::import_limits` reads from the processing limits; and
+`import::GrayRaster` the grey pixels, which `v5::raster` re-exports with
+its dithering. `v5::laposte` re-exports `import::laposte`, and
+`v5::pdf_import` re-exports its error and wraps `import::pdf::normalize`
+under its names, with the same error texts, so `normalizePdf` and
+`extractLaPostePdf` give the results they gave:
+`fixtures/pdf-import/records.json` holds them, raster by raster, in the
+Node and Chromium runs.
+
+The stamps of the L24A and L16A cases of the records decode to the pixels
+`extractLaPostePdf` cuts on the same platform, and in Node and Chromium to
+the SHA-256s of `records.json`, which are the pixels the editor's
+`inspectLaPoste` gives today. `tests/imports.rs` checks the first natively:
+the same pages, slots, sizes and raster sizes, and PNGs that decode to the
+pixels `extract_laposte_pdf` cuts; each page of `importPdf` decodes to
+`normalize_pdf`'s pixels and makes a valid v6 document. The pixels are
+compared, not the PNG bytes or their hashes, since today's editor encodes
+them on an `OffscreenCanvas`, whose bytes differ between browsers. hayro
+draws some pixels otherwise natively than in WebAssembly (12 of the 55
+stamps, and 2 of the 9 pages, of the records), so the records' SHA-256s
+are the module's, and `wasm-node-equivalence.cjs` and
+`browser-equivalence.html` decode the module's PNGs and hold their pixels
+to them. The test pins the PNG SHA-256 of one page and one stamp whose
+native pixels are the records', so that a change of the png crate or of
+its settings shows as a change of the resources' hashes. The test also feeds large and
+hostile PDFs, each refused with its typed error before it is rendered past
+the limits.
+hayro bounds neither a stream's decompressed size nor an embedded image's
+dimensions, so a small PDF that inflates to gigabytes can still exhaust the
+module's memory, as it can `normalizePdf`'s ("Open for E2 and E4").
+
 ## PrinterClient
 
 Each method of `PrinterClient` with the function `mb-printer-wasm` exports for
@@ -742,7 +832,7 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | the document file (`validate`) | page to worker | `validate` takes it as `Uint8Array` since story E2-40; `validateDocument` takes a JSON string |
 | a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | `renderPage`'s RGBA pixels are a `Uint8Array` since story E3-04; PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
-| a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: the PDF module's pages and stamps, whose grey pixels are already a `Uint8Array` (story E2-38) |
+| a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: since story E3-05, each imported PNG as a `Uint8Array` beside its JSON metadata; the grey pixels of `normalizePdf` and `extractLaPostePdf` are already a `Uint8Array` (story E2-38) |
 | status frames (`parseStatus`) | page to printer module | Brother: `Uint8Array`; Phomemo: a JSON array of arrays (`parsePhomemoStatus`); `parseStatus` already takes `Uint8Array`s |
 | plan writes (`plan`) | printer module to page | JSON arrays of numbers |
 
@@ -801,8 +891,9 @@ export, the wire error the export rejects with and the text it threw before
 every case natively and checks that every code has a case, that no text stands
 for two codes and that no error holds the marker the requests carry;
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
-Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf` in the
-PDF module (story E2-38). The case of `render.qr_too_small`, a refusal of
+Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf`, and
+of `importPdf` and `importLaPoste` (story E3-05), in the PDF module (story
+E2-38). The case of `render.qr_too_small`, a refusal of
 the v6 projection, ran natively only until story E3-04 gave it to
 `renderPage`. `print.too_large` has two cases, one of each limit, which
 `projectForPrint` gives (story E3-06). mb-printer-sdk's
@@ -817,7 +908,7 @@ module. The codes:
 | templates | `template.unclosed`, `template.unknown_field`, `template.unknown_transform`, `template.too_large`, `template.invalid_value` |
 | records and zone batches | `materialize.invalid_document`, `materialize.template` (`details.field`, the element), `materialize.limit_exceeded`, `batch.no_zones`, `batch.duplicate_zone` and `batch.unknown_zone` (`details.item`, the zone selection) |
 | label sheets | `sheet.invalid_dpi`, `sheet.empty_job`, `sheet.empty_layout`, `sheet.invalid_layout_id`, `sheet.invalid_paper`, `sheet.invalid_grid`, `sheet.slot_outside_paper`, `sheet.overlapping_slots`, `sheet.invalid_first_slot`, `sheet.label_size_mismatch` (`details.item`), `sheet.raster_too_large`, `sheet.limit_exceeded`, `sheet.geometry_overflow`, `sheet.invalid_document` and `sheet.render_failed` (`details.item`, the label) |
-| PDF import | `pdf.too_large`, `pdf.encrypted`, `pdf.invalid`, `pdf.empty` |
+| PDF import | `pdf.too_large` (`details.page` when `importPdf`'s page is larger than a v6 page), `pdf.encrypted`, `pdf.invalid`, `pdf.empty` |
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
@@ -888,6 +979,20 @@ yet.", index 50, the last.
 - **`EvaluationContext`.** `engine.ts` takes it from mb-studio's
   `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes; the
   type moves before that file goes.
+- **PDF decompression.** The PDF module bounds a PDF's bytes, its pages and
+  the pixels it renders, but hayro bounds neither the bytes a stream
+  inflates to nor the dimensions of an image a page embeds, so a PDF of a
+  few kilobytes that inflates to gigabytes can exhaust the module's memory
+  in `normalizePdf`, `extractLaPostePdf`, `importPdf` and `importLaPoste`
+  alike, which stops the worker (`engine.crashed`) rather than throwing a
+  wire error. The fix is a budget in hayro's decoders, or a scan of the
+  PDF's filters and image dictionaries before it is rendered (story E3-05).
+  In E3-05's review a PDF of 3 to 6 KB made the module trap at about 2 GB,
+  in some 3.5 s, and a JPEG whose SOF header claims 65,535 by 65,535 pixels
+  trapped it after 19 ms, at 48c6ede as after it; the editor's worker
+  restarts. The universal editor plan's X6, a file checked against its
+  limits before anything is inflated beyond them, is not met for PDFs
+  until a story of its own bounds them.
 
 ## Today's functions
 
@@ -1011,9 +1116,9 @@ story E2-18 on.
 
 ## The PDF module's functions
 
-Each of the 2 functions that `crates/mb-studio-wasm/src/wasm/pdf_bindings.rs`
+Each of the 4 functions that `crates/mb-studio-wasm/src/wasm/pdf_bindings.rs`
 exports (story E2-38), in the order of that file, and the `Engine` methods
-that replace it. The PDF module is `mb-studio-wasm` built from its
+that replace it or that it is. The PDF module is `mb-studio-wasm` built from its
 `import-pdf` feature without its default `studio` feature, the package export
 `@makersbrain/studio-sdk/pdf` (`pkg/web/mb_studio_pdf.js` and
 `mb_studio_pdf_bg.wasm`, and `pkg/node/mb_studio_pdf.cjs`). It holds the PDF
@@ -1028,8 +1133,14 @@ of JSON text, with the same fields and the grey pixels as a `Uint8Array`
 instead of an array of numbers (`PdfPage` and `LaPosteStamp` in the package's
 types). The import keeps
 the pixel limits it had, a quarter of the output limit per page and in all.
+Story E3-05 adds `importPdf` and `importLaPoste`, the two `Engine` methods
+themselves ("The v6 imports" above), whose results are `ImportedContent`
+and `ImportedStamp` in the package's types; the editor moves to them and
+then drops the first two.
 
 | Function | Becomes |
 | --- | --- |
 | `normalizePdf` | `Engine.importPdf` |
 | `extractLaPostePdf` | `Engine.importLaPoste` |
+| `importPdf` | `Engine.importPdf` (story E3-05) |
+| `importLaPoste` | `Engine.importLaPoste` (story E3-05) |

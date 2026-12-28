@@ -8,8 +8,39 @@
 //! error, as the Studio module's exports do (`wire.rs`). The
 //! `#[wasm_bindgen]` items here are all exported functions:
 //! `tests/engine_api.rs` reads them.
+//!
+//! `importPdf` and `importLaPoste` (story E3-05) return the same imports in
+//! v6 terms, as `ImportedContent` and `ImportedStamp[]` of `pdf_types.rs`:
+//! plain objects whose each resource carries its PNG as a `Uint8Array`.
 use crate::wire::{set, wire};
+use crate::{ErrorCode, StudioError};
+use mb_studio_render::import::ImportedResource;
 use wasm_bindgen::prelude::*;
+
+/// A result of an import as a plain object: its JSON, parsed. The results
+/// always serialise; a fault would be `pdf.invalid`.
+fn plain<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
+    let fault = || {
+        wire(StudioError::new(
+            ErrorCode::PdfInvalid,
+            "result not serialisable",
+        ))
+    };
+    let text = serde_json::to_string(value).map_err(|_| fault())?;
+    js_sys::JSON::parse(&text).map_err(|_| fault())
+}
+
+/// Sets `bytes`, the PNG as a `Uint8Array`, on the plain object of an
+/// `ImportedResource`, which serialises as its `resource` alone.
+fn add_bytes(value: &JsValue, image: &ImportedResource) {
+    if let Some(object) = value.dyn_ref::<js_sys::Object>() {
+        set(
+            object,
+            "bytes",
+            &js_sys::Uint8Array::from(image.bytes.as_slice()),
+        );
+    }
+}
 
 /// A grey raster as a `PdfPage` or a `LaPosteStamp` of `pdf_types.rs`: its
 /// page, given twice as `page` and `sourcePage` as the JSON results gave it,
@@ -80,4 +111,34 @@ pub fn extract_laposte_pdf(code: &str, bytes: Vec<u8>, dpi: u16) -> Result<JsVal
         ));
     }
     Ok(values.into())
+}
+/// `Engine.importPdf` (story E3-05): the pages `optionsJson`
+/// (`PdfImportOptions`) names, or every page, each as one image element over
+/// a grey PNG of the page, with the PNGs as resources with their bytes.
+/// Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=importPdf, unchecked_return_type = "ImportedContent")]
+pub fn import_pdf(bytes: Vec<u8>, options_json: &str) -> Result<JsValue, JsValue> {
+    let content = super::import_pdf(bytes, options_json).map_err(wire)?;
+    let value = plain(&content)?;
+    let resources = js_sys::Reflect::get(&value, &JsValue::from_str("resources"))?;
+    let resources: js_sys::Array = resources.unchecked_into();
+    for (index, image) in content.resources.iter().enumerate() {
+        add_bytes(&resources.get(index as u32), image);
+    }
+    Ok(value)
+}
+/// `Engine.importLaPoste` (story E3-05): the occupied stamps of the sheet
+/// format of `optionsJson` (`LaPosteImportOptions`) on the pages it names,
+/// or on every page, each with its image as a grey PNG with its bytes.
+/// Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=importLaPoste, unchecked_return_type = "ImportedStamp[]")]
+pub fn import_laposte(bytes: Vec<u8>, options_json: &str) -> Result<JsValue, JsValue> {
+    let stamps = super::import_laposte(bytes, options_json).map_err(wire)?;
+    let value = plain(&stamps)?;
+    let values: &js_sys::Array = value.unchecked_ref();
+    for (index, stamp) in stamps.iter().enumerate() {
+        let image = js_sys::Reflect::get(&values.get(index as u32), &JsValue::from_str("image"))?;
+        add_bytes(&image, &stamp.image);
+    }
+    Ok(value)
 }

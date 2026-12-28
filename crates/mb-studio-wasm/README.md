@@ -44,8 +44,9 @@ documents, `renderPage`, `measure`, `materialize`, `planZoneBatchV6`,
 `materializeZoneBatchV6`, `fields` and `resolveRecord`, and
 `projectForPrint` until C2. The PDF
 module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
-`normalizePdf` and `extractLaPostePdf`. `docs/engine-api.md` maps each to the
-`Engine` method that replaces it.
+`normalizePdf` and `extractLaPostePdf`, and their v6 forms `importPdf` and
+`importLaPoste`. `docs/engine-api.md` maps each to the `Engine` method that
+replaces it.
 
 The PDF module is initialised on its own, as the Studio module is:
 
@@ -62,6 +63,15 @@ const [page] = normalizePdf(pdfBytes, 203, true);
 stamps of a La Poste sheet, each a `LaPosteStamp`: a `PdfPage` of the stamp
 with its `slot`. Until story E2-38 the Studio module exported both, returning
 the same fields as JSON text with the pixels as an array of numbers.
+
+`importPdf(bytes, optionsJson)` and `importLaPoste(bytes, optionsJson)`
+(story E3-05) are `Engine.importPdf` and `Engine.importLaPoste`: the same
+imports in v6 terms, each image a grey PNG with its `resource` (its
+SHA-256, length and media type) and its `bytes` in a `Uint8Array`.
+`importPdf` takes `{"dpi": 300, "pages": [1]}` and returns an
+`ImportedContent`, each page with one image element that covers it;
+`importLaPoste` takes `{"format": "L24A", "dpi": 203, "pages": [1]}` and
+returns an `ImportedStamp` for each occupied slot.
 
 `putResource(sha256, mediaType, bytes)` keeps a resource's bytes in the
 module's store, once (story E2-35). A version 5 document then names the
