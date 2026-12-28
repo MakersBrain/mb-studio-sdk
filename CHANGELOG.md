@@ -438,6 +438,10 @@ These changes make the first release, 0.1.0.
   line whose box has a height prints the segment across its middle, not its
   diagonal; and a drawn line (dashed, dotted, or with a round or square cap)
   whose box has no height in a box as tall as its stroke, so the stroke
-  prints whole rather than cut to one dot. No other recorded output
-  changes. When mb-studio re-pins past this change, its tests count these
-  records.
+  prints whole rather than cut to one dot. resvg draws a drawing at the
+  size it declares, at 96 dpi, and draws an outline no wider than one such
+  pixel (0.2646 mm) as a faint hairline, which so thin a box loses; such a
+  line's drawing declares 8 times its size, or more for an outline under
+  0.034 mm, and prints every row of its box, each whole, as mb-studio's
+  writer does (`drawingScale`). No other recorded output changes. When
+  mb-studio re-pins past this change, its tests count these records.
