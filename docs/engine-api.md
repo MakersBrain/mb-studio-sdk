@@ -578,12 +578,12 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   600 dpi A4 scan in CCITT Group 4 or in grey JPEG, 208 MiB in colour JPEG,
   and 217 MiB for a vector page of 400 by 590 mm at 300 dpi, near the
   33-megapixel limit of a page. The maximum is 2.36 times the largest. A
-  worker takes a call about 30 ms in Node and 6 ms in Chromium on that
-  desktop; the first page of `vector-a4.pdf` at 300 dpi takes 96 ms in a
-  worker and 58 ms in the module directly in Node, 73 and 53 ms in
-  Chromium. Over the bombs, a Node process grew by 508 MiB at most and
+  worker adds 29 to 48 ms to a call in Node and 6 ms in Chromium on that
+  desktop; the first page of `vector-a4.pdf` at 300 dpi takes 96 to 152 ms
+  in a worker and 53 to 85 ms in the module directly in Node, 74 and 54 ms
+  in Chromium. Over the bombs, a Node process grew by 508 MiB at most and
   Chromium's renderer by 493 MiB; a worker alone grows a Node process by
-  9 MiB.
+  about 9 MiB.
 - **What it refuses.** A 600 dpi A4 scan with a soft mask of the page's
   size, which ImageMagick writes for an image with an alpha channel, needs
   531 MiB at 300 dpi in grey and 601 MiB in colour, and is refused with

@@ -447,8 +447,8 @@ These changes make the first release, 0.1.0.
   of the review's corpus import as before. A 600 dpi A4 scan with a soft
   mask of the page's size is refused at 300 dpi (531 MiB in grey, 601 MiB
   in colour), since hayro expands such an image to RGBA at its own
-  resolution before it scales it. A worker costs a call about 30 ms in Node
-  and 6 ms in Chromium. `docs/engine-api.md` describes the bounds ("The PDF
-  module's bounds"). Natively `mb_studio_render::import::pdf` stays
+  resolution before it scales it. A worker adds 29 to 48 ms to a call in
+  Node and 6 ms in Chromium. `docs/engine-api.md` describes the bounds ("The
+  PDF module's bounds"). Natively `mb_studio_render::import::pdf` stays
   unbounded: a native caller that takes untrusted PDFs runs the import in a
   child process with a memory limit and a timeout.
