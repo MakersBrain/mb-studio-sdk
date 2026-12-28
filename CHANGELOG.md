@@ -252,7 +252,9 @@ These changes make the first release, 0.1.0.
   `render.resource`. The zone batch functions keep the suffix `V6` while
   the v5 `planZoneBatch` and `materializeZoneBatch`, which the editor's v5
   adapter calls, stay. `mb_studio_render::template` gains
-  `plan_zone_batch` and `materialize_zone_batch` for v6 pages. Each v6
+  `plan_zone_batch` and `materialize_zone_batch` for v6 pages; a batch
+  page keeps the output profiles that output its page, or else the default
+  profile, listing it. Each v6
   function reads the document as I-JSON and holds it to the document
   limits and the schema before the model types, as `validate` does, but
   not to the rules: a document the schema refuses is `document.invalid`

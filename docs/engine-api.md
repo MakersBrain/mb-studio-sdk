@@ -193,9 +193,13 @@ are exported as `planZoneBatchV6` and `materializeZoneBatchV6` until the v5
 - **`materializeZoneBatch(document, request)`.** `request` is
   `ZoneBatchMaterializeRequest`, a `MaterializeRequest` with `zones`. It
   returns one document per batch page: the document with that page alone,
-  its zones kept, its output profiles' pages narrowed to it, without `data`,
-  and in each zone of the plan the elements of the page that E3-03 fills
-  with the zone's record. Each copied element, story, group child and text
+  its zones kept, without `data`, and in each zone of the plan the elements
+  of the page that E3-03 fills with the zone's record. It keeps the output
+  profiles that output the page, each listing it alone when it listed
+  pages, and leaves out those that list only other pages, and
+  `defaultOutput` when it names one of them; when no profile outputs the
+  page, the default profile (`defaultOutput`, else the first) stays,
+  listing the batch page, as a document has one profile at least. Each copied element, story, group child and text
   path is renamed `<id>:record:<record>:zone:<zone>` and placed in its zone
   (`constraints.zone`), so that every story is still shown by one frame and
   the document validates. Its errors are the plan's and the records', and

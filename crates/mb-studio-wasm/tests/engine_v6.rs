@@ -1035,6 +1035,74 @@ fn a_glyph_larger_than_the_page_is_too_large() {
     mb_studio_wasm::measure_json(&bytes, r#"{"profile": "o-pdf", "pages": ["cover"]}"#).unwrap();
 }
 
+/// A batch page is output by the profiles that output its page (story E3-04 review): a profile
+/// of every page stays as it is, one that lists the zone page among others lists it alone, and
+/// one that lists only other pages goes, with `defaultOutput` when it names that profile. When
+/// no profile outputs the zone page, the default profile stays, listing the batch page, as a
+/// document has one profile at least.
+#[test]
+fn a_zone_batch_keeps_the_profiles_of_its_page() {
+    let (mut design, _) = zoned();
+    let mut other_page = design["pages"][0].clone();
+    other_page["id"] = json!("page-2");
+    other_page["elements"] = json!([]);
+    other_page.as_object_mut().unwrap().remove("zones");
+    design["pages"].as_array_mut().unwrap().push(other_page);
+    let thermal = design["outputs"][0].clone();
+    let pdf = |id: &str, pages: &[&str]| {
+        json!({
+            "id": id,
+            "name": id,
+            "kind": "pdf",
+            "colour": {"space": "srgb", "spots": "process"},
+            "pages": pages,
+        })
+    };
+    let batch = |design: &Value| -> Vec<Value> {
+        let bytes = serde_json::to_vec(design).unwrap();
+        validate(&bytes, Container::Flat, &DocumentLimits::default())
+            .unwrap_or_else(|errors| panic!("the design: {errors:?}"));
+        let row = json!({"name": "A", "price": "1", "qty": "1"});
+        let request = json!({"records": {"rows": [row]}, "zones": ["z1"]});
+        let output: Vec<Value> = serde_json::from_str(
+            &mb_studio_wasm::materialize_zone_batch_v6_json(&bytes, &request.to_string()).unwrap(),
+        )
+        .unwrap();
+        for page in &output {
+            let bytes = serde_json::to_vec(page).unwrap();
+            validate(&bytes, Container::Flat, &DocumentLimits::default())
+                .unwrap_or_else(|errors| panic!("the batch page: {errors:?}"));
+        }
+        output
+    };
+
+    design["outputs"] = json!([
+        thermal,
+        pdf("both", &["page-2", "page-1"]),
+        pdf("other", &["page-2"]),
+    ]);
+    design["defaultOutput"] = json!("other");
+    let output = batch(&design);
+    assert_eq!(
+        output[0]["outputs"],
+        json!([thermal, pdf("both", &["page-1"])])
+    );
+    assert!(output[0].get("defaultOutput").is_none());
+    design["defaultOutput"] = json!("both");
+    assert_eq!(batch(&design)[0]["defaultOutput"], "both");
+
+    // No profile outputs the zone page: the default one stays, else the first.
+    design["outputs"] = json!([pdf("first", &["page-2"]), pdf("second", &["page-2"])]);
+    design["defaultOutput"] = json!("second");
+    let output = batch(&design);
+    assert_eq!(output[0]["outputs"], json!([pdf("second", &["page-1"])]));
+    assert_eq!(output[0]["defaultOutput"], "second");
+    design.as_object_mut().unwrap().remove("defaultOutput");
+    let output = batch(&design);
+    assert_eq!(output[0]["outputs"], json!([pdf("first", &["page-1"])]));
+    assert!(output[0].get("defaultOutput").is_none());
+}
+
 /// A shrink-to-fit text far larger than its box starts shrinking at the box's height, instead of
 /// shaping the text once per dot from its own size (story E3-04 review): the title of
 /// `leaflet-a5`, 160 characters at 100 m, renders and measures within seconds.

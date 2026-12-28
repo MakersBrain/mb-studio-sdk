@@ -22,9 +22,14 @@
 //! the zone: its `constraints.zone` is the zone, whatever it was, so its
 //! transform is read from the zone's origin. A text frame's story is copied
 //! with the frame, under the same new id, so that each story is shown by one
-//! frame (rule 5); the stories of the other pages are left out. Each output
-//! profile keeps the page in its `pages` only if it listed it. The title
-//! gets ` page <n>`, from 1, where the title can hold it.
+//! frame (rule 5); the stories of the other pages are left out. An output
+//! profile that outputs every page, or lists the zone page, keeps it alone;
+//! one that lists only other pages outputs nothing of the batch page and is
+//! left out, as is `defaultOutput` when it names one of those. When no
+//! profile outputs the zone page, the default profile (`defaultOutput`, or
+//! the first) stays, listing the batch page, since a document has one
+//! profile at least. The title gets ` page <n>`, from 1, where the title can
+//! hold it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
@@ -32,7 +37,7 @@ use std::fmt;
 use serde::Serialize;
 
 use super::document::{MAX_OUTPUT_BYTES, MaterializeError, Options, materialize};
-use crate::model::generated::{Constraints, Element, Id, StudioDocument};
+use crate::model::generated::{Constraints, Element, Id, OutputProfile, StudioDocument};
 
 /// The records one batch takes at most: 10,000, the `max_sheet_items` of the
 /// v5 limits (`v5::limits::ProcessingLimits`).
@@ -250,6 +255,32 @@ fn parts(element: &mut Element) -> (&mut Id, &mut Option<Constraints>) {
     }
 }
 
+/// Leaves in `shell` the output profiles of its page `page` alone, as
+/// [`materialize_zone_batch`] describes.
+fn keep_profiles_of(shell: &mut StudioDocument, page: &Id) {
+    let outputs_page =
+        |profile: &OutputProfile| profile.pages.is_empty() || profile.pages.contains(page);
+    if shell.outputs.iter().any(outputs_page) {
+        shell.outputs.retain(outputs_page);
+        for profile in &mut shell.outputs {
+            profile.pages.retain(|id| id == page);
+        }
+    } else if !shell.outputs.is_empty() {
+        let default = shell
+            .default_output
+            .as_ref()
+            .and_then(|id| shell.outputs.iter().position(|profile| profile.id == *id))
+            .unwrap_or(0);
+        let mut profile = shell.outputs.swap_remove(default);
+        profile.pages = vec![page.clone()];
+        shell.outputs = vec![profile];
+    }
+    let default_kept = |id: &Id| shell.outputs.iter().any(|profile| profile.id == *id);
+    if !shell.default_output.as_ref().is_none_or(default_kept) {
+        shell.default_output = None;
+    }
+}
+
 /// `id` with `suffix`, or [`ZoneBatchError::LimitExceeded`] when that is no
 /// id, being over 128 characters.
 fn renamed(id: &str, suffix: &str) -> Result<Id, ZoneBatchError> {
@@ -299,9 +330,7 @@ pub fn materialize_zone_batch(
     let stories = std::mem::take(&mut shell.stories);
     let mut empty_page = std::mem::take(&mut shell.pages).swap_remove(page_index);
     let elements = std::mem::take(&mut empty_page.elements);
-    for profile in &mut shell.outputs {
-        profile.pages.retain(|id| *id == empty_page.id);
-    }
+    keep_profiles_of(&mut shell, &empty_page.id);
     shell.pages = vec![empty_page];
     // The design each record fills: the shell with the page's elements, the
     // stories its frames show, the data, and no resources, which
