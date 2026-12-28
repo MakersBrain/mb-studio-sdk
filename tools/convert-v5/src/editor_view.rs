@@ -1579,6 +1579,16 @@ fn element(
         if element.constraints.is_none() {
             element.constraints = fallback.constraints.clone();
         }
+        // Story E3-52: a drawn line the editor state holds with no height
+        // was drawn in a box as tall as its stroke about the line, which the
+        // editor reads back as the box of no height through its middle
+        // (`drawnLineBox`). A height that is not a number, which the editor
+        // never writes, keeps the box.
+        if matches!(element.kind, ElementKind::Line(_))
+            && fallback.height.is_some_and(crate::pages::has_no_height)
+        {
+            element.transform = crate::pages::flat_line_box(element.transform);
+        }
         return element;
     }
 

@@ -153,6 +153,10 @@ pub(crate) struct Fallback {
     pub opacity: Option<f64>,
     pub group_id: Option<String>,
     pub constraints: Option<Vec<Constraint>>,
+    /// The height of the fallback's box in millimetres, when it is a
+    /// number: the editor reads a drawn line by it (story E3-52,
+    /// `drawnLineBox`, `core/v5-line.ts`).
+    pub height: Option<f64>,
 }
 
 /// A field of the editor state that the decoder dropped or clamped.
@@ -1316,11 +1320,18 @@ fn fallback(value: &Json, issues: &mut Issues<'_>) -> Option<Fallback> {
         }),
         other => other,
     };
+    // `editor_accepts` checked that the box is an object.
+    let height = object
+        .get("transform")
+        .and_then(Json::as_object)
+        .and_then(|transform| transform.get("height"))
+        .and_then(Json::as_finite);
     Some(Fallback {
         kind,
         opacity,
         group_id,
         constraints,
+        height,
     })
 }
 

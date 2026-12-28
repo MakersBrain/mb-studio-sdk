@@ -813,6 +813,165 @@ fn what_the_editor_draws_becomes_an_svg_drawing() {
     assert!(projected.resources.is_empty());
 }
 
+/// A line is the segment across the middle of its box (story E3-52), written
+/// as the editor writes it: a line v5 draws itself, along its box's
+/// diagonal, in a box of no height about the same centre; a drawn line whose
+/// box has no height in a box as tall as its stroke, about the same centre,
+/// since v5 cuts the drawing to its box. Other boxes stay.
+#[test]
+fn a_line_is_written_across_the_middle_of_its_box() {
+    let line = |transform: Value, extra: Value| {
+        with_shape(json!({"type": "line", "transform": transform, "stroke": stroke(extra)}))
+    };
+    let placed = |document: &StudioDocument| {
+        let projected = project(document).unwrap();
+        projected.validate().unwrap();
+        let element = projected.elements[1].clone();
+        let transform = common(&element).transform.clone();
+        let svg = match &element {
+            Element::Svg { resource, .. } => Some(svg_text(&projected, resource)),
+            _ => None,
+        };
+        (
+            (transform.x, transform.y, transform.width, transform.height),
+            transform.rotation_millidegrees,
+            svg,
+        )
+    };
+    let at = |y: i64, height: i64| {
+        json!({"x": 10000, "y": y, "width": 8000, "height": height,
+                                           "rotation": 30000})
+    };
+
+    // Native: 6000 high becomes 2 about the centre, 7001 high becomes 1.
+    let (transform, rotation, svg) = placed(&line(at(1000, 6000), json!({})));
+    assert_eq!(
+        (transform, rotation, svg),
+        ((10000, 3999, 8000, 2), 30000, None)
+    );
+    let (transform, ..) = placed(&line(at(1000, 7001), json!({})));
+    assert_eq!(transform, (10000, 4500, 8000, 1));
+    let (transform, ..) = placed(&line(at(4000, 2), json!({})));
+    assert_eq!(transform, (10000, 4000, 8000, 2));
+
+    // Drawn: a box of no height is as tall as the 300 µm stroke, or a
+    // micrometre taller to keep its centre, and so is its drawing.
+    let (transform, rotation, svg) = placed(&line(at(4000, 2), json!({"dash": "dashed"})));
+    assert_eq!((transform, rotation), ((10000, 3851, 8000, 300), 30000));
+    assert!(svg.unwrap().contains(r#"viewBox="0 0 8 0.3""#));
+    let (transform, ..) = placed(&line(at(4000, 1), json!({"cap": "round"})));
+    assert_eq!(transform, (10000, 3850, 8000, 301));
+    // A drawn line whose box has a height keeps it, as the editor's drawing
+    // of such a line has always printed.
+    let (transform, _, svg) = placed(&line(at(1000, 6000), json!({"dash": "dotted"})));
+    assert_eq!(transform, (10000, 1000, 8000, 6000));
+    assert!(svg.unwrap().contains(r#"viewBox="0 0 8 6""#));
+}
+
+/// A drawn line whose box has no height and whose outline is no wider than
+/// a 96 dpi pixel, 0.2646 mm, declares its drawing 8 times its size
+/// (`drawingScale`), so that resvg draws the outline whole rather than as a
+/// hairline, which a box as tall as the outline loses: it prints whole rows
+/// where the renderer places its box. A wider outline's drawing keeps its
+/// size.
+#[test]
+fn a_thin_drawn_line_prints_the_rows_of_its_box() {
+    let line = |width: i64, extra: Value| {
+        let mut stroke = stroke(extra);
+        stroke["width"] = json!(width);
+        with_shape(json!({"type": "line", "stroke": stroke,
+                          "transform": {"x": 10000, "y": 4000, "width": 8000, "height": 2}}))
+    };
+    for (width, extra, declared, expected) in [
+        (
+            100,
+            json!({"dash": "dashed"}),
+            "64mm\" height=\"0.8mm",
+            vec![(32, 47)],
+        ),
+        (
+            100,
+            json!({"cap": "round"}),
+            "64mm\" height=\"0.8mm",
+            vec![(32, 64)],
+        ),
+        (
+            200,
+            json!({"dash": "dotted"}),
+            "64mm\" height=\"1.6mm",
+            vec![(31, 20), (32, 18)],
+        ),
+        (
+            250,
+            json!({"cap": "square"}),
+            "64mm\" height=\"2mm",
+            vec![(31, 64), (32, 64)],
+        ),
+        (
+            300,
+            json!({"dash": "dashed"}),
+            "8mm\" height=\"0.3mm",
+            vec![(31, 48), (32, 47)],
+        ),
+    ] {
+        let projected = project(&line(width, extra)).unwrap();
+        let Element::Svg { resource, .. } = &projected.elements[1] else {
+            panic!("a drawing");
+        };
+        let svg = svg_text(&projected, resource);
+        assert!(
+            svg.contains(&format!("width=\"{declared}\"")),
+            "{width}: {svg}"
+        );
+        let raster = render::render(&projected, render::options_for_document(&projected)).unwrap();
+        // The rows with a dot right of the ellipse, from 10 mm, and their dots.
+        let width_px = raster.width as usize;
+        let inked: Vec<(usize, usize)> = raster
+            .pixels
+            .chunks(width_px)
+            .enumerate()
+            .map(|(row, pixels)| {
+                (
+                    row,
+                    pixels[80..].iter().filter(|&&pixel| pixel == 1).count(),
+                )
+            })
+            .filter(|&(_, dots)| dots > 0)
+            .collect();
+        assert_eq!(inked, expected, "{width}");
+    }
+}
+
+/// A drawn line whose box has a height keeps its drawing at its box's size,
+/// however thin its outline: only a box `line_box` made as tall as the
+/// outline is declared larger, so the drawing of a file written before
+/// story E3-52 prints as it did.
+#[test]
+fn a_drawn_line_in_a_box_with_a_height_is_never_scaled() {
+    for (height, extra) in [
+        (3, json!({"dash": "dashed"})),
+        (100, json!({"dash": "dashed"})),
+        (1000, json!({"cap": "round"})),
+        (6000, json!({"dash": "dotted"})),
+    ] {
+        let mut stroke = stroke(extra);
+        stroke["width"] = json!(100);
+        let projected = project(&with_shape(json!({"type": "line", "stroke": stroke,
+            "transform": {"x": 10000, "y": 4000, "width": 8000, "height": height}})))
+        .unwrap();
+        let Element::Svg { common, resource } = &projected.elements[1] else {
+            panic!("a drawing");
+        };
+        assert_eq!(common.transform.height, height, "{height}");
+        let svg = svg_text(&projected, resource);
+        let mm = f64::from(u32::try_from(height).unwrap()) / 1000.0;
+        assert!(
+            svg.contains(&format!("width=\"8mm\" height=\"{mm}mm\"")),
+            "{height}: {svg}"
+        );
+    }
+}
+
 /// The text of a drawing is the editor's (`thermalSvgResource`), number
 /// formatting included: a dashed rectangle with rounded corners and a
 /// stroke 0.3 mm wide, half transparent, and an opaque gradient stop beside

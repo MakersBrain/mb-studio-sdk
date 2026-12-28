@@ -37,6 +37,7 @@ use crate::model::generated::{
 
 use super::js::{n, number};
 use super::{ProjectError, ProjectErrorCode, Projection};
+use crate::v5::document as v5;
 
 /// The editor's `printsAsSvg` (`thermal-svg.ts:13-23`): polygons, stars and
 /// paths always; a rectangle, ellipse, triangle or line filled with a
@@ -80,6 +81,8 @@ struct Shape<'e> {
     id: &'e str,
     width: f64,
     height: f64,
+    /// How many times its size the drawing declares ([`line_scale`]).
+    scale: f64,
     fill: Option<&'e Paint>,
     stroke: Option<&'e Stroke>,
     opacity: f64,
@@ -120,61 +123,115 @@ fn fraction(permille: i64) -> f64 {
     value / 1000.0
 }
 
+/// The greatest height of a line's box of no height, in micrometres: v6
+/// refuses 0, and 1 or 2 keeps any centre (mb-studio's `NO_HEIGHT`).
+const NO_HEIGHT: i64 = 2;
+
+/// The box the editor writes a line in (story E3-52, `flatLineBox` and
+/// `drawingLineBox`, `core/geometry/line-geometry.ts`), from the box
+/// `transform` its line crosses the middle of and its stroke `width` in
+/// micrometres. v5 draws a line it draws itself along its box's diagonal, so
+/// that line, not `drawn`, gets a box of no height about the same centre: 1
+/// high for an odd height and 2 for an even one, so the centre stays. v5 cuts
+/// a drawing to its box, so a `drawn` line whose box has no height gets a box
+/// as tall as its stroke, about the same centre: its height raised by 1 where
+/// the difference is odd. Any other box is returned as it is.
+pub(super) fn line_box(transform: v5::Transform, width: i64, drawn: bool) -> v5::Transform {
+    let height = transform.height;
+    if drawn {
+        if height > NO_HEIGHT {
+            return transform;
+        }
+        let stroke = height.max(width);
+        let tall = if (stroke - height) % 2 == 0 {
+            stroke
+        } else {
+            stroke + 1
+        };
+        v5::Transform {
+            y: transform.y - (tall - height) / 2,
+            height: tall,
+            ..transform
+        }
+    } else {
+        if height <= NO_HEIGHT {
+            return transform;
+        }
+        let flat = if height % 2 == 1 { 1 } else { 2 };
+        v5::Transform {
+            y: transform.y + (height - flat) / 2,
+            height: flat,
+            ..transform
+        }
+    }
+}
+
+/// How many times its box's size the drawing of a line that [`line_box`]
+/// made as tall as its stroke `width` declares (`drawingScale`,
+/// `core/geometry/line-geometry.ts`). resvg draws a drawing at the size it
+/// declares, at 96 dpi, and draws an outline no wider than one such pixel,
+/// 0.2646 mm, as a faint hairline, which a box that thin loses: such an
+/// outline's drawing declares 8 times its size, or the smallest whole number
+/// of times above that which makes the outline wider than a pixel, and
+/// prints whole rows where the renderer places its box, as it places a
+/// solid line of that width. A wider outline's keeps its size, 1.
+pub(super) fn line_scale(width: i64) -> i64 {
+    if width <= 0 || width * 96 > 25_400 {
+        1
+    } else {
+        (25_400 / (96 * width) + 1).max(8)
+    }
+}
+
 impl Projection<'_> {
-    /// The SVG text of a drawn element (`thermalSvgResource`); `None` for an
-    /// element [`drawn`] does not draw.
+    /// The SVG text of a drawn element (`thermalSvgResource`), drawn in the
+    /// size of `placed`, the box the v5 element is written with; `None` for
+    /// an element [`drawn`] does not draw.
     pub(super) fn drawing(
         &self,
         index: usize,
         element: &Element,
+        placed: &v5::Transform,
     ) -> Result<Option<String>, ProjectError> {
         let (shape, kind) = match element {
             Element::Rectangle {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
                 corner_radius,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Rectangle {
                     corner_radius: fraction(corner_radius.0),
                 },
             ),
             Element::Ellipse {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
                 ..
-            } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
-                Kind::Ellipse,
-            ),
+            } => ((id, fill.as_ref(), stroke.as_ref(), opacity), Kind::Ellipse),
             Element::Triangle {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Triangle,
             ),
             Element::Line {
                 id,
-                transform,
                 stroke,
                 opacity,
                 ..
-            } => ((id, transform, None, Some(stroke), opacity), Kind::Line),
+            } => ((id, None, Some(stroke), opacity), Kind::Line),
             Element::Polygon {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
@@ -184,7 +241,7 @@ impl Projection<'_> {
                 random_seed,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Polygon(Vertices {
                     star: false,
                     sides: *sides,
@@ -196,7 +253,6 @@ impl Projection<'_> {
             ),
             Element::Star {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
@@ -207,7 +263,7 @@ impl Projection<'_> {
                 random_seed,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Polygon(Vertices {
                     star: true,
                     sides: *points,
@@ -219,7 +275,6 @@ impl Projection<'_> {
             ),
             Element::Path {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
@@ -228,7 +283,7 @@ impl Projection<'_> {
                 generator,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Path {
                     commands,
                     fill_rule: *fill_rule,
@@ -243,11 +298,23 @@ impl Projection<'_> {
         if !drawn(element) {
             return Ok(None);
         }
-        let (id, transform, fill, stroke, opacity) = shape;
+        let (id, fill, stroke, opacity) = shape;
+        // A line whose box `line_box` made as tall as its stroke.
+        let scale = match element {
+            Element::Line {
+                stroke, transform, ..
+            } if i64::try_from(transform.height.0.get()).ok() != Some(placed.height) => {
+                line_scale(stroke.width.0)
+            }
+            _ => 1,
+        };
         let shape = Shape {
             id: id.as_str(),
-            width: fraction(i64::try_from(transform.width.0.get()).unwrap_or(i64::MAX)),
-            height: fraction(i64::try_from(transform.height.0.get()).unwrap_or(i64::MAX)),
+            width: fraction(placed.width),
+            height: fraction(placed.height),
+            // A whole number of at most 265.
+            #[allow(clippy::cast_precision_loss)]
+            scale: scale as f64,
             fill,
             stroke,
             opacity: fraction(opacity.0),
@@ -437,10 +504,11 @@ impl Projection<'_> {
             }
             Some(Paint::Solid { .. }) | None => String::new(),
         };
+        let (declared_width, declared_height) = (n(width * shape.scale), n(height * shape.scale));
         let (width, height) = (n(width), n(height));
         Ok(format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" \
-             width=\"{width}mm\" height=\"{height}mm\"><defs>{defs}</defs>{content}</svg>"
+             width=\"{declared_width}mm\" height=\"{declared_height}mm\"><defs>{defs}</defs>{content}</svg>"
         ))
     }
 
@@ -651,6 +719,16 @@ fn shape_path_data(vertices: Vertices, width: f64, height: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// mb-studio's `drawingScale` at the same widths: 8 times from 0.034 mm
+    /// to 0.264 mm, more below, and the drawing's own size once the outline
+    /// is wider than a 96 dpi pixel, 0.2646 mm, or has no width.
+    #[test]
+    fn a_thin_outline_declares_its_drawing_8_times_its_size() {
+        let widths = [0, 30, 33, 34, 100, 264, 265, 300];
+        let scales: Vec<i64> = widths.iter().map(|&width| line_scale(width)).collect();
+        assert_eq!(scales, [1, 9, 9, 8, 8, 8, 1, 1]);
+    }
 
     #[test]
     fn stop_opacities_are_the_shortest_decimal_of_the_alpha() {

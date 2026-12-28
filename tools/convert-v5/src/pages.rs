@@ -73,6 +73,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mb_studio_render::model::{Page, StudioDocument};
+use mb_studio_render::v5::document::Element as CoreElement;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -145,6 +146,89 @@ fn whole(value: f64) -> i64 {
 /// Millimetres in micrometres, half away from zero.
 fn um(mm: f64) -> i64 {
     whole(scaled(mm, 1000.0))
+}
+
+/// The greatest height of a line's box of no height, in micrometres: v6
+/// refuses 0, and 1 or 2 keeps any centre (mb-studio's
+/// `core/geometry/line-geometry.ts`).
+const NO_HEIGHT: i64 = 2;
+
+/// Whether a box `height` millimetres high has no height, as the editor
+/// reads it: at most [`NO_HEIGHT`] whole micrometres, rounded half away from
+/// zero (`hasNoHeight` and `toMicrometres`).
+pub(crate) fn has_no_height(height: f64) -> bool {
+    um(height) <= NO_HEIGHT
+}
+
+/// The box of no height about the centre of `transform`, with its width and
+/// rotation (mb-studio's `flatLineBox`): 1 micrometre high for an odd
+/// height, 2 for an even one, so the centre stays exactly. A box 1 or 2
+/// micrometres high is returned as it is.
+pub(crate) fn flat_line_box(transform: Transform) -> Transform {
+    let (y, height) = (um(transform.y), um(transform.height));
+    if (1..=NO_HEIGHT).contains(&height) {
+        return transform;
+    }
+    let flat = if height.rem_euclid(2) == 1 { 1 } else { 2 };
+    // Micrometres are far inside f64's exact integers.
+    #[allow(clippy::cast_precision_loss)]
+    let mm = |um: i64| um as f64 / 1000.0;
+    Transform {
+        y: mm(y + (height - flat) / 2),
+        height: mm(flat),
+        ..transform
+    }
+}
+
+/// M8, story E3-52: the line the SDK drew for a line whose box is
+/// `transform`, as mb-studio's `diagonalLine` reads it. The SDK draws a line
+/// along its box's diagonal, from the top-left corner to the bottom-right
+/// one, while the editor and v6 read a line as the segment across the
+/// middle of its box. So a box with a height becomes a box of no height
+/// about the same centre along that diagonal: its width the diagonal's
+/// length, the whole number nearest it of the width's parity, so the centre
+/// stays exactly where it was, its height 1 for an odd height and 2 for an
+/// even one, for the same reason, and its rotation the box's plus the
+/// diagonal's angle, in millidegrees half away from zero. The arithmetic is
+/// the editor's, operation for operation in binary64, so both give the same
+/// box. A box of no height is returned as it is.
+fn printed_line(transform: Transform) -> Transform {
+    let (x, y, width, height) = (
+        um(transform.x),
+        um(transform.y),
+        um(transform.width),
+        um(transform.height),
+    );
+    if height <= NO_HEIGHT {
+        return transform;
+    }
+    let rotation = whole(js::round(transform.rotation * 1000.0));
+    let parity = width.rem_euclid(2);
+    // Micrometres are far inside f64's exact integers.
+    #[allow(clippy::cast_precision_loss)]
+    let (w, h, p) = (width as f64, height as f64, parity as f64);
+    let diagonal = (w * w + h * h).sqrt();
+    let length = 2 * whole(((diagonal - p) / 2.0 + 0.5).floor()) + parity;
+    let turned = rotation + whole(scaled(h.atan2(w) * 180.0 / std::f64::consts::PI, 1000.0));
+    let flat = if height.rem_euclid(2) == 1 { 1 } else { 2 };
+    // v5 and v6 hold rotations from -360 to 360 degrees.
+    let rotation = if turned > 360_000 {
+        turned - 360_000
+    } else {
+        turned
+    };
+    let mm = |um: i64| {
+        #[allow(clippy::cast_precision_loss)]
+        let um = um as f64;
+        um / 1000.0
+    };
+    Transform {
+        x: mm(x + (width - length) / 2),
+        y: mm(y + (height - flat) / 2),
+        width: mm(length),
+        height: mm(flat),
+        rotation: mm(rotation),
+    }
 }
 
 /// The kinds of v6 length, by the range the schema gives them.
@@ -415,10 +499,27 @@ pub(crate) fn map(
         ));
     }
 
+    // M8: a line the SDK drew itself as the line it printed (E3-52), which
+    // the group boxes below are fitted to, as the editor fits them to the
+    // line it holds.
+    let transforms: Vec<Transform> = view
+        .elements
+        .iter()
+        .enumerate()
+        .map(
+            |(index, element)| match (&element.kind, source.document.elements.get(index)) {
+                (ElementKind::Line(_), Some(CoreElement::Line { .. })) => {
+                    printed_line(element.transform)
+                }
+                _ => element.transform,
+            },
+        )
+        .collect();
+
     // M7: groups without children left, then the group boxes.
     let kept = kept_elements(&view.elements, report);
     let placing = Zoning::new(&view.elements, zones);
-    let boxes = fitted_groups(&view.elements, &placing.editor, &kept);
+    let boxes = fitted_groups(&view.elements, &transforms, &placing.editor, &kept);
 
     // M6: paint order.
     let mut order: Vec<usize> = (0..view.elements.len())
@@ -479,7 +580,7 @@ pub(crate) fn map(
             report,
             element: index,
         };
-        let mut transform = boxes.get(&index).copied().unwrap_or(element.transform);
+        let mut transform = boxes.get(&index).copied().unwrap_or(transforms[index]);
         // Where the editor's zone and v6's differ (a zone the page does not
         // have, dropped), the element keeps its place on the page.
         let (ex, ey) = placing.editor[index];
@@ -644,14 +745,16 @@ fn ancestry(
 /// The boxes of the kept groups, recomputed from their kept children in
 /// millimetres as `fitGroupsToChildren` does (`commands.ts:60-94`): deepest
 /// groups first, each the union of its children's boxes on the page (the
-/// box plus `offsets`, the origin of the zone the editor places it in), less
-/// the offset of the group's own zone. The rotation stays.
+/// box, from `transforms`, plus `offsets`, the origin of the zone the editor
+/// places it in), less the offset of the group's own zone. The rotation
+/// stays.
 ///
 /// One difference: the editor counts a child group without children as a
 /// box of 0 by 0 at its stale position (0, 0 in a v5 file); such groups are
 /// dropped here (`group.empty_dropped`), so they do not count.
 fn fitted_groups(
     elements: &[ViewElement],
+    transforms: &[Transform],
     offsets: &[(f64, f64)],
     kept: &[bool],
 ) -> BTreeMap<usize, Transform> {
@@ -685,10 +788,7 @@ fn fitted_groups(
         let mut right = f64::NEG_INFINITY;
         let mut bottom = f64::NEG_INFINITY;
         for child in children {
-            let transform = boxes
-                .get(&child)
-                .copied()
-                .unwrap_or(elements[child].transform);
+            let transform = boxes.get(&child).copied().unwrap_or(transforms[child]);
             let (dx, dy) = offsets[child];
             let x = transform.x + dx;
             let y = transform.y + dy;
@@ -1299,7 +1399,46 @@ fn vertical_align(value: VerticalAlign) -> &'static str {
 mod tests {
     use std::collections::BTreeSet;
 
-    use super::{replacement_id, scaled, v6_ids};
+    use super::{Transform, printed_line, replacement_id, scaled, v6_ids};
+
+    fn transform(x: f64, y: f64, width: f64, height: f64, rotation: f64) -> Transform {
+        Transform {
+            x,
+            y,
+            width,
+            height,
+            rotation,
+        }
+    }
+
+    #[test]
+    fn a_line_prints_its_box_diagonal() {
+        // The review's 12 by 12 mm line: 16.970 mm long at 45 degrees, about
+        // the box's centre (8, 8), in a box 2 micrometres high.
+        assert_eq!(
+            printed_line(transform(2.0, 2.0, 12.0, 12.0, 0.0)),
+            transform(-0.485, 7.999, 16.97, 0.002, 45.0)
+        );
+        // An odd width keeps an odd length, an odd height is 1 high, and the
+        // box's rotation adds to the diagonal's angle (3.816 degrees).
+        assert_eq!(
+            printed_line(transform(2.0, 10.0, 30.001, 2.001, 10.0)),
+            transform(1.967, 11.0, 30.067, 0.001, 13.816)
+        );
+        // Past 360 degrees the rotation turns back by a full turn.
+        assert_eq!(
+            printed_line(transform(0.0, 0.0, 10.0, 10.0, 359.0)).rotation,
+            44.0
+        );
+    }
+
+    #[test]
+    fn a_line_without_height_stays() {
+        for height in [0.001, 0.002] {
+            let line = transform(1.0, 2.0, 30.0, height, 15.0);
+            assert_eq!(printed_line(line), line);
+        }
+    }
 
     #[test]
     fn scaling_rounds_half_away_from_zero() {

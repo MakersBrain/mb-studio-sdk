@@ -201,6 +201,38 @@ exactly; rotations to millidegrees and opacities to permille with
   permille, 1000 when the file has none. v5 lengths have no limit; a
   position, size or bleed outside the schema's 100 m refuses the file
   (`Refusal::NotRepresentable`), as no other value prints the same.
+- M8, lines (story E3-52): the SDK drew a line along its box's diagonal,
+  from the top-left corner to the bottom-right one, while the editor and v6
+  read a line as the segment across the middle of its box. So a line the
+  SDK drew itself whose box has a height is written as the line it printed,
+  as the editor reads it (mb-studio's `diagonalLine`,
+  `core/geometry/line-geometry.ts`): a box of no height about the same
+  centre, 1 micrometre high for an odd height and 2 for an even one, as wide
+  as the diagonal is long (the whole number nearest it of the width's
+  parity, so the centre stays exactly where it was), turned by the box's
+  rotation plus the diagonal's angle, in millidegrees half away from zero.
+  The arithmetic is the editor's, operation for operation in binary64. A
+  line the editor drew, dashed, dotted or with a round or square cap, printed
+  the segment across the middle of its box and keeps its box. Group boxes
+  are fitted to the line so read, as the editor fits them. No notice: the
+  line prints in the same place, with other dots (below).
+- M8, drawn lines (story E3-52): mb-studio saves a drawn line it holds with
+  no height in its editor state, and puts its drawing in a box as tall as
+  its outline about the line, declaring a drawing no wider than a 96 dpi
+  pixel 8 times its size. The converter reads such a line as the editor does
+  (`drawnLineBox`): in the box of no height through the middle of the
+  drawing's box, 1 micrometre high for an odd height and 2 for an even one,
+  which the projection draws as tall as the outline again (`line_box`,
+  `line_scale`), so it prints what the editor printed, dot for dot
+  (`tests/projection.rs`, on the four files of `fixtures/edited-lines`). A
+  line whose editor state gives it a height, as every editor before E3-52
+  did, keeps the drawing's box, and so does one whose editor state gives a
+  height that is not a number, which no editor writes. A drawn line another
+  writer saved in a box of no height with its drawing at that size, which v5
+  printed as a faint hairline or not at all (a 0.1 mm dashed line nothing, a
+  0.3 mm one 31 dots of row 64), prints its outline whole in v6, as the
+  projection draws every drawn line of no height (rows 63 and 64 for the 0.3
+  mm line); no corpus file has one.
 - M10, constraints: `aspect` becomes `preserveAspect: true` and the first
   zone `zone`. `min-size` and `inside-media` are dropped (W8), one
   `constraint.dropped` per element naming both, and so is a zone the page
@@ -647,7 +679,7 @@ interprets something:
   `v5-9d6165846154cd0b54435510ad5ff43b`) and two `document.time_assumed`
   for `createdAt` and `modifiedAt`.
 
-Four changes have no notice, by the rows that decide them:
+Five changes have no notice, by the rows that decide them:
 
 - T6 (question 3): the texts of `product-label` and `sdk-v5-text` get the
   line height 1200 that the editor sent to direct printing, where cloud
@@ -659,6 +691,9 @@ Four changes have no notice, by the rows that decide them:
   saved file alone used `Threshold(128)`.
 - M5: `orientation` and `coordinateSystem` are dropped from all four, as
   nothing reads them: the elements are already where the editor drew them.
+- M8 (story E3-52): a line the SDK drew along its box's diagonal is written
+  as that diagonal in a box of no height, which prints in the same place
+  with other dots. None of the four known files has a line.
 
 ## The canonical form (H6)
 
@@ -777,6 +812,11 @@ at the commit mb-studio pins, differs. For each corpus file `<name>`:
 - `<name>.thermal-input.json`, the document the editor sends to the SDK to
   print it.
 
+`fixtures/edited-lines/` holds four files mb-studio saved, with E3-52, after
+moving a thin drawn line a millimetre right (0.1 mm dashed, 0.15 mm round
+capped, 0.2 mm dotted and 0.3 mm dashed), which `tests/projection.rs` and
+`tests/pages.rs` convert; they are not corpus files.
+
 ## Thermal records
 
 `fixtures/expected/<name>.thermal.json` records what today's renderer prints
@@ -813,9 +853,9 @@ A file whose converted document prints other dots than `editor` on purpose
 has a third render, `v6`, with its `reason`: its golden
 `fixtures/expected/<name>.mbs.json` projected onto v5 by
 `mb_studio_render::project` (story E3-01), for its thermal profile in the
-form the editor prints, and rendered in the same way. Two records have one,
-both because v6 reads an image's crop in permille of the image (E1 question
-4) where v5 read the same numbers as pixels:
+form the editor prints, and rendered in the same way. Five records have
+one. Two because v6 reads an image's crop in permille of the image (E1
+question 4) where v5 read the same numbers as pixels:
 
 - `image-crop-small` prints the quarter in the middle of its 40 by 30 pixel
   image, 20 by 15 pixels from column 10 and row 8, which v5 read as pixels
@@ -825,21 +865,33 @@ both because v6 reads an image's crop in permille of the image (E1 question
   240 to 840 and `crop-whole-1200` the whole image, where v5 showed 200 to
   700 and 0 to 1,000.
 
+Three because a line the SDK drew along its box's diagonal is that diagonal
+in a box of no height in v6, which the renderer draws turned: the same
+place, other dots (story E3-52). `colours` prints `stroke-line`, a 60 by 1
+mm box, 60.008 mm long at 0.955 degrees (27 dots fewer), `elements` prints
+`line`, a 30 by 1 mm box, 30.016 mm long at 1.909 degrees (22 fewer), and
+`media-continuous-fit` prints `fit-rule`, a 46 by 1 mm box, 46.01 mm long at
+1.245 degrees (10 fewer). The two lines of `common`, 12 by 8 mm boxes, are
+converted so too, but one lies past the label's edge and the other is
+hidden, so `common` prints its `editor` raster.
+
 `tests/projection.rs` holds that projection to these records. The ten
 goldens whose record lists no editor drawing (`colours`, `example-label`,
 `images`, `media-continuous-fit`, `media-continuous-fixed`,
 `media-rectangle`, `media-round`, `product-label`, `resources` and
 `sdk-v5-text`) print their `editor` raster, but `images`, which prints its
-`v6` raster: the editor's document with its two crops read in permille.
-`image-crop-small` prints its `v6` raster. The seven goldens with editor
-drawings (`atelier-products`, `common`, `elements`, `groups`,
-`shapes-drawn`, `template` and `text`) print their `editor` raster since
-story E3-02 draws them: each drawing is the SVG text the editor sends to
-print, but for a colour the editor wrote `black`, which the projection
-writes `#000000`. Every golden projects to what the editor sends to
-print, its drawings included, field by field as the renderer reads it, and
-a golden whose resources are in a store prints the same dots as the flat
-file.
+`v6` raster: the editor's document with its two crops read in permille, and
+`colours` and `media-continuous-fit`, which print theirs. `image-crop-small`
+prints its `v6` raster. The seven goldens with editor drawings
+(`atelier-products`, `common`, `elements`, `groups`, `shapes-drawn`,
+`template` and `text`) print their `editor` raster since story E3-02 draws
+them, but `elements`, which prints its `v6` raster: each drawing is the SVG
+text the editor sends to print, but for a colour the editor wrote `black`,
+which the projection writes `#000000`. Every golden projects to what the
+editor sends to print, its drawings included, field by field as the
+renderer reads it, but for the box of a line the SDK drew along its box's
+diagonal, which is checked to be that diagonal; and a golden whose
+resources are in a store prints the same dots as the flat file.
 
 The test compares the records with today's renders. After an intended change
 to the corpus or the renderer, rewrite them with
