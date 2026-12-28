@@ -434,8 +434,9 @@ mod against_v5 {
     /// fitted: its scene's code, drawn over the page v5 prints, changes no
     /// dot, and that page, dithered as its record says, has the record's
     /// bytes. Drawn over the page v5 prints without the code, it gives the
-    /// page with it: so the square of 100 by 100 dots, its modules snapped
-    /// to 4 dots each from dot 4, is v5's to the dot.
+    /// page with it: so the white square of 100 by 100 dots from dot 4, its
+    /// 21 modules and 2 of quiet zone on each side 4 dots each, is v5's to
+    /// the dot.
     #[test]
     fn the_fitted_qr_code_of_atelier_products_prints_its_record() {
         let folder = fixtures("v6/converted");
@@ -477,7 +478,7 @@ mod against_v5 {
         );
         let (differ, scene, _) = differences(&document, "page-1", "thermal");
         assert!(differ.is_empty(), "{} dots differ", differ.len());
-        // The white square and the modules, on dots 4 to 104 both ways.
+        // The square is on dots 4 to 104 both ways, the modules on 12 to 96.
         let code = code_groups(&scene)[0];
         let (columns, rows, _) = grid(code);
         let dot = |micrometres: f64| scene_support::codes::dot(micrometres, 203);
