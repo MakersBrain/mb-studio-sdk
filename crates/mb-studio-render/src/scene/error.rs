@@ -24,7 +24,13 @@ pub enum SceneErrorCode {
     /// A swatch, resource or zone reference names nothing, which
     /// [`validate`](crate::model::validate) refuses.
     Reference,
-    /// A value is outside what a valid document holds.
+    /// A length or a coordinate of the scene would be further from 0 than
+    /// [`MAX_COORDINATE`](super::MAX_COORDINATE), 10^12 µm, or another value
+    /// is outside what a valid document holds: a profile's `dpi` of 0 or
+    /// above 65,535, or a colour that is not hex text. A valid document can
+    /// reach the bound, but only through a path whose points lie far outside
+    /// its box: the schema bounds every length to 10^8 µm, but not a path's
+    /// coordinates, which are fractions of its box.
     OutOfRange,
     /// The page has more element placements than
     /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
@@ -74,7 +80,10 @@ impl SceneErrorCode {
                 "The output profile's printable bounds are not inside the page."
             }
             Self::Reference => "A reference names nothing in the document.",
-            Self::OutOfRange => "A value is outside what a valid document holds.",
+            Self::OutOfRange => {
+                "A length or coordinate is over a thousand kilometres, or a value is outside what \
+                 a valid document holds."
+            }
             Self::Limit => "The page draws more elements than the scene holds.",
             Self::ShapePending => "The scene does not draw polygons and stars yet.",
             Self::SvgPending => "The scene does not draw placed SVG images yet.",

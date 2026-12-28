@@ -403,7 +403,12 @@ pub enum Paint {
     /// A linear gradient.
     Linear {
         /// Its direction, in millidegrees, as the document writes it. The
-        /// canvas turns it in the box's unit square (story E4-06).
+        /// canvas reads it in one of two ways, which story E4-06 draws: a
+        /// path's gradient runs left to right at 0 and turns clockwise about
+        /// the centre of the box's unit square (`ElementLayer.svelte`), and
+        /// every other shape's is a CSS `linear-gradient`, which points up at
+        /// 0 and turns clockwise in the box itself (`element-style.ts`,
+        /// `fillPaint`).
         angle: i64,
         /// Its stops, in the document's order.
         stops: Vec<Stop>,
