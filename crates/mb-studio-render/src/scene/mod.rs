@@ -75,24 +75,50 @@
 //!
 //! # What the scene draws, and what it does not draw yet
 //!
-//! Each kind is an item of its own ([`Item`]): rectangles, ellipses,
-//! triangles, lines and paths are [`Shape`]s that keep their kind as their
-//! [`Geometry`], so that the dots backend draws the kinds v5 draws with v5's
-//! integer rules (story E4-17), and images are [`Image`]s. A rectangle keeps
-//! the corner radius the document writes, a line is the segment across the
-//! middle of its box, and a path's coordinates, fractions of its box (W5),
-//! become micrometres. A 3D box with face fills is drawn as the canvas draws
-//! it (`ElementLayer.svelte`): each face that has a fill is a shape with
-//! that fill and no outline, and then the whole path is one shape with the
-//! outline and no fill. Story E4-05 gives every kind the geometry the
-//! canvas draws (the radius at most half the shorter side, where an outline
-//! runs, an older line whose box has a height, decision 4), and story E4-07
-//! decodes, crops and fits images.
+//! Each kind is an item of its own ([`Item`]): every shape kind is a
+//! [`Shape`] that keeps its kind as its [`Geometry`], so that the dots
+//! backend draws the kinds v5 draws with v5's integer rules (story E4-17),
+//! and images are [`Image`]s. Story E4-05 gives every shape kind the
+//! geometry mb-studio's canvas draws (`ui/canvas/element-style.ts` and
+//! `ElementLayer.svelte`), and [`Shape::outline`] the path every backend
+//! fills and strokes, with [`MITER_LIMIT`]:
+//!
+//! - **A rectangle** keeps its box, and the document's corner radius at most
+//!   half the shorter side of the box. Its outline lies inside the box,
+//!   inset by half its width, its corners keeping the radius. An outline as
+//!   wide as the box, or wider, leaves nothing to draw, as on the canvas.
+//! - **An ellipse** is inscribed in its box, its outline inside the box as a
+//!   rectangle's.
+//! - **A triangle** has its apex at the top centre of its box and its base
+//!   along the bottom, its outline centred on its edges.
+//! - **A polygon or a star** has the corners the canvas computes, the first
+//!   at the top centre, on the ellipse inscribed in its box, each radius
+//!   varied by the editor's generator from its seed, 3 to 24 of them as the
+//!   canvas draws them: a [`Geometry::Polygon`], or, with rounded corners, a
+//!   [`Geometry::Path`] of quadratic corners. Its outline is centred on its
+//!   edges.
+//! - **A line** is the segment through the middle of its box, from its left
+//!   edge to its right. Writers write a line in a box of no height (1 or 2
+//!   µm); a box with a height comes from older data, where a solid line with
+//!   butt caps is the box's diagonal, from the top-left corner to the
+//!   bottom-right one, as v5 printed it, and any other line runs through the
+//!   middle (decision 4 of the E4 stories, story E3-52).
+//! - **A path**'s coordinates, fractions of its box (W5), become
+//!   micrometres, its outline centred on its edges. A 3D box with face
+//!   fills is drawn as the canvas draws it (`ElementLayer.svelte`): each face
+//!   that has a fill is a shape with that fill and no outline, and then the
+//!   whole path is one shape with the outline and no fill.
+//!
+//! Fills and outlines are drawn with their colour's alpha, the fill and the
+//! outline sharing the path, as the canvas draws them. An outline 0 wide
+//! draws nothing and is left out, and a shape with neither a fill nor an
+//! outline draws nothing: it leaves its element's group empty. Story E4-06
+//! draws gradients, patterns and dashes, which the scene holds already, and
+//! story E4-07 decodes, crops and fits images.
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
-//! lands: polygons and stars ([`SceneErrorCode::ShapePending`], story
-//! E4-05), placed SVGs ([`SvgPending`](SceneErrorCode::SvgPending), E4-07),
+//! lands: placed SVGs ([`SvgPending`](SceneErrorCode::SvgPending), E4-07),
 //! barcodes and QR codes ([`CodePending`](SceneErrorCode::CodePending),
 //! E4-08), text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and
 //! E4-12) and text along a path
@@ -105,9 +131,10 @@
 //!
 //! [`PageScene::to_json`] writes the scene's stable JSON form (see "Types",
 //! below), which `fixtures/scene/` of this crate holds for
-//! every page of the 18 converted goldens of the corpus and the five valid
-//! documents of `fixtures/v6/valid`; `tests/scene.rs` and
-//! `tests/scene_corpus.rs` compare them, and `UPDATE_SCENES=1` writes them
+//! every page of the 18 converted goldens of the corpus, the five valid
+//! documents of `fixtures/v6/valid` and the shape sampler of
+//! `fixtures/v6/sampler`; `tests/scene.rs`, `tests/scene_corpus.rs` and
+//! `tests/scene_shapes.rs` compare them, and `UPDATE_SCENES=1` writes them
 //! again.
 //!
 //! # Types
@@ -122,8 +149,9 @@
 //! (thousandths of a micrometre), none further from 0 than
 //! [`MAX_COORDINATE`], 10^12 µm, a thousand kilometres. Those the builder
 //! copies from the document, such as a box, a page's size and bleed, a
-//! radius or an outline's width, are whole micrometres; those it computes,
-//! such as a path's points, a rotation's centre or a line's ends, are
+//! trim's radius or an outline's width, are whole micrometres; those it
+//! computes, such as a path's points, a polygon's corners, a rectangle's
+//! radius cut to half its box, a rotation's centre or a line's ends, are
 //! rounded to whole nanometres. So each is written in at most fifteen
 //! significant digits and three decimals, and [`PageScene::from_json`] reads
 //! back exactly the scene [`PageScene::to_json`] wrote, whatever the
@@ -139,9 +167,12 @@
 
 mod build;
 mod error;
+mod outline;
+pub(crate) mod shapes;
 mod types;
 
 pub use error::{SceneError, SceneErrorCode};
+pub use outline::MITER_LIMIT;
 pub use types::{
     BitmapCell, BitmapText, Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Glyph,
     GlyphRun, Group, Image, Item, Join, PageScene, Paint, PathCommand, Pattern, Point, RasterHint,

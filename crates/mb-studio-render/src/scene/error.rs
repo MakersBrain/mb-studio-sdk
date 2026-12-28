@@ -36,8 +36,6 @@ pub enum SceneErrorCode {
     /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
     /// again in every zone that clones its own.
     Limit,
-    /// A polygon or a star, whose corners story E4-05 computes.
-    ShapePending,
     /// A placed SVG, which story E4-07 turns into items.
     SvgPending,
     /// A barcode or a QR code, which story E4-08 draws.
@@ -60,7 +58,6 @@ impl SceneErrorCode {
             Self::Reference => "scene.reference",
             Self::OutOfRange => "scene.out_of_range",
             Self::Limit => "scene.limit",
-            Self::ShapePending => "scene.shape_pending",
             Self::SvgPending => "scene.svg_pending",
             Self::CodePending => "scene.code_pending",
             Self::TextPending => "scene.text_pending",
@@ -85,7 +82,6 @@ impl SceneErrorCode {
                  a valid document holds."
             }
             Self::Limit => "The page draws more elements than the scene holds.",
-            Self::ShapePending => "The scene does not draw polygons and stars yet.",
             Self::SvgPending => "The scene does not draw placed SVG images yet.",
             Self::CodePending => "The scene does not draw barcodes and QR codes yet.",
             Self::TextPending => "The scene does not draw text yet.",
@@ -100,11 +96,7 @@ impl SceneErrorCode {
     pub const fn is_pending(self) -> bool {
         matches!(
             self,
-            Self::ShapePending
-                | Self::SvgPending
-                | Self::CodePending
-                | Self::TextPending
-                | Self::TextPathPending
+            Self::SvgPending | Self::CodePending | Self::TextPending | Self::TextPathPending
         )
     }
 }

@@ -23,11 +23,11 @@
 //!   drawn without the inset that outline gave it.
 //! - **Rounded polygons and stars** write their full coordinates
 //!   (`shapePathData`), whose last digit can differ from the browser's:
-//!   ECMAScript leaves `Math.cos` and `Math.sin` approximate. The projection
-//!   computes them with the `libm` crate, so a native build and the
-//!   WebAssembly engine write the same text.
+//!   ECMAScript leaves `Math.cos` and `Math.sin` approximate. The corners
+//!   are the scene's ([`Corners`], story E4-05), computed with the `libm`
+//!   crate, so a native build and the WebAssembly engine write the same
+//!   text, and the scene and these drawings draw the same corners.
 
-use std::f64::consts::PI;
 use std::fmt::Write as _;
 
 use crate::model::generated::{
@@ -37,6 +37,7 @@ use crate::model::generated::{
 
 use super::js::{n, number};
 use super::{ProjectError, ProjectErrorCode, Projection};
+use crate::scene::shapes::Corners as Vertices;
 use crate::v5::document as v5;
 
 /// The editor's `printsAsSvg` (`thermal-svg.ts:13-23`): polygons, stars and
@@ -102,17 +103,6 @@ enum Kind<'e> {
         face_fills: &'e [ColorRef],
     },
     Polygon(Vertices),
-}
-
-/// What `shapeVertices` reads of a polygon or star.
-#[derive(Clone, Copy)]
-struct Vertices {
-    star: bool,
-    sides: i64,
-    inner_radius: f64,
-    rounded: f64,
-    random_amount: f64,
-    random_seed: u32,
 }
 
 /// Permille as the editor's fraction.
@@ -643,52 +633,10 @@ fn path_data(commands: &[PathCommand], width: f64, height: f64) -> String {
 }
 
 /// `shapeVertices` (`shape-geometry.ts:4-43`) of a polygon or star: unit
-/// coordinates of its corners, three per corner when rounded.
+/// coordinates of its corners, three per corner when rounded, as the scene
+/// computes them.
 fn shape_vertices(vertices: Vertices) -> Vec<(f64, f64)> {
-    let sides = vertices.sides.clamp(3, 24);
-    let count = if vertices.star { sides * 2 } else { sides };
-    let rounded = vertices.rounded.clamp(0.0, 0.45);
-    let random = vertices.random_amount.clamp(0.0, 0.45);
-    let mut seed = vertices.random_seed;
-    let mut next = || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        f64::from(seed) / 4_294_967_296.0
-    };
-    // At most 48 corners: exact in f64.
-    #[allow(clippy::cast_precision_loss)]
-    let total = count as f64;
-    let mut points = Vec::new();
-    for index in 0..count {
-        let base = if vertices.star && index % 2 == 1 {
-            vertices.inner_radius.clamp(0.1, 0.9)
-        } else {
-            1.0
-        };
-        let radius = base * (1.0 - random + next() * random * 2.0);
-        #[allow(clippy::cast_precision_loss)]
-        let angle = -PI / 2.0 + (index as f64 * PI * 2.0) / total;
-        let vertex = (
-            0.5 + libm::cos(angle) * radius * 0.5,
-            0.5 + libm::sin(angle) * radius * 0.5,
-        );
-        if rounded == 0.0 {
-            points.push(vertex);
-        } else {
-            let previous = angle - (PI * 2.0) / total;
-            let following = angle + (PI * 2.0) / total;
-            let before = radius * (1.0 - rounded);
-            points.push((
-                0.5 + libm::cos(previous) * before * 0.5,
-                0.5 + libm::sin(previous) * before * 0.5,
-            ));
-            points.push(vertex);
-            points.push((
-                0.5 + libm::cos(following) * before * 0.5,
-                0.5 + libm::sin(following) * before * 0.5,
-            ));
-        }
-    }
-    points
+    vertices.unit_points()
 }
 
 /// `shapePathData` (`shape-geometry.ts:46-73`): a rounded polygon or star as

@@ -13,6 +13,7 @@ use crate::model::generated::{
 };
 
 use super::error::{SceneError, SceneErrorCode};
+use super::shapes::{self, Corners, fraction};
 use super::types::{
     Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Image, Item, Join, PageScene,
     Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop,
@@ -651,47 +652,82 @@ impl<'d> Builder<'d> {
         };
         let at = Some(index);
         group.items = match element {
+            // The radius at most half the shorter side, as the canvas draws
+            // it; one past the bound is refused as any length the scene
+            // copies.
             Element::Rectangle {
                 corner_radius,
                 fill,
                 stroke,
                 ..
             } => {
+                let radius = micrometres(corner_radius.0.max(0)).ok_or(out_of_range)?;
                 let geometry = Geometry::Rect {
-                    radius: micrometres(corner_radius.0.max(0)).ok_or(out_of_range)?,
+                    radius: shapes::corner_radius(radius, bounds).ok_or(out_of_range)?,
                 };
-                vec![self.shape(bounds, geometry, fill.as_ref(), stroke.as_ref(), alpha, at)?]
+                self.shape(bounds, geometry, fill.as_ref(), stroke.as_ref(), alpha, at)?
             }
-            Element::Ellipse { fill, stroke, .. } => {
-                vec![self.shape(
-                    bounds,
-                    Geometry::Ellipse,
-                    fill.as_ref(),
-                    stroke.as_ref(),
-                    alpha,
-                    at,
-                )?]
-            }
-            Element::Triangle { fill, stroke, .. } => {
-                vec![self.shape(
-                    bounds,
-                    Geometry::Triangle,
-                    fill.as_ref(),
-                    stroke.as_ref(),
-                    alpha,
-                    at,
-                )?]
-            }
-            // The segment across the middle of the box, as E3-52 writes every
-            // line the editor edits, in a box of no height. Story E4-05 reads
-            // an older line whose box has a height (decision 4).
+            Element::Ellipse { fill, stroke, .. } => self.shape(
+                bounds,
+                Geometry::Ellipse,
+                fill.as_ref(),
+                stroke.as_ref(),
+                alpha,
+                at,
+            )?,
+            Element::Triangle { fill, stroke, .. } => self.shape(
+                bounds,
+                Geometry::Triangle,
+                fill.as_ref(),
+                stroke.as_ref(),
+                alpha,
+                at,
+            )?,
             Element::Line { stroke, .. } => {
-                let middle = bounds.y + bounds.height / 2.0;
-                let geometry = Geometry::Line {
-                    from: point(bounds.x, middle).ok_or(out_of_range)?,
-                    to: point(bounds.x + bounds.width, middle).ok_or(out_of_range)?,
+                let geometry = shapes::line(bounds, stroke).ok_or(out_of_range)?;
+                self.shape(bounds, geometry, None, Some(stroke), alpha, at)?
+            }
+            Element::Polygon {
+                sides,
+                rounded,
+                random_amount,
+                random_seed,
+                fill,
+                stroke,
+                ..
+            } => {
+                let corners = Corners {
+                    star: false,
+                    sides: *sides,
+                    // A polygon has no inner corners.
+                    inner_radius: 0.45,
+                    rounded: fraction(rounded.0),
+                    random_amount: fraction(random_amount.0),
+                    random_seed: random_seed.unwrap_or(1),
                 };
-                vec![self.shape(bounds, geometry, None, Some(stroke), alpha, at)?]
+                let geometry = shapes::polygon(corners, bounds).ok_or(out_of_range)?;
+                self.shape(bounds, geometry, fill.as_ref(), stroke.as_ref(), alpha, at)?
+            }
+            Element::Star {
+                points,
+                inner_radius,
+                rounded,
+                random_amount,
+                random_seed,
+                fill,
+                stroke,
+                ..
+            } => {
+                let corners = Corners {
+                    star: true,
+                    sides: *points,
+                    inner_radius: fraction(inner_radius.0),
+                    rounded: fraction(rounded.0),
+                    random_amount: fraction(random_amount.0),
+                    random_seed: random_seed.unwrap_or(1),
+                };
+                let geometry = shapes::polygon(corners, bounds).ok_or(out_of_range)?;
+                self.shape(bounds, geometry, fill.as_ref(), stroke.as_ref(), alpha, at)?
             }
             Element::Path {
                 commands,
@@ -738,9 +774,6 @@ impl<'d> Builder<'d> {
                     alpha,
                 })]
             }
-            Element::Polygon { .. } | Element::Star { .. } => {
-                self.pending(index, SceneErrorCode::ShapePending)?
-            }
             Element::Svg { .. } => self.pending(index, SceneErrorCode::SvgPending)?,
             Element::Barcode { .. } | Element::QrCode { .. } => {
                 self.pending(index, SceneErrorCode::CodePending)?
@@ -777,6 +810,11 @@ impl<'d> Builder<'d> {
         Ok(Vec::new())
     }
 
+    /// A shape, as one item, or none when it draws nothing: an outline 0
+    /// wide draws nothing and is left out, and a shape with neither a fill
+    /// nor an outline draws nothing (story E4-05, task 4, as E3-11 settled
+    /// it). Its paints are resolved first, so a reference that names nothing
+    /// is refused whether it draws or not.
     fn shape(
         &self,
         bounds: Rect,
@@ -785,21 +823,29 @@ impl<'d> Builder<'d> {
         stroke: Option<&DocumentStroke>,
         alpha: u16,
         at: Option<usize>,
-    ) -> Result<Item, SceneError> {
-        Ok(Item::Shape(Shape {
+    ) -> Result<Vec<Item>, SceneError> {
+        let fill = fill.map(|paint| self.paint(paint, at)).transpose()?;
+        let stroke = stroke
+            .map(|stroke| self.stroke(stroke, at))
+            .transpose()?
+            .filter(|stroke| stroke.width > 0.0);
+        if fill.is_none() && stroke.is_none() {
+            return Ok(Vec::new());
+        }
+        Ok(vec![Item::Shape(Shape {
             bounds,
             geometry,
-            fill: fill.map(|paint| self.paint(paint, at)).transpose()?,
-            stroke: stroke.map(|stroke| self.stroke(stroke, at)).transpose()?,
+            fill,
+            stroke,
             alpha,
-        }))
+        })])
     }
 
     /// A path's shapes: one, or, for a 3D box whose faces have their own
     /// fills (`faceFills`), as the canvas draws it (`ElementLayer.svelte`):
     /// one shape per face that has a fill, with that fill and no outline,
-    /// and then the whole path, every face, with the outline and no fill.
-    /// The path's own fill is not drawn.
+    /// and then, when it has an outline, the whole path, every face, with
+    /// the outline and no fill. The path's own fill is not drawn.
     #[allow(clippy::too_many_arguments)]
     fn path(
         &self,
@@ -825,7 +871,7 @@ impl<'d> Builder<'d> {
                     commands,
                     fill_rule,
                 };
-                return Ok(vec![self.shape(bounds, geometry, fill, stroke, alpha, at)?]);
+                return self.shape(bounds, geometry, fill, stroke, alpha, at);
             }
         };
         let mut shapes = Vec::new();
@@ -847,7 +893,7 @@ impl<'d> Builder<'d> {
             commands,
             fill_rule,
         };
-        shapes.push(self.shape(bounds, geometry, None, stroke, alpha, at)?);
+        shapes.extend(self.shape(bounds, geometry, None, stroke, alpha, at)?);
         Ok(shapes)
     }
 
@@ -991,13 +1037,13 @@ fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathC
 /// nanometres, so that the scene's JSON form reads back exactly (see the
 /// module documentation, "Types"). `None` past [`MAX_COORDINATE`], and for a
 /// value that is not a number.
-fn coordinate(micrometres: f64) -> Option<f64> {
+pub(super) fn coordinate(micrometres: f64) -> Option<f64> {
     let rounded = (micrometres * 1000.0).round() / 1000.0;
     (rounded.abs() <= MAX_COORDINATE).then_some(rounded)
 }
 
 /// The point at `x`, `y` as the scene holds it (see [`coordinate`]).
-fn point(x: f64, y: f64) -> Option<Point> {
+pub(super) fn point(x: f64, y: f64) -> Option<Point> {
     Some(Point {
         x: coordinate(x)?,
         y: coordinate(y)?,

@@ -60,6 +60,7 @@ default = ["model"]
 model = [
     "dep:base64",
     "dep:json-serde",
+    "dep:libm",
     "dep:serde",
     "dep:serde_json",
     "dep:sha2",
@@ -108,8 +109,10 @@ hash-count = []
 # The crates the generated types in src/model/generated.rs name: serde for the
 # derives, serde_json for the values of `extensions` and json-serde to refuse
 # `null` for optional fields, which the schema never allows. The validation
-# adds base64 and sha2, which check a flat file's resources. The string
-# patterns the generated types and the schema check match are not a crate:
+# adds base64 and sha2, which check a flat file's resources, and the scene
+# adds libm, so that it computes the corners of polygons and stars the same
+# natively and in WebAssembly (story E4-05). The string patterns the generated
+# types and the schema check match are not a crate:
 # src/model/pattern.rs matches the schema's seven patterns by hand under the
 # name `regress` (story E2-40), which the regress crate and its Unicode tables
 # cost the WebAssembly module about 67 KB brotli for. All are optional, so a

@@ -385,23 +385,16 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     assert_eq!(elements, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
     assert!(groups[2..].iter().all(|group| group.items.is_empty()));
 
-    // Every other code the scene has not drawn yet, each on its kind.
-    let mut value = read_value("shape-sampler-sheets.json");
-    value["pages"][0]["elements"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|element| element["type"] != "triangle");
-    let document = validated(value);
+    // Every other code the scene has not drawn yet, each on its kind. The
+    // sampler's polygon is drawn (story E4-05).
+    let document = validated(read_value("shape-sampler-sheets.json"));
     let error = build_page_by_id(&document, "front", "o-front-pdf", &SceneOptions::default());
     assert_eq!(error.unwrap_err().code, SceneErrorCode::SvgPending);
     let (_, pending) =
         build_page_partial_by_id(&document, "front", "o-front-pdf", &SceneOptions::default())
             .unwrap();
     let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
-    assert_eq!(
-        codes,
-        [SceneErrorCode::SvgPending, SceneErrorCode::ShapePending]
-    );
+    assert_eq!(codes, [SceneErrorCode::SvgPending]);
     let mut value = read_value("sticker-print-and-cut.json");
     value["pages"][0]["elements"][1]["path"] = json!({"element": "flourish"});
     let document = validated(value);
@@ -1448,7 +1441,8 @@ fn every_length_and_coordinate_is_held_to_a_thousand_kilometres() {
     let options = SceneOptions::default();
     // The page's width, bleed and trim radius, the rectangle's corner radius
     // and outline at 10^12 µm; its left edge 1 µm short, so the centre of the
-    // box it turns about is at 10^12 µm.
+    // box it turns about is at 10^12 µm. The radius is drawn at most half the
+    // box's shorter side (story E4-05), 1 µm, once it is within the bound.
     let document = far_page(MAX, MAX, MAX, &rectangle(999, 2, 90_000, MAX, MAX));
     let scene = build_page_by_id(&document, "p", "o", &options).unwrap();
     assert_eq!(scene.size.width, MAX_COORDINATE);
@@ -1474,12 +1468,7 @@ fn every_length_and_coordinate_is_held_to_a_thousand_kilometres() {
         panic!("{group:?}");
     };
     assert_eq!(shape.bounds.x, MAX_COORDINATE - 1.0);
-    assert_eq!(
-        shape.geometry,
-        Geometry::Rect {
-            radius: MAX_COORDINATE
-        }
-    );
+    assert_eq!(shape.geometry, Geometry::Rect { radius: 1.0 });
     assert_eq!(shape.stroke.as_ref().unwrap().width, MAX_COORDINATE);
     assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
     // A line whose end is at 10^12 µm.
