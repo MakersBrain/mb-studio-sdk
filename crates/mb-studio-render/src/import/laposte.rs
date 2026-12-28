@@ -58,7 +58,7 @@ pub struct Stamp {
 /// Why an extraction is refused. The texts are those `v5::laposte` gave.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExtractError {
-    /// A format [`format`] does not know, as it was given.
+    /// A format [`format()`] does not know, as it was given.
     Format(String),
     /// A page that is not A4, within 1.5 mm.
     NotA4 {
