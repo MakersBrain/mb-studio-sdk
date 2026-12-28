@@ -1,0 +1,41 @@
+{
+  "pages": [
+    {
+      "page": "page-1",
+      "profile": "thermal",
+      "pending": [
+        {
+          "element": 0,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 63500.0,
+          "height": 33900.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 0.0,
+        "dpi": 203,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 15000,
+              "centre": {
+                "x": 16250.0,
+                "y": 6500.0
+              }
+            },
+            "items": []
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "pages": [
+    {
+      "page": "page-1",
+      "profile": "thermal",
+      "pending": [
+        {
+          "element": 0,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 1,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 2,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 3,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 30000.0,
+          "height": 20000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 0.0,
+        "dpi": 203,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 3,
+            "items": []
+          }
+        ]
+      }
+    }
+  ]
+}

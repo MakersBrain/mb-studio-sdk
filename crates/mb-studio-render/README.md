@@ -89,6 +89,19 @@ data), and CI and the release test it with every other feature. When a
 parley release carries both fixes, the crate depends on it and the archive
 has text layout again.
 
+The `scene` module, with `model`, builds the scene of one page of a v6
+document through an output profile (story E4-04):
+`scene::build_page` returns a `PageScene`, the page's items in paint order
+in micrometres, one group per element, which every backend composites once
+at the element's alpha, its opacity multiplied down its groups, with paints
+resolved: what the backends of E4 are to draw. The module documentation
+says how a page becomes a scene and what it does not draw yet.
+`fixtures/scene/` holds the scenes of the converted goldens (`corpus`) and
+of `fixtures/v6/valid` (`valid`), which `tests/scene_corpus.rs` and
+`tests/scene.rs` compare; `UPDATE_SCENES=1` writes them again. The archive
+leaves out the corpus test and its scenes, since the goldens live in
+`tools/convert-v5`, outside the crate.
+
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6
 schema uses, so the wasm32 build validates exactly as the native one without
