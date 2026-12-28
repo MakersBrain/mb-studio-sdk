@@ -27,8 +27,9 @@ crate-type = ["cdylib", "rlib"]
 #   with every export but the PDF import;
 # - `import-pdf`, built without the default: the PDF module,
 #   `@makersbrain/studio-sdk/pdf`, with `normalizePdf` and
-#   `extractLaPostePdf` and hayro, which only the editor's worker loads, when
-#   the user first imports a PDF.
+#   `extractLaPostePdf`, their v6 forms `importPdf` and `importLaPoste`
+#   (story E3-05), and hayro, which only the editor's worker loads, when the
+#   user first imports a PDF.
 # Each feature only adds exports, so a build with both, such as the tests',
 # holds every function.
 [features]

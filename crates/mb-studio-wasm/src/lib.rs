@@ -29,7 +29,9 @@
 //! `import-pdf` without the default, which holds the PDF import and La Poste
 //! stamps (`normalize_pdf`, `extract_laposte_pdf`) and hayro, so that the
 //! Studio module every session loads holds no PDF reader. Both throw the
-//! same wire error.
+//! same wire error. Story E3-05 adds to the PDF module `import_pdf` and
+//! `import_laposte`, in `imports.rs`, which `Engine.importPdf` and
+//! `Engine.importLaPoste` call: the same imports, in v6 terms.
 //!
 //! The Studio module keeps a resource store by hash (story E2-35): [`put_resource`]
 //! stores a resource's bytes once, and every function that reads a version 5
@@ -61,6 +63,10 @@ pub use error::{ErrorCode, ErrorDetails, PrintLimit, StudioError};
 mod outputs;
 mod print;
 pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print_json};
+#[cfg(feature = "import-pdf")]
+mod imports;
+#[cfg(feature = "import-pdf")]
+pub use imports::{DEFAULT_LAPOSTE_DPI, import_laposte, import_pdf};
 mod v6;
 pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{
