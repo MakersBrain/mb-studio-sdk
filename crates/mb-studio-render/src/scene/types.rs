@@ -27,7 +27,8 @@ pub struct Size {
     pub height: f64,
 }
 
-/// An upright rectangle, in micrometres: its top-left corner and its size.
+/// An upright rectangle: its top-left corner and its size, in micrometres,
+/// or, for an image's [`source`](Image::source), in the image's pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Rect {
     /// The left edge.
@@ -77,6 +78,17 @@ pub struct PageScene {
     /// The items, bottom first. Each element the page draws is one
     /// [`Group`] here, whose [`element`](Group::element) names it.
     pub items: Vec<Item>,
+    /// The raster images that the placed SVGs of the page embed, which no
+    /// resource of the document holds: each once, under the SHA-256 of its
+    /// bytes, which an [`Image`]'s [`resource`](Image::resource) names, in
+    /// the order the scene first draws them (story E4-07).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub embedded: Vec<EmbeddedImage>,
+    /// What the scene leaves out of the placed SVGs it draws, so that the
+    /// caller can say so: once per element and part, in paint order (story
+    /// E4-07).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<LeftOut>,
 }
 
 impl PageScene {
@@ -155,9 +167,9 @@ pub enum Item {
 /// its opacity. So the fill and the outline of a translucent shape, or two
 /// glyphs that overlap, do not darken where they cross. A v6 group is never
 /// composited: it is not in the scene, and its opacity multiplies into the
-/// alpha of each element in it (decision 9). A group has no opacity of its
-/// own; a group inside an element's items (a placed SVG's, story E4-07) is
-/// drawn as part of its element.
+/// alpha of each element in it (decision 9). A group inside an element's
+/// items (a placed SVG's, story E4-07) is drawn as part of its element; only
+/// such a group may have an [`opacity`](Self::opacity), the SVG's own.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
@@ -183,6 +195,14 @@ pub struct Group {
     /// nothing but the bleed box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<Clip>,
+    /// The opacity, in permille, of a group of a placed SVG, as the SVG's
+    /// `opacity` on a `<g>` or on an element gives it (story E4-07): the
+    /// group's items are drawn as one, inside their element, and composited
+    /// at this opacity, as SVG composites them and as the canvas and v5
+    /// (through resvg) draw a placed SVG. `None`: opaque. A group at the top
+    /// of the scene never has one (decision 9).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<u16>,
     /// The items, bottom first.
     pub items: Vec<Item>,
 }
@@ -208,8 +228,13 @@ pub enum Transform {
         /// The point it turns about.
         centre: Point,
     },
-    /// The affine map `x' = a x + c y + e`, `y' = b x + d y + f`, for the
-    /// transforms inside a placed SVG (story E4-07).
+    /// The affine map `x' = a x + c y + e`, `y' = b x + d y + f`: a raster
+    /// image inside a placed SVG that the SVG turns, skews or mirrors (story
+    /// E4-07). Every other transform of a placed SVG is applied to its
+    /// coordinates. The image's own lengths are micrometres along its own
+    /// axes, so `a`, `b`, `c` and `d` are ratios, each column of length 1,
+    /// rounded to 10^-9, and `e` and `f` whole nanometres, so that the JSON
+    /// form reads back exactly.
     Matrix {
         /// x' per x.
         a: f64,
@@ -233,13 +258,26 @@ pub enum Transform {
 pub enum Clip {
     /// An upright rectangle: a text frame whose overflow is `clip`.
     Rect(Rect),
-    /// The inside of a path, for a placed SVG's clip paths (story E4-07).
+    /// The inside of a path: a shape of a placed SVG's clip path (story
+    /// E4-07).
     #[serde(rename_all = "camelCase")]
     Path {
         /// The path.
         commands: Vec<PathCommand>,
-        /// Which points are inside it.
+        /// Which points are inside it, the shape's `clip-rule`.
         fill_rule: FillRule,
+    },
+    /// What any of the clips keeps: a placed SVG's clip path of more than
+    /// one shape, or of none, which keeps nothing.
+    Union {
+        /// The clips.
+        clips: Vec<Clip>,
+    },
+    /// What every one of the clips keeps: a placed SVG's clip path that is
+    /// itself clipped, or a shape of one that is.
+    Intersection {
+        /// The clips.
+        clips: Vec<Clip>,
     },
 }
 
@@ -358,10 +396,44 @@ pub struct Stroke {
     /// `dashed`, 600 and 1,400 for `dotted`. Empty: solid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dash: Vec<f64>,
+    /// How far into its dashes each subpath starts, in micrometres: a placed
+    /// SVG's `stroke-dashoffset` (story E4-07). 0 for every other outline.
+    #[serde(default, skip_serializing_if = "is_zero_length")]
+    pub dash_offset: f64,
     /// Its ends.
     pub cap: Cap,
     /// Its corners.
     pub join: Join,
+    /// How long a mitred corner may be, as a ratio of the width, past which
+    /// it is bevelled: [`DEFAULT_MITER_LIMIT`], 4, as SVG and the canvas
+    /// have it, but where a placed SVG sets its own `stroke-miterlimit`
+    /// (story E4-07), in thousandths.
+    #[serde(
+        default = "default_miter_limit",
+        skip_serializing_if = "is_default_miter_limit"
+    )]
+    pub miter_limit: f64,
+}
+
+/// The miter limit of an outline that sets none: 4, SVG's (and so the
+/// canvas's) `stroke-miterlimit`. A PDF's own default is 10, so the PDF
+/// backend writes it.
+pub const DEFAULT_MITER_LIMIT: f64 = 4.0;
+
+fn default_miter_limit() -> f64 {
+    DEFAULT_MITER_LIMIT
+}
+
+// serde's `skip_serializing_if` passes a reference.
+#[allow(clippy::trivially_copy_pass_by_ref, clippy::float_cmp)]
+fn is_default_miter_limit(value: &f64) -> bool {
+    *value == DEFAULT_MITER_LIMIT
+}
+
+// serde's `skip_serializing_if` passes a reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero_length(value: &f64) -> bool {
+    *value == 0.0
 }
 
 /// The ends of an outline.
@@ -418,6 +490,43 @@ pub enum Paint {
         /// Its stops, in the document's order.
         stops: Vec<Stop>,
     },
+    /// A linear gradient between two points of the page: a placed SVG's
+    /// `linearGradient` (story E4-07), with every transform applied. Offset 0
+    /// lies on the line through `start` square to the axis, 1000 on the line
+    /// through `end`, so it is laid out in no box.
+    Axial {
+        /// Where offset 0 lies.
+        start: Point,
+        /// Where offset 1000 lies.
+        end: Point,
+        /// Its stops, in the SVG's order.
+        stops: Vec<Stop>,
+        /// How it carries on past its ends.
+        spread: Spread,
+    },
+    /// A radial gradient on the page: a placed SVG's `radialGradient` (story
+    /// E4-07), with every transform applied, so laid out in no box. Offset
+    /// 1000 lies on the ellipse `centre + radius_x cos t + radius_y sin t`,
+    /// a circle when the two radii are square to each other and as long, and
+    /// offset 0 at `focus`, as SVG's `fx` and `fy` give it: the gradient is
+    /// the circle of radius 1 about the origin, with its focal point, mapped
+    /// to the page by `x' = radius_x.x x + radius_y.x y + centre.x` and
+    /// `y' = radius_x.y x + radius_y.y y + centre.y`.
+    #[serde(rename_all = "camelCase")]
+    Elliptical {
+        /// The centre of the outer circle.
+        centre: Point,
+        /// Where the gradient's radius along its own x runs from `centre`.
+        radius_x: Point,
+        /// Where its radius along its own y runs from `centre`.
+        radius_y: Point,
+        /// Where offset 0 lies.
+        focus: Point,
+        /// Its stops, in the SVG's order.
+        stops: Vec<Stop>,
+        /// How it carries on past its outer circle.
+        spread: Spread,
+    },
     /// A repeated tile.
     Pattern {
         /// The tile.
@@ -429,6 +538,18 @@ pub enum Paint {
         /// The tile's size in permille of the default size.
         scale: u64,
     },
+}
+
+/// How a gradient carries on past its ends: SVG's `spreadMethod`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Spread {
+    /// Its end colours carry on.
+    Pad,
+    /// It runs back and forth.
+    Reflect,
+    /// It starts again.
+    Repeat,
 }
 
 /// A gradient stop.
@@ -577,22 +698,42 @@ pub enum SpotRole {
     Engrave,
 }
 
-/// A raster image placed in a box. Story E4-07 decodes it once per resource
-/// hash, draws its crop exactly and fits it as `fit` says.
+/// A raster image placed in a box: its [`source`](Self::source), a part of
+/// it in its own pixels, drawn over [`target`](Self::target) and clipped to
+/// [`bounds`](Self::bounds) (story E4-07). Each backend decodes it once per
+/// resource hash ([`ImageCache`](super::ImageCache)).
+///
+/// The crop is exact: each edge of the document's crop, in permille, lies at
+/// its permille of the image, a whole number of thousandths of a pixel,
+/// where the projection rounds it to whole pixels (`project.rs`,
+/// `crop_axis`). The fit is as the document writes it: `cover` covers the
+/// box, which the projection draws as a stretch.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Image {
-    /// The element's box.
+    /// The element's box, which the image is clipped to: only a `cover`
+    /// image's target runs past it. For an image inside a placed SVG, its
+    /// target.
     pub bounds: Rect,
-    /// The SHA-256 of the image's resource, whose bytes are in the
-    /// document's `dataBase64` or in the resource store.
+    /// The SHA-256 of the image's bytes: a resource of the document, whose
+    /// bytes are in its `dataBase64` or in the resource store, or one of the
+    /// scene's [`embedded`](PageScene::embedded) images.
     pub resource: String,
+    /// The image's width and height in pixels, as its header gives them.
+    pub pixels: PixelSize,
+    /// The part of the image drawn, in its pixels from its top-left corner:
+    /// the document's crop, each edge at its permille of the image, inside
+    /// the image, in whole thousandths of a pixel, or the whole image. Never
+    /// empty: a crop that shows nothing of the image draws no item.
+    pub source: Rect,
+    /// Where [`source`](Self::source) is drawn, in micrometres, as
+    /// [`fit`](Self::fit) places it: the box for `stretch`; the largest
+    /// rectangle of the source's proportions that fits the box, centred in
+    /// it, for `contain`; the smallest that covers the box, centred on it,
+    /// for `cover`.
+    pub target: Rect,
     /// How the image, or its crop, fills the box.
     pub fit: Fit,
-    /// The part of the image shown, in permille of its width and height, as
-    /// the document writes it. `None`: all of it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crop: Option<Crop>,
     /// How a monochrome output turns this image into dots, where it differs
     /// from the profile's `raster` (story E4-17).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -600,6 +741,63 @@ pub struct Image {
     /// Its element's alpha, in permille, at which its element's group is
     /// composited (see [`Group`]).
     pub alpha: u16,
+}
+
+/// The width and height of an image in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PixelSize {
+    /// The width.
+    pub width: u32,
+    /// The height.
+    pub height: u32,
+}
+
+/// A raster image that a placed SVG embeds as a data URL (story E4-07):
+/// its bytes, which no resource of the document holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmbeddedImage {
+    /// The SHA-256 of the bytes, which an [`Image`]'s
+    /// [`resource`](Image::resource) names.
+    pub sha256: String,
+    /// `image/png` or `image/jpeg`.
+    pub media_type: String,
+    /// The bytes, in base64.
+    pub data_base64: String,
+}
+
+/// Something the scene leaves out of a placed SVG (story E4-07).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct LeftOut {
+    /// The index, in the page's `elements`, of the placed SVG.
+    pub element: usize,
+    /// What is left out of it.
+    pub part: SvgPart,
+}
+
+/// A part of a placed SVG that the scene leaves out (story E4-07): what it
+/// cannot draw as vectors in every backend. The scene draws the rest of the
+/// SVG, the content of a group whose filter, mask or blend mode it leaves
+/// out included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum SvgPart {
+    /// Text: the module draws placed SVGs with usvg built without text, as
+    /// v5 does with resvg.
+    Text,
+    /// A filter, such as a blur or a drop shadow: the group is drawn without
+    /// it.
+    Filter,
+    /// A mask: the group is drawn without it.
+    Mask,
+    /// A blend mode other than normal: the group is drawn as normal.
+    BlendMode,
+    /// A pattern fill or outline, which is not drawn.
+    Pattern,
+    /// An embedded GIF or WebP image, which the scene does not decode yet
+    /// (story E5-11 adds them).
+    Image,
 }
 
 /// How an image fills its box.
@@ -613,19 +811,6 @@ pub enum Fit {
     Cover,
     /// Stretched to the box.
     Stretch,
-}
-
-/// The visible part of an image, in permille of its width and height.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Crop {
-    /// Its left edge.
-    pub x: u16,
-    /// Its top edge.
-    pub y: u16,
-    /// Its width.
-    pub width: u16,
-    /// Its height.
-    pub height: u16,
 }
 
 /// An image's own raster settings, which take precedence over the profile's

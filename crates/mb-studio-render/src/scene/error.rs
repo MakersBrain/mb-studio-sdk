@@ -34,12 +34,25 @@ pub enum SceneErrorCode {
     OutOfRange,
     /// The page has more element placements than
     /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
-    /// again in every zone that clones its own.
+    /// again in every zone that clones its own; or its placed SVGs draw more
+    /// path commands than [`MAX_SVG_COMMANDS`](super::MAX_SVG_COMMANDS) or
+    /// nest deeper than [`MAX_SVG_NESTING`](super::MAX_SVG_NESTING).
     Limit,
+    /// The bytes of an image's or a placed SVG's resource are neither in the
+    /// document's `dataBase64` nor in the resource store
+    /// ([`SceneOptions::store`](super::SceneOptions::store)).
+    ResourceMissing,
+    /// An image's or a placed SVG's resource cannot be read: an image whose
+    /// header or pixels do not decode as PNG or JPEG, an SVG that is not
+    /// UTF-8, does not parse or refers to anything outside itself (as v5
+    /// refuses it, `v5/resources.rs`), or a media type the scene does not
+    /// read.
+    Resource,
+    /// An image, placed or embedded in a placed SVG, has more pixels than
+    /// [`MAX_IMAGE_PIXELS`](super::MAX_IMAGE_PIXELS), 25 megapixels.
+    ImageTooLarge,
     /// A polygon or a star, whose corners story E4-05 computes.
     ShapePending,
-    /// A placed SVG, which story E4-07 turns into items.
-    SvgPending,
     /// A barcode or a QR code, which story E4-08 draws.
     CodePending,
     /// A text frame, whose lines stories E4-11 (the bitmap face) and E4-12
@@ -60,8 +73,10 @@ impl SceneErrorCode {
             Self::Reference => "scene.reference",
             Self::OutOfRange => "scene.out_of_range",
             Self::Limit => "scene.limit",
+            Self::ResourceMissing => "scene.resource_missing",
+            Self::Resource => "scene.resource",
+            Self::ImageTooLarge => "scene.image_too_large",
             Self::ShapePending => "scene.shape_pending",
-            Self::SvgPending => "scene.svg_pending",
             Self::CodePending => "scene.code_pending",
             Self::TextPending => "scene.text_pending",
             Self::TextPathPending => "scene.text_path_pending",
@@ -84,9 +99,14 @@ impl SceneErrorCode {
                 "A length or coordinate is over a thousand kilometres, or a value is outside what \
                  a valid document holds."
             }
-            Self::Limit => "The page draws more elements than the scene holds.",
+            Self::Limit => {
+                "The page draws more elements, or its placed SVGs more paths, than the scene \
+                 holds."
+            }
+            Self::ResourceMissing => "An image's or an SVG's bytes are not available.",
+            Self::Resource => "An image or an SVG cannot be read.",
+            Self::ImageTooLarge => "An image is over 25 megapixels.",
             Self::ShapePending => "The scene does not draw polygons and stars yet.",
-            Self::SvgPending => "The scene does not draw placed SVG images yet.",
             Self::CodePending => "The scene does not draw barcodes and QR codes yet.",
             Self::TextPending => "The scene does not draw text yet.",
             Self::TextPathPending => "The scene does not draw text along a path yet.",
@@ -100,11 +120,7 @@ impl SceneErrorCode {
     pub const fn is_pending(self) -> bool {
         matches!(
             self,
-            Self::ShapePending
-                | Self::SvgPending
-                | Self::CodePending
-                | Self::TextPending
-                | Self::TextPathPending
+            Self::ShapePending | Self::CodePending | Self::TextPending | Self::TextPathPending
         )
     }
 }

@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Story E4-04 on the corpus: every page of the 18 converted goldens builds
 //! the scene that `fixtures/scene/corpus/` holds, and in the `groups` golden
-//! each child's alpha is its own opacity times its groups'.
+//! each child's alpha is its own opacity times its groups'. Story E4-07: the
+//! `image-crop-small` and `images` goldens hold their crops exactly and their
+//! `cover` fit, and the placed SVGs of `common` and `elements` are vectors.
 //!
 //! The goldens are read from `tools/convert-v5/fixtures/expected/`, through
 //! [`corpus`] alone, so that E3-46's move to `fixtures/v6/corpus/` changes
 //! one path. The crate archive does not hold that folder, so it leaves this
 //! test out (`Cargo.toml`, `exclude`).
-#![cfg(feature = "model")]
+#![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
 
 use std::path::PathBuf;
 
-use mb_studio_render::scene::{Group, Item, PageScene, SceneOptions, build_page_partial_by_id};
+use mb_studio_render::scene::{
+    Fit, Geometry, Group, Image, Item, PageScene, PixelSize, Rect, SceneOptions,
+    build_page_partial_by_id,
+};
 use serde_json::Value;
 
 use scene_support::{Named, check_set, fixture, read_documents};
@@ -134,4 +139,146 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
         }
     }
     no_group_opacity(&serde_json::from_str(&scene.to_json()).unwrap());
+}
+
+fn golden(name: &str) -> Named {
+    goldens()
+        .into_iter()
+        .find(|named| named.name == name)
+        .unwrap()
+}
+
+/// The images of a page's scene, by the element whose group holds each.
+fn images(scene: &PageScene) -> Vec<(usize, &Image)> {
+    let mut images = Vec::new();
+    for item in &scene.items {
+        let Item::Group(group) = item else {
+            panic!("not an element's group: {item:?}");
+        };
+        for item in &group.items {
+            if let Item::Image(image) = item {
+                images.push((group.element.unwrap(), image));
+            }
+        }
+    }
+    images
+}
+
+fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+/// `image-crop-small`: a 40 by 30 pixel image cropped to its middle quarter,
+/// from 250 permille across and down, 500 wide and high, contained in an
+/// 18 by 12 mm box. The crop starts 7.5 pixels down, which the projection
+/// rounds to 8 (`project.rs`, `crop_axis`); the scene keeps the half pixel,
+/// and contains the 20 by 15 pixel source, 4:3, in the 3:2 box.
+#[test]
+fn the_image_crop_small_golden_holds_its_crop_exactly() {
+    let named = golden("image-crop-small");
+    let page = &fixture(&named).pages[0];
+    let images = images(&page.scene);
+    let [(_, image)] = images.as_slice() else {
+        panic!("one image: {images:?}");
+    };
+    assert_eq!(
+        image.pixels,
+        PixelSize {
+            width: 40,
+            height: 30
+        }
+    );
+    assert_eq!(image.source, rect(10.0, 7.5, 20.0, 15.0));
+    assert_eq!(image.bounds, rect(2000.0, 2000.0, 18000.0, 12000.0));
+    assert_eq!(image.fit, Fit::Contain);
+    assert_eq!(image.target, rect(3000.0, 2000.0, 16000.0, 12000.0));
+}
+
+/// `images`: a 40 by 30 pixel image contained in one 18 by 12 mm box and
+/// covering another, which the projection draws as a stretch; a 1000 by 8
+/// pixel strip cropped across from 200 to 700 permille, exactly 200 to 700
+/// pixels.
+#[test]
+fn the_images_golden_holds_its_cover_fit_and_its_crops() {
+    let named = golden("images");
+    let page = &fixture(&named).pages[0];
+    let images = images(&page.scene);
+    let image = |element: usize| {
+        images
+            .iter()
+            .find(|(index, _)| *index == element)
+            .map(|(_, image)| *image)
+            .unwrap()
+    };
+    let contained = image(0);
+    assert_eq!(contained.fit, Fit::Contain);
+    assert_eq!(contained.source, rect(0.0, 0.0, 40.0, 30.0));
+    assert_eq!(contained.target, rect(3000.0, 2000.0, 16000.0, 12000.0));
+    let covered = image(1);
+    assert_eq!(covered.fit, Fit::Cover);
+    assert_eq!(covered.bounds, rect(22000.0, 2000.0, 18000.0, 12000.0));
+    assert_eq!(covered.source, rect(0.0, 0.0, 40.0, 30.0));
+    // The box's width, and the 4:3 height that covers its 12 mm, centred.
+    assert_eq!(covered.target, rect(22000.0, 1250.0, 18000.0, 13500.0));
+    let strip = image(3);
+    assert_eq!(
+        strip.pixels,
+        PixelSize {
+            width: 1000,
+            height: 8
+        }
+    );
+    assert_eq!(strip.source, rect(200.0, 0.0, 500.0, 8.0));
+    // Every source within its image, and every target a fit of it.
+    for (_, image) in &images {
+        let pixels = image.pixels;
+        assert!(image.source.x >= 0.0 && image.source.y >= 0.0);
+        assert!(image.source.x + image.source.width <= f64::from(pixels.width));
+        assert!(image.source.y + image.source.height <= f64::from(pixels.height));
+    }
+}
+
+/// The placed SVGs of `common` and `elements` become vector shapes, inside
+/// a group clipped to where each lands in its box, and never an image.
+#[test]
+fn the_placed_svgs_of_the_corpus_are_vectors() {
+    for name in ["common", "elements"] {
+        let named = golden(name);
+        let page_elements = &named.document.pages[0].elements;
+        let svgs: Vec<usize> = page_elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| serde_json::to_value(element).unwrap()["type"] == "svg")
+            .map(|(index, _)| index)
+            .collect();
+        assert!(!svgs.is_empty(), "{name}");
+        let page = &fixture(&named).pages[0];
+        assert!(
+            page.pending
+                .iter()
+                .all(|pending| !svgs.contains(&pending.element))
+        );
+        for item in &page.scene.items {
+            let Item::Group(group) = item else {
+                panic!("not an element's group: {item:?}");
+            };
+            if !svgs.contains(&group.element.unwrap()) {
+                continue;
+            }
+            assert!(group.clip.is_some(), "{name}");
+            assert!(!group.items.is_empty(), "{name}");
+            for item in &group.items {
+                let Item::Shape(shape) = item else {
+                    panic!("{name}: an SVG drew {item:?}");
+                };
+                assert!(matches!(shape.geometry, Geometry::Path { .. }));
+            }
+        }
+        assert!(page.scene.embedded.is_empty() && page.scene.left_out.is_empty());
+    }
 }

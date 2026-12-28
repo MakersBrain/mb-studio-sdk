@@ -5,18 +5,20 @@
 use std::collections::HashMap;
 
 use crate::model::generated::{
-    Bounds, ColorRef, Dither as DocumentDither, Element, ElementFillRule, ElementFit,
-    ElementOverflow, ImageCrop, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
-    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
+    Bounds, ColorRef, Dither as DocumentDither, Element, ElementFillRule, ElementOverflow,
+    OutputProfile, Page, PageTrimShape, Paint as DocumentPaint, PaintPattern,
+    PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
     Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
     Transform as DocumentTransform,
 };
+use crate::store::ResourceStore;
 
 use super::error::{SceneError, SceneErrorCode};
+use super::media::Media;
 use super::types::{
-    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Image, Item, Join, PageScene,
-    Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop,
-    Stroke, Transform, Trim,
+    Cap, Clip, Colour, DEFAULT_MITER_LIMIT, Dither, FillRule, Geometry, Group, Item, Join,
+    PageScene, Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole,
+    Stop, Stroke, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
 
@@ -79,13 +81,14 @@ pub(super) fn build(
         None => Trim::Rectangle { corner_radius: 0.0 },
     };
     let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
-    let mut builder = Builder::new(document, page, page_index, partial);
+    let mut builder = Builder::new(document, page, page_index, partial, options.store);
     let background = page
         .background
         .as_ref()
         .map(|paint| builder.paint(paint, None))
         .transpose()?;
     let items = builder.items()?;
+    let (embedded, left_out) = builder.media.finish();
     let scene = PageScene {
         size,
         trim,
@@ -93,6 +96,8 @@ pub(super) fn build(
         dpi,
         background,
         items,
+        embedded,
+        left_out,
     };
     Ok((scene, builder.pending))
 }
@@ -134,11 +139,6 @@ fn micrometres(value: impl Into<i128>) -> Option<f64> {
 /// 1000.
 fn permille(value: i64) -> u16 {
     u16::try_from(value.clamp(0, 1000)).unwrap_or(1000)
-}
-
-/// [`permille`] of an unsigned value.
-fn permille_u(value: u64) -> u16 {
-    u16::try_from(value.min(1000)).unwrap_or(1000)
 }
 
 /// The fields every element has, whatever its kind.
@@ -352,6 +352,8 @@ struct Builder<'d> {
     partial: bool,
     /// What the scene does not draw yet, one entry per element.
     pending: Vec<SceneError>,
+    /// The images and placed SVGs read so far, and what the SVGs add.
+    media: Media<'d>,
     /// The links from an element to the one that encloses it followed so
     /// far, for the test that the work grows with the page's elements.
     #[cfg(test)]
@@ -359,7 +361,13 @@ struct Builder<'d> {
 }
 
 impl<'d> Builder<'d> {
-    fn new(document: &'d StudioDocument, page: &'d Page, page_index: usize, partial: bool) -> Self {
+    fn new(
+        document: &'d StudioDocument,
+        page: &'d Page,
+        page_index: usize,
+        partial: bool,
+        store: Option<&'d ResourceStore>,
+    ) -> Self {
         let mut parents = HashMap::new();
         let mut first = HashMap::new();
         for (index, element) in page.elements.iter().enumerate() {
@@ -400,6 +408,7 @@ impl<'d> Builder<'d> {
             placed: 0,
             partial,
             pending: Vec::new(),
+            media: Media::new(document, store),
             #[cfg(test)]
             links: 0,
         }
@@ -647,6 +656,7 @@ impl<'d> Builder<'d> {
                 }
             },
             clip: None,
+            opacity: None,
             items: Vec::new(),
         };
         let at = Some(index);
@@ -710,6 +720,8 @@ impl<'d> Builder<'d> {
                 alpha,
                 at,
             )?,
+            // Its crop in its pixels exactly, and its fit as written (story
+            // E4-07).
             Element::Image {
                 resource,
                 fit,
@@ -717,31 +729,24 @@ impl<'d> Builder<'d> {
                 raster_hint,
                 ..
             } => {
-                if !self
-                    .document
-                    .resources
-                    .iter()
-                    .any(|candidate| candidate.sha256 == *resource)
-                {
-                    return Err(self.error(SceneErrorCode::Reference, at));
-                }
-                vec![Item::Image(Image {
-                    bounds,
-                    resource: resource.to_string(),
-                    fit: match fit {
-                        ElementFit::Contain => Fit::Contain,
-                        ElementFit::Cover => Fit::Cover,
-                        ElementFit::Stretch => Fit::Stretch,
-                    },
-                    crop: crop.as_ref().map(scene_crop),
-                    hint: raster_hint.as_ref().map(scene_hint),
-                    alpha,
-                })]
+                let hint = raster_hint.as_ref().map(scene_hint);
+                self.media
+                    .image(resource.as_str(), bounds, *fit, crop.as_ref(), hint, alpha)
+                    .map_err(|code| self.error(code, at))?
+            }
+            // Its usvg tree as items, contained in the box and clipped to
+            // where it lands (story E4-07).
+            Element::Svg { resource, .. } => {
+                let (items, clip) = self
+                    .media
+                    .svg(resource.as_str(), index, bounds, alpha)
+                    .map_err(|code| self.error(code, at))?;
+                group.clip = Some(clip);
+                items
             }
             Element::Polygon { .. } | Element::Star { .. } => {
                 self.pending(index, SceneErrorCode::ShapePending)?
             }
-            Element::Svg { .. } => self.pending(index, SceneErrorCode::SvgPending)?,
             Element::Barcode { .. } | Element::QrCode { .. } => {
                 self.pending(index, SceneErrorCode::CodePending)?
             }
@@ -871,6 +876,8 @@ impl<'d> Builder<'d> {
                 StrokeJoin::Round => Join::Round,
                 StrokeJoin::Bevel => Join::Bevel,
             },
+            dash_offset: 0.0,
+            miter_limit: DEFAULT_MITER_LIMIT,
         })
     }
 
@@ -991,13 +998,13 @@ fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathC
 /// nanometres, so that the scene's JSON form reads back exactly (see the
 /// module documentation, "Types"). `None` past [`MAX_COORDINATE`], and for a
 /// value that is not a number.
-fn coordinate(micrometres: f64) -> Option<f64> {
+pub(super) fn coordinate(micrometres: f64) -> Option<f64> {
     let rounded = (micrometres * 1000.0).round() / 1000.0;
     (rounded.abs() <= MAX_COORDINATE).then_some(rounded)
 }
 
 /// The point at `x`, `y` as the scene holds it (see [`coordinate`]).
-fn point(x: f64, y: f64) -> Option<Point> {
+pub(super) fn point(x: f64, y: f64) -> Option<Point> {
     Some(Point {
         x: coordinate(x)?,
         y: coordinate(y)?,
@@ -1019,15 +1026,6 @@ fn subpaths(commands: &[PathCommand]) -> Vec<&[PathCommand]> {
         result.push(&commands[start..]);
     }
     result
-}
-
-fn scene_crop(crop: &ImageCrop) -> Crop {
-    Crop {
-        x: permille(crop.x.0),
-        y: permille(crop.y.0),
-        width: permille_u(crop.width.get()),
-        height: permille_u(crop.height.get()),
-    }
 }
 
 fn scene_hint(hint: &DocumentHint) -> RasterHint {
@@ -1153,7 +1151,7 @@ mod tests {
     /// the page of [`chained`] follows, and the alphas of its rectangles.
     fn build_chained(groups: usize, leaves: usize, cycle: usize) -> (usize, Vec<u16>) {
         let document = chained(groups, leaves, cycle);
-        let mut builder = Builder::new(&document, &document.pages[0], 0, false);
+        let mut builder = Builder::new(&document, &document.pages[0], 0, false, None);
         let alphas = builder
             .items()
             .unwrap()

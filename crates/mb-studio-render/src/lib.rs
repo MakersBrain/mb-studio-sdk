@@ -28,10 +28,11 @@
 //! renderer draws (story E3-01), so that v6 prints the dots the editor prints
 //! today until the scene replaces it.
 //!
-//! The `scene` module, with `model`, builds the scene of one page of a v6
-//! document through an output profile, the document's or another (story
+//! The `scene` module, with both features, builds the scene of one page of a
+//! v6 document through an output profile, the document's or another (story
 //! E4-04): the one drawing of the page, in paint order, that the backends
-//! are to draw.
+//! are to draw, its images cropped and fitted exactly and its placed SVGs as
+//! vectors (story E4-07).
 //!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
@@ -86,7 +87,7 @@ pub mod import;
 pub mod impose;
 #[cfg(all(feature = "model", feature = "v5"))]
 pub mod project;
-#[cfg(feature = "model")]
+#[cfg(all(feature = "model", feature = "v5"))]
 pub mod scene;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
