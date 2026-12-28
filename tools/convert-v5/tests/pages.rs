@@ -517,6 +517,57 @@ fn a_line_is_the_diagonal_the_sdk_drew() {
     }
 }
 
+/// E3-52: mb-studio saves a drawn line with no height in its editor state
+/// and its drawing in a box as tall as its outline about the line, which it
+/// reads back as the box of no height through the middle of the drawing's
+/// box (`drawnLineBox`): 2 µm high, or 1 µm for an odd height, so the centre
+/// stays. A line whose editor state has a height, as every editor before
+/// E3-52 wrote it, keeps the drawing's box, as does one whose height is not
+/// a number, which no editor writes.
+#[test]
+fn a_drawn_line_is_read_as_the_editor_reads_it() {
+    let file = support::fixtures("edited-lines").join("w100-dashed.mbs.json");
+    let read = |edit: &dyn Fn(&mut Value)| {
+        let mut value: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        edit(&mut value);
+        let document = output(&converted(&serde_json::to_vec(&value).unwrap()));
+        element(&document, "line")["transform"].clone()
+    };
+    let fallback = |value: &mut Value| -> Value {
+        state(value)["elements"]["line"]["fallback"]["transform"].take()
+    };
+    let box_of = |y: i64, height: i64| json!({"x": 3000, "y": y, "width": 12000, "height": height, "rotation": 0});
+    // As saved: the drawing 0.1 mm tall about the line, which has no height.
+    assert_eq!(read(&|_| ()), box_of(7999, 2));
+    // An odd height keeps the centre, 8000.5 µm down, with a box 1 µm high.
+    assert_eq!(
+        read(&|value| v5_element(value, "line")["transform"]["height"] = json!(101)),
+        box_of(8000, 1)
+    );
+    // An editor state with a height, or with one that is not a number, keeps
+    // the drawing's box.
+    for height in [json!(0.1), json!(0.003), json!("0.002")] {
+        assert_eq!(
+            read(&|value| {
+                let mut transform = fallback(value);
+                transform["height"] = height.clone();
+                state(value)["elements"]["line"]["fallback"]["transform"] = transform;
+            }),
+            box_of(7950, 100),
+            "{height}"
+        );
+    }
+    // 0.0024 mm is 2 µm, which has no height.
+    assert_eq!(
+        read(&|value| {
+            let mut transform = fallback(value);
+            transform["height"] = json!(0.0024);
+            state(value)["elements"]["line"]["fallback"]["transform"] = transform;
+        }),
+        box_of(7999, 2)
+    );
+}
+
 #[test]
 fn a_length_v6_cannot_hold_is_refused() {
     // v5 lengths have no limit; v6 positions and sizes are within 100 m.

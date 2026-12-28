@@ -216,6 +216,23 @@ exactly; rotations to millidegrees and opacities to permille with
   the segment across the middle of its box and keeps its box. Group boxes
   are fitted to the line so read, as the editor fits them. No notice: the
   line prints in the same place, with other dots (below).
+- M8, drawn lines (story E3-52): mb-studio saves a drawn line it holds with
+  no height in its editor state, and puts its drawing in a box as tall as
+  its outline about the line, declaring a drawing no wider than a 96 dpi
+  pixel 8 times its size. The converter reads such a line as the editor does
+  (`drawnLineBox`): in the box of no height through the middle of the
+  drawing's box, 1 micrometre high for an odd height and 2 for an even one,
+  which the projection draws as tall as the outline again (`line_box`,
+  `line_scale`), so it prints what the editor printed, dot for dot
+  (`tests/projection.rs`, on the four files of `fixtures/edited-lines`). A
+  line whose editor state gives it a height, as every editor before E3-52
+  did, keeps the drawing's box, and so does one whose editor state gives a
+  height that is not a number, which no editor writes. A drawn line another
+  writer saved in a box of no height with its drawing at that size, which v5
+  printed as a faint hairline or not at all (a 0.1 mm dashed line nothing, a
+  0.3 mm one 31 dots of row 64), prints its outline whole in v6, as the
+  projection draws every drawn line of no height (rows 63 and 64 for the 0.3
+  mm line); no corpus file has one.
 - M10, constraints: `aspect` becomes `preserveAspect: true` and the first
   zone `zone`. `min-size` and `inside-media` are dropped (W8), one
   `constraint.dropped` per element naming both, and so is a zone the page
@@ -794,6 +811,11 @@ at the commit mb-studio pins, differs. For each corpus file `<name>`:
   the id and times the editor invents for a file that has none;
 - `<name>.thermal-input.json`, the document the editor sends to the SDK to
   print it.
+
+`fixtures/edited-lines/` holds four files mb-studio saved, with E3-52, after
+moving a thin drawn line a millimetre right (0.1 mm dashed, 0.15 mm round
+capped, 0.2 mm dotted and 0.3 mm dashed), which `tests/projection.rs` and
+`tests/pages.rs` convert; they are not corpus files.
 
 ## Thermal records
 

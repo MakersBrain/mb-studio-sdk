@@ -153,6 +153,33 @@ fn um(mm: f64) -> i64 {
 /// `core/geometry/line-geometry.ts`).
 const NO_HEIGHT: i64 = 2;
 
+/// Whether a box `height` millimetres high has no height, as the editor
+/// reads it: at most [`NO_HEIGHT`] whole micrometres, rounded half away from
+/// zero (`hasNoHeight` and `toMicrometres`).
+pub(crate) fn has_no_height(height: f64) -> bool {
+    um(height) <= NO_HEIGHT
+}
+
+/// The box of no height about the centre of `transform`, with its width and
+/// rotation (mb-studio's `flatLineBox`): 1 micrometre high for an odd
+/// height, 2 for an even one, so the centre stays exactly. A box 1 or 2
+/// micrometres high is returned as it is.
+pub(crate) fn flat_line_box(transform: Transform) -> Transform {
+    let (y, height) = (um(transform.y), um(transform.height));
+    if (1..=NO_HEIGHT).contains(&height) {
+        return transform;
+    }
+    let flat = if height.rem_euclid(2) == 1 { 1 } else { 2 };
+    // Micrometres are far inside f64's exact integers.
+    #[allow(clippy::cast_precision_loss)]
+    let mm = |um: i64| um as f64 / 1000.0;
+    Transform {
+        y: mm(y + (height - flat) / 2),
+        height: mm(flat),
+        ..transform
+    }
+}
+
 /// M8, story E3-52: the line the SDK drew for a line whose box is
 /// `transform`, as mb-studio's `diagonalLine` reads it. The SDK draws a line
 /// along its box's diagonal, from the top-left corner to the bottom-right

@@ -979,3 +979,66 @@ fn the_print_form_writes_what_the_editor_sends_the_agent() {
         assert_eq!(print_form(&stored, profile), text, "{name}");
     }
 }
+
+/// Story E3-52: files mb-studio saved after moving a thin drawn line a
+/// millimetre right, `fixtures/edited-lines`: the editor state holds the
+/// line with no height, `{3, 7.999, 12, 0.002}` mm, and the file draws it in
+/// a box as tall as its outline about the line, 0.1 to 0.3 mm, declaring a
+/// drawing no wider than a 96 dpi pixel 8 times its size. The converter
+/// reads the line as the editor does (`drawnLineBox`), in the box of no
+/// height through the middle of its drawing's box, which the projection
+/// draws in that box again (`line_box`, `line_scale`). So the converted file
+/// prints what the editor printed, dot for dot, at 203 dpi: the rows of
+/// each outline, whole.
+#[test]
+fn a_thin_drawn_line_the_editor_saved_prints_the_same_in_v6() {
+    let options = convert_v5::Options {
+        converted_at: Some("2026-12-21T12:00:00Z".parse().unwrap()),
+        ..convert_v5::Options::default()
+    };
+    let rows = |document: &Document| {
+        let raster = mb_studio_render::v5::render::render(
+            document,
+            mb_studio_render::v5::render::options_for_document(document),
+        )
+        .unwrap();
+        let width = raster.width as usize;
+        let inked: Vec<(usize, usize)> = raster
+            .pixels
+            .chunks(width)
+            .enumerate()
+            .map(|(row, pixels)| (row, pixels.iter().filter(|&&pixel| pixel == 1).count()))
+            .filter(|&(_, dots)| dots > 0)
+            .collect();
+        (raster.pixels, inked)
+    };
+    for (name, expected) in [
+        ("w100-dashed", vec![(64, 62)]),
+        ("w150-round", vec![(64, 96)]),
+        ("w200-dotted", vec![(63, 30), (64, 27)]),
+        ("w300-dashed", vec![(63, 65), (64, 61)]),
+    ] {
+        let path = fixtures("edited-lines").join(format!("{name}.mbs.json"));
+        let text = fs::read_to_string(&path).unwrap();
+        let conversion = convert_v5::convert(text.as_bytes(), &options)
+            .unwrap_or_else(|refusal| panic!("{name}: {refusal}"));
+        let bytes = conversion.document_json();
+        let value: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            value["pages"][0]["elements"][0]["transform"],
+            json!({"x": 3000, "y": 7999, "width": 12000, "height": 2, "rotation": 0}),
+            "{name}"
+        );
+        let document = mb_studio_render::model::validate(
+            bytes,
+            mb_studio_render::model::Container::Flat,
+            &mb_studio_render::model::DocumentLimits::default(),
+        )
+        .unwrap_or_else(|errors| panic!("{name}: {errors:?}"));
+        let projected = project_golden(&document, &thermal()).unwrap();
+        let (printed, inked) = rows(&projected);
+        let (editor, _) = rows(&Document::from_json(&text).unwrap());
+        assert!(printed == editor, "{name} prints other dots in v6");
+        assert_eq!(inked, expected, "{name}");
+    }
+}
