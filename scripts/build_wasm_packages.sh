@@ -108,7 +108,7 @@ build_module "$lib"
 # The PDF module's memory may grow to 512 MiB and no more (story E3-51): an
 # allocation past it fails, and the module, or the package's wrapper of it
 # (js/pdf_host.js), answers pdf.too_large with details.limit "memory". The
-# legitimate PDFs measured peak at 217 MiB, under half of it.
+# legitimate PDFs measured peak at 240 MiB, under half of it.
 build_module mb_studio_pdf --no-default-features --features import-pdf \
   -- -C link-arg=--max-memory=536870912
 # The PDF module's wrapper (story E3-51), which runs each call in a worker of
