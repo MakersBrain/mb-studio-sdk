@@ -29,8 +29,9 @@
 //! today until the scene replaces it.
 //!
 //! The `scene` module, with `model`, builds the scene of one page of a v6
-//! document through one of its output profiles (story E4-04): the one
-//! drawing of the page, in paint order, that the backends are to draw.
+//! document through an output profile, the document's or another (story
+//! E4-04): the one drawing of the page, in paint order, that the backends
+//! are to draw.
 //!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
@@ -42,10 +43,12 @@
 //! paragraphs with parley (story E4-09): lines, clusters and glyphs in
 //! micrometres, from the document's font resources, with a paragraph cache.
 //! The feature takes parley from the MakersBrain fork that the mb-studio-sdk
-//! workspace patches in (story E4-01). The crate archive, which `cargo
-//! package` writes without the workspace's `[patch]` and without the module,
-//! cannot build it: there, and in any other workspace, the feature is a
-//! compile error that names the fork (`build.rs`).
+//! workspace patches in (story E4-01). The `pdf` feature adds krilla, from the
+//! MakersBrain fork with its overprint switch (story E4-02), for the PDF
+//! backend that later stories build. The crate archive, which `cargo package`
+//! writes without the workspace's `[patch]` and without the layout module,
+//! cannot build either: there, and in any other workspace, each feature is a
+//! compile error that names its fork (`build.rs`).
 //!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
@@ -70,6 +73,24 @@ compile_error!(
      the workspace is, did not apply: run cargo from inside the checkout. The fork goes, and \
      the feature builds everywhere, once a parley release carries linebender/parley#999 and \
      the fork's first-opportunity fix."
+);
+
+// The same for the `pdf` feature (story E4-02): crates.io's krilla 0.8.2 has
+// no `Surface::push_overprint`, so without the fork a spot colour would knock
+// out the inks under it. Keep the branch and the return condition in step with
+// the workspace's [patch.crates-io], as above.
+#[cfg(all(feature = "pdf", not(mb_studio_forks)))]
+compile_error!(
+    "mb-studio-render's `pdf` feature needs krilla from the MakersBrain fork \
+     (https://github.com/MakersBrain/krilla, branch makersbrain/overprint, at the rev that \
+     the [patch.crates-io] of the mb-studio-sdk workspace's Cargo.toml pins), and builds only \
+     as a member of that workspace. Either this build resolves crates.io's krilla, as the \
+     crate archive attached to a release and other workspaces that take the crate do, so they \
+     have no PDF export; or cargo ran outside the mb-studio-sdk checkout, so the checkout's \
+     .cargo/config.toml, which tells crates/mb-studio-render/build.rs where the workspace is, \
+     did not apply: run cargo from inside the checkout. The fork goes, and the feature builds \
+     everywhere, once a krilla release can set overprint as the fork's \
+     `Surface::push_overprint` does."
 );
 
 #[cfg(feature = "model")]

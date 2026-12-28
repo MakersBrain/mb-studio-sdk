@@ -12,10 +12,10 @@ use std::path::Path;
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
-    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Item, Join, MAX_PLACEMENTS,
-    PageScene, Paint, PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode,
-    SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page,
-    build_page_by_id, build_page_partial, build_page_partial_by_id,
+    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Item, Join, MAX_COORDINATE,
+    MAX_PLACEMENTS, PageScene, Paint, PathCommand, Point, RasterHint, Rect, SceneError,
+    SceneErrorCode, SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim,
+    build_page, build_page_by_id, build_page_partial, build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
@@ -526,6 +526,19 @@ fn unknown_pages_and_profiles_are_refused() {
     let error = build_page_by_id(&document, "p1", "nope", &options).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::UnknownProfile);
     assert_eq!(error.page, Some(0));
+    // Neither: the page is looked for first, as `build_page` looks for it.
+    let neither = SceneError {
+        code: SceneErrorCode::UnknownPage,
+        page: None,
+        element: None,
+    };
+    let error = build_page_by_id(&document, "nope", "nope", &options).unwrap_err();
+    assert_eq!(error, neither);
+    let error = build_page_partial_by_id(&document, "nope", "nope", &options).unwrap_err();
+    assert_eq!(error, neither);
+    let error = build_page_partial_by_id(&document, "p1", "nope", &options).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::UnknownProfile);
+    assert_eq!(error.page, Some(0));
 }
 
 /// A page of the shapes the scene draws: a rotated rectangle in a group
@@ -800,6 +813,249 @@ fn opacity_is_truncated_at_each_group_as_v5_truncates_it() {
     assert_eq!(dot.alpha, 143);
 }
 
+/// A rectangle at the bottom of `depth` nested groups, `g0` the innermost,
+/// each at `opacity`, the outermost with `outermost`'s fields too.
+fn nested(depth: usize, opacity: i64, outermost: &Value) -> StudioDocument {
+    let mut elements = vec![json!({
+        "id": "dot",
+        "type": "rectangle",
+        "transform": {"x": 1000, "y": 1000, "width": 5000, "height": 5000},
+        "fill": {"type": "solid", "color": "#000000"}
+    })];
+    for level in 0..depth {
+        let child = match level {
+            0 => "dot".to_owned(),
+            _ => format!("g{}", level - 1),
+        };
+        let mut group = json!({
+            "id": format!("g{level}"),
+            "type": "group",
+            "transform": {"x": 0, "y": 0, "width": 10000, "height": 10000},
+            "opacity": opacity,
+            "children": [child]
+        });
+        if level + 1 == depth {
+            for (key, value) in outermost.as_object().unwrap() {
+                group[key] = value.clone();
+            }
+        }
+        elements.push(group);
+    }
+    validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "nested",
+        "title": "Nested",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{"id": "page", "size": {"width": 40000, "height": 40000}, "elements": elements}],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "pdf", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+}
+
+/// The rectangle of [`nested`]'s page, drawn: its alpha and its locking.
+/// `None` when it is hidden.
+fn nested_dot(depth: usize, opacity: i64, outermost: &Value) -> Option<(u16, bool)> {
+    let document = nested(depth, opacity, outermost);
+    let scene = build_page_by_id(&document, "page", "pdf", &SceneOptions::default()).unwrap();
+    let groups = groups(&scene);
+    let group = groups.first()?;
+    assert_eq!(groups.len(), 1);
+    let [Item::Shape(dot)] = group.items.as_slice() else {
+        panic!("{:?}", group.items);
+    };
+    Some((dot.alpha, group.locked))
+}
+
+/// v5 multiplies the opacities of an element's 32 nearest groups and no
+/// more (`v5/render.rs`, `effective_opacity`), and so does the canvas
+/// (mb-studio's `effectiveOpacity`): so does the scene, for the dots
+/// backend to blend what v5 blends. Visibility and locking still come
+/// through every group.
+#[test]
+fn opacity_reaches_an_element_through_its_32_nearest_groups() {
+    let plain = json!({});
+    // Each group at 999 takes one permille off: 1000 x 999 / 1000 = 999,
+    // 999 x 999 / 1000 = 998 (998.001), and so on.
+    assert_eq!(nested_dot(31, 999, &plain), Some((969, false)));
+    assert_eq!(nested_dot(32, 999, &plain), Some((968, false)));
+    assert_eq!(nested_dot(33, 999, &plain), Some((968, false)));
+    assert_eq!(nested_dot(40, 999, &plain), Some((968, false)));
+    // The outermost group's opacity reaches the rectangle at depth 32, not at
+    // depth 33; its locking and its visibility reach it at both.
+    let half = json!({"opacity": 500, "locked": true});
+    assert_eq!(nested_dot(32, 1000, &half), Some((500, true)));
+    assert_eq!(nested_dot(33, 1000, &half), Some((1000, true)));
+    let hidden = json!({"visible": false});
+    assert_eq!(nested_dot(32, 1000, &hidden), None);
+    assert_eq!(nested_dot(33, 1000, &hidden), None);
+}
+
+/// A chain of 4,999 groups, each in the next, with 5,000 rectangles in the
+/// innermost, the outermost locked, naming a zone, and every group at 999
+/// (about 1.2 MB): the lock and the zone reach every rectangle, and the
+/// opacity of its 32 nearest groups. Each group's visibility, locking and
+/// zone are worked out once, and each rectangle's opacity reads 32 groups,
+/// so the page builds in milliseconds, where walking each rectangle's whole
+/// chain took seconds. The bound here is loose for debug builds; the unit
+/// test `a_deep_chain_of_groups_is_walked_once` (`src/scene/build.rs`)
+/// counts the work.
+#[test]
+fn a_deep_chain_of_groups_builds_quickly() {
+    const GROUPS: usize = 4_999;
+    const LEAVES: usize = 5_000;
+    let mut elements: Vec<Value> = (0..LEAVES)
+        .map(|leaf| {
+            json!({
+                "id": format!("leaf{leaf}"),
+                "type": "rectangle",
+                "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+                "fill": {"type": "solid", "color": "#000000"}
+            })
+        })
+        .collect();
+    for level in 0..GROUPS {
+        let children: Vec<String> = match level {
+            0 => (0..LEAVES).map(|leaf| format!("leaf{leaf}")).collect(),
+            _ => vec![format!("g{}", level - 1)],
+        };
+        let mut group = json!({
+            "id": format!("g{level}"),
+            "type": "group",
+            "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+            "opacity": 999,
+            "children": children
+        });
+        if level + 1 == GROUPS {
+            group["locked"] = json!(true);
+            group["constraints"] = json!({"zone": "z7"});
+        }
+        elements.push(group);
+    }
+    // A valid document, read without `validate`, which takes longer in a
+    // debug build than building the scene.
+    let document: StudioDocument = serde_json::from_value(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "deep",
+        "title": "Deep",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{
+            "id": "p",
+            "size": {"width": 100000, "height": 100000},
+            "zones": [zone(7, None)],
+            "elements": elements
+        }],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+    .unwrap();
+    let started = std::time::Instant::now();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let took = started.elapsed();
+    let groups = groups(&scene);
+    assert_eq!(groups.len(), LEAVES);
+    for group in groups {
+        let [Item::Shape(leaf)] = group.items.as_slice() else {
+            panic!("{:?}", group.items);
+        };
+        // The outermost group's lock and zone, and 32 groups' opacity.
+        assert!(group.locked);
+        assert_eq!(leaf.bounds.x, 7.0);
+        assert_eq!(leaf.alpha, 968);
+    }
+    assert!(took.as_secs() < 2, "{took:?}");
+}
+
+/// Groups that enclose each other in a cycle, which `validate` refuses
+/// (rule 3): each group of the cycle passes on what the whole cycle has,
+/// as walking up from any of them finds them all, and an element's opacity
+/// counts each group once, as the canvas does.
+#[test]
+fn a_cycle_of_groups_ends_in_an_unvalidated_document() {
+    let rectangle = |id: &str| {
+        json!({
+            "id": id,
+            "type": "rectangle",
+            "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+            "fill": {"type": "solid", "color": "#000000"}
+        })
+    };
+    let group = |id: &str, children: [&str; 2], extra: Value| {
+        let mut group = json!({
+            "id": id,
+            "type": "group",
+            "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+            "children": children
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            group[key] = value.clone();
+        }
+        group
+    };
+    // `a` holds `b`, `b` holds `c` and `c` holds `a`, and each holds one
+    // rectangle: walking up from `a` meets `c`, then `b`, then `a` again.
+    // `a` names a zone and is at 500, `c` names another and is locked.
+    let value = |c_visible: bool| {
+        json!({
+            "format": "makersbrain.studio",
+            "version": 6,
+            "id": "cycle",
+            "title": "Cycle",
+            "createdAt": "2026-12-28T10:00:00Z",
+            "modifiedAt": "2026-12-28T10:00:00Z",
+            "pages": [{
+                "id": "p",
+                "size": {"width": 100000, "height": 100000},
+                "zones": [zone(1, None), zone(2, None)],
+                "elements": [
+                    rectangle("in-a"),
+                    rectangle("in-b"),
+                    rectangle("in-c"),
+                    group("a", ["in-a", "b"], json!({"opacity": 500, "constraints": {"zone": "z1"}})),
+                    group("b", ["in-b", "c"], json!({})),
+                    group("c", ["in-c", "a"], json!({"constraints": {"zone": "z2"}, "locked": true, "visible": c_visible}))
+                ]
+            }],
+            "stories": [],
+            "fonts": [],
+            "resources": [],
+            "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+        })
+    };
+    assert!(validate_value(value(true), Container::Flat, &DocumentLimits::default()).is_err());
+    let document: StudioDocument = serde_json::from_value(value(true)).unwrap();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let drawn: Vec<(Option<usize>, bool, f64, u16)> = groups(&scene)
+        .iter()
+        .map(|group| match group.items.as_slice() {
+            [Item::Shape(shape)] => (group.element, group.locked, shape.bounds.x, shape.alpha),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // The nearest zone walking up: from `a` and from `b`, which meets `a`
+    // after it, `a`'s; from `c`, its own. Every rectangle is locked by `c`,
+    // and at `a`'s 500 once.
+    assert_eq!(
+        drawn,
+        [
+            (Some(0), true, 1.0, 500),
+            (Some(1), true, 1.0, 500),
+            (Some(2), true, 2.0, 500)
+        ]
+    );
+    // A hidden group of the cycle hides every rectangle in it.
+    let document: StudioDocument = serde_json::from_value(value(false)).unwrap();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    assert!(scene.items.is_empty());
+}
+
 #[test]
 fn an_image_keeps_its_resource_fit_crop_and_hint() {
     let document = validated(read_value("label-thermal.json"));
@@ -901,6 +1157,11 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
 
 /// A page with these zones and these rectangles, each in the zone it names.
 fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
+    validated(zoned_value(zones, elements))
+}
+
+/// [`zoned`]'s document, not validated.
+fn zoned_value(zones: Vec<Value>, elements: &[&str]) -> Value {
     let elements: Vec<Value> = elements
         .iter()
         .enumerate()
@@ -914,7 +1175,7 @@ fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
             })
         })
         .collect();
-    validated(json!({
+    json!({
         "format": "makersbrain.studio",
         "version": 6,
         "id": "zoned",
@@ -926,7 +1187,7 @@ fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
         "fonts": [],
         "resources": [],
         "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
-    }))
+    })
 }
 
 fn zone(index: usize, clone_of: Option<usize>) -> Value {
@@ -967,6 +1228,59 @@ fn a_long_chain_of_cloned_zones_builds_quickly() {
     assert!(took.as_secs() < 2, "{took:?}");
 }
 
+/// The left edges of the rectangles of a scene, in paint order.
+fn lefts(scene: &PageScene) -> Vec<f64> {
+    groups(scene)
+        .iter()
+        .map(|group| match &group.items[0] {
+            Item::Shape(shape) => shape.bounds.x,
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+/// A tree of clones whose depth-first order is not the page's order of
+/// zones: `z0` is cloned by `z2` and `z3`, `z2` by `z1`, and `z1` by `z4`.
+/// Depth first from `z0`, that meets `z2`, `z3`, `z1` and `z4`; v5 draws
+/// the element again in every zone that clones its own, in the page's order
+/// of zones (`v5/render.rs`, `zone_clones`), and so does the scene.
+#[test]
+fn clones_are_drawn_in_the_order_of_zones_whatever_their_tree() {
+    let zones = vec![
+        zone(0, None),
+        zone(1, Some(2)),
+        zone(2, Some(0)),
+        zone(3, Some(0)),
+        zone(4, Some(1)),
+    ];
+    let document = zoned(zones, &["z0", "z2"]);
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    // The first rectangle from every zone; the second from `z2`, then from
+    // `z1`, which clones it, and `z4`, which clones `z1`.
+    assert_eq!(lefts(&scene), [0.0, 1.0, 2.0, 3.0, 4.0, 2.0, 1.0, 4.0]);
+}
+
+/// A loop of clones, which `validate` refuses (rule 3): `z0` clones `z2`,
+/// which clones `z1`, which clones `z0`, `z3` clones `z1` and `z4` clones
+/// itself. Each zone the loop reaches draws the element once, as v5's walk
+/// up each zone's `cloneOf` finds the element's zone once; `z4`'s loop
+/// reaches no other zone.
+#[test]
+fn a_loop_of_clones_ends_in_an_unvalidated_document() {
+    let zones = vec![
+        zone(0, Some(2)),
+        zone(1, Some(0)),
+        zone(2, Some(1)),
+        zone(3, Some(1)),
+        zone(4, Some(4)),
+    ];
+    let value = zoned_value(zones, &["z0", "z4", "z3"]);
+    assert!(validate_value(value.clone(), Container::Flat, &DocumentLimits::default()).is_err());
+    let document: StudioDocument = serde_json::from_value(value).unwrap();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    assert_eq!(lefts(&scene), [0.0, 1.0, 2.0, 3.0, 4.0, 3.0]);
+}
+
 /// Five elements in a zone that 1,999 others clone fill the page's 10,000
 /// placements; a sixth is refused with `scene.limit`, before its groups
 /// are built.
@@ -996,10 +1310,13 @@ fn a_page_holds_at_most_ten_thousand_placements() {
 }
 
 /// A path's points are rounded to whole nanometres, so the scene's JSON
-/// form reads back exactly; a point a thousand kilometres away is refused.
+/// form reads back exactly; a point more than a thousand kilometres away is
+/// refused, though the document is valid: the schema bounds no path
+/// coordinate, which is a fraction of its box.
 #[test]
 fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
-    let path = |values: Value| {
+    assert_eq!(MAX_COORDINATE, 1e12);
+    let path = |width: u64, values: Value| {
         validated(json!({
             "format": "makersbrain.studio",
             "version": 6,
@@ -1010,7 +1327,7 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
             "pages": [{"id": "p", "size": {"width": 30000, "height": 30000}, "elements": [{
                 "id": "curve",
                 "type": "path",
-                "transform": {"x": 1000, "y": 2000, "width": 7000, "height": 3000},
+                "transform": {"x": 1000, "y": 2000, "width": width, "height": 3000},
                 "commands": [{"kind": "M", "values": [0, 0]}, {"kind": "L", "values": values}],
                 "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 100}
             }]}],
@@ -1020,7 +1337,7 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
             "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
         }))
     };
-    let document = path(json!([1.0 / 3.0, 0.123_456_789]));
+    let document = path(7000, json!([1.0 / 3.0, 0.123_456_789]));
     let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
     let Item::Shape(Shape {
         geometry: Geometry::Path { commands, .. },
@@ -1037,14 +1354,193 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
         })
     );
     assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
-    let document = path(json!([2e8, 0]));
+    let refused = SceneError {
+        code: SceneErrorCode::OutOfRange,
+        page: Some(0),
+        element: Some(0),
+    };
+    let document = path(7000, json!([2e8, 0]));
     let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error, refused);
+    assert_eq!(error.code.as_str(), "scene.out_of_range");
+    assert!(!error.code.is_pending());
+    // A box 10^8 µm wide: 1000 + 9,999.99999 of its widths is 10^12 µm,
+    // a thousand kilometres, and one nanometre more is past it.
+    let document = path(100_000_000, json!([9_999.999_99, 0]));
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let Item::Shape(Shape {
+        geometry: Geometry::Path { commands, .. },
+        ..
+    }) = &groups(&scene)[0].items[0]
+    else {
+        panic!("{scene:?}");
+    };
     assert_eq!(
-        error,
-        SceneError {
-            code: SceneErrorCode::OutOfRange,
-            page: Some(0),
-            element: Some(0),
+        commands[1],
+        PathCommand::LineTo(Point {
+            x: MAX_COORDINATE,
+            y: 2000.0
+        })
+    );
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+    let document = path(100_000_000, json!([9_999.999_990_000_01, 0]));
+    let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error, refused);
+}
+
+/// A page of a document read without `validate`, which bounds every length
+/// to 10^8 µm: `width` wide, with `bleed` and a trim of `radius`, a zone
+/// whose origin is 1,000 µm short of 10^12, and `element`.
+fn far_page(width: i64, bleed: i64, radius: i64, element: &Value) -> StudioDocument {
+    serde_json::from_value(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "far",
+        "title": "Far",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{
+            "id": "p",
+            "size": {"width": width, "height": 1000},
+            "bleed": bleed,
+            "trim": {"shape": "rectangle", "cornerRadius": radius},
+            "zones": [{"id": "far", "bounds": {"x": 999_999_999_000_i64, "y": 0, "width": 10, "height": 10}}],
+            "elements": [element]
+        }],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+    .unwrap()
+}
+
+/// Every length and coordinate the scene holds, those it copies from the
+/// document as those it computes, is held to [`MAX_COORDINATE`], so that the
+/// scene's JSON form reads back exactly whatever the document: at the bound
+/// a page builds, and a micrometre past it is refused, on the page or on its
+/// element. A valid document never comes near it but through a path.
+#[test]
+fn every_length_and_coordinate_is_held_to_a_thousand_kilometres() {
+    const MAX: i64 = 1_000_000_000_000;
+    // In the far zone: `x` past its origin, `width` wide, turned by
+    // `rotation` about its centre, with `radius` corners and a `stroke`
+    // wide outline.
+    let rectangle = |x: i64, width: i64, rotation: i64, radius: i64, stroke: i64| {
+        json!({
+            "id": "r",
+            "type": "rectangle",
+            "transform": {"x": x, "y": 0, "width": width, "height": 2, "rotation": rotation},
+            "constraints": {"zone": "far"},
+            "cornerRadius": radius,
+            "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": stroke}
+        })
+    };
+    let line = |width: i64| {
+        json!({
+            "id": "l",
+            "type": "line",
+            "transform": {"x": 999, "y": 0, "width": width, "height": 2},
+            "constraints": {"zone": "far"},
+            "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 100}
+        })
+    };
+    let options = SceneOptions::default();
+    // The page's width, bleed and trim radius, the rectangle's corner radius
+    // and outline at 10^12 µm; its left edge 1 µm short, so the centre of the
+    // box it turns about is at 10^12 µm.
+    let document = far_page(MAX, MAX, MAX, &rectangle(999, 2, 90_000, MAX, MAX));
+    let scene = build_page_by_id(&document, "p", "o", &options).unwrap();
+    assert_eq!(scene.size.width, MAX_COORDINATE);
+    assert_eq!(scene.bleed, MAX_COORDINATE);
+    assert_eq!(
+        scene.trim,
+        Trim::Rectangle {
+            corner_radius: MAX_COORDINATE
         }
     );
+    let group = groups(&scene)[0];
+    assert_eq!(
+        group.transform,
+        Some(Transform::Rotate {
+            millidegrees: 90_000,
+            centre: Point {
+                x: MAX_COORDINATE,
+                y: 1.0
+            }
+        })
+    );
+    let Item::Shape(shape) = &group.items[0] else {
+        panic!("{group:?}");
+    };
+    assert_eq!(shape.bounds.x, MAX_COORDINATE - 1.0);
+    assert_eq!(
+        shape.geometry,
+        Geometry::Rect {
+            radius: MAX_COORDINATE
+        }
+    );
+    assert_eq!(shape.stroke.as_ref().unwrap().width, MAX_COORDINATE);
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+    // A line whose end is at 10^12 µm.
+    let scene = build_page_by_id(&far_page(1000, 0, 0, &line(1)), "p", "o", &options).unwrap();
+    let Item::Shape(Shape {
+        geometry: Geometry::Line { to, .. },
+        ..
+    }) = &groups(&scene)[0].items[0]
+    else {
+        panic!("{scene:?}");
+    };
+    assert_eq!(to.x, MAX_COORDINATE);
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+
+    let on_page = SceneError {
+        code: SceneErrorCode::OutOfRange,
+        page: Some(0),
+        element: None,
+    };
+    let on_element = SceneError {
+        element: Some(0),
+        ..on_page
+    };
+    let plain = rectangle(0, 2, 0, 0, 100);
+    for (case, document, error) in [
+        ("page width", far_page(MAX + 1, 0, 0, &plain), on_page),
+        ("bleed", far_page(1000, MAX + 1, 0, &plain), on_page),
+        ("trim radius", far_page(1000, 0, MAX + 1, &plain), on_page),
+        (
+            "left edge",
+            far_page(1000, 0, 0, &rectangle(1001, 2, 0, 0, 100)),
+            on_element,
+        ),
+        (
+            "left edge far out",
+            far_page(1000, 0, 0, &rectangle(i64::MAX, 2, 0, 0, 100)),
+            on_element,
+        ),
+        (
+            "box width",
+            far_page(1000, 0, 0, &rectangle(0, MAX + 1, 0, 0, 100)),
+            on_element,
+        ),
+        (
+            "rotation centre",
+            far_page(1000, 0, 0, &rectangle(999, 4, 90_000, 0, 100)),
+            on_element,
+        ),
+        (
+            "corner radius",
+            far_page(1000, 0, 0, &rectangle(0, 2, 0, MAX + 1, 100)),
+            on_element,
+        ),
+        (
+            "outline width",
+            far_page(1000, 0, 0, &rectangle(0, 2, 0, 0, MAX + 1)),
+            on_element,
+        ),
+        ("line end", far_page(1000, 0, 0, &line(3)), on_element),
+    ] {
+        let refused = build_page_by_id(&document, "p", "o", &options).unwrap_err();
+        assert_eq!(refused, error, "{case}");
+    }
 }

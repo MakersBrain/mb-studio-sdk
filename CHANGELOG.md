@@ -592,22 +592,102 @@ These changes make the first release, 0.1.0.
   are resolved as the projection resolves them, but a colour keeps its
   alpha and a spot swatch's colour its spot name and role, and the
   background may be any paint. Visibility and locking follow the groups,
-  and opacity multiplies down them into each element's alpha, truncated as
-  v5 truncates it; a v6 group is never composited. A profile's
+  and opacity multiplies down an element's 32 nearest groups into its
+  alpha, truncated as v5 truncates it: v5 reads no group's opacity past the
+  32nd, nor does the canvas. A v6 group is never composited. Each group's
+  visibility, locking and zone are worked out once per page, so the work
+  grows with the page's elements however deep its groups nest. A profile's
   `printableBounds` outside the page is refused for every page, so for a
   page of a zone batch too, which E3-04 left unchecked, and a page of more
-  than 10,000 placements with `scene.limit`. Computed coordinates are whole
-  nanometres, so a scene's JSON form reads back exactly. What the scene
-  does not draw yet is a typed error of its own (`scene.shape_pending` for
-  polygons and stars, `scene.svg_pending`, `scene.code_pending`,
-  `scene.text_pending` and `scene.text_path_pending`) until the story that
-  draws it, never `project.unsupported`; `scene::build_page_partial` builds
-  the rest. `fixtures/scene/` holds the scene of every page of the 18
+  than 10,000 placements with `scene.limit`. Every length and coordinate of
+  a scene, copied from the document or computed, is a whole number of
+  nanometres no further from 0 than `scene::MAX_COORDINATE`, 10^12 µm (a
+  thousand kilometres), so a scene's JSON form reads back exactly, even
+  from a document `validate` refuses. A page with a value past it is
+  refused with `scene.out_of_range`, which a valid document reaches only
+  through a path whose points lie that far outside its box, since the
+  schema bounds no path coordinate. What the scene does not draw yet is a
+  typed error of its own (`scene.shape_pending` for polygons and stars,
+  `scene.svg_pending`, `scene.code_pending`, `scene.text_pending` and
+  `scene.text_path_pending`) until the story that draws it, never
+  `project.unsupported`; `scene::build_page_partial` and
+  `scene::build_page_partial_by_id` build the rest and list what they left
+  out. `fixtures/scene/` holds the scene of every page of the 18
   converted goldens and the five valid documents, which `tests/scene.rs`
   and `tests/scene_corpus.rs` compare and `UPDATE_SCENES=1` writes. No
   backend draws a scene yet, so no output, record or golden changes, and
   the WebAssembly engine does not call the scene: the Studio module keeps
   its raw size and the PDF module its bytes.
+- `mb-studio-render` has a `pdf` feature, which adds krilla 0.8.2 without
+  its `simple-text` feature and with `raster-images` (story E4-02), and the
+  Studio module's `studio` feature turns it on. The workspace's
+  `[patch.crates-io]` takes `krilla` from the MakersBrain fork
+  (`https://github.com/MakersBrain/krilla`, branch `makersbrain/overprint`,
+  commit `cff03cf`), which is krilla 0.8.2 plus spike S4's patch:
+  `Surface::push_overprint(fill, stroke)`, ended with `pop`, writes `/op`,
+  `/OP` and `/OPM 1`, so that a spot colour overprints the inks under it.
+  The fork's krilla takes no other crate from its workspace. The fork has no
+  test of its own: `tests/separations.rs` writes a page with krilla, a
+  process band under a spot fill and a spot line that overprint it and a
+  spot fill that knocks it out, and reads back Ghostscript's `tiffsep`
+  plates, which keep the band under the overprinting spots and lose it under
+  the other; it fails without the `push_overprint` call. No code calls
+  krilla yet, so the Studio module carries none of it: 3,452,021 bytes raw
+  and 974,901 brotli, from 3,452,078 and 974,606 on main (`npm run build`
+  from git archives, so with the build stamp `unknown`). The few hundred bytes come
+  from features krilla turns on in crates the module already has
+  (float-cmp's `num-traits` and `ratio`, smallvec's `const_new` and
+  `write`, memchr's `default`). The PDF module does not change. krilla adds
+  pdf-writer 0.15, subsetter 0.2.6, write-fonts 0.48, xmp-writer 0.3,
+  tiny-skia-path 0.12, gif 0.14, imagesize 0.14 and ryu to `Cargo.lock`;
+  its skrifa 0.42 and read-fonts 0.39 are the versions hayro already uses.
+  Once code calls krilla, the Studio module carries two copies of the font
+  readers: krilla's read-fonts 0.39 and skrifa 0.42, and the parley fork's
+  read-fonts 0.47 (without its `system` feature, parley brings no skrifa).
+  While the fork is patched in, the `.crate` archive, which resolves
+  crates.io's krilla, has no PDF export: CI and the release test it without
+  `pdf`, as without `text-layout`, turning `pdf` on there stops the build
+  with a message that names the fork, and the release notes say so.
+- `crates/mb-studio-render/tests/thermal_identity.rs` holds the thermal
+  bytes of the corpus to today's records through whatever print path draws
+  them (story E4-16). Each page is drawn through one function,
+  `thermal_page(document, page)`, which returns the packed mono page or the
+  error text; today it is the v6 path of `renderMonoPageV6`, the projection
+  onto v5 and the v5 renderer through the golden's thermal profile at its
+  dpi, and story E4-17 points it at the scene. The page of each of the 18
+  converted goldens is held to its `.thermal.json`: the `v6` raster where
+  the record has one, which the v6 path prints on purpose (`images` and
+  `image-crop-small`), the `editor` raster otherwise; which goldens have one
+  is read from the records. The 284 records of
+  `fixtures/thermal-plan/records.json` whose documents all have a v6
+  conversion are replayed from those pages as `tests/thermal_plan.rs` plays
+  them, whose case list and planning step move to
+  `tests/support/thermal_plan.rs` so that both tests run the same code: 266
+  against `records.json`, head rasters and plan or the error text (127 hold
+  an error), and the 18 of `images` and `image-crop-small` against
+  `fixtures/engine-print.json`, the plan or its error text (6 hold an
+  error), with their inputs against `records.json`. The 113 records whose
+  documents have no v6 conversion are named as not compared. The new
+  `fixtures/engine-scene.json`, written with `UPDATE_SCENE_RECORDS=1`, holds
+  what the current path gives: each page's dither, size, black dots and
+  SHA-256, each compared record in `records.json`'s form, and the names of
+  the records not compared; today it equals its references. The new
+  `fixtures/rebaseline-e4.json` lists the pages and records allowed to
+  differ from their reference, each with its causes (`outline-text`, and
+  `qr-unfitted`, `drawing-96dpi`, `image-cover` and `image-crop` for causes
+  (a), (c), (e) and (f) of decision 3 of the E4 stories) and the dots that
+  differ; it is empty, and story E4-22 fills it. While the projection path
+  exists beside `thermal_page`, the test runs both, and for each page they
+  draw differently it names the element kinds on the page, counts the dots
+  that differ and writes a before and an after PNG to
+  `target/tmp/thermal-identity/`. Three tests of the file turn one dot of a
+  golden's page over, change a record's model or call, and break the list,
+  and check that each fails with the page's or the record's name. The
+  corpus is read through `tests/support/corpus.rs`, which
+  `tests/thermal_plan.rs` and `tests/scene_corpus.rs` now use too, so that
+  E3-46's move to `fixtures/v6/corpus/` changes the paths there alone. The
+  crate archive leaves the test out with the other tests that need
+  mb-printer-core. No record, golden, output or module changes.
 - `mb-studio-render` lays out text with parley (story E4-09): the `layout`
   module, with `text-layout`, which now also takes `model` and wuff.
   `layout::TextEngine::lay_out` lays out a v6 story in a frame's width, one

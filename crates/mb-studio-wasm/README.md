@@ -276,10 +276,10 @@ with the workspace's `wasm-release` profile (LTO, one codegen unit,
 `opt-level = "s"`, and `opt-level = 3` for text layout's `parley`,
 `parley_engine`, `harfrust`, `read-fonts` and `icu_segmenter`), the Studio
 module from the crate's default feature `studio`, which builds
-mb-studio-render's `text-layout` with parley from the MakersBrain fork, and
-the PDF module from its feature `import-pdf` alone, and then
-optimised with `wasm-opt -Oz` from binaryen 129, which also drops its name
-section. Package metadata records the generator, the optimiser
+mb-studio-render's `text-layout` with parley and its `pdf` with krilla, each
+from its MakersBrain fork, and the PDF module from its feature `import-pdf`
+alone, and then optimised with `wasm-opt -Oz` from binaryen 129, which also
+drops its name section. Package metadata records the generator, the optimiser
 and the license, and the tarball includes the complete AGPL-3.0-or-later
 license text. The package is not published to a registry: it is marked
 `private`, and each release attaches its tarball to the GitHub release
