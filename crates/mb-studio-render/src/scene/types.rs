@@ -383,8 +383,7 @@ pub enum Geometry {
     /// The triangle in [`Shape::bounds`], its apex at the top centre and its
     /// base along the bottom.
     Triangle,
-    /// A straight segment: a line through the middle of its box, or the
-    /// diagonal of an older line's box (see the module documentation).
+    /// A straight segment: a line through the middle of its box.
     Line {
         /// Where it starts.
         from: Point,

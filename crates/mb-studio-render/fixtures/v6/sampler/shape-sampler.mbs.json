@@ -662,9 +662,9 @@
           }
         },
         {
-          "id": "line-diagonal",
+          "id": "line-solid-tall",
           "type": "line",
-          "name": "Solid butt line in a 12 mm box: its diagonal",
+          "name": "Solid butt line in a 12 mm box: through its middle",
           "transform": {
             "x": 80000,
             "y": 130000,

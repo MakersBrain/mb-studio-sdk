@@ -695,7 +695,7 @@ impl<'d> Builder<'d> {
                 at,
             )?,
             Element::Line { stroke, .. } => {
-                let geometry = shapes::line(bounds, stroke).ok_or(out_of_range)?;
+                let geometry = shapes::line(bounds).ok_or(out_of_range)?;
                 self.shape(bounds, geometry, None, Some(stroke), alpha, at)?
             }
             Element::Polygon {

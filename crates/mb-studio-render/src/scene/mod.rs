@@ -97,12 +97,12 @@
 //!   canvas draws them: a [`Geometry::Polygon`], or, with rounded corners, a
 //!   [`Geometry::Path`] of quadratic corners. Its outline is centred on its
 //!   edges.
-//! - **A line** is the segment through the middle of its box, from its left
-//!   edge to its right. Writers write a line in a box of no height (1 or 2
-//!   µm); a box with a height comes from older data, where a solid line with
-//!   butt caps is the box's diagonal, from the top-left corner to the
-//!   bottom-right one, as v5 printed it, and any other line runs through the
-//!   middle (decision 4 of the E4 stories, story E3-52).
+//! - **A line** is the segment through the middle of its box, from the
+//!   middle of its left edge to the middle of its right, whatever its cap,
+//!   dash or height, as the projection (`project/drawing.rs`, `line_box`)
+//!   and the canvas draw it. Writers write a line in a box of no height (1
+//!   or 2 µm); a box with a height draws the same segment (decision 4 of the
+//!   E4 stories).
 //! - **A path**'s coordinates, fractions of its box (W5), become
 //!   micrometres, its outline centred on its edges. A 3D box with face
 //!   fills is drawn as the canvas draws it (`ElementLayer.svelte`): each face

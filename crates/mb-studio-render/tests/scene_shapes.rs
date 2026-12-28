@@ -115,16 +115,18 @@ fn the_sampler_draws_whole_and_reads_back_exactly() {
     assert_eq!(again.to_json(), text);
 }
 
-/// Acceptance: a solid, butt-capped line in a 12 by 12 mm box is drawn along
-/// its diagonal, a dashed one in the same box through its middle (decision 4
-/// of the E4 stories, as story E3-52 reads such a line).
+/// Acceptance: a line in a 12 by 12 mm box is drawn through its middle
+/// whether it is solid and butt-capped, dashed or round-capped, as the canvas
+/// draws it (decision 4 of the E4 stories, changed on 2026-12-29); its cap,
+/// dash and height never move it. The next test holds it to the middle of the
+/// box the projection writes.
 #[test]
-fn a_solid_butt_line_in_a_tall_box_is_its_diagonal_and_any_other_its_middle() {
+fn a_line_runs_through_the_middle_of_its_box_whatever_its_outline() {
     let (document, scene) = sampler_scene();
     // The sampler's 12 mm boxes: x 80, 105 and 130 mm, y 130 mm.
     assert_eq!(
-        ends(shape(&document, &scene, "line-diagonal")),
-        (at(80_000.0, 130_000.0), at(92_000.0, 142_000.0))
+        ends(shape(&document, &scene, "line-solid-tall")),
+        (at(80_000.0, 136_000.0), at(92_000.0, 136_000.0))
     );
     assert_eq!(
         ends(shape(&document, &scene, "line-dashed-tall")),
@@ -143,8 +145,8 @@ fn a_solid_butt_line_in_a_tall_box_is_its_diagonal_and_any_other_its_middle() {
         (at(5_000.0, 136_001.0), at(25_000.0, 136_001.0))
     );
 
-    // Every other kind of line in a 12 mm box runs through its middle; a box
-    // 2 µm high has no height, and 3 µm has one.
+    // Every kind of line in a 12 mm box runs through its middle, and so does
+    // a line in a box 2 or 3 µm high.
     let line = |id: &str, height: u64, dash: &str, cap: &str| {
         json!({
             "id": id,
@@ -172,14 +174,14 @@ fn a_solid_butt_line_in_a_tall_box_is_its_diagonal_and_any_other_its_middle() {
     .unwrap();
     let middle = (at(1_000.0, 8_000.0), at(13_000.0, 8_000.0));
     let expected = [
-        ("solid-butt", (at(1_000.0, 2_000.0), at(13_000.0, 14_000.0))),
+        ("solid-butt", middle),
         ("dashed", middle),
         ("dotted", middle),
         ("round", middle),
         ("square", middle),
         ("dashed-round", middle),
         ("no-height", (at(1_000.0, 2_001.0), at(13_000.0, 2_001.0))),
-        ("three", (at(1_000.0, 2_000.0), at(13_000.0, 2_003.0))),
+        ("three", (at(1_000.0, 2_001.5), at(13_000.0, 2_001.5))),
     ];
     for (id, line) in expected {
         let shape = shape(&document, &scene, id);
@@ -191,6 +193,69 @@ fn a_solid_butt_line_in_a_tall_box_is_its_diagonal_and_any_other_its_middle() {
             [PathCommand::MoveTo(line.0), PathCommand::LineTo(line.1)],
             "{id}"
         );
+    }
+}
+
+/// Acceptance: a solid, butt-capped line lies on the middle of the box the
+/// projection writes for it (`project/drawing.rs`, `line_box`), today's print
+/// of a v6 line, whatever its box's height: the scene and the print draw
+/// every v6 line in one place (decision 4 of the E4 stories).
+#[cfg(feature = "v5")]
+#[test]
+fn a_line_lies_on_the_middle_of_the_box_the_projection_writes() {
+    use mb_studio_render::project::{ProjectOptions, project_page};
+    use mb_studio_render::v5::document::Element as V5;
+
+    let line = |id: &str, height: u64| {
+        json!({
+            "id": id,
+            "type": "line",
+            "transform": {"x": 2000, "y": 2000, "width": 12000, "height": height},
+            "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 300}
+        })
+    };
+    let document = page_of(&[line("tall", 12_000), line("odd", 7_001), line("flat", 2)]);
+    let scene = build_page(
+        &document,
+        "p",
+        &document.outputs[0],
+        &SceneOptions::default(),
+    )
+    .unwrap();
+    let projected = project_page(
+        &document,
+        "p",
+        "o",
+        &ProjectOptions {
+            dpi: Some(203),
+            thermal: true,
+            store: None,
+        },
+    )
+    .unwrap();
+    let expected = [
+        ("tall", (2000, 7999, 12000, 2), 8_000.0),
+        ("odd", (2000, 5500, 12000, 1), 5_500.5),
+        ("flat", (2000, 2000, 12000, 2), 2_001.0),
+    ];
+    for (id, placed, middle) in expected {
+        let common = projected
+            .elements
+            .iter()
+            .find_map(|element| match element {
+                V5::Line { common, .. } if common.id == id => Some(common),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{id}: no projected line"));
+        let t = &common.transform;
+        assert_eq!((t.x, t.y, t.width, t.height), placed, "{id}");
+        // Micrometres are far inside f64's exact integers.
+        #[allow(clippy::cast_precision_loss)]
+        let centre = t.y as f64 + t.height as f64 / 2.0;
+        assert_eq!(centre, middle, "{id}");
+        let (from, to) = ends(shape(&document, &scene, id));
+        assert_eq!((from.y, to.y), (centre, centre), "{id}");
+        assert_eq!((from.x, to.x), (2_000.0, 14_000.0), "{id}");
     }
 }
 

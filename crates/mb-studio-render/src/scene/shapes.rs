@@ -7,15 +7,8 @@
 
 use std::f64::consts::PI;
 
-use crate::model::generated::{Stroke as DocumentStroke, StrokeCap, StrokeDash};
-
 use super::build::{coordinate, point};
 use super::types::{FillRule, Geometry, PathCommand, Point, Rect};
-
-/// The greatest height, in micrometres, of a line's box of no height: v6
-/// refuses 0, and 1 or 2 keeps any centre whole (mb-studio's `NO_HEIGHT`,
-/// story E3-52, which `project/drawing.rs` and `tools/convert-v5` read too).
-pub(super) const NO_HEIGHT: f64 = 2.0;
 
 /// A rectangle's corner radius as the canvas draws it: the document's, at
 /// most half the shorter side of its box (`element-style.ts`,
@@ -26,31 +19,19 @@ pub(super) fn corner_radius(radius: f64, bounds: Rect) -> Option<f64> {
 }
 
 /// Where a line runs (story E4-05, task 3, and decision 4 of the E4
-/// stories, as story E3-52 reads a line): the segment through the middle of
-/// its box, from its left edge to its right edge. Writers write a line in a
-/// box of no height, at most [`NO_HEIGHT`]. A box with a height comes from
-/// older data, written before E3-52: there a solid line with butt caps,
-/// which v5 drew itself, is the box's diagonal, from the top-left corner to
-/// the bottom-right one, as v5 printed it; any other line, dashed, dotted or
-/// with round or square caps, which v5 printed as a drawing, still runs
-/// through the middle of its box. The group's rotation turns either about
-/// the box's centre, which both pass through. `None` past
+/// stories): the segment through the middle of its box, from the middle
+/// of its left edge to the middle of its right one, whatever its cap,
+/// dash or height, as the projection (`project/drawing.rs`, `line_box`)
+/// and the canvas (`--mb-middle`) draw it. Writers write a line in a box
+/// of no height; a box with a height draws the same segment. The group's
+/// rotation turns it about the box's centre. `None` past
 /// [`MAX_COORDINATE`](super::MAX_COORDINATE).
-pub(super) fn line(bounds: Rect, stroke: &DocumentStroke) -> Option<Geometry> {
-    let diagonal = bounds.height > NO_HEIGHT
-        && stroke.dash == StrokeDash::Solid
-        && stroke.cap == StrokeCap::Butt;
-    let right = bounds.x + bounds.width;
-    let (from, to) = if diagonal {
-        (
-            point(bounds.x, bounds.y)?,
-            point(right, bounds.y + bounds.height)?,
-        )
-    } else {
-        let middle = bounds.y + bounds.height / 2.0;
-        (point(bounds.x, middle)?, point(right, middle)?)
-    };
-    Some(Geometry::Line { from, to })
+pub(super) fn line(bounds: Rect) -> Option<Geometry> {
+    let middle = bounds.y + bounds.height / 2.0;
+    Some(Geometry::Line {
+        from: point(bounds.x, middle)?,
+        to: point(bounds.x + bounds.width, middle)?,
+    })
 }
 
 /// What the corners of a polygon or a star are drawn from, in the editor's

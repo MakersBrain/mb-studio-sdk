@@ -775,35 +775,34 @@ These changes make the first release, 0.1.0.
   rounded corners as a `Geometry::Path` of quadratic corners;
   `scene.shape_pending` and `SceneErrorCode::ShapePending` are gone. The
   projection's drawings take their corners from the same function, so the
-  scene and the print draw the same corners, and `model` now enables
-  `libm`. A rectangle's radius is the document's, at most half the shorter
-  side of its box. A line is the segment through the middle of its box; a
-  box with a height comes from older data, where a solid line with butt caps
-  is the box's diagonal, from the top-left corner to the bottom-right one,
-  as v5 printed it, and any other line runs through the middle (decision 4
-  of the E4 stories, as story E3-52 reads it). An outline 0 wide is left
-  out, and a shape with neither a fill nor an outline leaves its element's
-  group empty. `Shape::outline` gives the path every backend fills and
-  strokes, as the canvas draws each kind: a rectangle's and an ellipse's
-  inside the box by half the outline's width, the rectangle's corners at
-  most half the inset box across and down as SVG draws a `rect`, and
-  nothing when the outline is as wide as the box; a triangle's, polygon's,
-  star's, line's and path's centred on its edges; and for a code's
-  `Geometry::Modules`, which is only filled, a rectangle for each run of
-  dark cells in a row. `Shape::fill_rule` gives
-  its fill rule and `scene::MITER_LIMIT`, SVG's 4, the miter limit of every
-  outline. The schema's `line` has a description that says so: writers
-  write a line in a box of no height, and a box with a height is read as
-  above (`schema/studio-v6.md`, "After the workshop", 8); `generated.rs`
-  carries it as the doc comment of `Element::Line`, and mb-studio's
-  generated types take it at their next re-pin. `fixtures/v6/sampler/`
-  holds a shape sampler, every kind with solid paints, whose scene
-  `fixtures/scene/sampler/` holds and `tests/scene_shapes.rs` checks, with
-  its polygons' and stars' corners as mb-studio computes them in Node. The
-  scenes of `common`, `elements`, `shapes-drawn`, `leaflet-a5` and
-  `shape-sampler-sheets` change only where their polygons and stars are
-  now drawn. No backend draws a scene yet, so no output, record or golden
-  changes. In a local `npm run build`, the Studio module goes from
-  3,451,988 bytes raw and 975,098 brotli, as E4-08 measured it, to
-  3,453,278 and 976,234, and the PDF module, which builds no scene, keeps
-  its bytes (3,496,034 raw, 1,328,590 brotli).
+  scene and the print draw the same corners, and `model` now enables `libm`.
+  A rectangle's radius is the document's, at most half the shorter side of
+  its box. A line is the segment through the middle of its box, whatever its
+  cap, dash or height, as the projection and the canvas draw it (decision 4
+  of the E4 stories, changed on 2026-12-29). An outline 0 wide is left out,
+  and a shape with neither a fill nor an outline leaves its element's group
+  empty. `Shape::outline` gives the path every backend fills and strokes, as
+  the canvas draws each kind: a rectangle's and an ellipse's inside the box
+  by half the outline's width, the rectangle's corners at most half the
+  inset box across and down as SVG draws a `rect`, and nothing when the
+  outline is as wide as the box; a triangle's, polygon's, star's, line's and
+  path's centred on its edges; and for a code's `Geometry::Modules`, which
+  is only filled, a rectangle for each run of dark cells in a row.
+  `Shape::fill_rule` gives its fill rule and `scene::MITER_LIMIT`, SVG's 4,
+  the miter limit of every outline. The schema's `line` has a description
+  that says so: writers write a line in a box of no height, and a box with a
+  height draws the same segment (`schema/studio-v6.md`, "After the
+  workshop", 8, with a row of its v5 table for a v5 line whose box has a
+  height); `generated.rs` carries it as the doc comment of `Element::Line`,
+  and mb-studio's generated types take it at their next re-pin.
+  `fixtures/v6/sampler/` holds a shape sampler, every kind with solid
+  paints, whose scene `fixtures/scene/sampler/` holds and
+  `tests/scene_shapes.rs` checks, with its polygons' and stars' corners as
+  mb-studio computes them in Node, and holds a line's segment to the middle
+  of the box the projection writes. The scenes of `common`, `elements`,
+  `shapes-drawn`, `leaflet-a5` and `shape-sampler-sheets` change only where
+  their polygons and stars are now drawn. No backend draws a scene yet, so
+  no output, record or golden changes. In a local `npm run build`, the
+  Studio module goes from 3,451,988 bytes raw and 975,098 brotli, as E4-08
+  measured it, to 3,453,278 and 976,234, and the PDF module, which builds no
+  scene, keeps its bytes (3,496,034 raw, 1,328,590 brotli).
