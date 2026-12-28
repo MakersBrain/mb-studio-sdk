@@ -1,0 +1,186 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The PDFs that would take the PDF module past its memory if it read them whole (story E3-51), each under 64 KiB: those of the review of story E3-05 and of the first design of story E3-51 (source review), copied as the review made them, and those generate.cjs writes (source generated). Each of the four functions of @makersbrain/studio-sdk/pdf, the package's wrapper of the PDF module, answers each within 5 seconds, its process grown by at most the module's 512 MiB and the worker's own memory: a PDF that is refused (refused true) rejects with pdf.too_large and details.limit memory from each function; any other is read within the module's memory and answers as any PDF does. wasm-node-pdf-bounds.mjs runs them in Node, browser-pdf.html in Chromium.",
+  "bombs": [
+    {
+      "file": "b01-repair-objstm-escaped-name.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "no startxref, so the reader repairs the cross-references and finds an object stream, not after `obj` and its type written /Obj#53tm, that inflates twice to gigabytes"
+    },
+    {
+      "file": "b02-repair-objstm-17-dicts.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "as b01, its object stream after 17 nested dictionaries"
+    },
+    {
+      "file": "b03-indirect-length-ahx-no-eod.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "a content stream whose /Length is an indirect object, of ASCIIHex data without its `>` end, inflating twice to gigabytes"
+    },
+    {
+      "file": "b03b-dangling-length-ahx-no-eod.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "as b03, its /Length a reference to an object that does not exist"
+    },
+    {
+      "file": "b04-recursive-form-40mib.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "a form that draws itself, its content inflating to 40 MiB, which the reader nests 50 levels deep, each level holding its content"
+    },
+    {
+      "file": "b04-recursive-form-8mib.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "as b04-recursive-form-40mib, with 8 MiB of content"
+    },
+    {
+      "file": "b05-nested-objstm.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "object streams nested three deep"
+    },
+    {
+      "file": "b06-incremental-bomb.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "an incremental update that redefines the content stream as one inflating twice to gigabytes"
+    },
+    {
+      "file": "b07-a85-flate.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "a content stream of ASCII85 data (with z) inflating twice to gigabytes"
+    },
+    {
+      "file": "b08-flate-dct-65535.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "a deflated JPEG whose frame declares 65,535 by 65,535 pixels, in an image dictionary without its size"
+    },
+    {
+      "file": "b09-broken-xref-bomb.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "a cross-reference table whose offsets are all wrong, so the reader repairs it, and a content stream inflating twice to gigabytes"
+    },
+    {
+      "file": "b10-shared-fallback-stream-4x120.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "four dictionaries without /Length sharing one later stream, which the reader's fallback reads, inflating to 120 MiB"
+    },
+    {
+      "file": "b11-type0-function-40000sq.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "a shading whose sampled (type 0) function declares 40,000 by 40,000 samples of a tiny stream"
+    },
+    {
+      "file": "b12-recursive-group.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "a form with a transparency group that draws itself: 50 layers of the page's size"
+    },
+    {
+      "file": "b13-indirect-length-lzw-no-eod.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "a content stream whose /Length is an indirect object, of LZW data without its end code, then deflated twice"
+    },
+    {
+      "file": "bypass-b03-indirect-length-ahx-no-eod.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "b03 as the review rebuilt it to pass the walk of the first design of story E3-51"
+    },
+    {
+      "file": "bypass-b03b-dangling-length-ahx-no-eod.pdf",
+      "source": "review",
+      "refused": true,
+      "description": "b03b as the review rebuilt it to pass that walk"
+    },
+    {
+      "file": "bypass-b13-indirect-length-lzw-no-eod.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "b13 as the review rebuilt it to pass that walk"
+    },
+    {
+      "file": "t01-inline-dct-200x-16mib.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "an inline JPEG drawn 200 times by a content stream inflating to 16 MiB"
+    },
+    {
+      "file": "t01-inline-dct-2000x-16mib.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "an inline JPEG drawn 2,000 times by a content stream inflating to 16 MiB, 683 bytes, which hung the walk of the first design"
+    },
+    {
+      "file": "t01-inline-dct-2000x-100mib.pdf",
+      "source": "review",
+      "refused": false,
+      "description": "an inline JPEG drawn 2,000 times by a content stream inflating to 100 MiB"
+    },
+    {
+      "file": "content-3gib.pdf",
+      "source": "generated",
+      "refused": true,
+      "description": "a content stream inflating twice to 3 GiB of spaces"
+    },
+    {
+      "file": "image-100000-3gib.pdf",
+      "source": "generated",
+      "refused": true,
+      "description": "a grey image of 100,000 pixels a side, its data inflating twice to 3 GiB"
+    },
+    {
+      "file": "image-100000-short.pdf",
+      "source": "generated",
+      "refused": false,
+      "description": "the same image with a mebibyte of data, far short of its pixels"
+    },
+    {
+      "file": "jpeg-65535.pdf",
+      "source": "generated",
+      "refused": true,
+      "description": "a JPEG whose frame declares 65,535 by 65,535 grey pixels"
+    },
+    {
+      "file": "jpx-65535.pdf",
+      "source": "generated",
+      "refused": false,
+      "description": "a JPEG 2000 image whose codestream declares 65,535 pixels a side"
+    },
+    {
+      "file": "jbig2-region-65535.pdf",
+      "source": "generated",
+      "refused": true,
+      "description": "a JBIG2 image mask whose generic region declares 65,535 by 65,535 pixels"
+    },
+    {
+      "file": "ccitt-100000.pdf",
+      "source": "generated",
+      "refused": false,
+      "description": "a CCITT image mask whose parameters declare 100,000 by 100,000 pixels"
+    },
+    {
+      "file": "jpeg-smask-5400x7600.pdf",
+      "source": "generated",
+      "refused": true,
+      "description": "a uniform grey JPEG of 5,400 by 7,600 pixels with a soft mask of its size, which hayro takes to RGBA at that size; its image scaler panics on the allocation that fails, and the module answers memory because its allocator noted the failure"
+    },
+    {
+      "file": "predictor-2e9.pdf",
+      "source": "generated",
+      "refused": false,
+      "description": "a content stream whose PNG predictor's rows are two billion bytes long"
+    }
+  ]
+}

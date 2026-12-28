@@ -8,6 +8,8 @@
 # Studio pages in that printer module, and the records of the v5 corpus from
 # the v6 pages of the converted goldens (story E3-05). The records hold the
 # plans and error texts of the revision that mb-printer-core is pinned to.
+# wasm-node-pdf-bounds.mjs then checks the bounds of the package's wrapper
+# of the PDF module on the PDFs of fixtures/pdf-bombs (story E3-51).
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 usage="usage: test_wasm_node.sh mb-studio-wasm"
@@ -25,3 +27,5 @@ if [ ! -f "$bindings" ]; then
 fi
 # shellcheck disable=SC2086
 node "$crate/wasm-node-equivalence.cjs" "$bindings" ${MB_PRINTER_SDK_NODE:+"$MB_PRINTER_SDK_NODE"}
+# In a process of its own, which measures how much it grows.
+node --expose-gc "$crate/wasm-node-pdf-bounds.mjs" "$bindings"

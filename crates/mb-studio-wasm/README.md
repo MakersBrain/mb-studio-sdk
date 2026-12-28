@@ -48,7 +48,45 @@ module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
 `importLaPoste`. `docs/engine-api.md` maps each to the `Engine` method that
 replaces it.
 
-The PDF module is initialised on its own, as the Studio module is:
+`@makersbrain/studio-sdk/pdf` runs each call of the PDF module in a worker
+of its own, a module worker in a browser and a worker thread in Node, in an
+instance of its own that it terminates once the call is answered (story
+E3-51). The module's memory cannot grow past 512 MiB (`PDF_MEMORY_BYTES`),
+and a call has 32 s (`PDF_TIME_MS`): a PDF that needs more rejects with
+`pdf.too_large` and `details.limit` `"memory"` or `"time"`, and the next
+call starts clean. A call copies its PDF bytes when it is made, so a
+subarray costs its own bytes alone, and refuses more than 16 MiB
+(`PDF_INPUT_BYTES`) at once with `request.too_large`. Each function returns
+a promise, and takes an `AbortSignal` that cancels the call:
+
+```js
+import { normalizePdf } from "@makersbrain/studio-sdk/pdf";
+const [page] = await normalizePdf(pdfBytes, 203, true, { signal });
+```
+
+In Node the export is an ES module (`pkg/node/pdf.mjs`): CommonJS code
+loads it with `await import()`, or with `require` from Node 20.19 and 22.12.
+Calls run one at a time. `createPdfImporter({module, startWorker, timeMs})`
+gives an importer of its own, for a host that compiles the module itself or
+whose bundler must see the worker it starts:
+
+```js
+import { createPdfImporter } from "@makersbrain/studio-sdk/pdf";
+const pdf = createPdfImporter({
+  module: await WebAssembly.compileStreaming(fetch(pdfModuleUrl)),
+  // pdfWorkerUrl: where the host serves `@makersbrain/studio-sdk/pdf/worker`
+  // (pkg/web/pdf_worker.js, beside the files it imports), or its bundler's
+  // worker chunk of it.
+  startWorker: () => new Worker(pdfWorkerUrl, { type: "module" }),
+});
+const content = await pdf.importPdf(pdfBytes, JSON.stringify({ dpi: 300, pages: [1] }));
+```
+
+`/pdf/web` and `/pdf/node` are the module itself, synchronous, with its
+memory maximum but no worker and no time limit: a host that uses them runs
+the module in a worker of its own within a time limit, and drops an instance once it has refused a PDF for
+memory, thrown from a panic or trapped, since a later call on it can trap.
+The web module is initialised on its own, as the Studio module is:
 
 ```js
 import initPdf, { normalizePdf } from "@makersbrain/studio-sdk/pdf/web";

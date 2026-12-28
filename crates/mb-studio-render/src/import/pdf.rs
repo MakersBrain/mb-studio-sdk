@@ -8,6 +8,16 @@
 //! [`Limits`] for the untrusted bytes, the page count, the raster work and
 //! the grey pixels rendered. With the `model` feature, [`import`] returns the
 //! pages as `Engine.importPdf` does.
+//!
+//! [`Limits`] do not bound what reading a PDF costs: hayro bounds neither the
+//! bytes a stream inflates to nor the size of an image a page embeds, so a
+//! PDF of a few kilobytes can take gigabytes of memory, or never finish. In
+//! WebAssembly the PDF module of `mb-studio-wasm` bounds it: its memory stops
+//! at 512 MiB, and the package's wrapper runs each call in a worker of its
+//! own within a time limit (story E3-51). Natively nothing bounds it: a
+//! native caller that takes untrusted PDFs runs the import in a child
+//! process with a memory limit, such as `RLIMIT_AS` on Linux, and a timeout,
+//! and kills it past them.
 use super::GrayRaster;
 use super::laposte::NormalizedPage;
 use hayro::hayro_interpret::InterpreterSettings;
