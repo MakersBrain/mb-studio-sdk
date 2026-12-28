@@ -1,0 +1,175 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  The bounds of @makersbrain/studio-sdk/pdf, the package's wrapper of the PDF
+  module, in Chromium (story E3-51), as wasm-node-pdf-bounds.mjs checks them in
+  Node: the module's memory maximum at run time, the wrapper's results for the
+  PDF import records, each PDF of fixtures/pdf-bombs answered within 5
+  seconds by each of the four functions as bombs.json says with the next call
+  importing as before, the time limit and cancelling. It waits on workers in
+  real time, so test_wasm_browser.sh runs it with run_browser_page.mjs, not
+  under virtual time.
+-->
+<meta charset="utf-8">
+<title>PDF module bounds</title>
+<pre id="result">running</pre>
+<pre id="report"></pre>
+<script type="module">
+const report = [];
+const check = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+const same = (a, b) => {
+  if (a instanceof Uint8Array || b instanceof Uint8Array) {
+    return a instanceof Uint8Array && b instanceof Uint8Array && a.length === b.length && a.every((value, index) => value === b[index]);
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, index) => same(value, b[index]));
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const keys = Object.keys(a).sort();
+    return same(keys, Object.keys(b).sort()) && keys.every((key) => same(a[key], b[key]));
+  }
+  return Object.is(a, b);
+};
+const outcome = async (promise) => {
+  try {
+    return { value: await promise };
+  } catch (error) {
+    return { error };
+  }
+};
+const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const fetchBytes = async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+const messages = {
+  "pdf.too_large": "The PDF is larger than the label engine imports.",
+  "pdf.invalid": "The PDF is malformed or not supported.",
+};
+const wire = (code, details) => (details ? { version: 1, code, message: messages[code], details } : { version: 1, code, message: messages[code] });
+
+try {
+  const pdf = await import("./pkg/web/pdf.js");
+  const raw = await import("./pkg/web/mb_studio_pdf.js");
+  const module = await WebAssembly.compile(await fetchBytes("./pkg/web/mb_studio_pdf_bg.wasm"));
+  raw.initSync({ module });
+
+  // The module's memory maximum, as an instance of it enforces it.
+  {
+    const glue = await import("./pkg/web/mb_studio_pdf.js?bounds");
+    const { memory } = glue.initSync({ module });
+    const maximum = pdf.PDF_MEMORY_BYTES / 65536;
+    const pages = memory.buffer.byteLength / 65536;
+    let refused = false;
+    try {
+      memory.grow(maximum - pages + 1);
+    } catch (error) {
+      refused = error instanceof RangeError;
+    }
+    check(refused, "the PDF module's memory grows past its maximum");
+    memory.grow(maximum - pages);
+    check(memory.buffer.byteLength === pdf.PDF_MEMORY_BYTES, "the PDF module's memory does not reach its maximum");
+    report.push(`PDF module memory: at most ${maximum} pages, ${maximum / 16} MiB at run time`);
+  }
+
+  // The wrapper gives the raw module's results.
+  const records = await (await fetch("../../fixtures/pdf-import/records.json")).json();
+  for (const test of records.cases) {
+    const bytes = await fetchBytes(`../../fixtures/pdf-import/${test.pdf}`);
+    const options = JSON.stringify(test.firstPageOnly ? { dpi: test.dpi, pages: [1] } : { dpi: test.dpi });
+    const laPoste = JSON.stringify({ format: test.code, dpi: test.dpi });
+    const pairs =
+      test.call === "normalizePdf"
+        ? [
+            [raw.normalizePdf(bytes, test.dpi, test.firstPageOnly), await pdf.normalizePdf(bytes, test.dpi, test.firstPageOnly)],
+            [raw.importPdf(bytes, options), await pdf.importPdf(bytes, options)],
+          ]
+        : [
+            [raw.extractLaPostePdf(test.code, bytes, test.dpi), await pdf.extractLaPostePdf(test.code, bytes, test.dpi)],
+            [raw.importLaPoste(bytes, laPoste), await pdf.importLaPoste(bytes, laPoste)],
+          ];
+    for (const [expected, actual] of pairs) check(same(expected, actual), `wrapper result of ${test.name}`);
+  }
+  report.push(`PDF wrapper results equal the module's: ${records.cases.length} records, each with its v6 import`);
+
+  // What a worker costs a call.
+  const control = await fetchBytes("../../fixtures/pdf-import/vector-a4.pdf");
+  const timed = async (call, times) => {
+    const values = [];
+    for (let i = 0; i < times; i++) {
+      const started = performance.now();
+      await outcome(call());
+      values.push(performance.now() - started);
+    }
+    return median(values);
+  };
+  const startUp = (await timed(() => pdf.normalizePdf(Uint8Array.from([1]), 72, true), 15)) -
+    (await timed(async () => raw.normalizePdf(Uint8Array.from([1]), 72, true), 15));
+  const firstPage = await timed(() => pdf.normalizePdf(control, 300, true), 7);
+  const firstPageRaw = await timed(async () => raw.normalizePdf(control, 300, true), 7);
+  report.push(
+    `PDF worker start-up: ${startUp.toFixed(1)} ms a call; vector-a4.pdf's first page at 300 dpi: ` +
+      `${firstPage.toFixed(1)} ms in a worker, ${firstPageRaw.toFixed(1)} ms in the module directly`,
+  );
+
+  // The bombs.
+  const bombs = (await (await fetch("../../fixtures/pdf-bombs/bombs.json")).json()).bombs;
+  const calls = [
+    ["normalizePdf", (bytes) => pdf.normalizePdf(bytes, 300, true)],
+    ["extractLaPostePdf", (bytes) => pdf.extractLaPostePdf("L24A", bytes, 203)],
+    ["importPdf", (bytes) => pdf.importPdf(bytes, '{"dpi":300}')],
+    ["importLaPoste", (bytes) => pdf.importLaPoste(bytes, '{"format":"L24A","dpi":203}')],
+  ];
+  const memoryError = wire("pdf.too_large", { limit: "memory" });
+  let slowest = 0;
+  for (const bomb of bombs) {
+    const bytes = await fetchBytes(`../../fixtures/pdf-bombs/${bomb.file}`);
+    for (const [name, call] of calls) {
+      const started = performance.now();
+      const result = await outcome(call(bytes));
+      const elapsed = performance.now() - started;
+      check(elapsed <= 5000, `${name} of ${bomb.file} took ${elapsed.toFixed(0)} ms`);
+      if (bomb.refused) {
+        check(same(result.error, memoryError), `${name} of ${bomb.file}: ${JSON.stringify(result.error ?? "a result")}`);
+      } else {
+        check(
+          result.error === undefined || (result.error.version === 1 && !same(result.error.details, { limit: "memory" })),
+          `${name} of ${bomb.file}: ${result.error?.stack ?? JSON.stringify(result.error)}`,
+        );
+      }
+      check((await pdf.normalizePdf(control, 72, true)).length === 1, `the next call after ${name} of ${bomb.file}`);
+      slowest = Math.max(slowest, elapsed);
+    }
+  }
+  report.push(`PDF bombs: ${bombs.length} PDFs, each of the four functions within ${slowest.toFixed(0)} ms`);
+
+  // The time limit, and cancelling.
+  {
+    const hurried = pdf.createPdfImporter({ timeMs: 20 });
+    const late = await outcome(hurried.normalizePdf(control, 300, false));
+    check(same(late.error, wire("pdf.too_large", { limit: "time" })), `time: ${JSON.stringify(late.error)}`);
+    check((await pdf.normalizePdf(control, 72, true)).length === 1, "the call after the time limit imports");
+    const importer = pdf.createPdfImporter();
+    const controller = new AbortController();
+    const reason = new Error("cancelled");
+    const running = outcome(importer.normalizePdf(control, 300, false, { signal: controller.signal }));
+    const waiting = new AbortController();
+    const queued = outcome(importer.normalizePdf(control, 72, true, { signal: waiting.signal }));
+    const after = importer.normalizePdf(control, 72, true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    waiting.abort(reason);
+    const abortedAt = performance.now();
+    controller.abort(reason);
+    check((await running).error === reason, "a cancelled call rejects with its signal's reason");
+    const cancelMs = performance.now() - abortedAt;
+    check(cancelMs <= 100, `a cancelled call took ${cancelMs.toFixed(0)} ms to reject`);
+    check((await queued).error === reason, "a waiting call that is cancelled rejects with its signal's reason");
+    check((await after).length === 1, "the call after the cancelled ones imports");
+    report.push(`PDF time limit and cancelling: pdf.too_large time, a cancelled call rejected ${cancelMs.toFixed(0)} ms after its abort`);
+  }
+  document.getElementById("report").textContent = report.join("\n");
+  document.getElementById("result").textContent = "MB_WASM_BROWSER_PASS";
+} catch (error) {
+  document.getElementById("report").textContent = report.join("\n");
+  document.getElementById("result").textContent = `FAIL: ${error?.stack ?? error}`;
+}
+</script>
