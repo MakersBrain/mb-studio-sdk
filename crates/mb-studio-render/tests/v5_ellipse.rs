@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! The outline of an ellipse: the dots inside the ellipse its box inscribes
-//! and outside the one inset by the outline's width on every side, as a
-//! rectangle's outline is inset and as mb-studio's canvas shows it
-//! (`insetOutline`). The ring test it replaces kept the dots within about
-//! 4t / (w h) of the edge, in parts of the radius, where a ring t dots wide
-//! needs about 4t / w, so at 203 dpi a 15 by 9 mm ellipse printed 4 dots of
-//! a 0.6 mm outline and none of a 0.2 mm one.
+//! The outline of an ellipse: the band t dots wide about the ellipse that
+//! runs half the outline's width inside the box, the dots whose centre is
+//! within t / 2 of it, as an SVG stroke of that ellipse covers them and as
+//! mb-studio's canvas shows it (`insetOutline`). The ring test it replaces
+//! kept the dots within about 4t / (w h) of the edge, in parts of the
+//! radius, where a ring t dots wide needs about 4t / w, so at 203 dpi a 15
+//! by 9 mm ellipse printed 4 dots of a 0.6 mm outline and none of a 0.2 mm
+//! one.
 use std::collections::{BTreeSet, VecDeque};
+use std::f64::consts::PI;
 
 use mb_studio_render::v5::Document;
 use mb_studio_render::v5::render::{self, micrometres_to_dots};
@@ -16,9 +18,10 @@ type Dots = BTreeSet<(i64, i64)>;
 
 /// Width, height and outline width, in micrometres: a 15 by 9 mm ellipse
 /// with a 0.6 mm and a 0.2 mm outline and with the thinnest (one dot), a
-/// circle, a large ellipse with a thick outline, a tall one, a small one,
-/// and one whose outline leaves a hole a few dots wide.
-const CASES: [(i64, i64, i64); 9] = [
+/// circle, a large ellipse with a thick outline, a tall one, a small flat
+/// one, two flat ones of 6 to 1, one whose outline leaves a hole a few dots
+/// wide, and a small one with a thick outline.
+const CASES: [(i64, i64, i64); 11] = [
     (15_000, 9_000, 600),
     (15_000, 9_000, 200),
     (15_000, 9_000, 100),
@@ -26,6 +29,8 @@ const CASES: [(i64, i64, i64); 9] = [
     (40_000, 25_000, 1_000),
     (5_000, 20_000, 400),
     (3_000, 1_000, 200),
+    (6_000, 1_000, 100),
+    (7_500, 1_250, 200),
     (6_000, 4_000, 1_900),
     (6_000, 4_000, 1_000),
 ];
@@ -99,21 +104,81 @@ fn outline_dots(case: (i64, i64, i64), dpi: u16) -> i64 {
     micrometres_to_dots(case.2, dpi).max(1)
 }
 
-/// The reference, in floating point: the dots whose centre is inside the w
-/// by h ellipse and not strictly inside the (w - 2t) by (h - 2t) one, which
-/// a ring that meets itself does not have.
-fn inset_ring(w: i64, h: i64, t: i64) -> Dots {
+/// The dots whose centre is inside the w by h ellipse, in floating point.
+fn whole_ellipse(w: i64, h: i64) -> Dots {
     let (a, b) = (w as f64 / 2.0, h as f64 / 2.0);
-    let (inner_a, inner_b) = (a - t as f64, b - t as f64);
     let mut dots = Dots::new();
     for y in 0..h {
         for x in 0..w {
             let (px, py) = (x as f64 + 0.5 - a, y as f64 + 0.5 - b);
-            let outer = (px / a).powi(2) + (py / b).powi(2) <= 1.0;
-            let inner = inner_a > 0.0
-                && inner_b > 0.0
-                && (px / inner_a).powi(2) + (py / inner_b).powi(2) < 1.0;
-            if outer && !inner {
+            if (px / a) * (px / a) + (py / b) * (py / b) <= 1.0 {
+                dots.insert((x, y));
+            }
+        }
+    }
+    dots
+}
+
+/// The reference band, by another method than the renderer's: discs t
+/// across stamped at points of the (w - t) by (h - t) ellipse at most 0.02
+/// dots apart, each marking the dots whose centre it holds, and the dots
+/// near the band's edges measured again from the nearest point, found by a
+/// golden-section search between the stamped points either side. A dot
+/// exactly t / 2 away, which rounding could put either side, is in it, as
+/// the renderer, deciding those on the axes in integers, has it. An outline
+/// that meets itself is the whole ellipse.
+fn band(w: i64, h: i64, t: i64) -> Dots {
+    if 2 * t >= w.min(h) {
+        return whole_ellipse(w, h);
+    }
+    let (a, b, r) = ((w - t) as f64 / 2.0, (h - t) as f64 / 2.0, t as f64 / 2.0);
+    let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+    let steps = (2.0 * PI * a.max(b) / 0.02).ceil() as usize;
+    let apart = |x: i64, y: i64, angle: f64| {
+        let (dx, dy) = (
+            x as f64 + 0.5 - cx - a * angle.cos(),
+            y as f64 + 0.5 - cy - b * angle.sin(),
+        );
+        dx * dx + dy * dy
+    };
+    // Each dot's squared distance from the nearest stamped point, and its
+    // angle.
+    let mut nearest = vec![(f64::INFINITY, 0.0); (w * h) as usize];
+    for step in 0..steps {
+        let angle = 2.0 * PI * step as f64 / steps as f64;
+        let (qx, qy) = (cx + a * angle.cos(), cy + b * angle.sin());
+        let columns = ((qx - r - 1.0).floor() as i64).max(0)..((qx + r + 1.0).ceil() as i64).min(w);
+        for x in columns {
+            let rows =
+                ((qy - r - 1.0).floor() as i64).max(0)..((qy + r + 1.0).ceil() as i64).min(h);
+            for y in rows {
+                let cell = &mut nearest[(y * w + x) as usize];
+                let distance = apart(x, y, angle);
+                if distance < cell.0 {
+                    *cell = (distance, angle);
+                }
+            }
+        }
+    }
+    let spacing = 2.0 * PI / steps as f64;
+    let golden = (5f64.sqrt() - 1.0) / 2.0;
+    let mut dots = Dots::new();
+    for y in 0..h {
+        for x in 0..w {
+            let (mut distance, angle) = nearest[(y * w + x) as usize];
+            if (distance.sqrt() - r).abs() < 0.01 {
+                let (mut low, mut high) = (angle - spacing, angle + spacing);
+                for _ in 0..80 {
+                    let (one, two) = (high - (high - low) * golden, low + (high - low) * golden);
+                    if apart(x, y, one) < apart(x, y, two) {
+                        high = two;
+                    } else {
+                        low = one;
+                    }
+                }
+                distance = distance.min(apart(x, y, (low + high) / 2.0));
+            }
+            if distance <= r * r + 1e-9 {
                 dots.insert((x, y));
             }
         }
@@ -134,26 +199,23 @@ fn assert_close(printed: &Dots, reference: &Dots, what: &str) {
 }
 
 #[test]
-fn an_outline_prints_the_inset_ring() {
+fn an_outline_prints_its_band() {
     for dpi in DPIS {
         for case in CASES {
             let (dots, w, h) = outline(dpi, case);
             let t = outline_dots(case, dpi);
             assert!(2 * t < w.min(h), "{case:?} at {dpi} dpi leaves a hole");
-            assert_close(
-                &dots,
-                &inset_ring(w, h, t),
-                &format!("{case:?} at {dpi} dpi"),
-            );
-            // An inset ring has pi / 4 of the inset rectangle's area, whatever
-            // its width; the old test printed under 6% of it.
-            let (rectangle, ..) = shape(dpi, "rectangle", case, r#","fill":false"#);
-            let ratio = dots.len() as f64 / rectangle.len() as f64;
+            assert_eq!(dots, band(w, h, t), "{case:?} at {dpi} dpi");
+            // A band t wide covers about the centre line's length times t,
+            // the length by Ramanujan's approximation, within 8% for the
+            // one-dot ones; the old test printed 5% of it at most.
+            let (a, b) = ((w - t) as f64 / 2.0, (h - t) as f64 / 2.0);
+            let length = PI * (3.0 * (a + b) - ((3.0 * a + b) * (a + 3.0 * b)).sqrt());
+            let area = length * t as f64;
             assert!(
-                (0.72..=0.85).contains(&ratio),
-                "{case:?} at {dpi} dpi: {} dots, the rectangle {}",
-                dots.len(),
-                rectangle.len()
+                (dots.len() as f64 - area).abs() <= (area * 0.08).max(4.0),
+                "{case:?} at {dpi} dpi: {} dots, the band's area {area:.0}",
+                dots.len()
             );
         }
     }
@@ -162,9 +224,34 @@ fn an_outline_prints_the_inset_ring() {
 #[test]
 fn a_15_by_9_mm_ellipse_prints_its_outline_at_203_dpi() {
     // 120 by 72 dots: the old test printed 4, 0 and 0 dots of these.
-    for (outline_um, expected) in [(600, 1_416), (200, 580), (100, 288), (1, 288)] {
+    for (outline_um, expected) in [(600, 1_464), (200, 592), (100, 288), (1, 288)] {
         let (dots, ..) = outline(203, (15_000, 9_000, outline_um));
         assert_eq!(dots.len(), expected, "{outline_um} µm");
+    }
+}
+
+#[test]
+fn a_dot_exactly_half_the_outline_away_prints() {
+    // On the major axis, short of the centre of curvature of its end, the
+    // nearest points are off the axis: at 203 dpi a 165 by 11 dot ellipse
+    // with a 4 dot outline has the centre line 80.5 by 3.5 dots, and the
+    // dots 66 dots from the centre on the major axis are exactly 2 from it.
+    let micrometres = |dots: i64| (dots * 25_400 + 101) / 203;
+    for (w, h, t, on_axis) in [(165, 11, 4, [16, 148]), (277, 7, 2, [12, 264])] {
+        for turned in [false, true] {
+            let (across, down) = if turned { (h, w) } else { (w, h) };
+            let case = (micrometres(across), micrometres(down), micrometres(t));
+            let (dots, ..) = outline(203, case);
+            for along in on_axis {
+                let dot = if turned {
+                    (h / 2, along)
+                } else {
+                    (along, h / 2)
+                };
+                assert!(dots.contains(&dot), "{across} by {down} dots: {dot:?}");
+            }
+            assert_eq!(dots, band(across, down, t), "{across} by {down} dots");
+        }
     }
 }
 
@@ -172,18 +259,17 @@ fn a_15_by_9_mm_ellipse_prints_its_outline_at_203_dpi() {
 fn an_outline_that_meets_itself_fills_the_ellipse() {
     for dpi in DPIS {
         // 6 by 4 mm: at 203 dpi 48 by 32 dots, so a 2 mm outline (16 dots)
-        // just meets itself; 1.9 mm (15 dots) leaves a hole 2 dots high.
+        // just meets itself; 1.9 mm (15 dots) leaves a hole.
         for outline_um in [2_000, 2_500, 4_000] {
             let case = (6_000, 4_000, outline_um);
             let (dots, w, h) = outline(dpi, case);
             assert!(2 * outline_dots(case, dpi) >= w.min(h));
             let (filled, ..) = shape(dpi, "ellipse", case, r#","fill":true"#);
             assert_eq!(dots, filled, "{case:?} at {dpi} dpi");
-            assert_close(&dots, &inset_ring(w, h, w.max(h)), &format!("{case:?}"));
+            assert_close(&dots, &whole_ellipse(w, h), &format!("{case:?}"));
         }
-        let (holed, ..) = outline(dpi, (6_000, 4_000, 1_900));
-        let (filled, ..) = shape(dpi, "ellipse", (6_000, 4_000, 1_900), r#","fill":true"#);
-        assert!(holed.is_subset(&filled) && holed.len() < filled.len());
+        let (holed, w, h) = outline(dpi, (6_000, 4_000, 1_900));
+        assert!(!holed.contains(&(w / 2, h / 2)), "at {dpi} dpi");
     }
 }
 
@@ -217,17 +303,44 @@ fn the_ring_is_symmetric_on_both_axes() {
     }
 }
 
+/// Paper reached from the box's centre, a dot at a time across an edge,
+/// never meets the box's edge: the outline is a closed ring.
+fn assert_closed(dots: &Dots, w: i64, h: i64, what: &str) {
+    let start = (w / 2, h / 2);
+    assert!(!dots.contains(&start), "{what}");
+    let mut seen = Dots::from([start]);
+    let mut queue = VecDeque::from([start]);
+    while let Some((x, y)) = queue.pop_front() {
+        assert!(
+            x > 0 && y > 0 && x < w - 1 && y < h - 1,
+            "{what}: the outline is open at ({x}, {y})"
+        );
+        for next in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
+            if !dots.contains(&next) && seen.insert(next) {
+                queue.push_back(next);
+            }
+        }
+    }
+}
+
 #[test]
-fn a_thin_outline_prints() {
+fn a_thin_outline_is_a_closed_ring() {
     // 0.2 mm (2 dots at 203 and 300 dpi), 0.1 mm (1 dot) and the narrowest
-    // outline, 1 µm, which prints one dot wide.
+    // outline, 1 µm, which prints one dot wide, on a 15 by 9 mm ellipse, a
+    // circle, a 2 to 1 one, and flat ones of 3 and 6 to 1: at 203 dpi 24 by
+    // 8, 48 by 8 and 60 by 10 dots. The ring inside the ellipse and outside
+    // the one inset by t is open at the shoulders of a one-dot outline on an
+    // ellipse flatter than about 2.1 to 1, 24 by 8 dots among them.
+    let boxes = [
+        (15_000, 9_000),
+        (10_000, 10_000),
+        (20_000, 10_000),
+        (3_000, 1_000),
+        (6_000, 1_000),
+        (7_500, 1_250),
+    ];
     for dpi in DPIS {
-        for (width, height) in [
-            (15_000, 9_000),
-            (10_000, 10_000),
-            (20_000, 10_000),
-            (3_000, 1_000),
-        ] {
+        for (width, height) in boxes {
             for outline_um in [200, 100, 1] {
                 let case = (width, height, outline_um);
                 let (dots, w, h) = outline(dpi, case);
@@ -236,29 +349,118 @@ fn a_thin_outline_prints() {
                     "{case:?} at {dpi} dpi: {} dots",
                     dots.len()
                 );
-                // A one-dot outline on an ellipse flatter than 2 to 1 can
-                // miss a dot at its shoulders, where the inset ellipse comes
-                // within less than a dot of the edge.
-                if width > 2 * height && outline_dots(case, dpi) == 1 {
-                    continue;
+                assert_closed(&dots, w, h, &format!("{case:?} at {dpi} dpi"));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_one_or_two_dot_outline_is_closed_up_to_8_to_1() {
+    // At 203 dpi, ellipses 8 to 24 dots high and up to 8 times as wide.
+    let micrometres = |dots: i64| (dots * 25_400 + 101) / 203;
+    for h in [8, 10, 12, 16, 24] {
+        for w in (h..=8 * h).step_by(3) {
+            for t in [1, 2] {
+                let case = (micrometres(w), micrometres(h), micrometres(t));
+                let (dots, ..) = outline(203, case);
+                assert_eq!(outline_dots(case, 203), t);
+                assert_closed(&dots, w, h, &format!("{w} by {h} dots, t = {t}"));
+            }
+        }
+    }
+}
+
+/// The band's width across its centre line, the (w - t) by (h - t) ellipse,
+/// at the points of it at `degrees` of its parameter: the printed dots whose
+/// nearest point of the centre line lies within `SPAN / 2` dots of arc of
+/// that point, per dot of arc, so the width measured along the normals there.
+/// Nearest points are found as [`band`] finds them, from points of the
+/// centre line 0.05 dots apart.
+fn widths_across(dots: &Dots, w: i64, h: i64, t: i64, degrees: &[i64]) -> Vec<f64> {
+    const SPAN: f64 = 8.0;
+    let (a, b, r) = (
+        (w - t) as f64 / 2.0,
+        (h - t) as f64 / 2.0,
+        t as f64 / 2.0 + 1.5,
+    );
+    let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+    let point = |angle: f64| (cx + a * angle.cos(), cy + b * angle.sin());
+    let steps = (2.0 * PI * a.max(b) / 0.05).ceil() as usize;
+    // Each step's arc length from the parameter's 0, and the whole length.
+    let mut arc = Vec::with_capacity(steps + 1);
+    let mut length = 0.0;
+    let mut last = point(0.0);
+    for step in 0..=steps {
+        let next = point(2.0 * PI * step as f64 / steps as f64);
+        length += ((next.0 - last.0).powi(2) + (next.1 - last.1).powi(2)).sqrt();
+        arc.push(length);
+        last = next;
+    }
+    let mut nearest = vec![(f64::INFINITY, 0.0); (w * h) as usize];
+    for (step, &along) in arc.iter().enumerate().take(steps) {
+        let (qx, qy) = point(2.0 * PI * step as f64 / steps as f64);
+        let columns = ((qx - r).floor() as i64).max(0)..((qx + r).ceil() as i64).min(w);
+        for x in columns {
+            let rows = ((qy - r).floor() as i64).max(0)..((qy + r).ceil() as i64).min(h);
+            for y in rows {
+                let (dx, dy) = (x as f64 + 0.5 - qx, y as f64 + 0.5 - qy);
+                let cell = &mut nearest[(y * w + x) as usize];
+                if dx * dx + dy * dy < cell.0 {
+                    *cell = (dx * dx + dy * dy, along);
                 }
-                // Paper reached from the centre, a dot at a time across an
-                // edge, never meets the box's edge.
-                let start = (w / 2, h / 2);
-                assert!(!dots.contains(&start));
-                let mut seen = Dots::from([start]);
-                let mut queue = VecDeque::from([start]);
-                while let Some((x, y)) = queue.pop_front() {
-                    assert!(
-                        x > 0 && y > 0 && x < w - 1 && y < h - 1,
-                        "{case:?} at {dpi} dpi: the outline is open at ({x}, {y})"
-                    );
-                    for next in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)] {
-                        if !dots.contains(&next) && seen.insert(next) {
-                            queue.push_back(next);
-                        }
-                    }
-                }
+            }
+        }
+    }
+    degrees
+        .iter()
+        .map(|&degree| {
+            let at = arc[(steps as i64 * degree / 360) as usize];
+            let near = dots
+                .iter()
+                .filter(|&&(x, y)| {
+                    let apart = (nearest[(y * w + x) as usize].1 - at).abs();
+                    apart.min(length - apart) <= SPAN / 2.0
+                })
+                .count();
+            near as f64 / SPAN
+        })
+        .collect()
+}
+
+#[test]
+fn the_band_is_as_wide_as_the_outline_along_its_normals() {
+    // The cases above and thick outlines on flat ellipses, where the ring
+    // between the ellipse and the one inset by t is a dot or more thinner
+    // than t at the shoulders: 40 by 160 dots and a 0.5 to 2 mm outline at
+    // 203 dpi is 5.75 dots wide there.
+    let thick = [
+        (5_000, 20_000, 1_000),
+        (20_000, 5_000, 1_000),
+        (40_000, 10_000, 1_500),
+    ];
+    let degrees: Vec<i64> = (0..=90).step_by(5).collect();
+    for dpi in DPIS {
+        for case in CASES.iter().chain(&thick) {
+            let (dots, w, h) = outline(dpi, *case);
+            let t = outline_dots(*case, dpi);
+            let (a, b) = ((w - t) as f64 / 2.0, (h - t) as f64 / 2.0);
+            for (degree, width) in degrees.iter().zip(widths_across(&dots, w, h, t, &degrees)) {
+                // Where the centre line turns tighter than half the outline,
+                // at the ends of a flat ellipse with a thick outline, the
+                // band is wider on its outer side, as a stroke is.
+                let angle = (*degree as f64).to_radians();
+                let curve =
+                    ((a * angle.sin()).powi(2) + (b * angle.cos()).powi(2)).powf(1.5) / (a * b);
+                let widest = if curve >= t as f64 / 2.0 {
+                    t as f64 + 1.0
+                } else {
+                    f64::INFINITY
+                };
+                assert!(
+                    width >= t as f64 - 1.0 && width <= widest,
+                    "{case:?} at {dpi} dpi, {degree} degrees: {width:.2} dots wide, the outline {t}"
+                );
             }
         }
     }
@@ -271,7 +473,7 @@ fn a_filled_ellipse_prints_its_whole_ellipse() {
             let (dots, w, h) = shape(dpi, "ellipse", case, r#","fill":true"#);
             assert_close(
                 &dots,
-                &inset_ring(w, h, w.max(h)),
+                &whole_ellipse(w, h),
                 &format!("{case:?} at {dpi} dpi"),
             );
         }
@@ -279,7 +481,7 @@ fn a_filled_ellipse_prints_its_whole_ellipse() {
 }
 
 #[test]
-fn a_filled_ellipse_with_an_outline_colour_prints_the_inset_ring_over_its_fill() {
+fn a_filled_ellipse_with_an_outline_colour_prints_the_band_over_its_fill() {
     // A light fill prints no dots at the default threshold; the outline
     // colour gives the shape its outline (v5), as a v6 shape with a fill and
     // a stroke projects.
@@ -291,11 +493,8 @@ fn a_filled_ellipse_with_an_outline_colour_prints_the_inset_ring_over_its_fill()
                 case,
                 r##","fill":true,"fillColor":"#C0C0C0","strokeColor":"#000000""##,
             );
-            assert_close(
-                &dots,
-                &inset_ring(w, h, outline_dots(case, dpi)),
-                &format!("{case:?} at {dpi} dpi"),
-            );
+            let t = outline_dots(case, dpi);
+            assert_eq!(dots, band(w, h, t), "{case:?} at {dpi} dpi");
         }
     }
 }

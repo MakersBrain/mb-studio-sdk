@@ -862,10 +862,13 @@ fn dots(document: &Document) -> BTreeSet<(i64, i64)> {
 /// A native ellipse's outline (v5 `ellipse`) prints where the drawing of
 /// the same ellipse does, which strokes it inset by half the outline's
 /// width (`thermalSvgResource`), as mb-studio's canvas shows it
-/// (`insetOutline`). A fill of white to white sends the ellipse through the
-/// drawing without adding a dot. resvg draws the drawing at 96 pixels per
-/// inch, about two dots at 203 dpi, before it is scaled to the box, so the
-/// two agree within a few dots rather than dot for dot.
+/// (`insetOutline`): both are the band the outline's width about that
+/// ellipse. A fill of white to white sends the ellipse through the drawing
+/// without adding a dot. resvg draws the drawing at 96 pixels per inch,
+/// about two dots at 203 dpi, before it is scaled to the box, so the two
+/// agree within a few dots rather than dot for dot, and an outline under
+/// 0.4 mm, under 1.5 of those pixels, prints up to a third thinner or
+/// thicker drawn.
 #[test]
 fn a_native_ellipse_outline_prints_where_its_drawing_does() {
     let white = json!({"type": "linear", "stops": [
@@ -877,6 +880,8 @@ fn a_native_ellipse_outline_prints_where_its_drawing_does() {
         (10_000, 10_000, 300),
         (30_000, 16_000, 1_000),
         (5_000, 15_000, 400),
+        (5_000, 15_000, 1_000),
+        (7_500, 1_250, 200),
         (6_000, 4_000, 2_000),
     ];
     let bounds = |dots: &BTreeSet<(i64, i64)>| {
@@ -884,9 +889,9 @@ fn a_native_ellipse_outline_prints_where_its_drawing_does() {
         let ys = dots.iter().map(|dot| dot.1);
         [xs.clone().min(), ys.clone().min(), xs.max(), ys.max()].map(Option::unwrap)
     };
-    // The farthest a dot of `from` lies from every dot of `to`, in dots
+    // How far each dot of `from` lies from the nearest dot of `to`, in dots
     // across or down, whichever is more.
-    let farthest = |from: &BTreeSet<(i64, i64)>, to: &BTreeSet<(i64, i64)>| {
+    let apart = |from: &BTreeSet<(i64, i64)>, to: &BTreeSet<(i64, i64)>| -> Vec<i64> {
         from.iter()
             .map(|&(x, y)| {
                 to.iter()
@@ -894,9 +899,10 @@ fn a_native_ellipse_outline_prints_where_its_drawing_does() {
                     .min()
                     .unwrap()
             })
-            .max()
-            .unwrap()
+            .collect()
     };
+    let beside =
+        |apart: &[i64]| apart.iter().filter(|&&far| far <= 1).count() as f64 / apart.len() as f64;
     for (width, height, outline) in cases {
         let native = json!({"id": "e", "type": "ellipse",
             "transform": {"x": 2000, "y": 2000, "width": width, "height": height},
@@ -914,12 +920,20 @@ fn a_native_ellipse_outline_prints_where_its_drawing_does() {
             drawn.len()
         );
         let ratio = drawn.len() as f64 / native.len() as f64;
-        assert!((0.7..=1.3).contains(&ratio), "{case}");
+        let thick = outline >= 400;
+        let counts = if thick { 0.9..=1.1 } else { 0.65..=1.3 };
+        assert!(counts.contains(&ratio), "{case}");
         for (native, drawn) in bounds(&native).into_iter().zip(bounds(&drawn)) {
             assert!((native - drawn).abs() <= 1, "{case}");
         }
-        assert!(farthest(&native, &drawn) <= 3, "{case}");
-        assert!(farthest(&drawn, &native) <= 3, "{case}");
+        let (native_apart, drawn_apart) = (apart(&native, &drawn), apart(&drawn, &native));
+        assert!(native_apart.iter().all(|&far| far <= 3), "{case}");
+        assert!(drawn_apart.iter().all(|&far| far <= 3), "{case}");
+        if thick {
+            // A dot of either beside a dot of the other, nearly all of them.
+            assert!(beside(&native_apart) >= 0.99, "{case}");
+            assert!(beside(&drawn_apart) >= 0.95, "{case}");
+        }
     }
 }
 
