@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,7 @@ import check_wasm_size
 STUDIO = "crates/mb-studio-wasm/pkg/web/mb_studio_wasm_bg.wasm"
 PDF = "crates/mb-studio-wasm/pkg/web/mb_studio_pdf_bg.wasm"
 TRIGGER = "the module that opens a document is over 2 MB brotli"
+WORKFLOW = check_wasm_size.ROOT / ".github" / "workflows" / "ci.yml"
 
 
 def ceilings(**overrides: object) -> dict:
@@ -52,6 +54,26 @@ def run(sizes_data: object, ceilings_data: object) -> tuple[int, list[str]]:
 
 def annotations(lines: list[str], command: str) -> list[str]:
     return [line for line in lines if line.startswith(f"::{command}::")]
+
+
+def job(workflow: str, name: str) -> tuple[list[str], list[str]]:
+    """A job of a workflow, read without a YAML parser: its lines before steps:,
+    and its steps, each the text of one list item without its comment lines."""
+    lines = workflow.splitlines()
+    start = lines.index(f"  {name}:")
+    # The job ends at the next line indented as a job, or at the end.
+    end = next((at for at in range(start + 1, len(lines)) if re.match(r"  \S", lines[at])), len(lines))
+    body = lines[start + 1 : end]
+    steps_at = body.index("    steps:")
+    steps: list[str] = []
+    for line in body[steps_at + 1 :]:
+        if line.lstrip().startswith("#"):
+            continue
+        if line.startswith("      - "):
+            steps.append(line)
+        elif steps:
+            steps[-1] += "\n" + line
+    return body[:steps_at], steps
 
 
 class Ceilings(unittest.TestCase):
@@ -130,6 +152,7 @@ class Warnings(unittest.TestCase):
         self.assertEqual(
             check_wasm_size.annotation("warning", "10 % more\nand more"), "::warning::10 %25 more%0Aand more"
         )
+        self.assertEqual(check_wasm_size.annotation("error", "one\rtwo\r\nthree"), "::error::one%0Dtwo%0D%0Athree")
 
 
 class BadFiles(unittest.TestCase):
@@ -191,6 +214,31 @@ class RepositoryCeilings(unittest.TestCase):
         for measure in check_wasm_size.MEASURES:
             # Rounded up to a whole byte.
             self.assertEqual(self.ceilings[PDF].limits[measure], -(-measured[measure] * 11 // 10), measure)
+
+
+class Workflow(unittest.TestCase):
+    """CI's npm-wasm-runtime job, which checks the modules it builds."""
+
+    def setUp(self) -> None:
+        self.head, self.steps = job(WORKFLOW.read_text(), "npm-wasm-runtime")
+
+    def test_runs_the_check_after_npm_run_build(self) -> None:
+        builds = [at for at, step in enumerate(self.steps) if re.search(r"(?m)^\s*- run: npm run build$", step)]
+        checks = [at for at, step in enumerate(self.steps) if "check_wasm_size.py" in step]
+        self.assertEqual(len(builds), 1, builds)
+        self.assertEqual(len(checks), 1, checks)
+        self.assertGreater(checks[0], builds[0])
+        check = self.steps[checks[0]]
+        self.assertRegex(check, r"(?m)^\s+run: python3 \.\./\.\./scripts/check_wasm_size\.py$")
+        # Nothing skips the step or lets the job pass when it fails.
+        for key in ("if:", "continue-on-error:", "working-directory:"):
+            self.assertNotIn(key, check)
+        self.assertNotIn("continue-on-error:", "\n".join(self.head))
+
+    def test_runs_the_script_from_the_jobs_working_directory(self) -> None:
+        self.assertIn("        working-directory: crates/mb-studio-wasm", self.head)
+        script = check_wasm_size.ROOT / "crates" / "mb-studio-wasm" / "../../scripts/check_wasm_size.py"
+        self.assertEqual(script.resolve(), Path(check_wasm_size.__file__).resolve())
 
 
 if __name__ == "__main__":
