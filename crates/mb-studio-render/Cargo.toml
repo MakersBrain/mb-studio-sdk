@@ -27,7 +27,10 @@ publish = false
 # `src/backend/pdf` the PDF backend (story E4-23).
 # The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
 # converted goldens of tools/convert-v5, outside the crate, so the archive
-# leaves it out, and the scenes it holds them to with it.
+# leaves it out, and the scenes it holds them to with it. The thermal identity
+# test, tests/thermal_identity.rs (story E4-16), reads them too and plans with
+# mb-printer-core. tests/support/ holds what those tests share, the corpus's
+# paths and the plan records' cases among it.
 # Rule: exclude every test that needs mb-printer-core, every test that reads
 # files outside the crate, and every file that only a fork's feature compiles;
 # CI tests the archive.
@@ -43,6 +46,7 @@ exclude = [
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
     "/tests/support/",
+    "/tests/thermal_identity.rs",
     "/tests/thermal_plan.rs",
     "/tests/v5_render.rs",
 ]
@@ -154,10 +158,11 @@ jsonschema = { version = "0.33", default-features = false, optional = true }
 # media presets of the fixtures against its catalogue, for the two head raster
 # tests of tests/v5_render.rs, which render a v5 document and fit it to a
 # printer's head as the print path does, for tests/thermal_plan.rs, which plans
-# the rendered pages of the E2-02 records, and for tests/dither_copies.rs, which
-# holds the two copies of raster.rs to the same dithering (story E2-12) (plan
-# 3.2 allows a dev-dependency for tests; neither crate depends on the other
-# otherwise). It is a git revision of mb-printer-sdk's main (story E2-13,
+# the rendered pages of the E2-02 records, for tests/thermal_identity.rs, which
+# plans them from the converted goldens through the current print path (story
+# E4-16), and for tests/dither_copies.rs, which holds the two copies of
+# raster.rs to the same dithering (story E2-12) (plan 3.2 allows a
+# dev-dependency for tests; neither crate depends on the other otherwise). It is a git revision of mb-printer-sdk's main (story E2-13,
 # question 5); tools/convert-v5 names the same revision. A git dependency
 # without a version is dropped by `cargo package` from the archive's manifest
 # and lock file, so the archive never names mb-printer-core; `exclude` above
@@ -269,6 +274,13 @@ required-features = ["v5"]
 [[test]]
 name = "dither_copies"
 required-features = ["v5"]
+
+# Story E4-16: the corpus's pages and plan records through the current print
+# path, which reads the converted goldens (model) and today projects them
+# onto v5.
+[[test]]
+name = "thermal_identity"
+required-features = ["model", "v5"]
 
 # The soft hyphen fixes of the parley fork (story E4-01), which crates.io's
 # parley fails; the archive leaves the test out.

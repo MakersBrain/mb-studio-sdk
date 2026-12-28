@@ -33,9 +33,12 @@ media presets of the fixtures against mb-printer-core's catalogue
 a document and fit it to a printer's head end to end, `tests/thermal_plan.rs`
 checks every E2-02 document record of `fixtures/thermal-plan/records.json` by
 rendering here and planning with mb-printer-core's `page::plan_pages` (story
-E2-12), and `tests/dither_copies.rs` that this crate's `v5::raster` and
-mb-printer-core's `raster` dither the render goldens to the same bits. The
-names are recorded in `docs/studio-sdk-names.md`.
+E2-12), `tests/thermal_identity.rs` replays the records of the converted
+goldens through the current print path and holds them, and each golden's
+page, to those records (story E4-16), and `tests/dither_copies.rs` checks
+that this crate's `v5::raster` and mb-printer-core's `raster` dither the
+render goldens to the same bits. The names are recorded in
+`docs/studio-sdk-names.md`.
 
 The `v5` feature adds the `v5` module: the v5 document code the editor opens,
 renders, exports and prints today, which story E2-11 moved here from
