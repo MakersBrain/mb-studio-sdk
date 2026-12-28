@@ -714,6 +714,11 @@ These changes make the first release, 0.1.0.
   which v5 printed as a hairline or not at all, prints its outline whole in
   v6; no corpus file has one. The page scenes of the four goldens
   (`fixtures/scene/corpus`, which `UPDATE_SCENES=1` writes) hold the lines
-  so read: each in its box of no height, turned about its centre. No other
+  so read: each in its box of no height, turned about its centre. E4-16's
+  `fixtures/engine-scene.json`, written again with `UPDATE_SCENE_RECORDS=1`,
+  holds the three pages that change, `colours`, `elements` and
+  `media-continuous-fit`, and the 42 records that print them; of its 284
+  compared records, 208 are held to `records.json` and the 76 of the five
+  goldens with a `v6` raster to `fixtures/engine-print.json`. No other
   recorded output changes. When mb-studio re-pins past this change, its
   tests count these records.
