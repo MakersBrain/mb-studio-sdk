@@ -339,3 +339,16 @@ and wide-gamut colours.
    a derived column's name and `quantityField` may have 1,024 characters,
    as the editor's table headers do (S13). The descriptions of
    `colour.spots` (S9), `outputs` (S10) and `colour.icc` (S12) change.
+8. Done on 2026-12-28: `line` has a description (story E4-05 of the
+   [E4 stories](https://github.com/MakersBrain/mb-studio/blob/main/docs/stories/e4-scene-backends.md),
+   decision 4, with story E3-52 of the editor stories). A line is the
+   segment through the middle of its box, from its left edge to its right,
+   turned with the box about its centre. Writers write a line in a box of no
+   height, 1 or 2 µm high so that its centre stays whole. A box with a
+   height comes from older data, such as v5 files and lines written before
+   E3-52, and is read as it printed: a solid line with butt caps, which v5
+   drew itself, is the box's diagonal, from the top-left corner to the
+   bottom-right one, and any other line (dashed, dotted, or with round or
+   square caps), which v5 printed as a drawing, runs through the middle of
+   its box. No document changes: the description says how renderers read
+   what the schema already allows.
