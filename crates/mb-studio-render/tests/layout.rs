@@ -2,7 +2,8 @@
 //! The paragraph layout of story E4-09, `mb_studio_render::layout`, on the
 //! MakersBrain fork of parley: spike S2's 200 frames against the fixture of
 //! their lines and S2's own lines, justified lines, the paragraph cache, soft
-//! hyphens, missing characters, line heights, WOFF and WOFF2 faces and the
+//! hyphens, missing characters, line heights, WOFF and WOFF2 faces, WOFF
+//! files that claim too much, collections, the document's own data and the
 //! errors.
 //!
 //! The faces are subsets of DejaVu Sans, and the frames S2's, in
@@ -11,7 +12,9 @@
 //!
 //! `UPDATE_LAYOUT=1 cargo test -p mb-studio-render --features text-layout
 //! --test layout` rewrites `fixtures/layout/s2/lines.json` and `diff.json`.
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mb_studio_render::layout::{
     Align, ClusterFlags, FontSources, Hyphen, LayoutErrorCode, LayoutRequest, LineEnd,
@@ -530,6 +533,21 @@ fn a_second_layout_of_an_unchanged_paragraph_is_a_cache_hit() {
         lay_out(&mut engine, &fonts.request(&bold, 40_000.0)).layouts,
         3
     );
+    // Letter spacing moves every glyph after a line's first.
+    let mut widths = Vec::new();
+    for spacing in [150, 300] {
+        let spaced = story(
+            json!({ "letterSpacing": spacing }),
+            text,
+            Value::Null,
+            Value::Null,
+        );
+        let layout = lay_out(&mut engine, &fonts.request(&spaced, 40_000.0));
+        assert_eq!(layout.layouts, 3);
+        widths.push(layout.paragraphs[0].layout.lines[0].width);
+    }
+    let plain_width = first.paragraphs[0].layout.lines[0].width;
+    assert!(plain_width < widths[0] && widths[0] < widths[1]);
 
     // A keystroke in the second paragraph lays out the second paragraph.
     let edited = story(
@@ -959,6 +977,243 @@ fn woff_and_woff2_faces_lay_out_as_their_truetype_face() {
     assert_eq!(strip(lay_out(&mut TextEngine::new(), &request)), laid[0]);
 }
 
+/// The smallest block the allocator counts as huge: four times what a face
+/// may unwrap to, and far more than any layout of this file allocates.
+const HUGE: usize = 64 << 20;
+
+/// How many huge blocks the test binary has allocated.
+static HUGE_BLOCKS: AtomicUsize = AtomicUsize::new(0);
+
+/// Counts the huge blocks, so that the WOFF test sees whether wuff reserved
+/// what a file claims. Other tests may run meanwhile, but none allocates a
+/// huge block.
+struct Counting;
+
+// SAFETY: every call is passed on to `System` unchanged; the counter is an
+// atomic and allocates nothing. `alloc_zeroed` and `realloc` keep their
+// default bodies, which go through `alloc` and `dealloc`.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        if layout.size() >= HUGE {
+            HUGE_BLOCKS.fetch_add(1, Ordering::SeqCst);
+        }
+        // SAFETY: the caller's contract for `alloc`, passed on.
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+        // SAFETY: the caller's contract for `dealloc`, passed on.
+        unsafe { System.dealloc(pointer, layout) }
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+/// A WOFF 1.0 file of one table, `orig_length` bytes once inflated from
+/// `data`, with an honest `totalSfntSize`.
+fn woff1(orig_length: u32, data: &[u8]) -> Vec<u8> {
+    let total = 12 + 16 + orig_length.next_multiple_of(4);
+    let mut file = Vec::new();
+    file.extend_from_slice(b"wOFF");
+    file.extend_from_slice(&0x0001_0000_u32.to_be_bytes());
+    file.extend_from_slice(&(64 + data.len() as u32).next_multiple_of(4).to_be_bytes());
+    file.extend_from_slice(&1_u16.to_be_bytes());
+    file.extend_from_slice(&0_u16.to_be_bytes());
+    file.extend_from_slice(&total.to_be_bytes());
+    file.extend_from_slice(&1_u16.to_be_bytes());
+    file.resize(44, 0);
+    file.extend_from_slice(b"zzzz");
+    file.extend_from_slice(&64_u32.to_be_bytes());
+    file.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    file.extend_from_slice(&orig_length.to_be_bytes());
+    file.extend_from_slice(&0_u32.to_be_bytes());
+    file.extend_from_slice(data);
+    file.resize(file.len().next_multiple_of(4), 0);
+    file
+}
+
+/// A zlib stream that inflates to `1 + 258 * copies` zero bytes: one
+/// fixed-Huffman block of a literal zero, then `copies` copies of the 258
+/// bytes before it at distance 1, 13 bits each.
+fn zeros_zlib(copies: usize) -> Vec<u8> {
+    struct Bits {
+        out: Vec<u8>,
+        held: u64,
+        count: u32,
+    }
+    impl Bits {
+        /// Deflate packs fields from the least significant bit.
+        fn put(&mut self, value: u32, bits: u32) {
+            self.held |= u64::from(value) << self.count;
+            self.count += bits;
+            while self.count >= 8 {
+                self.out.push(self.held as u8);
+                self.held >>= 8;
+                self.count -= 8;
+            }
+        }
+    }
+    // A Huffman code goes in from its most significant bit.
+    let code = |value: u32, bits: u32| value.reverse_bits() >> (32 - bits);
+    let mut bits = Bits {
+        out: vec![0x78, 0x01],
+        held: 0,
+        count: 0,
+    };
+    // The last block, of fixed codes.
+    bits.put(1, 1);
+    bits.put(1, 2);
+    // Literal 0, then length 258 (symbol 285) at distance 1 (code 0).
+    bits.put(code(0x30, 8), 8);
+    let copy = code(0xc5, 8) | (code(0, 5) << 8);
+    for _ in 0..copies {
+        bits.put(copy, 13);
+    }
+    // End of block (symbol 256).
+    bits.put(code(0, 7), 7);
+    bits.put(0, 7);
+    let mut out = bits.out;
+    // Adler-32 of zeros: 1, and the length.
+    let length = 1 + 258 * copies as u64;
+    out.extend_from_slice(&((((length % 65_521) as u32) << 16) | 1).to_be_bytes());
+    out
+}
+
+/// The E4-09 review's WOFF bombs: wuff sizes its buffers by a file's
+/// headers, so the engine reads them first and refuses a face that claims
+/// more than `MAX_RESOURCE_BYTES` without decompressing it, and keeps
+/// refusing it.
+#[test]
+fn woff_faces_that_claim_too_much_are_refused_before_they_unwrap() {
+    // 76 bytes that claim a table of 3.75 GiB.
+    let claims = woff1(
+        0xf000_0000,
+        &[
+            0x78, 0x9c, 0x63, 0x60, 0x40, 0x05, 0x00, 0x00, 0x10, 0x00, 0x01,
+        ],
+    );
+    assert_eq!(claims.len(), 76);
+    // 1.7 MB that inflate to 256 MiB.
+    let copies = 1_040_447;
+    let bomb = woff1(1 + 258 * copies as u32, &zeros_zlib(copies));
+    // A WOFF2 directory whose `cmap` claims 1 GiB.
+    let mut woff2 = b"wOF2\0\x01\0\0".to_vec();
+    woff2.extend_from_slice(&[0; 4]);
+    woff2.extend_from_slice(&1_u16.to_be_bytes());
+    woff2.resize(48, 0);
+    woff2.extend_from_slice(&[0x00, 0x84, 0x80, 0x80, 0x80, 0x00]);
+
+    let mut fonts = Fonts::dejavu();
+    for (id, bytes) in [("claims", claims), ("bomb", bomb), ("woff2", woff2)] {
+        let sha256 = sha256_hex(&bytes);
+        fonts
+            .store
+            .put(&sha256, "font/woff", bytes)
+            .expect("stored");
+        fonts.fonts.push(font(id, json!({ "resource": sha256 })));
+    }
+    let mut engine = TextEngine::new();
+    let huge = HUGE_BLOCKS.load(Ordering::SeqCst);
+    for (index, id) in ["claims", "bomb", "woff2"].into_iter().enumerate() {
+        let story = story(json!({ "font": id }), "abc", Value::Null, Value::Null);
+        for _ in 0..2 {
+            let error = engine
+                .lay_out(&fonts.request(&story, 10_000.0))
+                .expect_err("refused");
+            assert_eq!(
+                (error.code, error.font, error.run),
+                (LayoutErrorCode::FontTooLarge, Some(2 + index), None),
+                "{id}"
+            );
+        }
+    }
+    assert_eq!(HUGE_BLOCKS.load(Ordering::SeqCst), huge);
+    // The engine still lays out its other faces.
+    let fine = story(json!({}), "abc", Value::Null, Value::Null);
+    lay_out(&mut engine, &fonts.request(&fine, 10_000.0));
+}
+
+/// A collection lays out as its first face alone (v5 draws the first face):
+/// a character the first face lacks draws its `.notdef`, not the next
+/// face's glyph. `dejavu-sans-collection.ttc` holds
+/// `dejavu-sans-no-u2010.ttf` and a face with only the space and `A` to `Z`.
+#[test]
+fn a_collection_lays_out_as_its_first_face() {
+    let text = "Abc Def";
+    let story = story(json!({}), text, Value::Null, Value::Null);
+    let laid = |file: &str| {
+        let fonts = Fonts::new(&[("f0", file)]);
+        let layout = lay_out(&mut TextEngine::new(), &fonts.request(&story, 100_000.0));
+        let paragraph = &layout.paragraphs[0].layout;
+        (
+            paragraph.lines.clone(),
+            paragraph.clusters.clone(),
+            paragraph.glyphs.clone(),
+        )
+    };
+    let collection = laid("dejavu-sans-collection.ttc");
+    assert_eq!(collection, laid("dejavu-sans-no-u2010.ttf"));
+    let missing: Vec<&str> = collection
+        .1
+        .iter()
+        .filter(|cluster| cluster.flags.contains(ClusterFlags::MISSING))
+        .map(|cluster| &text[cluster.text.bytes()])
+        .collect();
+    assert_eq!(missing, ["A", "D"]);
+}
+
+/// A document's own data must have its resource's hash: other bytes are
+/// refused, and do not become the face that later documents get under it.
+#[test]
+fn a_documents_data_must_have_its_hash() {
+    use base64::Engine as _;
+    let book = face_bytes("dejavu-sans-400.ttf");
+    let sha256 = sha256_hex(&book);
+    let resource = |bytes: &[u8]| -> Resource {
+        serde_json::from_value(json!({
+            "sha256": sha256,
+            "mediaType": "font/ttf",
+            "byteLength": bytes.len(),
+            "dataBase64": base64::engine::general_purpose::STANDARD.encode(bytes),
+        }))
+        .expect("a resource")
+    };
+    fn request<'a>(
+        story: &'a Story,
+        fonts: &'a [Font],
+        resources: &'a [Resource],
+    ) -> LayoutRequest<'a> {
+        LayoutRequest {
+            story,
+            fonts,
+            sources: FontSources {
+                store: None,
+                resources,
+            },
+            width: 100_000.0,
+            wrap: true,
+            scale: 1.0,
+        }
+    }
+    let fonts = [font("f0", json!({ "resource": sha256 }))];
+    let story = story(json!({}), "Kiln notes", Value::Null, Value::Null);
+    let mut engine = TextEngine::new();
+    let bold = [resource(&face_bytes("dejavu-sans-700.ttf"))];
+    let error = engine
+        .lay_out(&request(&story, &fonts, &bold))
+        .expect_err("refused");
+    assert_eq!(
+        (error.code, error.font),
+        (LayoutErrorCode::ResourceHashMismatch, Some(0))
+    );
+    let honest = [resource(&book)];
+    let laid = lay_out(&mut engine, &request(&story, &fonts, &honest));
+    let stored = Fonts::new(&[("f0", "dejavu-sans-400.ttf")]);
+    let expected = lay_out(&mut TextEngine::new(), &stored.request(&story, 100_000.0));
+    assert_eq!(laid.paragraphs, expected.paragraphs);
+}
+
 /// Unwrapped lines break only at forced breaks and are aligned in the box;
 /// one wider than the box starts at its left edge.
 #[test]
@@ -1191,6 +1446,7 @@ fn errors_name_their_code_font_and_run() {
     );
     for code in [
         LayoutErrorCode::ResourceMissing,
+        LayoutErrorCode::ResourceHashMismatch,
         LayoutErrorCode::FontUnreadable,
         LayoutErrorCode::FontTooLarge,
         LayoutErrorCode::UnknownFont,

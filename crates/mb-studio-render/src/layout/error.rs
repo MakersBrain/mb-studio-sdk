@@ -16,10 +16,16 @@ pub enum LayoutErrorCode {
     /// bytes of a font's resource: `resource.missing`, the code the store's
     /// readers give.
     ResourceMissing,
+    /// The document's `dataBase64` for a font's resource is not the bytes
+    /// its `sha256` names: `resource.hash_mismatch`, the code the store
+    /// gives such bytes. Validation refuses such a document first.
+    ResourceHashMismatch,
     /// A font's bytes are not a TrueType, OpenType, WOFF or WOFF2 face.
     FontUnreadable,
-    /// A WOFF or WOFF2 face unwraps to more than
-    /// [`MAX_RESOURCE_BYTES`](crate::store::MAX_RESOURCE_BYTES).
+    /// A WOFF or WOFF2 face unwraps, or says in its headers that it
+    /// unwraps, to more than
+    /// [`MAX_RESOURCE_BYTES`](crate::store::MAX_RESOURCE_BYTES), or the
+    /// first face of a collection takes more.
     FontTooLarge,
     /// The story's defaults or one of its runs names a font that is not
     /// among the fonts the layout was given.
@@ -41,6 +47,7 @@ impl LayoutErrorCode {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ResourceMissing => "resource.missing",
+            Self::ResourceHashMismatch => "resource.hash_mismatch",
             Self::FontUnreadable => "layout.font_unreadable",
             Self::FontTooLarge => "layout.font_too_large",
             Self::UnknownFont => "layout.unknown_font",
@@ -56,6 +63,7 @@ impl LayoutErrorCode {
     pub const fn message(self) -> &'static str {
         match self {
             Self::ResourceMissing => "The engine does not hold the font's resource.",
+            Self::ResourceHashMismatch => "The font's data does not have its resource's SHA-256.",
             Self::FontUnreadable => "The font is not a TrueType, OpenType, WOFF or WOFF2 face.",
             Self::FontTooLarge => "The font unwraps to more bytes than the engine accepts.",
             Self::UnknownFont => "The story names a font the layout was not given.",
