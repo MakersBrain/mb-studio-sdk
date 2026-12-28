@@ -235,8 +235,11 @@ configured raster limit are also rejected.
 
 Generated bindings use `wasm-bindgen-cli 0.2.127`. Each module is compiled
 with the workspace's `wasm-release` profile (LTO, one codegen unit,
-`opt-level = "s"`), the Studio module from the crate's default feature
-`studio` and the PDF module from its feature `import-pdf` alone, and then
+`opt-level = "s"`, and `opt-level = 3` for text layout's `parley`,
+`parley_engine`, `harfrust`, `read-fonts` and `icu_segmenter`), the Studio
+module from the crate's default feature `studio`, which builds
+mb-studio-render's `text-layout` with parley from the MakersBrain fork, and
+the PDF module from its feature `import-pdf` alone, and then
 optimised with `wasm-opt -Oz` from binaryen 129, which also drops its name
 section. Package metadata records the generator, the optimiser
 and the license, and the tarball includes the complete AGPL-3.0-or-later

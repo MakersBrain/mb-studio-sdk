@@ -11,7 +11,10 @@ never depend on each other (`docs/studio-sdk-names.md`).
 - `crates/mb-studio-render` holds the v6 Studio document model and, behind its
   `v5` and `import-pdf` features, the v5 document code: documents, templates,
   rendering, exports, sheets, La Poste extraction and PDF import. Its default
-  feature `model` builds the v6 types, validation and limits alone. Its schema
+  feature `model` builds the v6 types, validation and limits alone, and its
+  `text-layout` feature adds parley, which the workspace takes from a
+  MakersBrain fork, so the crate's `.crate` archive cannot build it (see its
+  [README](crates/mb-studio-render/README.md)). Its schema
   is [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described
   in [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
   [`fixtures/v6/`](fixtures/v6/); the `.mbs` package that carries a v6
