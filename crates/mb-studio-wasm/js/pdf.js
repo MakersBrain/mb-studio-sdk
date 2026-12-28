@@ -4,9 +4,9 @@
 // once the call is answered, within the module's memory and the time limit
 // (pdf_host.js). `createPdfImporter` takes the compiled module and the way to
 // start the worker where the host makes them itself.
-import { PDF_MEMORY_BYTES, PDF_TIME_MS, defaultFunctions, makeImporter } from "./pdf_host.js";
+import { PDF_INPUT_BYTES, PDF_MEMORY_BYTES, PDF_TIME_MS, defaultFunctions, makeImporter } from "./pdf_host.js";
 
-export { PDF_MEMORY_BYTES, PDF_TIME_MS };
+export { PDF_INPUT_BYTES, PDF_MEMORY_BYTES, PDF_TIME_MS };
 
 /** Compiles the module beside this file, while it downloads where the server serves it as application/wasm. */
 async function loadModule() {

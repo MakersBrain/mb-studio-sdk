@@ -5,9 +5,9 @@
 // (../web/pdf_host.js).
 import { readFile } from "node:fs/promises";
 import { Worker } from "node:worker_threads";
-import { PDF_MEMORY_BYTES, PDF_TIME_MS, defaultFunctions, makeImporter } from "../web/pdf_host.js";
+import { PDF_INPUT_BYTES, PDF_MEMORY_BYTES, PDF_TIME_MS, defaultFunctions, makeImporter } from "../web/pdf_host.js";
 
-export { PDF_MEMORY_BYTES, PDF_TIME_MS };
+export { PDF_INPUT_BYTES, PDF_MEMORY_BYTES, PDF_TIME_MS };
 
 const node = {
   startWorker: () => new Worker(new URL("./pdf_worker.mjs", import.meta.url)),
