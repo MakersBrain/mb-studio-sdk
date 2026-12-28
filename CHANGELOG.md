@@ -608,3 +608,24 @@ These changes make the first release, 0.1.0.
   backend draws a scene yet, so no output, record or golden changes, and
   the WebAssembly engine does not call the scene: the Studio module keeps
   its raw size and the PDF module its bytes.
+- `mb-studio-render` lays out text with parley (story E4-09): the `layout`
+  module, with `text-layout`, which now also takes `model` and wuff.
+  `layout::TextEngine::lay_out` lays out a v6 story in a frame's width, one
+  parley layout per paragraph, from the document's font resources (TrueType,
+  OpenType, WOFF and WOFF2, read from the resource store or the document's
+  `dataBase64`) in a font collection with no system font. It returns each
+  paragraph's lines, clusters and glyphs in micrometres, with UTF-8 and
+  UTF-16 ranges, the justified word spacing of each line and the character
+  a line that wraps at a soft hyphen draws (U+2010, else U+002D, else none),
+  enough for the editor's per-cluster table of E4-14 without a second
+  layout. Paragraphs keep their own `align` and `lineHeight`; without a line
+  height, lines are one size apart, as v4 laid them out. Lines break with
+  `overflow-wrap: anywhere`, two or more soft hyphens in a row count as one,
+  and a character the run's face lacks draws its `.notdef`. Each engine
+  keeps a bounded cache of paragraph layouts, so a keystroke lays out one
+  paragraph. Errors are typed (`resource.missing`, `layout.*`) but not yet
+  in `fixtures/engine-errors.json`, since no export lays text out. Spike
+  S2's 200 frames keep S2's lines and widths bit for bit
+  (`fixtures/layout/`), and the crate archive leaves the module, its test
+  and its fixtures out. The WebAssembly engine does not call the module, so
+  the Studio module keeps its size.

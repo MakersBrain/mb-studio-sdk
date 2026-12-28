@@ -84,10 +84,29 @@ crates.io's parley and has no text layout: `build.rs` turns the feature into
 a compile error that names the fork in the archive and in any workspace but
 this one, which `.cargo/config.toml` names; cargo reads that file only when
 it runs inside the checkout. The archive leaves out the files
-only `text-layout` compiles (`src/layout/`, `tests/soft_hyphen.rs` and its
-data), and CI and the release test it with every other feature. When a
-parley release carries both fixes, the crate depends on it and the archive
-has text layout again.
+only `text-layout` compiles (`src/layout/`, `tests/soft_hyphen.rs`,
+`tests/layout.rs` and their data), and CI and the release test it with
+every other feature. When a parley release carries both fixes, the crate
+depends on it and the archive has text layout again.
+
+The `layout` module, with `text-layout`, lays out a v6 story with parley
+(story E4-09). `layout::TextEngine::lay_out` takes the story, with the
+record's values in place, the document's fonts, where their bytes are (the
+resource store, else the document's own `dataBase64`) and the frame's
+width, and returns each paragraph's lines, clusters and glyphs in
+micrometres: per line its UTF-8 and UTF-16 range, box, baseline, x, width
+and justified word spacing, and why it ends (a soft hyphen's U+2010,
+U+002D or nothing); per cluster, in visual order, its range, x, advance and
+flags (right to left, space, word start, end of a wrapped line, ligature
+continuation, missing). Paragraphs are split at line feeds and keep their
+own `align` and `lineHeight` over the defaults'; lines break as the canvas
+breaks them (`overflow-wrap: anywhere`), two or more soft hyphens count as
+one, and a character its run's face lacks draws that face's `.notdef`, with
+no fallback across fonts. Each engine caches paragraph layouts, at most
+4096 paragraphs and about 16 MiB, under a key of the paragraph's text, its
+runs' faces, sizes and letter spacing, its settings, the width and the
+scale, so a keystroke lays out one paragraph. The bitmap face is not laid
+out yet (`layout.bitmap_pending`).
 
 The `scene` module, with `model`, builds the scene of one page of a v6
 document through an output profile (story E4-04):
