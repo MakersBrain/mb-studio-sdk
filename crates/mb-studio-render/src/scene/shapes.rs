@@ -78,11 +78,13 @@ pub(crate) struct Corners {
     pub(crate) random_seed: u32,
 }
 
-/// Permille as the editor's fraction.
-pub(crate) fn fraction(permille: i64) -> f64 {
-    // Permille are far inside f64's exact integers.
+/// A count of thousandths as a whole: permille as the editor's fraction, or
+/// micrometres as millimetres. The scene and the projection's drawings
+/// (`project/drawing.rs`) share it.
+pub(crate) fn fraction(thousandths: i64) -> f64 {
+    // Permille and micrometres are far inside f64's exact integers.
     #[allow(clippy::cast_precision_loss)]
-    let value = permille as f64;
+    let value = thousandths as f64;
     value / 1000.0
 }
 

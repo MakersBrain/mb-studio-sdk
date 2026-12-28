@@ -37,7 +37,7 @@ use crate::model::generated::{
 
 use super::js::{n, number};
 use super::{ProjectError, ProjectErrorCode, Projection};
-use crate::scene::shapes::Corners as Vertices;
+use crate::scene::shapes::{Corners as Vertices, fraction};
 use crate::v5::document as v5;
 
 /// The editor's `printsAsSvg` (`thermal-svg.ts:13-23`): polygons, stars and
@@ -103,14 +103,6 @@ enum Kind<'e> {
         face_fills: &'e [ColorRef],
     },
     Polygon(Vertices),
-}
-
-/// Permille as the editor's fraction.
-fn fraction(permille: i64) -> f64 {
-    // Permille and micrometres are far inside f64's exact integers.
-    #[allow(clippy::cast_precision_loss)]
-    let value = permille as f64;
-    value / 1000.0
 }
 
 /// The greatest height of a line's box of no height, in micrometres: v6
