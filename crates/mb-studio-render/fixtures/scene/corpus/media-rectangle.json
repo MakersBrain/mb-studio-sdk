@@ -1,0 +1,64 @@
+{
+  "pages": [
+    {
+      "page": "page-1",
+      "profile": "thermal",
+      "pending": [
+        {
+          "element": 0,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 60000.0,
+          "height": 40000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 2000.0,
+        "dpi": 203,
+        "background": {
+          "type": "solid",
+          "colour": "#eeeeee"
+        },
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 0,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": [
+              {
+                "type": "image",
+                "bounds": {
+                  "x": 4000.0,
+                  "y": 10000.0,
+                  "width": 20000.0,
+                  "height": 20000.0
+                },
+                "resource": "389c71fbe92a6498666cdd8d1e71df7bcccf052f43e9cce2751652fd56f7c824",
+                "fit": "contain",
+                "hint": {
+                  "dither": "atkinson",
+                  "threshold": 128
+                },
+                "alpha": 1000
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

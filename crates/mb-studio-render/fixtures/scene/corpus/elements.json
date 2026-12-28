@@ -1,0 +1,336 @@
+{
+  "pages": [
+    {
+      "page": "page-1",
+      "profile": "thermal",
+      "pending": [
+        {
+          "element": 0,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 2,
+          "code": "scene.svg_pending"
+        },
+        {
+          "element": 7,
+          "code": "scene.shape_pending"
+        },
+        {
+          "element": 8,
+          "code": "scene.shape_pending"
+        },
+        {
+          "element": 10,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 11,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 12,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 13,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 14,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 15,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 16,
+          "code": "scene.code_pending"
+        },
+        {
+          "element": 17,
+          "code": "scene.code_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 90000.0,
+          "height": 48000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 0.0,
+        "dpi": 203,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": [
+              {
+                "type": "image",
+                "bounds": {
+                  "x": 34000.0,
+                  "y": 2000.0,
+                  "width": 12000.0,
+                  "height": 9000.0
+                },
+                "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+                "fit": "contain",
+                "hint": {
+                  "dither": "threshold",
+                  "threshold": 160
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 3,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 2000.0,
+                  "y": 10000.0,
+                  "width": 30000.0,
+                  "height": 1000.0
+                },
+                "geometry": {
+                  "kind": "line",
+                  "from": {
+                    "x": 2000.0,
+                    "y": 10500.0
+                  },
+                  "to": {
+                    "x": 32000.0,
+                    "y": 10500.0
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#222222"
+                  },
+                  "width": 500.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 4,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 2000.0,
+                  "y": 13000.0,
+                  "width": 10000.0,
+                  "height": 8000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 400.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 5,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 14000.0,
+                  "y": 13000.0,
+                  "width": 10000.0,
+                  "height": 8000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#000000"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#444444"
+                  },
+                  "width": 400.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 6,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 26000.0,
+                  "y": 13000.0,
+                  "width": 10000.0,
+                  "height": 8000.0
+                },
+                "geometry": {
+                  "kind": "triangle"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#999999"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#111111"
+                  },
+                  "width": 400.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 7,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 8,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 9,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 58000.0,
+                  "y": 13000.0,
+                  "width": 10000.0,
+                  "height": 8000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 58500.0,
+                        "y": 19400.0
+                      }
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 60500.0,
+                          "y": 13400.0
+                        },
+                        {
+                          "x": 65500.0,
+                          "y": 20600.0
+                        },
+                        {
+                          "x": 67500.0,
+                          "y": 14600.0
+                        }
+                      ]
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 400.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 10,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 11,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 12,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 13,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 14,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 15,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 16,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 17,
+            "items": []
+          }
+        ]
+      }
+    }
+  ]
+}
