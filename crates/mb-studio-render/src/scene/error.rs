@@ -26,6 +26,10 @@ pub enum SceneErrorCode {
     Reference,
     /// A value is outside what a valid document holds.
     OutOfRange,
+    /// The page has more element placements than
+    /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
+    /// again in every zone that clones its own.
+    Limit,
     /// A polygon or a star, whose corners story E4-05 computes.
     ShapePending,
     /// A placed SVG, which story E4-07 turns into items.
@@ -49,6 +53,7 @@ impl SceneErrorCode {
             Self::PrintableBounds => "scene.printable_bounds",
             Self::Reference => "scene.reference",
             Self::OutOfRange => "scene.out_of_range",
+            Self::Limit => "scene.limit",
             Self::ShapePending => "scene.shape_pending",
             Self::SvgPending => "scene.svg_pending",
             Self::CodePending => "scene.code_pending",
@@ -70,6 +75,7 @@ impl SceneErrorCode {
             }
             Self::Reference => "A reference names nothing in the document.",
             Self::OutOfRange => "A value is outside what a valid document holds.",
+            Self::Limit => "The page draws more elements than the scene holds.",
             Self::ShapePending => "The scene does not draw polygons and stars yet.",
             Self::SvgPending => "The scene does not draw placed SVG images yet.",
             Self::CodePending => "The scene does not draw barcodes and QR codes yet.",

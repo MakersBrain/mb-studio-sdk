@@ -9,16 +9,16 @@ use crate::model::generated::{
     ElementOverflow, ImageCrop, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
     PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
     Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
-    Transform as DocumentTransform, Zone,
+    Transform as DocumentTransform,
 };
 
-use super::SceneOptions;
 use super::error::{SceneError, SceneErrorCode};
 use super::types::{
     Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Image, Item, Join, PageScene,
     Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop,
     Stroke, Transform, Trim,
 };
+use super::{MAX_PLACEMENTS, SceneOptions};
 
 /// The dashes of a `dashed` outline, in micrometres: 3 mm on, 2 mm off, as
 /// the canvas (`element-style.ts`, `strokeDashArray`) and the projection's
@@ -284,6 +284,18 @@ struct Builder<'d> {
     parents: HashMap<&'d str, &'d str>,
     /// The page's elements by id, the first of each id.
     elements: HashMap<&'d str, &'d Element>,
+    /// The page's zones by id, as indices in its `zones`, the first of each
+    /// id.
+    zones: HashMap<&'d str, usize>,
+    /// For each zone, the zones whose `cloneOf` names it.
+    cloned_by: Vec<Vec<usize>>,
+    /// For each zone, once an element in it needs them, the origins it is
+    /// drawn from: its own, then those of every zone whose chain of
+    /// `cloneOf` leads to it, in the page's order of zones.
+    origins: Vec<Option<Vec<Point>>>,
+    /// The element groups the scene holds so far, at most
+    /// [`MAX_PLACEMENTS`].
+    placed: usize,
     partial: bool,
     /// What the scene does not draw yet, one entry per element.
     pending: Vec<SceneError>,
@@ -301,12 +313,26 @@ impl<'d> Builder<'d> {
                 }
             }
         }
+        let mut zones = HashMap::new();
+        for (index, zone) in page.zones.iter().enumerate() {
+            zones.entry(zone.id.as_str()).or_insert(index);
+        }
+        let mut cloned_by = vec![Vec::new(); page.zones.len()];
+        for (index, zone) in page.zones.iter().enumerate() {
+            if let Some(source) = zone.clone_of.as_ref().and_then(|id| zones.get(id.as_str())) {
+                cloned_by[*source].push(index);
+            }
+        }
         Self {
             document,
             page,
             page_index,
             parents,
             elements,
+            zones,
+            cloned_by,
+            origins: vec![None; page.zones.len()],
+            placed: 0,
             partial,
             pending: Vec::new(),
         }
@@ -382,9 +408,10 @@ impl<'d> Builder<'d> {
     /// then each zone's that clones it, in the page's order of zones, as v5
     /// draws an element again in every zone whose `cloneOf` leads to its own
     /// (`v5/render.rs`, `zone_clones`). An element without a zone of its own
-    /// takes its nearest group's.
+    /// takes its nearest group's. Refused once the page would hold more than
+    /// [`MAX_PLACEMENTS`] element groups.
     fn placements(
-        &self,
+        &mut self,
         index: usize,
         own: &Common<'d>,
         ancestors: &[Common<'d>],
@@ -392,41 +419,56 @@ impl<'d> Builder<'d> {
         let zone = std::iter::once(own)
             .chain(ancestors)
             .find_map(|item| item.constraints.and_then(|c| c.zone.as_ref()));
-        let Some(zone) = zone else {
-            return Ok(vec![Point { x: 0.0, y: 0.0 }]);
+        let source = match zone {
+            None => None,
+            Some(zone) => Some(
+                *self
+                    .zones
+                    .get(zone.as_str())
+                    .ok_or(self.error(SceneErrorCode::Reference, Some(index)))?,
+            ),
         };
-        let source = self
-            .zone(zone.as_str())
-            .ok_or(self.error(SceneErrorCode::Reference, Some(index)))?;
-        let origin = |zone: &Zone| Point {
-            x: length(zone.bounds.x.0),
-            y: length(zone.bounds.y.0),
-        };
-        let mut origins = vec![origin(source)];
-        for candidate in &self.page.zones {
-            if candidate.id != source.id && self.clones(candidate, source) {
-                origins.push(origin(candidate));
-            }
+        let count = source.map_or(1, |source| self.zone_origins(source).len());
+        if self.placed + count > MAX_PLACEMENTS {
+            return Err(self.error(SceneErrorCode::Limit, Some(index)));
         }
-        Ok(origins)
+        self.placed += count;
+        Ok(match source {
+            None => vec![Point { x: 0.0, y: 0.0 }],
+            Some(source) => self.zone_origins(source).to_vec(),
+        })
     }
 
-    fn zone(&self, id: &str) -> Option<&'d Zone> {
-        self.page.zones.iter().find(|zone| zone.id.as_str() == id)
-    }
-
-    /// Whether `candidate`'s chain of `cloneOf` reaches `source`, within as
-    /// many steps as the page has zones.
-    fn clones(&self, candidate: &Zone, source: &Zone) -> bool {
-        let mut next = candidate.clone_of.as_ref();
-        for _ in 0..self.page.zones.len() {
-            match next {
-                Some(id) if *id == source.id => return true,
-                Some(id) => next = self.zone(id.as_str()).and_then(|z| z.clone_of.as_ref()),
-                None => return false,
+    /// The origins of a zone and of the zones that clone it, worked out once
+    /// per zone: every zone the reversed `cloneOf` links reach from it, each
+    /// once, so that a loop of clones, which `validate` refuses (rule 3),
+    /// ends.
+    fn zone_origins(&mut self, source: usize) -> &[Point] {
+        let zones = &self.page.zones;
+        let cloned_by = &self.cloned_by;
+        self.origins[source].get_or_insert_with(|| {
+            let mut seen = vec![false; zones.len()];
+            seen[source] = true;
+            let mut clones = Vec::new();
+            let mut stack = vec![source];
+            while let Some(zone) = stack.pop() {
+                for &clone in &cloned_by[zone] {
+                    if !seen[clone] {
+                        seen[clone] = true;
+                        clones.push(clone);
+                        stack.push(clone);
+                    }
+                }
             }
-        }
-        false
+            clones.sort_unstable();
+            std::iter::once(source)
+                .chain(clones)
+                .map(|zone| Point {
+                    x: length(zones[zone].bounds.x.0),
+                    y: length(zones[zone].bounds.y.0),
+                })
+                .collect()
+        })
     }
 
     /// The group that draws one element from `origin`: its items in its box,

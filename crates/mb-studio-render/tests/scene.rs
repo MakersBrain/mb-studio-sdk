@@ -12,9 +12,9 @@ use std::path::Path;
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
-    Cap, Clip, Colour, Crop, Dither, Fit, Geometry, Group, Item, Join, PageScene, Paint,
-    PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode, SceneOptions, Shape, Size,
-    Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page, build_page_by_id,
+    Cap, Clip, Colour, Crop, Dither, Fit, Geometry, Group, Item, Join, MAX_PLACEMENTS, PageScene,
+    Paint, PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode, SceneOptions, Shape,
+    Size, Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page, build_page_by_id,
     build_page_partial, build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
@@ -844,4 +844,100 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
     );
     let error = build_page(&document, "nope", &profile, &options).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::UnknownPage);
+}
+
+/// A page with these zones and these rectangles, each in the zone it names.
+fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
+    let elements: Vec<Value> = elements
+        .iter()
+        .enumerate()
+        .map(|(index, zone)| {
+            json!({
+                "id": format!("e{index}"),
+                "type": "rectangle",
+                "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+                "constraints": {"zone": zone},
+                "fill": {"type": "solid", "color": "#000000"}
+            })
+        })
+        .collect();
+    validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "zoned",
+        "title": "Zoned",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{"id": "p", "size": {"width": 100000, "height": 100000}, "zones": zones, "elements": elements}],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+}
+
+fn zone(index: usize, clone_of: Option<usize>) -> Value {
+    let mut zone = json!({
+        "id": format!("z{index}"),
+        "bounds": {"x": index % 1000, "y": 0, "width": 10, "height": 10}
+    });
+    if let Some(source) = clone_of {
+        zone["cloneOf"] = json!(format!("z{source}"));
+    }
+    zone
+}
+
+/// A chain of 3,200 zones, each cloning the one before (about 250 KB),
+/// with one element in the first: each zone's clones are worked out once,
+/// so the 3,200 placements take milliseconds where walking each zone's
+/// chain took seconds.
+#[test]
+fn a_long_chain_of_cloned_zones_builds_quickly() {
+    let zones = (0..3200)
+        .map(|index| zone(index, index.checked_sub(1)))
+        .collect();
+    let document = zoned(zones, &["z0"]);
+    let started = std::time::Instant::now();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let took = started.elapsed();
+    assert_eq!(scene.items.len(), 3200);
+    // In zone order: z0's own origin, then z1, z2 and so on.
+    let lefts: Vec<f64> = groups(&scene)
+        .iter()
+        .take(3)
+        .map(|group| match &group.items[0] {
+            Item::Shape(shape) => shape.bounds.x,
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(lefts, [0.0, 1.0, 2.0]);
+    assert!(took.as_secs() < 2, "{took:?}");
+}
+
+/// Five elements in a zone that 1,999 others clone fill the page's 10,000
+/// placements; a sixth is refused with `scene.limit`, before its groups
+/// are built.
+#[test]
+fn a_page_holds_at_most_ten_thousand_placements() {
+    assert_eq!(MAX_PLACEMENTS, 10_000);
+    let zones: Vec<Value> = (0..2000)
+        .map(|index| zone(index, (index > 0).then_some(0)))
+        .collect();
+    let document = zoned(zones.clone(), &["z0"; 5]);
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    assert_eq!(scene.items.len(), MAX_PLACEMENTS);
+    let document = zoned(zones, &["z0"; 6]);
+    let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
+    assert_eq!(
+        error,
+        SceneError {
+            code: SceneErrorCode::Limit,
+            page: Some(0),
+            element: Some(5),
+        }
+    );
+    assert_eq!(error.code.as_str(), "scene.limit");
+    assert!(!error.code.is_pending());
+    let error = build_page_partial_by_id(&document, "p", "o", &SceneOptions::default());
+    assert_eq!(error.unwrap_err().code, SceneErrorCode::Limit);
 }

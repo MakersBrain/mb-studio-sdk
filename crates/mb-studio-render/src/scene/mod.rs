@@ -44,7 +44,8 @@
 //! - **Zones.** An element with a zone, its own or its nearest group's, is
 //!   placed from the zone's origin, and drawn again from the origin of every
 //!   zone whose `cloneOf` leads to that zone, each one more group, as v5
-//!   draws it (`v5/render.rs`, `zone_clones`).
+//!   draws it (`v5/render.rs`, `zone_clones`). A page holds at most
+//!   [`MAX_PLACEMENTS`] such groups ([`SceneErrorCode::Limit`]).
 //! - **Rotation**, in millidegrees, clockwise, about the centre of the
 //!   element's box: its group's [`Transform::Rotate`].
 //! - **Clips.** A text frame whose overflow is `clip` clips its group to its
@@ -128,6 +129,14 @@ pub use types::{
 use crate::model::{OutputProfile, StudioDocument};
 use crate::store::ResourceStore;
 
+/// The most element groups a page's scene holds, one per placement of an
+/// element (see "Zones" in the module documentation): 10,000, as
+/// [`MAX_BATCH_ELEMENTS`](crate::template::MAX_BATCH_ELEMENTS) and
+/// [`DocumentLimits::max_elements`](crate::model::DocumentLimits::max_elements)
+/// bound the elements. Past it the page is refused with
+/// [`SceneErrorCode::Limit`].
+pub const MAX_PLACEMENTS: usize = 10_000;
+
 /// How [`build_page`] builds a scene.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SceneOptions<'a> {
@@ -145,11 +154,11 @@ pub struct SceneOptions<'a> {
 ///
 /// # Errors
 ///
-/// A [`SceneError`] when the page or the profile is not in the document,
-/// the profile's printable bounds are not inside the page, a reference names
-/// nothing, a value is outside what a valid document holds, or an element is
-/// one the scene does not draw yet (the codes of
-/// [`SceneErrorCode::is_pending`]).
+/// A [`SceneError`] when the page is not in the document, the profile's
+/// printable bounds are not inside the page, a reference names nothing, a
+/// value is outside what a valid document holds, the page has more than
+/// [`MAX_PLACEMENTS`] placements, or an element is one the scene does not
+/// draw yet (the codes of [`SceneErrorCode::is_pending`]).
 pub fn build_page(
     document: &StudioDocument,
     page: &str,
