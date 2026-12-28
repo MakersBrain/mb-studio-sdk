@@ -430,6 +430,123 @@ These changes make the first release, 0.1.0.
   sets `MB_STUDIO_REQUIRE_PDF_TOOLS` (any value except empty or `0` counts),
   under which it fails instead. The
   crates and the package do not change.
+- The PDF module bounds what one PDF can cost (story E3-51), where hayro
+  bounds neither the bytes a stream inflates to nor the size of an image a
+  page embeds. The module is linked with a memory maximum of 512 MiB, which
+  every instance enforces, in Node and in browsers; legitimate PDFs
+  measured peak at 240 MiB. `@makersbrain/studio-sdk/pdf` becomes the
+  package's wrapper of the module: `normalizePdf`, `extractLaPostePdf`,
+  `importPdf` and `importLaPoste` return promises and take an optional
+  `{signal}` after the module's arguments, and each call runs in a worker
+  and an instance of its own, a module worker in a browser and a worker
+  thread in Node, which the wrapper terminates once the call is answered,
+  one call at a time for each importer. The export's conditions are now
+  `node` and `default`: it has lost its `require` condition, so CommonJS
+  code loads it with `import()`, or with `require` from Node 20.19 and
+  22.12. A call copies its PDF bytes when it is made and transfers the copy
+  to its worker, and refuses bytes over the module's 16 MiB input limit
+  (`PDF_INPUT_BYTES`) at once with the module's `request.too_large`. A PDF
+  that runs out of the module's memory rejects with `pdf.too_large` and
+  `details.limit` `"memory"`, and one that has not answered after 32 s with
+  `"time"` (three times the slowest legitimate import measured when it was
+  set, 2.64 s on a desktop, at the four times slower CPU of a mid-range
+  phone; a 600 dpi CMYK scan measured later leaves two to two and a half
+  times); any other trap, a stack overflow included, is `pdf.invalid`, and
+  a cancelled call rejects with its signal's reason. No code is added.
+  `details.limit` (`Limit`, renamed from `PrintLimit`) takes `"memory"` and
+  `"time"` beside `"request"` and `"document"`. The module itself answers
+  `pdf.too_large`, `"memory"`, for a call during which an allocation
+  failed, which its allocator notes (the crate's only unsafe code, in the
+  PDF module's build alone), and its other panics throw `pdf.invalid`
+  instead of trapping. `createPdfImporter({module, startWorker, timeMs})`
+  takes a compiled module and a way to start the worker, the new export
+  `@makersbrain/studio-sdk/pdf/worker`. `/pdf/web` and `/pdf/node` stay the
+  module itself, synchronous, with its memory maximum but no worker and no
+  time limit; an instance of them is dropped once it has refused a PDF for
+  memory, panicked or trapped. The 30 PDFs of `fixtures/pdf-bombs`, the
+  review's and ours, are each answered within 5 s in Node and Chromium,
+  17 of them refused with `"memory"`, a Node process growing by 508 MiB at
+  most; the 396 PDFs of the review's corpus import as before. A 600 dpi A4
+  scan with a soft mask of the page's size is refused at 300 dpi (531 MiB
+  in grey, 601 MiB in colour, which is refused at 203 dpi too), since
+  hayro expands such an image to RGBA at its own resolution before it
+  scales it, and so is a 600 dpi A4 scan as a 16-bit RGB PNG. A worker
+  adds 29 to 48 ms to a call in Node and 6 ms in Chromium.
+  `docs/engine-api.md` describes the bounds ("The PDF module's bounds").
+  Natively `mb_studio_render::import::pdf` stays unbounded: a native caller
+  that takes untrusted PDFs runs the import in a child process with a
+  memory limit and a timeout.
+- The test that large and hostile PDFs are refused with typed errors gives
+  each refusal 30 s in an unoptimised build and 5 s in a release build. On
+  GitHub's runners the debug build had taken 5.5 s for five A4 pages at
+  300 dpi, failing pull requests that did not touch the import.
+- The v5 renderer draws an ellipse's outline as the band `strokeWidth` wide
+  about the ellipse that runs half the outline's width inside its box: the
+  dots whose centre is within half the outline's width of that ellipse, as
+  an SVG stroke of it covers them. The outline is as wide as `strokeWidth`
+  all round and its outer edge meets the box at the ends of both axes. An
+  outline at least half as wide as the box's shorter side leaves no hole,
+  and like the stroke it covers the whole ellipse and a little past it at
+  the shoulders, so a thicker outline never prints fewer dots: a 6 by 4 mm
+  ellipse with a 2 mm outline prints 1,224 dots at 203 dpi, the filled
+  ellipse 1,208. One as wide as the shorter side or wider fills the
+  ellipse. Before, the ring test kept the dots within about 4t / (w h) of
+  the edge, in parts of the radius, where a ring t dots wide needs about
+  4t / w, so an ellipse printed almost none of its outline: at 203 dpi a 15
+  by 9 mm ellipse printed 4 dots of a 0.6 mm outline, where it now prints
+  1,464 (a rectangle of the same box 1,820), none of a 0.2 mm one (now
+  592), and a 40 by 25 mm ellipse 28 dots of a 1 mm outline (now 6,428).
+  The outline a filled v5 ellipse adds when it names a `strokeColor`, and so
+  the stroke of a v6 ellipse with a fill, is drawn the same way; a filled
+  ellipse's fill does not change. The native outline now prints where the
+  projection's drawing of the same ellipse (`printsAsSvg`) prints and where
+  mb-studio's canvas shows it (`insetOutline`), within the few dots resvg's
+  96 pixels per inch allow (`tests/project.rs`), and a one- or two-dot
+  outline is a closed ring on flat ellipses too (`tests/v5_ellipse.rs`
+  checks up to 8 to 1). As a stroke's, the band's outer edge reaches under
+  a dot past the ellipse the box inscribes at the shoulders, inside the
+  box, so the outline of a filled ellipse can show a few dots past its
+  fill; and where the centre line turns tighter than half the outline, at
+  the ends of a flat ellipse with a thick outline, the band fills in the
+  inside of the turn, as a stroke does.
+- This deliberately breaks thermal byte identity for outlined ellipses:
+  every label with an unfilled ellipse, or a filled one whose outline
+  prints over its fill, prints other dots than any earlier build. The
+  records of such labels are written again, each with its own switch: the
+  `editor` and `saved` rasters of `common`, `elements`, `groups` and
+  `media-round` in `tools/convert-v5/fixtures/expected/*.thermal.json`
+  (`UPDATE_THERMAL_RECORDS`), the 27 plan records of those four and of
+  `golden/shapes` in `fixtures/thermal-plan/records.json`
+  (`UPDATE_THERMAL_PLANS`), their four pages in `fixtures/engine-v6.json`
+  (`UPDATE_ENGINE_V6`), and the SHA-256 of the `shapes` case of
+  `fixtures/wasm/render-goldens.json` and of its copy in
+  `crates/mb-studio-render/fixtures/wasm/`. The PDF import's input,
+  `fixtures/pdf-import/render-goldens.pdf`, keeps its bytes. No API, error
+  text or document changes, and a filled ellipse without an outline colour
+  prints the same bytes as before.
+- CI checks the sizes of the WebAssembly modules (story E4-03).
+  `scripts/build_wasm_packages.sh` measures every module of `pkg/web` and
+  writes the raw and brotli sizes it prints to `target/wasm-sizes.json`
+  (removing an earlier build's first), and `scripts/check_wasm_size.py`, which
+  `npm-wasm-runtime` runs after `npm run build`, holds them to
+  `scripts/wasm-size-ceilings.json`: it fails when a module is over its raw
+  or brotli ceiling, when the build wrote a module that has no ceiling, or
+  when a module that has one was not built, and writes a GitHub `::warning::`
+  when the Studio module passes 2,000,000 bytes brotli, spike S3's trigger
+  for a small inline module. The Studio module's ceiling is story E2-05's
+  6,100,000 bytes raw and 2,000,000 brotli, so today the trigger fires only
+  with the failure, until a later change raises that ceiling. The PDF
+  module's is its size on `main` at `e81de47`, from a local `npm run build`
+  with Rust 1.98.0, plus 10 %, rounded up: 3,831,030 bytes raw and 1,459,086
+  brotli, from 3,482,754 and 1,326,441. The Studio module was 3,451,438
+  bytes raw and 975,047 brotli in the same local build. CI's build of that
+  commit gave 3,451,920 and 975,056 for the Studio module and 3,483,245 and
+  1,325,639 for the PDF module: about 490 bytes more raw, which the paths
+  of the build machine in panic messages likely explain. The Studio module
+  records the commit it is built from (`buildInfo`), so its brotli size
+  moves by up to about 1.5 KB from one commit to the next. A unit test
+  holds CI to running the check after the build. The modules, the crates
+  and the package do not change.
 - `mb-studio-render` has a `text-layout` feature, which adds parley 0.14
   without its `system` and `complex-scripts` features (story E4-01), and the
   Studio module's `studio` feature turns it on. The workspace's

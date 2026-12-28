@@ -47,6 +47,14 @@ printer side as a packed mono page. `import-pdf` adds `v5::pdf_import` and
 hayro. The v5 tests build only with their feature, so run them with
 `cargo test -p mb-studio-render --all-features`.
 
+The PDF import (`import::pdf`) holds a PDF to limits on its bytes, pages and
+rendered pixels, but nothing bounds the memory or the time reading it takes
+natively: hayro bounds neither the bytes a stream inflates to nor the size
+of an image a page embeds (story E3-51). The PDF module of `mb-studio-wasm`
+bounds both in WebAssembly. A native caller that takes untrusted PDFs runs
+the import in a child process with a memory limit, such as `RLIMIT_AS` on
+Linux, and a timeout, and kills it past them.
+
 The `template` module, with `model` or `v5`, holds the template expressions
 every document version shares (story E3-03): the evaluator, which `v5`
 re-exports as `v5::template`, and, with `model`, the v6 functions that

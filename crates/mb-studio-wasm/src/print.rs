@@ -34,7 +34,7 @@ use crate::v6::{
     CopiesWire, RecordSelectionWire, limits, parse, projected, selected_records, template_failure,
 };
 use crate::{
-    ErrorCode, ErrorDetails, PrintLimit, StudioError, default_current_date, default_locale,
+    ErrorCode, ErrorDetails, Limit, StudioError, default_current_date, default_locale,
     enforce_json_wire, invalid_json,
 };
 
@@ -311,12 +311,7 @@ fn write_entry(output: &mut Vec<u8>, entry: &Projected, page: &str) -> Result<()
 
 /// A job over `limit`: its `bytes` against `limit_bytes`, with the
 /// document's index in the job for the document limit.
-fn too_large(
-    limit: PrintLimit,
-    bytes: usize,
-    limit_bytes: usize,
-    item: Option<usize>,
-) -> StudioError {
+fn too_large(limit: Limit, bytes: usize, limit_bytes: usize, item: Option<usize>) -> StudioError {
     let count = |bytes: usize| u32::try_from(bytes).unwrap_or(u32::MAX);
     StudioError::new(
         ErrorCode::PrintTooLarge,
@@ -370,7 +365,7 @@ impl Job<'_> {
             let length = written_len(&document)?;
             if length > self.document_bytes {
                 return Err(too_large(
-                    PrintLimit::Document,
+                    Limit::Document,
                     length,
                     self.document_bytes,
                     Some(self.documents.len()),
@@ -380,7 +375,7 @@ impl Job<'_> {
             self.total = self.total.saturating_add(comma).saturating_add(length);
             if self.total > self.request_bytes {
                 return Err(too_large(
-                    PrintLimit::Request,
+                    Limit::Request,
                     self.total,
                     self.request_bytes,
                     None,

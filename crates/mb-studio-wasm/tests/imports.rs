@@ -498,6 +498,16 @@ fn pdf(pages: &[(f64, f64, &str)]) -> Vec<u8> {
     pdf
 }
 
+/// How long a refusal may take. The limits refuse a PDF before it is
+/// rendered past them, which takes well under a second in a release build;
+/// an unoptimised build on a shared CI runner has taken more than 5 s for
+/// the five A4 pages at 300 dpi, so it gets a looser bound.
+const REFUSAL_BOUND: Duration = if cfg!(debug_assertions) {
+    Duration::from_secs(30)
+} else {
+    Duration::from_secs(5)
+};
+
 /// Runs `call` and checks that it is refused with `code`, quickly: the
 /// limits refuse the PDF before it is rendered past them.
 fn refused(call: impl FnOnce() -> Result<(), StudioError>, code: &str, what: &str) -> Value {
@@ -506,8 +516,8 @@ fn refused(call: impl FnOnce() -> Result<(), StudioError>, code: &str, what: &st
     let elapsed = started.elapsed();
     assert_eq!(error.code().as_str(), code, "{what}: {}", error.text());
     assert!(
-        elapsed < Duration::from_secs(5),
-        "{what}: refused after {elapsed:?}"
+        elapsed < REFUSAL_BOUND,
+        "{what}: refused after {elapsed:?}, over {REFUSAL_BOUND:?}"
     );
     wire(&error)
 }
