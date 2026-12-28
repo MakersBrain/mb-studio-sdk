@@ -546,9 +546,9 @@ shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
   the files it imports or bundled as a worker by the host's bundler. The
   worker is a script of the package, so a policy of `worker-src 'self'`
   allows it. `/pdf/web` and `/pdf/node` stay the module
-  itself, synchronous and unbounded, for a host that isolates it under the
-  same bounds and for the tests of its results. Its memory stops at
-  512 MiB too, but an instance that has refused a PDF for memory, thrown
+  itself, synchronous, without a worker or a time limit, for a host that
+  isolates it under the same bounds and for the tests of its results. Its
+  memory stops at 512 MiB too, but an instance that has refused a PDF for memory, thrown
   from a panic or trapped is not used again: its memory stays grown, a
   second panic aborts it, and a later call can trap.
 - **Errors.** A call that runs out of the module's memory rejects with

@@ -80,9 +80,9 @@ const pdf = createPdfImporter({
 const content = await pdf.importPdf(pdfBytes, JSON.stringify({ dpi: 300, pages: [1] }));
 ```
 
-`/pdf/web` and `/pdf/node` are the module itself, synchronous and without
-those bounds: a host that uses them runs the module in a worker of its own
-under the same bounds, and drops an instance once it has refused a PDF for
+`/pdf/web` and `/pdf/node` are the module itself, synchronous, with its
+memory maximum but no worker and no time limit: a host that uses them runs
+the module in a worker of its own within a time limit, and drops an instance once it has refused a PDF for
 memory, thrown from a panic or trapped, since a later call on it can trap.
 The web module is initialised on its own, as the Studio module is:
 

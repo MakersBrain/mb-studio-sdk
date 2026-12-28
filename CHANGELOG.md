@@ -440,8 +440,10 @@ These changes make the first release, 0.1.0.
   `pdf.invalid` instead of trapping. `createPdfImporter({module,
   startWorker, timeMs})` takes a compiled module and a way to start the
   worker, the new export `@makersbrain/studio-sdk/pdf/worker`.
-  `/pdf/web` and `/pdf/node` stay the module itself, synchronous and
-  unbounded. The 29 PDFs of `fixtures/pdf-bombs`, the review's and ours,
+  `/pdf/web` and `/pdf/node` stay the module itself, synchronous, with its
+  memory maximum but no worker and no time limit; an instance of them is
+  dropped once it has refused a PDF for memory, panicked or trapped. The
+  29 PDFs of `fixtures/pdf-bombs`, the review's and ours,
   are each answered within 0.7 s in Node and Chromium, 16 of them refused
   with `"memory"`, a Node process growing by 508 MiB at most; the 396 PDFs
   of the review's corpus import as before. A 600 dpi A4 scan with a soft
