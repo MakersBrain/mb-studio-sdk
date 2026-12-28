@@ -58,6 +58,12 @@ serde.workspace = true
 # that mb-studio-render decodes images with.
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# mb-printer-core for tests/engine_print.rs, which plans the pages of
+# `renderMonoPageV6` as the printer module's `plan` does and holds them to the
+# E2-02 plan records (story E3-05), as mb-studio-render's
+# tests/thermal_plan.rs does for the v5 pages: the revision mb-studio-render
+# names. A dev-dependency only (plan 3.2); the crate is never packaged.
+mb-printer-core = { git = "https://github.com/MakersBrain/mb-printer-sdk", rev = "fb3c2e75cca1dab7671970ac9bef6485986e2df0" }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.127"
 js-sys = "0.3"
