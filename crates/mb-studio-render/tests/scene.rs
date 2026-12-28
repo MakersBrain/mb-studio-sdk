@@ -758,6 +758,48 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
     );
 }
 
+/// Opacity multiplies down the groups innermost first, each product
+/// truncated to a whole permille: 333 x 777 / 1000 = 258 (258.741), then
+/// 258 x 555 / 1000 = 143 (143.19). Multiplying in another order, without
+/// truncating, or rounding gives 142 or 144.
+#[test]
+fn opacity_is_truncated_at_each_group_as_v5_truncates_it() {
+    let document = validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "levels",
+        "title": "Levels",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{
+            "id": "page",
+            "size": {"width": 40000, "height": 40000},
+            "elements": [
+                {
+                    "id": "dot",
+                    "type": "ellipse",
+                    "transform": {"x": 1000, "y": 1000, "width": 5000, "height": 5000},
+                    "opacity": 333,
+                    "fill": {"type": "solid", "color": "#000000"}
+                },
+                {"id": "inner", "type": "group", "transform": {"x": 1000, "y": 1000, "width": 5000, "height": 5000}, "opacity": 777, "children": ["dot"]},
+                {"id": "outer", "type": "group", "transform": {"x": 1000, "y": 1000, "width": 5000, "height": 5000}, "opacity": 555, "children": ["inner"]}
+            ]
+        }],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "pdf", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }));
+    let scene = build_page_by_id(&document, "page", "pdf", &SceneOptions::default()).unwrap();
+    let groups = groups(&scene);
+    assert_eq!(groups.len(), 1);
+    let [Item::Shape(dot)] = groups[0].items.as_slice() else {
+        panic!("{:?}", groups[0].items);
+    };
+    assert_eq!(dot.alpha, 143);
+}
+
 #[test]
 fn an_image_keeps_its_resource_fit_crop_and_hint() {
     let document = validated(read_value("label-thermal.json"));
