@@ -105,7 +105,12 @@ build_module() {
     "$crate/pkg/node/${name}_bg.wasm.d.ts"
 }
 build_module "$lib"
-build_module mb_studio_pdf --no-default-features --features import-pdf
+# The PDF module's memory may grow to 512 MiB and no more (story E3-51): an
+# allocation past it fails, and the module, or the package's wrapper of it
+# (js/pdf_host.js), answers pdf.too_large with details.limit "memory". The
+# legitimate PDFs measured peak at 217 MiB, under half of it.
+build_module mb_studio_pdf --no-default-features --features import-pdf \
+  -- -C link-arg=--max-memory=536870912
 python3 "$sdk_root/scripts/stamp_wasm_bindings.py" "$crate/pkg" "$crate_name"
 cp "$sdk_root/LICENSE" "$crate/LICENSE"
 (cd "$crate" && npm run build:types && npm run check:types)
