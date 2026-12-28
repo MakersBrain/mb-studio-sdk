@@ -759,6 +759,6 @@ These changes make the first release, 0.1.0.
   (`fixtures/layout/`), and the crate archive leaves the module, its test
   and its fixtures out. The WebAssembly engine does not call the module, and
   the Studio module carries none of it, but its code generation shifts: it
-  is 3,452,598 bytes raw and 974,966 brotli, from 3,452,021 and 974,901 on
+  is 3,453,307 bytes raw and 975,136 brotli, from 3,452,752 and 975,122 on
   main (`npm run build` with the build stamp `unknown`, before and after).
   The PDF module keeps its bytes.
