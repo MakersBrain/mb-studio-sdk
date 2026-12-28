@@ -1317,9 +1317,9 @@ fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i3
     }
 }
 /// The dots within a distance of an ellipse centred on the origin, all in whole half dots: an
-/// outline's band about its centre line. On the axes and on a circle it decides in integers;
-/// elsewhere it reads only IEEE basic operations and square roots of `f64`, in a fixed order,
-/// so every target paints the same dots.
+/// outline's band about its centre line, beyond the ring `ellipse` paints. On the major axis it
+/// decides in integers; elsewhere it reads only IEEE basic operations and square roots of
+/// `f64`, in a fixed order, so every target paints the same dots.
 struct OutlineBand {
     /// The semi-axes, the larger first, and the band's half width.
     major: i64,
@@ -1360,7 +1360,10 @@ impl OutlineBand {
             within: shorter.map(|shorter| squared(-shorter)),
         }
     }
-    /// Whether the point (x, y), with x and y at least 0, is within the band.
+    /// Whether the point (x, y), with x and y at least 0, is within the band, for a point
+    /// outside the ring `ellipse` paints, between the box's ellipse and the one inset by
+    /// `radius` (the box's whole ellipse when the outline meets itself). For a point inside
+    /// that ring the answer does not matter.
     fn contains(&self, x: i64, y: i64) -> bool {
         let (y0, y1) = if self.swapped { (y, x) } else { (x, y) };
         let (e0, e1, r) = (self.major, self.minor, self.radius);
@@ -1370,22 +1373,19 @@ impl OutlineBand {
         if level(self.beyond) > 0.0 || self.within.is_some_and(|within| level(within) < 0.0) {
             return false;
         }
-        if e0 == e1 {
-            let squared = y0 * y0 + y1 * y1;
-            return (e0 - r) * (e0 - r) <= squared && squared <= (e0 + r) * (e0 + r);
-        }
-        if y0 == 0 {
-            return (y1 - e1) * (y1 - e1) <= r * r;
+        // On a circle the nearest point of the ellipse lies along the radius, and on the minor
+        // axis it is that axis's end, so the band there is the ring, which holds every point
+        // within `radius` of the ellipse, both edges included: nothing more prints.
+        if e0 == e1 || y0 == 0 {
+            return false;
         }
         if y1 == 0 {
-            // Short of the centre of curvature of the major axis's end, the nearest points are
-            // off the axis, e1^2 (1 - y0^2 / (e0^2 - e1^2)) away squared.
+            // Short of the centre of curvature of the major axis's end the nearest points are
+            // off the axis, e1^2 (1 - y0^2 / (e0^2 - e1^2)) away squared, decided exactly so
+            // that a dot exactly `radius` away prints; past it the nearest point is the end,
+            // and the ring holds the band there.
             let squares = e0 * e0 - e1 * e1;
-            return if e0 * y0 < squares {
-                e1 * e1 * (squares - y0 * y0) <= r * r * squares
-            } else {
-                (y0 - e0) * (y0 - e0) <= r * r
-            };
+            return e0 * y0 < squares && e1 * e1 * (squares - y0 * y0) <= r * r * squares;
         }
         self.distance_squared(f0, f1) <= (r * r) as f64
     }
