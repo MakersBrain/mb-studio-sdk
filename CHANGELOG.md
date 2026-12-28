@@ -627,5 +627,8 @@ These changes make the first release, 0.1.0.
   in `fixtures/engine-errors.json`, since no export lays text out. Spike
   S2's 200 frames keep S2's lines and widths bit for bit
   (`fixtures/layout/`), and the crate archive leaves the module, its test
-  and its fixtures out. The WebAssembly engine does not call the module, so
-  the Studio module keeps its size.
+  and its fixtures out. The WebAssembly engine does not call the module, and
+  the Studio module carries none of it, but its code generation shifts: it
+  is 3,452,765 bytes raw and 974,829 brotli, from 3,452,078 and 974,606
+  (`npm run build` with the build stamp `unknown`, before and after). The
+  PDF module keeps its bytes.
