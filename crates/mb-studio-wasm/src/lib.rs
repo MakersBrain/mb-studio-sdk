@@ -59,7 +59,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU16;
 
 mod error;
-pub use error::{ErrorCode, ErrorDetails, PrintLimit, StudioError};
+pub use error::{ErrorCode, ErrorDetails, Limit, StudioError};
 mod outputs;
 mod print;
 pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print_json};

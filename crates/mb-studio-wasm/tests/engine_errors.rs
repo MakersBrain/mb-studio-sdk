@@ -305,7 +305,14 @@ fn check_wire(name: &str, error: &Value, messages: &BTreeMap<String, String>) {
                 "item" | "page" | "action" | "dots" | "bytes" | "limitBytes" => {
                     assert!(value.is_u64(), "{name}: {key}")
                 }
-                "limit" => assert!(value == "request" || value == "document", "{name}: {value}"),
+                // The print limits (story E3-06) and those of the isolated
+                // PDF import (story E3-51).
+                "limit" => assert!(
+                    ["request", "document", "memory", "time"]
+                        .iter()
+                        .any(|limit| value == limit),
+                    "{name}: {value}"
+                ),
                 "field" => assert!(
                     value.as_str().is_some_and(|field| field.starts_with('/')
                         && !field.ends_with('/')
