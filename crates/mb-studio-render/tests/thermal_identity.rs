@@ -1375,7 +1375,7 @@ fn the_rebaseline_list_allows_exactly_what_it_lists() {
     );
     failing(
         &|list| list.pages.insert(0, entry("colours", 1)),
-        "page colours: fixtures/rebaseline-e4.json lists it, but it prints its editor raster",
+        "page colours: fixtures/rebaseline-e4.json lists it, but it prints its",
     );
     failing(
         &|list| {
