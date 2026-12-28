@@ -212,7 +212,7 @@ fn thermal_profile(
     document
         .outputs
         .iter()
-        .find(|profile| serde_json::to_value(&profile.kind).unwrap() == "thermal")
+        .find(|profile| serde_json::to_value(profile.kind).unwrap() == "thermal")
         .ok_or_else(|| "the document has no thermal profile".to_owned())
 }
 
