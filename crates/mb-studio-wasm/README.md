@@ -54,8 +54,10 @@ instance of its own that it terminates once the call is answered (story
 E3-51). The module's memory cannot grow past 512 MiB (`PDF_MEMORY_BYTES`),
 and a call has 32 s (`PDF_TIME_MS`): a PDF that needs more rejects with
 `pdf.too_large` and `details.limit` `"memory"` or `"time"`, and the next
-call starts clean. Each function returns a promise, and takes an
-`AbortSignal` that cancels the call:
+call starts clean. A call copies its PDF bytes when it is made, so a
+subarray costs its own bytes alone, and refuses more than 16 MiB
+(`PDF_INPUT_BYTES`) at once with `request.too_large`. Each function returns
+a promise, and takes an `AbortSignal` that cancels the call:
 
 ```js
 import { normalizePdf } from "@makersbrain/studio-sdk/pdf";
