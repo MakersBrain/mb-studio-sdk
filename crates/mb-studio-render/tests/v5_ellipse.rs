@@ -448,7 +448,8 @@ fn the_band_is_as_wide_as_the_outline_along_its_normals() {
             for (degree, width) in degrees.iter().zip(widths_across(&dots, w, h, t, &degrees)) {
                 // Where the centre line turns tighter than half the outline,
                 // at the ends of a flat ellipse with a thick outline, the
-                // band is wider on its outer side, as a stroke is.
+                // band spreads round the outside of the turn and fills in
+                // its inside, as a stroke does, so it has more dots there.
                 let angle = (*degree as f64).to_radians();
                 let curve =
                     ((a * angle.sin()).powi(2) + (b * angle.cos()).powi(2)).powf(1.5) / (a * b);
