@@ -211,13 +211,22 @@
 //! such as a path's points, a rotation's centre, a line's ends, an image's
 //! target or anything of a placed SVG, are rounded to whole nanometres; an
 //! image's source is a whole number of thousandths of a pixel, and the
-//! ratios of a [`Transform::Matrix`] are rounded to 10^-9. So each is written in at most fifteen
-//! significant digits and three decimals, and [`PageScene::from_json`] reads
-//! back exactly the scene [`PageScene::to_json`] wrote, whatever the
-//! document, validated or not. A page with a value past the bound is refused
-//! with [`SceneErrorCode::OutOfRange`]. In a valid document only a path can
-//! reach it: the schema bounds every length to 10^8 µm, but not a path's
+//! ratios of a [`Transform::Matrix`] are rounded to 10^-9. So each is
+//! written in at most fifteen significant digits and three decimals, and
+//! [`PageScene::from_json`] reads back exactly the scene
+//! [`PageScene::to_json`] wrote, whatever the document, validated or not. A
+//! page with a value past the bound is refused with
+//! [`SceneErrorCode::OutOfRange`]. In a valid document only a path can reach
+//! it: the schema bounds every length to 10^8 µm, but not a path's
 //! coordinates, fractions of its box that may lie any distance outside it.
+//!
+//! A scene is the same on every platform but in one place: a placed SVG's
+//! points, which usvg computes in `f32`. usvg orients an SVG's markers with
+//! `atan2`, `sin` and `cos` (and turns its arcs and rotations with the same
+//! functions), which each platform's maths library computes, and wasm32's
+//! and a native build's may differ in the last bit: such a point may lie
+//! 1 nm apart in a wasm32 and a native scene of the same page. The
+//! fixtures are built natively.
 //!
 //! The JSON form is what serde derives from these types, in field order,
 //! with field names in camel case, each tagged enum tagged by `type`, `kind`
@@ -269,8 +278,13 @@ pub const MAX_IMAGE_PIXELS: u64 = 25_000_000;
 /// The most path commands a page's placed SVGs may draw, every placement of
 /// every SVG counted, its clip paths and the outlines it draws as filled
 /// shapes included, each embedded image counted as one: 1,000,000, so that
-/// a small SVG with many uses cannot make the scene unbounded. Past it the page is refused with
-/// [`SceneErrorCode::Limit`].
+/// the scene a small SVG with many uses makes stays bounded. Past it the
+/// page is refused with [`SceneErrorCode::Limit`].
+///
+/// It bounds the scene, not the work before it: usvg expands every `<use>`
+/// and entity of an SVG into its tree before the scene reads the tree, so a
+/// small SVG can still make usvg's tree, and the time and memory it takes,
+/// large, as it can for v5's resvg today.
 pub const MAX_SVG_COMMANDS: usize = 1_000_000;
 
 /// How deep a placed SVG's items may nest inside its element's group: 32
@@ -304,8 +318,10 @@ pub struct SceneOptions<'a> {
 /// [`MAX_COORDINATE`] or another value is outside what a valid document
 /// holds, the page has more than [`MAX_PLACEMENTS`] placements, an image or
 /// a placed SVG cannot be read ([`SceneErrorCode::ResourceMissing`],
-/// [`SceneErrorCode::Resource`], [`SceneErrorCode::ImageTooLarge`]), or an
-/// element is one the scene does not draw yet (the codes of
+/// [`SceneErrorCode::Resource`], [`SceneErrorCode::ImageTooLarge`]), a code
+/// cannot be encoded or does not fit its dots ([`SceneErrorCode::Barcode`],
+/// [`SceneErrorCode::Qr`], [`SceneErrorCode::QrTooSmall`]), or an element is
+/// one the scene does not draw yet (the codes of
 /// [`SceneErrorCode::is_pending`]).
 pub fn build_page(
     document: &StudioDocument,

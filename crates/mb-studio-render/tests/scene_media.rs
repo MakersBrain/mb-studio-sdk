@@ -7,6 +7,7 @@
 #![cfg(all(feature = "model", feature = "v5"))]
 
 use std::io::Cursor;
+use std::path::{Component, Path, PathBuf};
 
 use base64::Engine as _;
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
@@ -683,17 +684,6 @@ fn a_placed_svg_that_refers_outside_itself_is_refused_and_reads_no_file() {
         assert_eq!(refused.code, SceneErrorCode::Resource, "{text}");
         assert_eq!(refused.element, Some(0));
     }
-    // A relative reference, which usvg's own resolver reads from a file, is
-    // not read: the image is not drawn.
-    let scene = svg_scene(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="Cargo.toml" width="10" height="10"/><rect width="1" height="1"/></svg>"#,
-        0,
-        0,
-        10000,
-        10000,
-    );
-    assert!(every_image(&scene.items).is_empty());
-    assert_eq!(shapes(&element_group(&scene).items).len(), 1);
     // An SVG that does not parse.
     let bytes = b"<svg xmlns=\"http://www.w3.org/2000/svg\"><rect".to_vec();
     let document = make_document(
@@ -849,4 +839,57 @@ fn a_placed_svg_nests_at_most_32_deep_and_reads_back_from_its_json_form() {
     assert_eq!((depth, items.len()), (32, 2));
     assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
     assert_eq!(error(&nested(33)).code, SceneErrorCode::Limit);
+}
+
+/// The path from the folder `from` to `to`, both absolute: `..` for each of
+/// `from`'s folders that `to` does not share, then the rest of `to`.
+fn relative_path(from: &Path, to: &Path) -> PathBuf {
+    let from: Vec<Component<'_>> = from.components().collect();
+    let to: Vec<Component<'_>> = to.components().collect();
+    let shared = from
+        .iter()
+        .zip(&to)
+        .take_while(|(left, right)| left == right)
+        .count();
+    let mut path = PathBuf::new();
+    for _ in shared..from.len() {
+        path.push("..");
+    }
+    for component in &to[shared..] {
+        path.push(component);
+    }
+    path
+}
+
+/// usvg's own resolver reads an `<image>` whose reference is a path from the
+/// file system, absolute or from the working folder, if the file is an
+/// image. The scene's reads none: a real PNG on disk, named both ways, by
+/// `href` and by `xlink:href`, adds no image and no embedded bytes.
+#[test]
+fn an_image_a_placed_svg_names_by_a_path_is_never_read() {
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scene-media");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("on-disk.png");
+    std::fs::write(&file, png(4, 2, |_, _| [0, 0, 0, 255])).unwrap();
+    let absolute = file.canonicalize().unwrap();
+    let working = std::env::current_dir().unwrap().canonicalize().unwrap();
+    let relative = relative_path(&working, &absolute);
+    // Both name the file from where the test runs, as usvg's resolver
+    // would read them.
+    assert!(absolute.is_absolute() && relative.is_relative());
+    assert_eq!(
+        std::fs::read(&relative).unwrap(),
+        std::fs::read(&absolute).unwrap()
+    );
+    for path in [&absolute, &relative] {
+        let href = path.to_str().unwrap();
+        assert!(!href.contains(['&', '<', '"']), "{href}");
+        let text = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="10" height="10"><image href="{href}" width="4" height="2"/><image xlink:href="{href}" x="5" width="4" height="2"/><rect width="1" height="1"/></svg>"#
+        );
+        let scene = svg_scene(&text, 0, 0, 10000, 10000);
+        assert!(every_image(&scene.items).is_empty(), "{href}");
+        assert!(scene.embedded.is_empty(), "{href}");
+        assert_eq!(shapes(&element_group(&scene).items).len(), 1, "{href}");
+    }
 }
