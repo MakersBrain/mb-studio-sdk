@@ -16,6 +16,8 @@
 //! - `import_pdf` gives each page of `normalize_pdf` as an image element of
 //!   the page's size over a PNG of its pixels, with an id from the page, and
 //!   its content makes a valid v6 document.
+//! - The PNG of one page and of one stamp keep their SHA-256s, which are the
+//!   module's too, so that a change of the png crate or its settings shows.
 //! - Large and hostile PDFs are refused with typed errors, quickly, before
 //!   they are rendered past the limits.
 //!
@@ -164,6 +166,61 @@ fn the_laposte_stamps_of_the_records_decode_to_the_pixels_extract_laposte_pdf_cu
     }
     assert_eq!(cases, 2, "the L24A and L16A cases");
 }
+
+/// The PNG of one page and of one stamp whose native pixels are the
+/// records', and so the module's, which writes the same PNG bytes for the
+/// same pixels: a change of the png crate or of its settings shows as a
+/// change of the resources' SHA-256s, which the editor stores the images
+/// under. Rewrite the hashes only for such a change, and say so in the
+/// changelog.
+#[test]
+fn the_png_of_a_page_and_of_a_stamp_keep_their_hashes() {
+    let records = records();
+    let raster = |case: &str, index: usize| {
+        let case = records
+            .iter()
+            .find(|record| record["name"] == case)
+            .unwrap_or_else(|| panic!("no record {case}"));
+        case["rasters"][index]["pixelsSha256"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let content = import_pdf(
+        read("fixtures/pdf-import/render-goldens.pdf"),
+        r#"{"dpi":203,"pages":[1]}"#,
+    )
+    .unwrap();
+    let page = &content.resources[0];
+    assert_eq!(
+        sha256_hex(&decoded(&page.bytes, 203).2),
+        raster("every page of render-goldens.pdf at 203 dpi", 0),
+        "the page's native pixels are the records'"
+    );
+    assert_eq!(
+        (page.resource.sha256.as_str(), page.bytes.len()),
+        (PAGE_PNG_SHA256, PAGE_PNG_BYTES),
+        "the PNG of page 1 of render-goldens.pdf at 203 dpi"
+    );
+    let stamps = import_laposte(read(VECTOR_A4), r#"{"format":"L24A","pages":[1]}"#).unwrap();
+    let stamp = &stamps[0].image;
+    assert_eq!((stamps[0].source_page, stamps[0].slot), (1, 1));
+    assert_eq!(
+        sha256_hex(&decoded(&stamp.bytes, 203).2),
+        raster("the L24A stamps of vector-a4.pdf at 203 dpi", 0),
+        "the stamp's native pixels are the records'"
+    );
+    assert_eq!(
+        (stamp.resource.sha256.as_str(), stamp.bytes.len()),
+        (STAMP_PNG_SHA256, STAMP_PNG_BYTES),
+        "the PNG of slot 1 of the L24A stamps of vector-a4.pdf at 203 dpi"
+    );
+}
+
+const PAGE_PNG_SHA256: &str = "8d3c82cedac64ae3464a31e13a65169afffb7d235066dbf4b323b325bdf7279c";
+const PAGE_PNG_BYTES: usize = 631;
+const STAMP_PNG_SHA256: &str = "cf1e424544c746b26886a10c2c1068387baca891fb482f71e8b2a1b5ee182faa";
+const STAMP_PNG_BYTES: usize = 3802;
 
 /// The options' `pages` pick the stamps of those pages, in their order.
 #[test]

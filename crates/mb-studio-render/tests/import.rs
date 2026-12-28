@@ -10,6 +10,7 @@
 //!   to the grey pixels of `pdf::normalize` and `laposte::extract`.
 //! - Each limit refuses a PDF with its typed error, and a page the options
 //!   list that is 0, listed twice or past the last page names its index.
+//! - Only the pages asked for are rendered.
 use mb_studio_render::import::{
     GrayRaster, ImportError, ImportedResource, grey_png,
     laposte::{self, ExtractError},
@@ -295,6 +296,44 @@ fn the_laposte_import_gives_the_stamps_extract_cuts_as_pngs() {
             width_um: 35_278,
             height_um: 35_278,
         }))
+    );
+}
+
+/// Only the pages asked for are rendered: a page outside them that is not
+/// A4 does not refuse a La Poste import, nor a page over the pixel limits a
+/// PDF import, which they would if every page were rendered and the stamps
+/// or pages then filtered.
+#[test]
+fn a_page_outside_the_selection_is_not_rendered() {
+    let bytes = pdf(&[l24a_page(), (100.0, 100.0, "")]);
+    let stamps = laposte::import(bytes.clone(), "L24A", 120, Some(&[1]), &Limits::default());
+    assert_eq!(
+        stamps
+            .unwrap()
+            .iter()
+            .map(|stamp| (stamp.source_page, stamp.slot))
+            .collect::<Vec<_>>(),
+        [(1, 1), (1, 5), (1, 24)]
+    );
+    assert_eq!(
+        laposte::import(bytes, "L24A", 120, None, &Limits::default()),
+        Err(ImportError::LaPoste(ExtractError::NotA4 {
+            page: 2,
+            width_um: 35_278,
+            height_um: 35_278,
+        }))
+    );
+    // A second page of 2,000 by 2,000 points is 4 million pixels at 72 dpi.
+    let bytes = pdf(&[(100.0, 100.0, ""), (2_000.0, 2_000.0, "")]);
+    let limits = Limits {
+        max_page_pixels: 1_000_000,
+        ..Limits::default()
+    };
+    let content = pdf::import(bytes.clone(), 72, Some(&[1]), &limits).unwrap();
+    assert_eq!(content.pages.len(), 1);
+    assert_eq!(
+        pdf::import(bytes, 72, None, &limits).map(drop),
+        Err(ImportError::Pdf(PdfImportError::TooLarge))
     );
 }
 
