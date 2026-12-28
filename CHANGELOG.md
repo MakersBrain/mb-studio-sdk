@@ -592,17 +592,27 @@ These changes make the first release, 0.1.0.
   are resolved as the projection resolves them, but a colour keeps its
   alpha and a spot swatch's colour its spot name and role, and the
   background may be any paint. Visibility and locking follow the groups,
-  and opacity multiplies down them into each element's alpha, truncated as
-  v5 truncates it; a v6 group is never composited. A profile's
+  and opacity multiplies down an element's 32 nearest groups into its
+  alpha, truncated as v5 truncates it: v5 reads no group's opacity past the
+  32nd, nor does the canvas. A v6 group is never composited. Each group's
+  visibility, locking and zone are worked out once per page, so the work
+  grows with the page's elements however deep its groups nest. A profile's
   `printableBounds` outside the page is refused for every page, so for a
   page of a zone batch too, which E3-04 left unchecked, and a page of more
-  than 10,000 placements with `scene.limit`. Computed coordinates are whole
-  nanometres, so a scene's JSON form reads back exactly. What the scene
-  does not draw yet is a typed error of its own (`scene.shape_pending` for
-  polygons and stars, `scene.svg_pending`, `scene.code_pending`,
-  `scene.text_pending` and `scene.text_path_pending`) until the story that
-  draws it, never `project.unsupported`; `scene::build_page_partial` builds
-  the rest. `fixtures/scene/` holds the scene of every page of the 18
+  than 10,000 placements with `scene.limit`. Every length and coordinate of
+  a scene, copied from the document or computed, is a whole number of
+  nanometres no further from 0 than `scene::MAX_COORDINATE`, 10^12 µm (a
+  thousand kilometres), so a scene's JSON form reads back exactly, even
+  from a document `validate` refuses. A page with a value past it is
+  refused with `scene.out_of_range`, which a valid document reaches only
+  through a path whose points lie that far outside its box, since the
+  schema bounds no path coordinate. What the scene does not draw yet is a
+  typed error of its own (`scene.shape_pending` for polygons and stars,
+  `scene.svg_pending`, `scene.code_pending`, `scene.text_pending` and
+  `scene.text_path_pending`) until the story that draws it, never
+  `project.unsupported`; `scene::build_page_partial` and
+  `scene::build_page_partial_by_id` build the rest and list what they left
+  out. `fixtures/scene/` holds the scene of every page of the 18
   converted goldens and the five valid documents, which `tests/scene.rs`
   and `tests/scene_corpus.rs` compare and `UPDATE_SCENES=1` writes. No
   backend draws a scene yet, so no output, record or golden changes, and
