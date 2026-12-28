@@ -136,6 +136,7 @@ fn the_json_form_is_stable() {
                     centre: bounds.centre(),
                 }),
                 clip: Some(Clip::Rect(bounds)),
+                code: None,
                 opacity: None,
                 items: vec![Item::Shape(Shape {
                     bounds,
@@ -165,6 +166,7 @@ fn the_json_form_is_stable() {
                 locked: false,
                 transform: None,
                 clip: None,
+                code: None,
                 opacity: None,
                 items: vec![Item::Image(mb_studio_render::scene::Image {
                     bounds,
@@ -367,7 +369,7 @@ fn the_scene_builds_a_page_the_projection_refuses() {
 fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     let document = validated(read_value("label-thermal.json"));
     // The title is element 2, a text frame; the QR code and the barcode
-    // follow it.
+    // follow it, and are drawn (story E4-08).
     let error = build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
     assert_eq!(
         error,
@@ -375,6 +377,7 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
             code: SceneErrorCode::TextPending,
             page: Some(0),
             element: Some(2),
+            dots: None,
         }
     );
     assert_eq!(error.code.as_str(), "scene.text_pending");
@@ -389,19 +392,13 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
         .iter()
         .map(|error| (error.element.unwrap(), error.code))
         .collect();
-    assert_eq!(
-        codes,
-        [
-            (2, SceneErrorCode::TextPending),
-            (3, SceneErrorCode::CodePending),
-            (4, SceneErrorCode::CodePending)
-        ]
-    );
+    assert_eq!(codes, [(2, SceneErrorCode::TextPending)]);
     // Each undrawn element keeps its group, empty, in paint order.
     let groups = groups(&scene);
     let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
     assert_eq!(elements, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
-    assert!(groups[2..].iter().all(|group| group.items.is_empty()));
+    assert!(groups[2].items.is_empty());
+    assert!(groups[3..].iter().all(|group| group.items.len() == 1));
 
     // Every other code the scene has not drawn yet, each on its kind.
     let mut value = read_value("shape-sampler-sheets.json");
@@ -487,6 +484,7 @@ fn every_page_is_held_to_its_profile_printable_bounds_zone_batch_pages_included(
             code: SceneErrorCode::PrintableBounds,
             page: Some(1),
             element: None,
+            dots: None,
         }
     );
     // No profile outputs the zone page, so the batch keeps the default
@@ -546,6 +544,7 @@ fn unknown_pages_and_profiles_are_refused() {
         code: SceneErrorCode::UnknownPage,
         page: None,
         element: None,
+        dots: None,
     };
     let error = build_page_by_id(&document, "nope", "nope", &options).unwrap_err();
     assert_eq!(error, neither);
@@ -1127,6 +1126,7 @@ fn an_image_keeps_its_resource_exact_crop_fit_and_hint() {
             code: SceneErrorCode::Reference,
             page: Some(0),
             element: Some(1),
+            dots: None,
         }
     );
 }
@@ -1165,7 +1165,8 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
     let options = SceneOptions::default();
     let (scene, pending) = build_page_partial(&document, "p1", &profile, &options).unwrap();
     assert_eq!(scene.dpi, Some(300));
-    assert_eq!(pending.len(), 3);
+    // The title; the QR code and the barcode are drawn (story E4-08).
+    assert_eq!(pending.len(), 1);
     let error = build_page(&document, "p1", &profile, &options).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::TextPending);
     // Its printable bounds are held to the page too.
@@ -1178,6 +1179,7 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
             code: SceneErrorCode::PrintableBounds,
             page: Some(0),
             element: None,
+            dots: None,
         }
     );
     let error = build_page(&document, "nope", &profile, &options).unwrap_err();
@@ -1330,6 +1332,7 @@ fn a_page_holds_at_most_ten_thousand_placements() {
             code: SceneErrorCode::Limit,
             page: Some(0),
             element: Some(5),
+            dots: None,
         }
     );
     assert_eq!(error.code.as_str(), "scene.limit");
@@ -1387,6 +1390,7 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
         code: SceneErrorCode::OutOfRange,
         page: Some(0),
         element: Some(0),
+        dots: None,
     };
     let document = path(7000, json!([2e8, 0]));
     let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
@@ -1527,6 +1531,7 @@ fn every_length_and_coordinate_is_held_to_a_thousand_kilometres() {
         code: SceneErrorCode::OutOfRange,
         page: Some(0),
         element: None,
+        dots: None,
     };
     let on_element = SceneError {
         element: Some(0),

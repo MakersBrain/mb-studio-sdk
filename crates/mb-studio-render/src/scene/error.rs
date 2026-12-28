@@ -51,10 +51,18 @@ pub enum SceneErrorCode {
     /// An image, placed or embedded in a placed SVG, has more pixels than
     /// [`MAX_IMAGE_PIXELS`](super::MAX_IMAGE_PIXELS), 25 megapixels.
     ImageTooLarge,
+    /// A barcode's data cannot be encoded in its barcode type, as v5's
+    /// encoders refuse it (story E4-08): the engine's `render.barcode`.
+    Barcode,
+    /// A QR code's data is empty or more than a QR code holds at its error
+    /// correction level (story E4-08): the engine's `render.qr`.
+    Qr,
+    /// A fitted QR code, in a scene with a dpi, has fewer dots than its
+    /// modules and quiet zone, one dot each (story E4-08): the engine's
+    /// `render.qr_too_small`. [`SceneError::dots`] gives the dots it needs.
+    QrTooSmall,
     /// A polygon or a star, whose corners story E4-05 computes.
     ShapePending,
-    /// A barcode or a QR code, which story E4-08 draws.
-    CodePending,
     /// A text frame, whose lines stories E4-11 (the bitmap face) and E4-12
     /// (outline faces) draw.
     TextPending,
@@ -76,8 +84,10 @@ impl SceneErrorCode {
             Self::ResourceMissing => "scene.resource_missing",
             Self::Resource => "scene.resource",
             Self::ImageTooLarge => "scene.image_too_large",
+            Self::Barcode => "scene.barcode",
+            Self::Qr => "scene.qr",
+            Self::QrTooSmall => "scene.qr_too_small",
             Self::ShapePending => "scene.shape_pending",
-            Self::CodePending => "scene.code_pending",
             Self::TextPending => "scene.text_pending",
             Self::TextPathPending => "scene.text_path_pending",
         }
@@ -85,7 +95,11 @@ impl SceneErrorCode {
 
     /// A fixed English sentence for the code, which never holds document
     /// data. Internal: the engine maps these errors to its own when it draws
-    /// through the scene (story E4-19).
+    /// through the scene (story E4-19). The sentences of
+    /// [`Barcode`](Self::Barcode), [`Qr`](Self::Qr) and
+    /// [`QrTooSmall`](Self::QrTooSmall) are those of the engine's codes they
+    /// map to; that of `QrTooSmall` holds the placeholder `{dots}`, for
+    /// [`SceneError::dots`].
     #[must_use]
     pub const fn message(self) -> &'static str {
         match self {
@@ -106,8 +120,12 @@ impl SceneErrorCode {
             Self::ResourceMissing => "An image's or an SVG's bytes are not available.",
             Self::Resource => "An image or an SVG cannot be read.",
             Self::ImageTooLarge => "An image is over 25 megapixels.",
+            Self::Barcode => "A barcode's data cannot be encoded in its barcode type.",
+            Self::Qr => "A QR code's data is not valid or is too long.",
+            Self::QrTooSmall => {
+                "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
+            }
             Self::ShapePending => "The scene does not draw polygons and stars yet.",
-            Self::CodePending => "The scene does not draw barcodes and QR codes yet.",
             Self::TextPending => "The scene does not draw text yet.",
             Self::TextPathPending => "The scene does not draw text along a path yet.",
         }
@@ -120,7 +138,7 @@ impl SceneErrorCode {
     pub const fn is_pending(self) -> bool {
         matches!(
             self,
-            Self::ShapePending | Self::CodePending | Self::TextPending | Self::TextPathPending
+            Self::ShapePending | Self::TextPending | Self::TextPathPending
         )
     }
 }
@@ -132,7 +150,8 @@ impl fmt::Display for SceneErrorCode {
 }
 
 /// One reason the scene builder refused a page: a code and where, as indices
-/// only, never document data.
+/// only, never document data, and for a fitted QR code that is too small the
+/// dots it needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SceneError {
     /// What is wrong.
@@ -142,6 +161,9 @@ pub struct SceneError {
     /// The index of the element in the page's `elements`, when the error is
     /// on one element.
     pub element: Option<usize>,
+    /// The dots a fitted QR code needs, its modules and quiet zone, for
+    /// [`SceneErrorCode::QrTooSmall`].
+    pub dots: Option<u32>,
 }
 
 impl SceneError {
@@ -150,10 +172,11 @@ impl SceneError {
             code,
             page: None,
             element: None,
+            dots: None,
         }
     }
 
-    /// The code's fixed sentence.
+    /// The code's fixed sentence, with its placeholder.
     #[must_use]
     pub const fn message(&self) -> &'static str {
         self.code.message()
@@ -161,9 +184,18 @@ impl SceneError {
 }
 
 impl fmt::Display for SceneError {
-    /// The code, its sentence, and where.
+    /// The code, its sentence with the dots in it, and where.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.code, self.code.message())?;
+        let message = self.code.message();
+        match self.dots {
+            Some(dots) => write!(
+                f,
+                "{}: {}",
+                self.code,
+                message.replace("{dots}", &dots.to_string())
+            )?,
+            None => write!(f, "{}: {message}", self.code)?,
+        }
         match (self.page, self.element) {
             (Some(page), Some(element)) => write!(f, " (page {page}, element {element})"),
             (Some(page), None) => write!(f, " (page {page})"),

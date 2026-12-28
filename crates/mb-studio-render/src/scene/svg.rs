@@ -361,6 +361,7 @@ impl Converter<'_, '_> {
             locked: false,
             transform: None,
             clip,
+            code: None,
             opacity,
             items,
         })])
@@ -699,6 +700,7 @@ impl Converter<'_, '_> {
                 f: coordinate(at.f).ok_or(out_of_range)?,
             }),
             clip: None,
+            code: None,
             opacity: None,
             items: vec![item(target)],
         })])

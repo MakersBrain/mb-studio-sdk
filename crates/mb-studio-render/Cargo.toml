@@ -113,7 +113,8 @@ hash-count = []
 # src/model/pattern.rs matches the schema's seven patterns by hand under the
 # name `regress` (story E2-40), which the regress crate and its Unicode tables
 # cost the WebAssembly module about 67 KB brotli for. All are optional, so a
-# build without `model` compiles none.
+# build without `model` compiles none. The scene, which needs `v5` as well,
+# takes v5's QR and barcode encoders and font8x8 from there (story E4-08).
 #
 # The v5 code takes the crates it used in mb-printer-core, at the same
 # versions, all optional too: serde, serde_json, sha2, base64, thiserror and

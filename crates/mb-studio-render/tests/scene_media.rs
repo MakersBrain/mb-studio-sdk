@@ -279,6 +279,7 @@ fn an_image_is_read_from_the_store_and_refused_when_its_bytes_are_missing_or_unr
             code: SceneErrorCode::ResourceMissing,
             page: Some(0),
             element: Some(0),
+            dots: None,
         }
     );
     assert_eq!(refused.code.as_str(), "scene.resource_missing");

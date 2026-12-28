@@ -88,11 +88,12 @@
 //! canvas draws (the radius at most half the shorter side, where an outline
 //! runs, an older line whose box has a height, decision 4).
 //!
+//! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below.
+//!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
 //! lands: polygons and stars ([`SceneErrorCode::ShapePending`], story
-//! E4-05), barcodes and QR codes ([`CodePending`](SceneErrorCode::CodePending),
-//! E4-08), text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and
+//! E4-05), text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and
 //! E4-12) and text along a path
 //! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
 //! [`build_page_partial`] builds the scene anyway, with each such element's
@@ -130,6 +131,59 @@
 //!   outside itself is refused, as v5 refuses it; a page's placed SVGs draw
 //!   at most [`MAX_SVG_COMMANDS`] path commands and images, and nest at
 //!   most [`MAX_SVG_NESTING`] deep.
+//!
+//! # Codes
+//!
+//! A barcode's or a QR code's element group holds one more [`Group`], with
+//! no element, transform or clip, whose [`code`](Group::code) is the code's
+//! kind and data ([`Code`]), as the document the scene was built from holds
+//! them, so with a record's values in place of its template expressions.
+//! It holds the code's modules, one [`Shape`] whose geometry is a grid
+//! ([`Geometry::Modules`]) and whose fill is the code's colour, black where
+//! the element has none, and a barcode's human-readable line, a
+//! [`BitmapText`] in the built-in bitmap face. The dots backend draws them
+//! solid (see [`Code`]).
+//!
+//! The bars are those of v5's encoders, which the projection and v5 share
+//! (`codes/barcode.rs`). Every QR code has the matrix of the npm `qrcode`
+//! package the editor encodes with (`codes/qr.rs`, which
+//! `fixtures/qr/npm-qrcode.json` holds to it), fitted or not; v5 drew an
+//! unfitted code with the `qrcode` crate's matrix, which differs for some
+//! data (decision 3).
+//!
+//! In a scene with a [`dpi`](PageScene::dpi), every edge lies on a whole
+//! dot, where v5 draws it (`v5/render.rs`, `barcode` and `qr`), from the
+//! element's box placed on dots as v5 places it: its width and height
+//! rounded to dots, its centre to the nearest dot.
+//!
+//! - **A barcode** of `n` modules in a box `w` dots wide and `h` high has
+//!   modules of `w / n` dots, at least one, centred, rounded towards zero,
+//!   so that they may run past a narrow box. With its line, its bars stand
+//!   `h - 10` dots high, at least one, and the line takes the dots below
+//!   them: v5's 8 by 8 glyphs, one dot to a pixel, at most as many
+//!   characters as whole cells fit across the box but one at least,
+//!   centred, standing on the box's bottom edge, clipped to the line's box
+//!   ([`BitmapText::dot`] is one dot).
+//! - **An unfitted QR code** has square modules of whole dots, as many as
+//!   let its modules and its quiet zone fit in the box's shorter side, one
+//!   at least, centred.
+//! - **A fitted QR code** fills the dots of the box's shorter side, rounded
+//!   halves up, each edge on the dot nearest its share of them, as the
+//!   editor's drawing does (`engine/thermal-qr.ts`) and the projection's
+//!   (`project/qr.rs`), so that modules differ by a dot at most; with fewer
+//!   dots than its modules and quiet zone it is refused
+//!   ([`SceneErrorCode::QrTooSmall`]). v5 decodes that drawing on white and
+//!   pastes it in a square of those dots, centred in the box: so upright, a
+//!   white [`Shape`] of that square comes under its modules; turned, v5
+//!   merges the drawing so that it only darkens, so there is no square, and
+//!   no modules either when they print white.
+//!
+//! In a scene without a dpi, a code is drawn at its box's size, as the SVG
+//! backend writes it (mb-studio's `formats/svg-export.ts`): a barcode's
+//! modules share its box's width, and its line takes a quarter of its
+//! height, 4 mm at most, in the bitmap face on a dot a tenth of that band,
+//! its grid rounded to that dot; a QR code's modules and quiet zone share
+//! its box's shorter side, centred, fitted or not.
 //!
 //! # The JSON form and the fixtures
 //!
@@ -171,6 +225,7 @@
 //! [`Colour`] as its hex text. [`PageScene::from_json`] reads it back.
 
 mod build;
+mod code;
 mod error;
 mod image;
 mod media;
@@ -180,10 +235,10 @@ mod types;
 pub use error::{SceneError, SceneErrorCode};
 pub use image::{DecodedImage, ImageCache, decode_image};
 pub use types::{
-    BitmapCell, BitmapText, Cap, Clip, Colour, DEFAULT_MITER_LIMIT, Dither, EmbeddedImage,
-    FillRule, Fit, Geometry, Glyph, GlyphRun, Group, Image, Item, Join, LeftOut, PageScene, Paint,
-    PathCommand, Pattern, PixelSize, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Spread,
-    Stop, Stroke, SvgPart, Transform, Trim,
+    BitmapCell, BitmapText, Cap, Clip, Code, Colour, DEFAULT_MITER_LIMIT, Dither, EmbeddedImage,
+    ErrorCorrection, FillRule, Fit, Geometry, Glyph, GlyphRun, Group, Image, Item, Join, LeftOut,
+    PageScene, Paint, PathCommand, Pattern, PixelSize, Point, RasterHint, Rect, Shape, Size, Spot,
+    SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Transform, Trim,
 };
 
 use crate::model::{OutputProfile, StudioDocument};
