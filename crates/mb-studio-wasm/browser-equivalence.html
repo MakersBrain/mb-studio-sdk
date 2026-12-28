@@ -15,7 +15,8 @@ try {
   const info = JSON.parse(wasm.buildInfo());
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
-  if (exportCount !== 19 || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
+  const v6Exports = ["renderPage", "measure", "materialize", "planZoneBatchV6", "materializeZoneBatchV6", "fields", "resolveRecord"];
+  if (exportCount !== 26 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   // One allocation per put (story E2-46): the module keeps the block the glue
@@ -155,7 +156,7 @@ try {
     if ("$json" in value) return JSON.stringify(readForms(value.$json));
     if ("$bytes" in value) return fromHex(value.$bytes);
     if ("$zeros" in value) return new Uint8Array(value.$zeros);
-    if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
+    if ("$utf8" in value) return new TextEncoder().encode(readForms(value.$utf8));
     if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
     if ("$file" in value) return files.get(value.$file);
     if ("$packaged" in value) {
@@ -173,7 +174,7 @@ try {
   }
   // The PDF import's cases run in the PDF module (story E2-38).
   const pdfExportNames = ["normalizePdf", "extractLaPostePdf"];
-  // A case with a feature (resource.store_full, story E2-47) needs a test build with it, or runs in Rust only (render.qr_too_small, story E3-02): this shipped build skips it.
+  // A case with a feature (resource.store_full, story E2-47) needs a test build with it: this shipped build skips it.
   for (const test of engineErrors.cases) {
     if (test.feature !== undefined) continue;
     const module = pdfExportNames.includes(test.export) ? pdfModule : wasm;
@@ -186,6 +187,60 @@ try {
   for (const test of engineErrors.validationCases) {
     const {document, ...recorded} = JSON.parse(wasm.validate(...readForms(test.args)));
     if (JSON.stringify(recorded) !== JSON.stringify(test.result) || recorded.valid !== (document !== undefined)) throw new Error(`validation case ${test.name}: ${JSON.stringify(recorded)}`);
+  }
+  // The v6 functions (story E3-04), as in Node: renderPage gives each
+  // converted golden the raster of its thermal record, from its data and from
+  // the store, and each call of fixtures/engine-v6.json returns the text whose
+  // SHA-256 the fixture records natively.
+  const engineV6 = await fetch("../../fixtures/engine-v6.json").then(response => response.json());
+  const rasterOf = async (name, page) => {
+    const {width, height, pixels} = page;
+    if (page.kind !== "rgba" || !(pixels instanceof Uint8Array) || pixels.length !== width * height * 4) throw new Error(`renderPage page shape: ${name}`);
+    const stride = Math.ceil(width / 8);
+    const dots = new Uint8Array(stride * height);
+    let black = 0;
+    for (let index = 0; index < width * height; index += 1) {
+      const value = pixels[index * 4];
+      if (pixels[index * 4 + 3] !== 255 || pixels[index * 4 + 1] !== value || pixels[index * 4 + 2] !== value || (value !== 0 && value !== 255)) throw new Error(`renderPage ${name}: pixel ${index}`);
+      if (value === 0) {
+        dots[Math.floor(index / width) * stride + Math.floor((index % width) / 8)] |= 0x80 >> (index % width % 8);
+        black += 1;
+      }
+    }
+    return {black, height, sha256: await sha256(dots), width};
+  };
+  for (const test of engineV6.pages) {
+    const bytes = new Uint8Array(await fetch(`../../${test.document}`).then(response => response.arrayBuffer()));
+    const options = JSON.stringify(test.options);
+    const page = wasm.renderPage(bytes, test.page, options);
+    const raster = await rasterOf(test.name, page);
+    const {black, height, sha256: digest, width} = test.raster;
+    if (JSON.stringify(raster) !== JSON.stringify({black, height, sha256: digest, width}) || page.dpi !== test.options.dpi) throw new Error(`renderPage ${test.name}: ${JSON.stringify(raster)}`);
+    const document = JSON.parse(new TextDecoder().decode(bytes));
+    for (const resource of document.resources ?? []) {
+      if (resource.dataBase64 === undefined) continue;
+      wasm.putResource(resource.sha256, resource.mediaType, Uint8Array.from(atob(resource.dataBase64), character => character.charCodeAt(0)));
+      delete resource.dataBase64;
+    }
+    const backed = wasm.renderPage(new TextEncoder().encode(JSON.stringify(document)), test.page, options);
+    if (hex(await crypto.subtle.digest("SHA-256", backed.pixels)) !== hex(await crypto.subtle.digest("SHA-256", page.pixels))) throw new Error(`store-backed renderPage ${test.name}`);
+  }
+  const layoutVersion = `mb-printer-layout-v1+${info.name}-${info.version}-${info.commit}${info.dirty ? "-dirty" : ""}`;
+  for (const test of engineV6.calls) {
+    const args = [];
+    for (const value of test.args) {
+      if (typeof value === "string") args.push(value);
+      else if ("$file" in value) args.push(new Uint8Array(await fetch(`../../${value.$file}`).then(response => response.arrayBuffer())));
+      else if ("$document" in value) args.push(new TextEncoder().encode(JSON.stringify(engineV6.documents[value.$document])));
+      else args.push(JSON.stringify(value.$json));
+    }
+    let text = wasm[test.export](...args);
+    if (test.export === "renderPage") text = JSON.stringify(await rasterOf(test.name, text));
+    if (test.export === "measure") {
+      if (JSON.parse(text).layoutVersion !== layoutVersion) throw new Error(`measure layout version: ${text}`);
+      text = text.replace(`,"layoutVersion":${JSON.stringify(layoutVersion)}`, "");
+    }
+    if (await sha256(new TextEncoder().encode(text)) !== test.sha256) throw new Error(`v6 call ${test.name}: ${text.slice(0, 400)}`);
   }
   result.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {

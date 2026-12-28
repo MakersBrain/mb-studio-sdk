@@ -15,7 +15,9 @@
 //! computing its derived columns ([`resolve_record`]) and reads its copy
 //! count ([`quantity`]), and [`fields`] lists the fields the document's
 //! expressions read. `fixtures/template/v6-documents.json` holds the cases
-//! that show they give what the TypeScript gives.
+//! that show they give what the TypeScript gives. [`plan_zone_batch`] and
+//! [`materialize_zone_batch`] place records in the zones of a page, as the v5
+//! code places them in a v5 label's (story E3-04).
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -24,7 +26,14 @@ mod document;
 #[cfg(feature = "model")]
 pub use document::{
     DerivedColumn, Fields, MaterializeError, Materialized, Options, Quantity, fields, materialize,
-    placeholder_fields, quantity, resolve_record,
+    placeholder_fields, quantity, resolve_record, resolve_record_lenient,
+};
+#[cfg(feature = "model")]
+mod zones;
+#[cfg(feature = "model")]
+pub use zones::{
+    BatchPlacement, MAX_BATCH_ELEMENTS, MAX_BATCH_PAGES, MAX_BATCH_RECORDS, ZoneBatchError,
+    ZoneBatchPlan, materialize_zone_batch, plan_zone_batch,
 };
 
 /// Why a template does not evaluate. The texts are those of mb-studio's

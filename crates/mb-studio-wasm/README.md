@@ -39,7 +39,9 @@ The Studio module (`@makersbrain/studio-sdk`, `/web` and `/node`) exports
 `evaluateTemplateContext`, `materializeRecord`, `planZoneBatch`,
 `materializeZoneBatch`, `renderPacked`, `renderPng`, `measureDocument`,
 `renderPdf`, `renderBatchPdf`, `planSheet`, `buildSheetPdf`, `renderMonoPage`,
-`buildInfo`, `putResource` and `retainResources`. The PDF
+`buildInfo`, `putResource` and `retainResources`, and the functions of v6
+documents, `renderPage`, `measure`, `materialize`, `planZoneBatchV6`,
+`materializeZoneBatchV6`, `fields` and `resolveRecord`. The PDF
 module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
 `normalizePdf` and `extractLaPostePdf`. `docs/engine-api.md` maps each to the
 `Engine` method that replaces it.
@@ -102,6 +104,28 @@ E2-39).
 write it, or `{"valid": false, "errors": [...]}` with at most 100 errors of
 the form below, of the `document.*` codes of the v6 validation. It throws
 only for its options (story E2-40); `docs/engine-api.md` describes it.
+
+The functions of v6 documents (story E3-04) take the document as its JSON
+bytes, a `Uint8Array`, and their other arguments as JSON text, hold the
+document to the schema but not to the rules, and read resources without
+data from the store. `renderPage(document, page,
+optionsJson)` returns an `RgbaPage`, `{kind: "rgba", width, height, dpi,
+pixels, media}`, the page drawn in opaque black and white through the output
+profile of `optionsJson`, `{"dpi": 203, "profile": "thermal"}`, filled with
+a `record` (an index or a row) when it names one. `measure` returns the
+elements' bounds of each page and a `layoutVersion`; `materialize` returns
+`[{"document", "copies"}]`, one filled document per record with its copies
+from the document's `quantityField`; `planZoneBatchV6` and
+`materializeZoneBatchV6` plan and fill zone batches of one page; `fields`
+lists the fields a document's expressions read and `resolveRecord` computes
+a record's derived columns, leniently with `"lenient": true`.
+`docs/engine-api.md` describes them ("The v6 functions").
+
+```js
+const bytes = new TextEncoder().encode(JSON.stringify(document));
+const page = renderPage(bytes, "page-1", JSON.stringify({ dpi: 203, profile: "thermal", record: 0 }));
+const [{ document: filled, copies }] = JSON.parse(materialize(bytes, JSON.stringify({ records: { indices: [0] } })));
+```
 
 ## Errors
 

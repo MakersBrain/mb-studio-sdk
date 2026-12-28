@@ -960,6 +960,7 @@ dependencies = [
 name = "mb-studio-wasm"
 version = "0.1.0"
 dependencies = [
+ "image",
  "js-sys",
  "mb-studio-render",
  "serde",

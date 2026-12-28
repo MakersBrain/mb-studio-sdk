@@ -33,6 +33,11 @@ pub(crate) fn wire(error: crate::StudioError) -> JsValue {
         if let Some(field) = &details.field {
             set(&object, "field", &JsValue::from_str(field));
         }
+        // The dots of `render.qr_too_small` (story E3-02), which `renderPage`
+        // returns since story E3-04.
+        if let Some(dots) = details.dots {
+            set(&object, "dots", &JsValue::from_f64(f64::from(dots)));
+        }
         set(&value, "details", &object);
     }
     value.into()

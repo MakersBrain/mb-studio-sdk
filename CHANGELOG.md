@@ -248,3 +248,49 @@ These changes make the first release, 0.1.0.
   `tools/convert-drive --package` to write as a package (story E3-18). The
   converter still refuses such a document by default, and the option
   changes nothing for a document within the limit.
+- `@makersbrain/studio-sdk` reads v6 documents (story E3-04). It exports
+  the `Engine` methods `renderPage`, `measure`, `materialize`,
+  `planZoneBatchV6` and `materializeZoneBatchV6`, over the projection and
+  `mb_studio_render::template`, and `fields` and `resolveRecord`, which the
+  editor's inline host needs for the canvas; each takes the document's
+  JSON bytes, `docs/engine-api.md` describes them ("The v6 functions") and
+  the package types declare `RgbaPage`. `renderPage` draws each converted
+  golden as its thermal record, as opaque black and white RGBA pixels with
+  the page's media; `materialize` returns each record's copies from the
+  document's `quantityField` beside its document; the zone batch plans
+  equal the v5 `planZoneBatch`'s; `resolveRecord` has a lenient mode, in
+  which a failing derived column holds its error's text
+  (`template::resolve_record_lenient`). The v6 functions call the v5 code
+  with resource byte limits of 50 MiB, the store's, instead of 8 MiB, so a
+  20 MB JPEG renders; an image over 25 megapixels is still refused with
+  `render.resource`. The zone batch functions keep the suffix `V6` while
+  the v5 `planZoneBatch` and `materializeZoneBatch`, which the editor's v5
+  adapter calls, stay. `mb_studio_render::template` gains
+  `plan_zone_batch` and `materialize_zone_batch` for v6 pages; a batch
+  page keeps the output profiles that output its page, or else the default
+  profile, listing it. Each v6
+  function reads the document as I-JSON and holds it to the document
+  limits and the schema before the model types, as `validate` does, but
+  not to the rules: a document the schema refuses is `document.invalid`
+  with the field of the first fault, so that numbers outside the schema's
+  ranges never reach the v5 code, which they overflowed or kept busy for
+  seconds (found in the review). The case of
+  `render.qr_too_small` in `fixtures/engine-errors.json` is now
+  `renderPage`'s, so the feature `projection` of the harness goes, and each
+  new export has a case; `fixtures/engine-v6.json` records the rasters and
+  results that `tests/engine_v6.rs`, the Node run and the Chromium run hold
+  the module to. A wire error carries `details.dots` when it has them.
+  `image`, already in the tree, becomes a dev-dependency of
+  `mb-studio-wasm`, for the test's JPEG. The v5 functions and their results
+  do not change. When mb-studio re-pins past this change, the `Engine`
+  gains `fields` and `resolveRecord`, and its `materialize` returns each
+  record's `copies` with its document.
+- The v5 renderer refuses with `render.too_large` (`RenderError::TooLarge`)
+  a glyph of more pixels than the page, of an embedded face or of the
+  built-in one, which it rasterised or drew whole before clipping it, so
+  that a glyph many times the page's size exhausted the memory or the time
+  and stopped the module (found in the review of story E3-04). Text sizes
+  the v6 schema allows reach it through `renderPage` and `measure`, and the
+  v5 exports that render or measure had the same fault. An underline visits
+  only the rows and columns inside its box. Every record, golden and
+  fixture is unchanged.

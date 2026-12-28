@@ -436,12 +436,13 @@ impl StudioError {
         self
     }
 
-    /// The error of a projection refused for one of the two codes that an
-    /// export of a v6 page will reject with (story E3-02): `render.qr`, or
-    /// `render.qr_too_small` with the dots the QR code needs. Both give the
-    /// element's pointer, such as `/pages/0/elements/3`, and stand for the
-    /// projection error's text. Every other projection code is the
-    /// projection's own, which no export returns yet: `None`.
+    /// The error of a projection refused for one of the two codes of its
+    /// own that an export of a v6 page rejects with (story E3-02):
+    /// `render.qr`, or `render.qr_too_small` with the dots the QR code
+    /// needs. Both give the element's pointer, such as
+    /// `/pages/0/elements/3`, and stand for the projection error's text.
+    /// Every other projection code is `None` here: the v6 functions of story
+    /// E3-04 give each an existing code of their own (`v6.rs`).
     pub fn from_projection(error: &ProjectError) -> Option<Self> {
         let code = match error.code {
             ProjectErrorCode::Qr => ErrorCode::RenderQr,

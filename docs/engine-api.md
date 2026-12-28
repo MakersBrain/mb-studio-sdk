@@ -64,13 +64,15 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.retainResources` | both | `retain_resources(keep_json: &str) -> Result<(), JsValue>` (story E2-47; JSON text, as the module's other exports take their requests: the host writes `keep` as a JSON array) | `store::ResourceStore::retain` |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
 | `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (new: parley, spike S2), after `template::materialize`'s evaluation of the story where the request gives a record |
+| `Engine.fields` | inline; worker too | `fields(document: &[u8]) -> Result<String, JsValue>` (story E3-04; see "The v6 functions") | `template::fields` (story E3-03) |
+| `Engine.resolveRecord` | inline; worker too | `resolve_record(document: &[u8], record_json: &str, options_json: &str) -> Result<String, JsValue>`, `js_name = resolveRecord` (story E3-04) | `template::resolve_record`, or `template::resolve_record_lenient` for `"lenient": true` (story E3-04) |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
-| `Engine.measure` | worker | `measure(document_json: &str, options_json: &str) -> Result<String, JsValue>` | `layout::measure` (`mb_studio_render::v5::render::measure_with_limits`) |
-| `Engine.renderPage` | worker | `render_page(document_json: &str, page: &str, options_json: &str) -> Result<JsValue, JsValue>` | `scene` then `backend::raster` (`mb_studio_render::v5::render::render_with_limits`) |
+| `Engine.measure` | worker | `measure(document: &[u8], options_json: &str) -> Result<String, JsValue>` (story E3-04) | `project::project_page`, then `layout::measure` (`mb_studio_render::v5::render::measure_with_limits` until E4) |
+| `Engine.renderPage` | worker | `render_page(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderPage`, which returns an `RgbaPage` (story E3-04) | `template::materialize` for a record, `project::project_page`, then `scene` and `backend::raster` (`mb_studio_render::v5::render::render_with_limits` until E4) |
 | `Engine.export` | worker | `export_document(document_json: &str, request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument`; the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize`, `scene`, `impose` for a label sheet, then `backend::pdf`, `svg`, `raster` or `cut` (`export::pdf_pages_physical_with_limits`, `sheet::pdf`, `export::png_with_limits`) |
-| `Engine.materialize` | worker | `materialize(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_record` (`mb_studio_render::v5::materialize::materialize_record`) |
-| `Engine.planZoneBatch` | worker | `plan_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::plan_zone_batch` (`mb_studio_render::v5::materialize::plan_zone_batch`) |
-| `Engine.materializeZoneBatch` | worker | `materialize_zone_batch(document_json: &str, request_json: &str) -> Result<String, JsValue>` | `template::materialize_zone_batch` (`mb_studio_render::v5::materialize::materialize_zone_batch`) |
+| `Engine.materialize` | worker | `materialize(document: &[u8], request_json: &str) -> Result<String, JsValue>` (story E3-04) | `template::materialize` (story E3-03), for each record |
+| `Engine.planZoneBatch` | worker | `plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = planZoneBatchV6` while the v5 `planZoneBatch` stays (story E3-04) | `template::plan_zone_batch` (story E3-04), the plan of `mb_studio_render::v5::materialize::plan_zone_batch` |
+| `Engine.materializeZoneBatch` | worker | `materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = materializeZoneBatchV6` while the v5 `materializeZoneBatch` stays (story E3-04) | `template::materialize_zone_batch` (story E3-04), each copy filled by `template::materialize` |
 | `Engine.planSheet` | worker | `plan_sheet(request_json: &str) -> Result<String, JsValue>` | `impose::plan` (`mb_studio_render::v5::sheet::plan`) |
 | `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module | none; see below |
 | `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
@@ -91,10 +93,143 @@ are those of the three exports it calls: `materialize_record`'s and
 A `Result<String, JsValue>` returns JSON text that holds no bulk bytes. A
 result with bytes is a `Vec<u8>` (a fresh `Uint8Array` in JavaScript), or a
 `JsValue` object whose metadata is plain values and whose bytes are
-`Uint8Array`s: `renderPage` returns the pixels with the width, height and dpi
-set on the object by the bindings, and the imports return each resource's
-bytes beside its JSON metadata. The worker wraps each export in the method's
-promise and posts the result.
+`Uint8Array`s: `renderPage` returns the pixels with the width, height, dpi
+and media set on the object by the bindings, and the imports return each
+resource's bytes beside its JSON metadata. The worker wraps each export in
+the method's promise and posts the result.
+
+## The v6 functions
+
+Story E3-04 exports the five worker methods that read a v6 document,
+`renderPage`, `measure`, `materialize`, `planZoneBatch` and
+`materializeZoneBatch`, and two methods of the inline host, `fields` and
+`resolveRecord`, which the canvas needs while the user types (mb-studio's
+E3-22) and which the worker also answers, for a page without an inline host.
+They are in `src/v6.rs` of `mb-studio-wasm`. The v5 exports stay beside them
+until E3 moves the editor's adapter off v5, so the two zone batch functions
+are exported as `planZoneBatchV6` and `materializeZoneBatchV6` until the v5
+`planZoneBatch` and `materializeZoneBatch` go.
+
+- **The document.** Each takes the document as the UTF-8 bytes of its JSON
+  (`Uint8Array`), as `validate` does, so that the editor can bound it at
+  the 16 MiB of a document (`boundDocument`, `request.too_large`); its other
+  arguments are JSON text. The document is read as I-JSON
+  (`request.invalid_json` when it is not), held to the page, element and
+  resource counts of `DocumentLimits` (`document.limit_exceeded`) and to
+  the schema (`document.invalid`, "document does not match the v6 schema",
+  with `details.field`, the first field the schema refuses), and read with
+  the model types (`request.invalid_json`), as `validate` begins, but
+  without the rules: a call's document may carry the data of some resources
+  and not of others, which neither container of `validate` allows. The
+  schema bounds the numbers the v5 code computes with, so that a value the
+  model types hold but the schema refuses cannot overflow or stall it.
+- **Resources.** A resource whose `dataBase64` is absent or empty is read
+  from the module's store by its `sha256`, as for a v5 document; one that
+  the store lacks rejects with `resource.missing`, the field of its data in
+  the v6 document, such as `/resources/2/dataBase64`. The resources the
+  store refused (`resource.store_full`) travel in the call's document with
+  their `dataBase64`, as a flat file holds them. The bytes the store stands
+  in for are not counted in the input limit, since a package keeps its
+  resources apart from its `document.json`.
+- **Limits.** The functions call the v5 code with the v5 limits but the two
+  resource byte limits, which take the 50 MiB of a resource that the store
+  and a package accept (question 12 of mb-studio's E3 stories):
+  `max_resource_bytes`, which the v5 code counts in base64, is the base64
+  length of 50 MiB, and `max_decoded_resource_bytes` is 50 MiB rounded up to
+  whole groups of three bytes, the estimate the v5 code makes from that
+  length (`mb_studio_wasm::v6_limits`). The pixel limits stay until E4: an
+  image over 25 megapixels is refused with `render.resource`, as before; a
+  page over 100 megapixels with `render.too_large`. A page's resources
+  together stay within the 128 MiB of base64 of an output.
+- **`renderPage(document, page, options)`.** `options` is `RenderOptions`
+  (`{"dpi": 203, "profile": "thermal", "record": 1}`) with the `locale` and
+  `currentDate` that fill a record (`en` and `1970-01-01` when absent). With
+  a `record`, an index into `data.records` or a row of strings, the
+  document is first filled as `materialize` fills it. The page is projected
+  in the print form (E3-01, E3-02) and drawn as `renderMonoPage` draws a v5
+  page, so each converted golden gives the raster of its thermal record. A
+  `mono` profile is drawn at its own dpi; a profile of another colour space
+  is drawn in black and white too, at the dpi of `options`, since every
+  preview and export of a design is one bit until E4 draws colour. It
+  returns an `RgbaPage`, `{kind: "rgba", width, height, dpi, pixels,
+  media}`: the pixels opaque black or white, four bytes each, rows top to
+  bottom, and the page's media in micrometres (`widthUm`, `heightUm`,
+  `continuous`), so that it is also the `rgba` form of a `PrinterPage`. A
+  page whose pixels would take more than 128 MiB rejects with
+  `render.too_large` before it is drawn.
+- **`measure(document, options)`.** `options` is `MeasureOptions`
+  (`{"profile": "thermal", "pages": ["page-1"]}`; without `pages`, the
+  profile's pages, every page when it lists none). Each page is projected as
+  `renderPage` projects it, at the profile's dpi (300 dpi for a profile
+  without one), and measured as `measureDocument` measures a v5 document. It
+  returns `MeasureResult`: for each page its elements' ink bounds in
+  micrometres, under the element's id, with the zone a placement in a
+  cloned zone was put in, and the union of them; and `layoutVersion`, the v5
+  layout's version with the module's build (`mb-printer-layout-v1+` then
+  `buildInfo`'s name, version and commit, and `-dirty`), so that it changes
+  with the SDK build.
+- **`materialize(document, request)`.** `request` is `MaterializeRequest`
+  (`{"records": {"indices": [0, 1]}}` or `{"records": {"rows": [...]}}`,
+  with `locale` and `currentDate`, `en` and `1970-01-01` when absent: the
+  host passes its own date). It returns, in the records' order,
+  `[{"document": ..., "copies": 2}]`: each document as `template::materialize`
+  fills it (story E3-03), and `copies`, the record's copy count from the
+  document's `quantityField`, a whole number from 0 to 100 or `"invalid"`,
+  absent without a `quantityField`. Callers take a record's copies from
+  there. More than 1,000 records reject with `request.too_many_documents`;
+  the first record that does not fill, with its `template.*` code, `item`,
+  its index in the request, and the field of its derived column or element
+  (`/data/derived/0/expression`, `/pages/0/elements/3`).
+- **`planZoneBatch(document, request)`.** `request` is `ZoneBatchRequest`
+  (`{"recordCount": 5, "zones": ["a", "b"]}`). The zones are of one page,
+  the page of the first: a zone of another page is `batch.unknown_zone`.
+  It returns the `ZoneBatchPlan` of the v5 `planZoneBatch` for the same
+  count and zones (`{"pageCount", "placements": [{"record", "page",
+  "zone"}]}`), with its errors: `batch.no_zones`, `batch.duplicate_zone`
+  and `batch.unknown_zone` (`details.item`, the zone selection), and
+  `materialize.limit_exceeded` for more than 100 batch pages; more than
+  1,000 records reject with `request.too_many_documents`, as for
+  `materialize`.
+- **`materializeZoneBatch(document, request)`.** `request` is
+  `ZoneBatchMaterializeRequest`, a `MaterializeRequest` with `zones`. It
+  returns one document per batch page: the document with that page alone,
+  its zones kept, without `data`, and in each zone of the plan the elements
+  of the page that E3-03 fills with the zone's record. It keeps the output
+  profiles that output the page, each listing it alone when it listed
+  pages, and leaves out those that list only other pages, and
+  `defaultOutput` when it names one of them; when no profile outputs the
+  page, the default profile (`defaultOutput`, else the first) stays,
+  listing the batch page, as a document has one profile at least. Each copied element, story, group child and text
+  path is renamed `<id>:record:<record>:zone:<zone>` and placed in its zone
+  (`constraints.zone`), so that every story is still shown by one frame and
+  the document validates. Its errors are the plan's and the records', and
+  `materialize.limit_exceeded` for a page over 10,000 elements, documents
+  over 128 MiB of JSON or a renamed id over 128 characters.
+- **`fields(document)`.** It returns `{"placeholders": [...], "inputs":
+  [...], "derived": [{"name", "expression"}]}`, the fields the document's
+  expressions read and its derived columns, as `template::fields` lists
+  them: what mb-studio's TypeScript `documentFields` and `documentInputs`
+  give.
+- **`resolveRecord(document, record, options)`.** `record` is a JSON object
+  of strings, `options` `{"locale", "currentDate", "lenient"}`. It returns
+  the record with the document's derived columns computed in order, or the
+  `template.*` error of the first column that does not evaluate, with the
+  field of its expression (`/data/derived/1/expression`). With `"lenient":
+  true`, it never rejects for a column: a column that does not evaluate
+  takes the text of its error after the warning sign U+26A0 and a space
+  (U+26A0 then `unknown field: price`), and the columns after it are still
+  computed, as the canvas shows them.
+
+The functions reject with existing codes only, as the story's English copy
+asks: a page or profile the document lacks, or a record index it lacks, is
+`request.invalid_json`; a projection the v5 code cannot draw yet (a stroke or
+background other than solid, a text inset, justified text), or a reference
+to nothing, is `document.invalid`; a value outside what v5 holds is
+`render.too_large`. `fixtures/engine-errors.json` has a case of each method,
+and `fixtures/engine-v6.json` the rasters and results that
+`tests/engine_v6.rs` holds the native functions to and that
+`wasm-node-equivalence.cjs` and `browser-equivalence.html` hold the module
+to.
 
 ## PrinterClient
 
@@ -212,7 +347,8 @@ text of the records is the printer module's.
   document with its data, and the same error text: the 16 MiB input limit counts the base64 the store
   stands in for, before any other check of the request, and the v5 limits and
   the output limits of materialization count each stored resource as its
-  base64, so a v5 render keeps its 8 MiB limit per resource until E4. One
+  base64, so a v5 render keeps its 8 MiB limit per resource until E4, while
+  the v6 functions of story E3-04 take 50 MiB ("The v6 functions" below). One
   difference remains: a JSON syntax error after an emptied resource reports
   the column of the text the module was given, which is shorter. And the
   limits count only the data the store stands in for: a caller that empties
@@ -412,7 +548,7 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | --- | --- | --- |
 | a resource (`putResource`) | page to both hosts | inline base64 in the document JSON |
 | the document file (`validate`) | page to worker | `validate` takes it as `Uint8Array` since story E2-40; `validateDocument` takes a JSON string |
-| a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
+| a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | `renderPage`'s RGBA pixels are a `Uint8Array` since story E3-04; PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
 | a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: the PDF module's pages and stamps, whose grey pixels are already a `Uint8Array` (story E2-38) |
 | status frames (`parseStatus`) | page to printer module | Brother: `Uint8Array`; Phomemo: a JSON array of arrays (`parsePhomemoStatus`); `parseStatus` already takes `Uint8Array`s |
@@ -471,9 +607,9 @@ every case natively and checks that every code has a case, that no text stands
 for two codes and that no error holds the marker the requests carry;
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` run every case in
 Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf` in the
-PDF module (story E2-38). The case of `render.qr_too_small` is a refusal of
-the v6 projection (`projectPage`, feature `projection`), which no export runs
-until story E3-04: it runs natively only. mb-printer-sdk's
+PDF module (story E2-38). The case of `render.qr_too_small`, a refusal of
+the v6 projection, ran natively only until story E3-04 gave it to
+`renderPage`. mb-printer-sdk's
 `fixtures/printer-errors.json` (story E2-37) has the same form for the printer
 module. The codes:
 
@@ -611,10 +747,11 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 19 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 26 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12; `putResource` since story E2-35, `validate` since
-story E2-40, `retainResources` since story E2-47), in the order of that
-file, and the `Engine` methods that replace it. `normalizePdf` and
+story E2-40, `retainResources` since story E2-47, the seven v6 functions
+since story E3-04), in the order of that file, and the `Engine` methods that
+replace it or that it is. `normalizePdf` and
 `extractLaPostePdf` moved to the PDF module (story E2-38, below). Fifteen
 are the Studio functions of the table above,
 under the same names, with the same results, and `evaluate` (story E2-39), in
@@ -624,7 +761,8 @@ texts until story E2-36, which gave them the wire errors of "Errors" above.
 Each that reads a document also reads resources from the module's store and
 may reject with `resource.missing` ("Resource store" above). `putResource`,
 `retainResources` and `validate` are new: the printer module never had a
-store or a v6 validation.
+store or a v6 validation. So are the seven v6 functions of story E3-04
+("The v6 functions" above), which are the `Engine` methods themselves.
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
 takes. `extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
@@ -653,6 +791,13 @@ story E2-18 on.
 | `planSheet` | `Engine.planSheet` |
 | `buildSheetPdf` | `Engine.export` with format `pdf` and a `label-sheet` profile |
 | `renderMonoPage` | `Engine.renderPage`, which E3 makes of it for v6 |
+| `renderPage` | `Engine.renderPage` (story E3-04) |
+| `measure` | `Engine.measure` (story E3-04) |
+| `materialize` | `Engine.materialize` (story E3-04) |
+| `planZoneBatchV6` | `Engine.planZoneBatch` (story E3-04) |
+| `materializeZoneBatchV6` | `Engine.materializeZoneBatch` (story E3-04) |
+| `fields` | `Engine.fields`, which the inline host calls, and the worker for a page without one (story E3-04) |
+| `resolveRecord` | `Engine.resolveRecord`, as `fields` (story E3-04) |
 
 ## The PDF module's functions
 

@@ -23,14 +23,15 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 19 Studio functions, putResource (story E2-35),
-// validate (story E2-40) and retainResources (story E2-47) among them, and
-// nothing of the printer side or the PDF import, and the PDF module the PDF
-// import alone (story E2-38).
+// The module exports the 26 Studio functions, putResource (story E2-35),
+// validate (story E2-40), retainResources (story E2-47) and the seven v6
+// functions of story E3-04 among them, and nothing of the printer side or the
+// PDF import, and the PDF module the PDF import alone (story E2-38).
 const studioExports = [
-  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext",
-  "materializeRecord", "materializeZoneBatch", "measureDocument", "planSheet", "planZoneBatch",
-  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "retainResources",
+  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "fields",
+  "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
+  "measureDocument", "planSheet", "planZoneBatch", "planZoneBatchV6", "putResource", "renderBatchPdf",
+  "renderMonoPage", "renderPacked", "renderPage", "renderPdf", "renderPng", "resolveRecord", "retainResources",
   "validate", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
@@ -193,8 +194,7 @@ try {
 // The error cases (story E2-36): each export rejects with the plain wire
 // error the case records, of a code with its message, and no error holds the
 // marker the requests carry. A case with a feature needs a test build with it
-// (resource.store_full, story E2-47, a store of 1 KiB) or runs in Rust only
-// (render.qr_too_small, story E3-02, the v6 projection): this shipped build
+// (resource.store_full, story E2-47, a store of 1 KiB): this shipped build
 // skips it, and its code counts as the case records it.
 const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const MARKER = "e2-36-marker";
@@ -214,7 +214,7 @@ const readForms = value => {
   if ("$json" in value) return JSON.stringify(readForms(value.$json));
   if ("$bytes" in value) return Uint8Array.from(Buffer.from(value.$bytes, "hex"));
   if ("$zeros" in value) return new Uint8Array(value.$zeros);
-  if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
+  if ("$utf8" in value) return new TextEncoder().encode(readForms(value.$utf8));
   if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
   if ("$file" in value) return new Uint8Array(fs.readFileSync(path.join(root, value.$file)));
   if ("$packaged" in value) return new TextEncoder().encode(JSON.stringify(packaged(value.$packaged)));
@@ -363,6 +363,124 @@ for (const test of engineErrors.validationCases) {
   if (/e2-36-marker|7f3a/.test(JSON.stringify(recorded))) throw new Error(`validation case ${test.name}: an error holds user data`);
 }
 console.log(`Studio validation cases: ${engineErrors.validationCases.length} cases`);
+
+// The v6 functions (story E3-04), against fixtures/engine-v6.json, which
+// crates/mb-studio-wasm/tests/engine_v6.rs holds to the native code and to
+// the thermal records: renderPage gives each converted golden the raster of
+// its record, from its data and from the store; each call returns the text
+// whose SHA-256 the fixture records natively.
+const engineV6 = readJson("fixtures/engine-v6.json");
+const rasterOf = (name, page) => {
+  const {width, height, pixels} = page;
+  if (page.kind !== "rgba" || !(pixels instanceof Uint8Array) || pixels.length !== width * height * 4) throw new Error(`renderPage page shape: ${name}`);
+  const stride = Math.ceil(width / 8);
+  const packedDots = new Uint8Array(stride * height);
+  let black = 0;
+  for (let index = 0; index < width * height; index += 1) {
+    const [red, green, blue, alpha] = [pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2], pixels[index * 4 + 3]];
+    if (alpha !== 255 || red !== green || green !== blue || (red !== 0 && red !== 255)) throw new Error(`renderPage ${name}: pixel ${index} is neither black nor white`);
+    if (red === 0) {
+      packedDots[Math.floor(index / width) * stride + Math.floor((index % width) / 8)] |= 0x80 >> (index % width % 8);
+      black += 1;
+    }
+  }
+  // The keys in byte order, as the native test writes them.
+  return {black, height, sha256: sha256(packedDots), width};
+};
+let v6Stored = 0;
+for (const test of engineV6.pages) {
+  const bytes = fs.readFileSync(path.join(root, test.document));
+  const options = JSON.stringify(test.options);
+  const page = wasm.renderPage(bytes, test.page, options);
+  const raster = rasterOf(test.name, page);
+  if (JSON.stringify(raster) !== JSON.stringify(Object.fromEntries(Object.keys(test.raster).sort().map(key => [key, test.raster[key]])))) throw new Error(`renderPage diverged from the thermal record: ${test.name}: ${JSON.stringify(raster)}`);
+  const document = JSON.parse(bytes.toString("utf8"));
+  if (page.dpi !== test.options.dpi || JSON.stringify(page.media) !== JSON.stringify({widthUm: document.pages[0].size.width, heightUm: document.pages[0].size.height, continuous: document.outputs[0].media?.continuous !== undefined})) throw new Error(`renderPage media diverged: ${test.name}`);
+  for (const resource of document.resources ?? []) {
+    if (resource.dataBase64 === undefined) continue;
+    wasm.putResource(resource.sha256, resource.mediaType, Buffer.from(resource.dataBase64, "base64"));
+    delete resource.dataBase64;
+    v6Stored += 1;
+  }
+  const backed = wasm.renderPage(new TextEncoder().encode(JSON.stringify(document)), test.page, options);
+  if (sha256(backed.pixels) !== sha256(page.pixels)) throw new Error(`store-backed renderPage diverged: ${test.name}`);
+}
+if (engineV6.pages.length !== 18 || v6Stored < 5) throw new Error(`only ${engineV6.pages.length} v6 pages, ${v6Stored} resources stored`);
+const layoutVersion = `mb-printer-layout-v1+${info.name}-${info.version}-${info.commit}${info.dirty ? "-dirty" : ""}`;
+const readV6Forms = value => {
+  if (Array.isArray(value)) return value.map(readV6Forms);
+  if (typeof value === "string") return value;
+  if ("$file" in value) return new Uint8Array(fs.readFileSync(path.join(root, value.$file)));
+  if ("$document" in value) return new TextEncoder().encode(JSON.stringify(engineV6.documents[value.$document]));
+  if ("$json" in value) return JSON.stringify(value.$json);
+  throw new Error(`unknown form ${JSON.stringify(value)}`);
+};
+for (const test of engineV6.calls) {
+  let text = wasm[test.export](...readV6Forms(test.args));
+  if (test.export === "renderPage") text = JSON.stringify(rasterOf(test.name, text));
+  if (test.export === "measure") {
+    if (JSON.parse(text).layoutVersion !== layoutVersion) throw new Error(`measure layout version: ${text}`);
+    text = text.replace(`,"layoutVersion":${JSON.stringify(layoutVersion)}`, "");
+  }
+  if (sha256(text) !== test.sha256) throw new Error(`v6 call diverged: ${test.name}: ${text.slice(0, 400)}`);
+}
+// The zone batch plans of a v6 page are those of the v5 planZoneBatch of its
+// projection, which reads only its zones: the native test checks that, and
+// here the module's are the native ones by the calls above.
+// fields, resolveRecord and materialize give what the TypeScript gives, by
+// the cases of fixtures/template/v6-documents.json, as natively.
+{
+  const v6Fixture = readJson("fixtures/template/v6-documents.json");
+  const v6Documents = new Map(v6Fixture.documents.map(entry => [entry.name, entry.v6.$file
+    ? new Uint8Array(fs.readFileSync(path.join(root, entry.v6.$file)))
+    : new TextEncoder().encode(JSON.stringify(entry.v6))]));
+  const sorted = value => JSON.stringify(Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])));
+  const canonical = value => JSON.stringify(value, (key, item) => isPlainObject(item) ? Object.fromEntries(Object.keys(item).sort().map(name => [name, item[name]])) : item);
+  for (const test of v6Fixture.fields) {
+    const actual = wasm.fields(v6Documents.get(test.document));
+    if (actual !== JSON.stringify({placeholders: test.placeholders, inputs: test.inputs, derived: test.derived})) throw new Error(`fields diverged: ${test.document}: ${actual}`);
+  }
+  let failing = 0;
+  for (const test of v6Fixture.materialize) {
+    const bytes = v6Documents.get(test.document);
+    const record = readForms(test.record);
+    const context = {locale: test.locale, currentDate: test.currentDate};
+    const resolved = outcome(() => wasm.resolveRecord(bytes, JSON.stringify(record), JSON.stringify(context)));
+    const lenient = JSON.parse(wasm.resolveRecord(bytes, JSON.stringify(record), JSON.stringify({...context, lenient: true})));
+    const filled = outcome(() => JSON.parse(wasm.materialize(bytes, JSON.stringify({records: {rows: [record]}, ...context}))));
+    if (test.at?.derived !== undefined) {
+      const field = `/data/derived/${test.at.derived}/expression`;
+      if (resolved.error?.code !== test.code || resolved.error.details?.field !== field) throw new Error(`resolveRecord diverged: ${test.name}: ${JSON.stringify(resolved)}`);
+      if (filled.error?.code !== test.code || filled.error.details?.field !== field || filled.error.details?.item !== 0) throw new Error(`materialize diverged: ${test.name}: ${JSON.stringify(filled)}`);
+      const column = JSON.parse(new TextDecoder().decode(bytes)).data.derived[test.at.derived].name;
+      if (lenient[column] !== `\u26a0 ${test.error}`) throw new Error(`lenient resolveRecord diverged: ${test.name}: ${JSON.stringify(lenient)}`);
+      failing += 1;
+      continue;
+    }
+    if (resolved.error !== undefined || JSON.stringify(lenient) !== resolved.value) throw new Error(`resolveRecord diverged: ${test.name}: ${JSON.stringify(resolved)}`);
+    if (test.resolved !== undefined && resolved.value !== sorted(test.resolved)) throw new Error(`resolveRecord diverged: ${test.name}: ${resolved.value}`);
+    if (test.at !== undefined) {
+      const field = `/pages/${test.at.page}/elements/${test.at.element}`;
+      if (filled.error?.code !== test.code || filled.error.details?.field !== field || filled.error.details?.item !== 0) throw new Error(`materialize diverged: ${test.name}: ${JSON.stringify(filled)}`);
+      continue;
+    }
+    const [{document, copies, ...rest}] = filled.value;
+    if (Object.keys(rest).length || copies !== (test.quantity ?? undefined)) throw new Error(`materialize copies diverged: ${test.name}: ${copies}`);
+    // Each text frame with its story's text and runs, and each barcode and
+    // QR code with its data, in element order, as the fixture lists them.
+    const stories = new Map(document.stories.map(story => [story.id, story]));
+    const listed = document.pages.flatMap(page => page.elements).flatMap(element => {
+      if (element.type === "text") {
+        const story = stories.get(element.story);
+        return [{id: element.id, text: story.text, ...(story.runs?.length ? {runs: story.runs} : {})}];
+      }
+      return ["barcode", "qr-code"].includes(element.type) ? [{id: element.id, data: element.data}] : [];
+    });
+    if (canonical(listed) !== canonical(test.elements)) throw new Error(`materialize diverged: ${test.name}: ${JSON.stringify(listed)}`);
+  }
+  if (failing < 3) throw new Error(`only ${failing} failing derived columns`);
+  console.log(`v6 functions: ${engineV6.pages.length} pages, ${engineV6.calls.length} calls, ${v6Fixture.fields.length} fields cases, ${v6Fixture.materialize.length} records`);
+}
 
 // Across the split, with the printer module: renderMonoPage here, then plan
 // there, gives every record its plan text or error text, or for a document

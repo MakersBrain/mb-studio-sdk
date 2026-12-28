@@ -4,7 +4,8 @@
 //! the one it ports:
 //!
 //! - [`resolve_record`]: `resolveRecord` (`core/template/derived.ts`), the
-//!   record with its derived columns computed in order;
+//!   record with its derived columns computed in order, and
+//!   [`resolve_record_lenient`] its lenient mode (story E3-04);
 //! - [`materialize`]: `materializeRecord` (`core/template/materialize.ts`),
 //!   with `mergeText` and the `mergeRuns` and `normalizeRuns` of
 //!   `core/text/text-runs.ts`, and the copy count of `reviewQuantities`
@@ -38,7 +39,7 @@ use crate::model::{Element, Story, StudioDocument};
 /// together: 128 MiB, the `max_output_bytes` of the v5 materialization
 /// (`v5::limits::ProcessingLimits`). Each expression is bounded by the
 /// evaluator; this bounds a document of many.
-const MAX_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
+pub(super) const MAX_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
 
 /// The locale and date a document is filled in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,6 +202,38 @@ pub fn resolve_record(
     options: Options<'_>,
 ) -> Result<BTreeMap<String, String>, MaterializeError> {
     resolve(document, record, options, &mut Budget(0))
+}
+
+/// `record` with the document's derived columns computed as
+/// [`resolve_record`] computes them, but a column that does not evaluate
+/// takes the text of its error after a warning sign, `\u{26a0} ` (for example
+/// `\u{26a0} unknown field: price`), and the columns after it are still
+/// computed: `resolveRecord` in its lenient mode, which the editor's canvas
+/// and data panels read so that a broken formula never stops them
+/// (`currentResolvedRecord`, story E3-04). The text quotes the field,
+/// transform or value at fault, as the TypeScript's does; it is a value of
+/// the record, not an error.
+///
+/// A column whose value would take the record over the 128 MiB that
+/// [`materialize`] writes at most takes the text of
+/// [`TemplateError::Limit`] instead.
+pub fn resolve_record_lenient(
+    document: &StudioDocument,
+    record: &BTreeMap<String, String>,
+    options: Options<'_>,
+) -> BTreeMap<String, String> {
+    let mut resolved = record.clone();
+    let Some(data) = &document.data else {
+        return resolved;
+    };
+    let mut budget = Budget(0);
+    for column in &data.derived {
+        let value = evaluate_with_context(column.expression.as_str(), context(&resolved, options))
+            .and_then(|value| budget.spend(value.len()).map(|()| value))
+            .unwrap_or_else(|error| format!("\u{26a0} {error}"));
+        resolved.insert(column.name.as_str().to_owned(), value);
+    }
+    resolved
 }
 
 fn resolve(
