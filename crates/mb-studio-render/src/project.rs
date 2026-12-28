@@ -98,6 +98,13 @@
 //! and a story whose alignment is `justify` or whose paragraphs set another
 //! alignment or line height than its defaults.
 //!
+//! A line is the segment across the middle of its box (story E3-52), which
+//! the editor writes as its `flatLineBox` and `drawingLineBox` do
+//! (`core/geometry/line-geometry.ts`): a line v5 draws itself in a box of no
+//! height, 1 or 2 µm high about the same centre, since v5 draws a line along
+//! its box's diagonal; a drawn line whose box has no height in a box as tall
+//! as its stroke, about the same centre, since v5 cuts a drawing to its box.
+//!
 //! A line or an unfilled shape whose stroke is 0 wide, or an unfilled shape
 //! without a stroke, draws nothing in v6, while v5 refuses such a document.
 //! The projection writes it hidden, with the narrowest stroke v5 accepts
@@ -631,7 +638,11 @@ impl<'d> Projection<'d> {
             _ => false,
         };
         let mut common = self.common(index, element, contained)?;
-        if let Some(svg) = self.drawing(index, element)? {
+        if let Element::Line { stroke, .. } = element {
+            common.transform =
+                drawing::line_box(common.transform, stroke.width.0, drawing::drawn(element));
+        }
+        if let Some(svg) = self.drawing(index, element, &common.transform)? {
             // The drawing carries the opacity (`sdk-document.ts:233-238`).
             common.opacity_permille = None;
             return Ok(v5::Element::Svg {

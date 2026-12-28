@@ -37,6 +37,7 @@ use crate::model::generated::{
 
 use super::js::{n, number};
 use super::{ProjectError, ProjectErrorCode, Projection};
+use crate::v5::document as v5;
 
 /// The editor's `printsAsSvg` (`thermal-svg.ts:13-23`): polygons, stars and
 /// paths always; a rectangle, ellipse, triangle or line filled with a
@@ -120,61 +121,98 @@ fn fraction(permille: i64) -> f64 {
     value / 1000.0
 }
 
+/// The greatest height of a line's box of no height, in micrometres: v6
+/// refuses 0, and 1 or 2 keeps any centre (mb-studio's `NO_HEIGHT`).
+const NO_HEIGHT: i64 = 2;
+
+/// The box the editor writes a line in (story E3-52, `flatLineBox` and
+/// `drawingLineBox`, `core/geometry/line-geometry.ts`), from the box
+/// `transform` its line crosses the middle of and its stroke `width` in
+/// micrometres. v5 draws a line it draws itself along its box's diagonal, so
+/// that line, not `drawn`, gets a box of no height about the same centre: 1
+/// high for an odd height and 2 for an even one, so the centre stays. v5 cuts
+/// a drawing to its box, so a `drawn` line whose box has no height gets a box
+/// as tall as its stroke, about the same centre: its height raised by 1 where
+/// the difference is odd. Any other box is returned as it is.
+pub(super) fn line_box(transform: v5::Transform, width: i64, drawn: bool) -> v5::Transform {
+    let height = transform.height;
+    if drawn {
+        if height > NO_HEIGHT {
+            return transform;
+        }
+        let stroke = height.max(width);
+        let tall = if (stroke - height) % 2 == 0 {
+            stroke
+        } else {
+            stroke + 1
+        };
+        v5::Transform {
+            y: transform.y - (tall - height) / 2,
+            height: tall,
+            ..transform
+        }
+    } else {
+        if height <= NO_HEIGHT {
+            return transform;
+        }
+        let flat = if height % 2 == 1 { 1 } else { 2 };
+        v5::Transform {
+            y: transform.y + (height - flat) / 2,
+            height: flat,
+            ..transform
+        }
+    }
+}
+
 impl Projection<'_> {
-    /// The SVG text of a drawn element (`thermalSvgResource`); `None` for an
-    /// element [`drawn`] does not draw.
+    /// The SVG text of a drawn element (`thermalSvgResource`), drawn in the
+    /// size of `placed`, the box the v5 element is written with; `None` for
+    /// an element [`drawn`] does not draw.
     pub(super) fn drawing(
         &self,
         index: usize,
         element: &Element,
+        placed: &v5::Transform,
     ) -> Result<Option<String>, ProjectError> {
         let (shape, kind) = match element {
             Element::Rectangle {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
                 corner_radius,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Rectangle {
                     corner_radius: fraction(corner_radius.0),
                 },
             ),
             Element::Ellipse {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
                 ..
-            } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
-                Kind::Ellipse,
-            ),
+            } => ((id, fill.as_ref(), stroke.as_ref(), opacity), Kind::Ellipse),
             Element::Triangle {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Triangle,
             ),
             Element::Line {
                 id,
-                transform,
                 stroke,
                 opacity,
                 ..
-            } => ((id, transform, None, Some(stroke), opacity), Kind::Line),
+            } => ((id, None, Some(stroke), opacity), Kind::Line),
             Element::Polygon {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
@@ -184,7 +222,7 @@ impl Projection<'_> {
                 random_seed,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Polygon(Vertices {
                     star: false,
                     sides: *sides,
@@ -196,7 +234,6 @@ impl Projection<'_> {
             ),
             Element::Star {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
@@ -207,7 +244,7 @@ impl Projection<'_> {
                 random_seed,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Polygon(Vertices {
                     star: true,
                     sides: *points,
@@ -219,7 +256,6 @@ impl Projection<'_> {
             ),
             Element::Path {
                 id,
-                transform,
                 fill,
                 stroke,
                 opacity,
@@ -228,7 +264,7 @@ impl Projection<'_> {
                 generator,
                 ..
             } => (
-                (id, transform, fill.as_ref(), stroke.as_ref(), opacity),
+                (id, fill.as_ref(), stroke.as_ref(), opacity),
                 Kind::Path {
                     commands,
                     fill_rule: *fill_rule,
@@ -243,11 +279,11 @@ impl Projection<'_> {
         if !drawn(element) {
             return Ok(None);
         }
-        let (id, transform, fill, stroke, opacity) = shape;
+        let (id, fill, stroke, opacity) = shape;
         let shape = Shape {
             id: id.as_str(),
-            width: fraction(i64::try_from(transform.width.0.get()).unwrap_or(i64::MAX)),
-            height: fraction(i64::try_from(transform.height.0.get()).unwrap_or(i64::MAX)),
+            width: fraction(placed.width),
+            height: fraction(placed.height),
             fill,
             stroke,
             opacity: fraction(opacity.0),
