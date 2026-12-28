@@ -22,8 +22,8 @@ publish = false
 # MakersBrain fork too, `text-layout` (story E4-01): `cargo package` drops the
 # workspace's [patch.crates-io], so the archive resolves crates.io's parley,
 # which those files do not build against or fail; build.rs turns the feature
-# into a compile error there instead. `src/layout/` is where the layout code
-# goes (story E4-09).
+# into a compile error there instead. `src/layout/` holds the layout code
+# (story E4-09), and `tests/layout.rs` and `fixtures/layout/` its tests.
 # The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
 # converted goldens of tools/convert-v5, outside the crate, so the archive
 # leaves it out, and the scenes it holds them to with it.
@@ -31,10 +31,12 @@ publish = false
 # files outside the crate, and every file that only a fork's feature compiles;
 # CI tests the archive.
 exclude = [
+    "/fixtures/layout/",
     "/fixtures/scene/corpus/",
     "/src/layout/",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
+    "/tests/layout.rs",
     "/tests/scene_corpus.rs",
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
@@ -264,4 +266,9 @@ required-features = ["v5"]
 # parley fails; the archive leaves the test out.
 [[test]]
 name = "soft_hyphen"
+required-features = ["text-layout"]
+
+# The paragraph layout of story E4-09, on the fork too.
+[[test]]
+name = "layout"
 required-features = ["text-layout"]
