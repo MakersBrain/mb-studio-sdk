@@ -476,6 +476,10 @@ These changes make the first release, 0.1.0.
   Natively `mb_studio_render::import::pdf` stays unbounded: a native caller
   that takes untrusted PDFs runs the import in a child process with a
   memory limit and a timeout.
+- The test that large and hostile PDFs are refused with typed errors gives
+  each refusal 30 s in an unoptimised build and 5 s in a release build. On
+  GitHub's runners the debug build had taken 5.5 s for five A4 pages at
+  300 dpi, failing pull requests that did not touch the import.
 - The v5 renderer draws an ellipse's outline as the band `strokeWidth` wide
   about the ellipse that runs half the outline's width inside its box: the
   dots whose centre is within half the outline's width of that ellipse, as
