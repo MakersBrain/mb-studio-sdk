@@ -353,6 +353,66 @@ fn a_pdf_profile_without_dpi_exports_at_300_dpi() {
     assert_eq!(image_sizes(&sheet), [(2480, 3508)]);
 }
 
+/// The labels of a sheet are projected at the dpi of the document's
+/// `thermal` profile, else at the sheet's dpi: a document without a
+/// `thermal` profile writes the sheet of one whose `thermal` profile is at
+/// the sheet's 300 dpi, which is not the sheet of the golden's 203 dpi.
+#[test]
+fn a_sheet_without_a_thermal_profile_projects_its_labels_at_the_sheet_dpi() {
+    let request =
+        json!({ "format": "pdf", "profile": "sheet", "records": { "indices": [0, 1, 2] } });
+    let sheet = |document: &Value| export(&serde_json::to_vec(document).unwrap(), &request);
+    let mut without = template_document();
+    without["outputs"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|profile| profile["kind"] != "thermal");
+    let mut at_300 = template_document();
+    assert_eq!(at_300["outputs"][0]["kind"], "thermal");
+    at_300["outputs"][0]["dpi"] = 300.into();
+    let fallback = sheet(&without);
+    assert!(
+        fallback == sheet(&at_300),
+        "the labels are not projected at the sheet's dpi"
+    );
+    assert!(fallback != sheet(&template_document()));
+}
+
+/// A page of a record that does not project names the record: `item` is its
+/// index in the request, as for a record that does not fill.
+#[test]
+fn a_page_that_does_not_project_names_its_record() {
+    let document = template_bytes();
+    // More bytes than a QR code holds: the projection refuses the second
+    // record's page.
+    let long = "x".repeat(3000);
+    let rows = json!([
+        { "name": "Alpha", "price": "1.00", "qty": "1" },
+        { "name": long, "price": "2.00", "qty": "1" }
+    ]);
+    for (profile, format) in [("thermal", "pdf"), ("sheet", "pdf")] {
+        let request = json!({ "format": format, "profile": profile, "records": { "rows": rows } });
+        let error = mb_studio_wasm::export_document(&document, &request.to_string()).unwrap_err();
+        assert!(
+            error.code().as_str().starts_with("render.qr"),
+            "{profile}: {}",
+            error.text()
+        );
+        assert_eq!(error.details().item, Some(1), "{profile}");
+    }
+    // A stored record is named by its place in the request, not in the
+    // document.
+    let mut stored = template_document();
+    stored["data"]["records"][0]["name"] = long.into();
+    let error = mb_studio_wasm::export_document(
+        &serde_json::to_vec(&stored).unwrap(),
+        &json!({ "format": "pdf", "profile": "thermal", "records": { "indices": [1, 0] } })
+            .to_string(),
+    )
+    .unwrap_err();
+    assert_eq!(error.details().item, Some(1));
+}
+
 /// A PNG takes the request's dpi, else the profile's, else 300; one page of
 /// one record.
 #[test]

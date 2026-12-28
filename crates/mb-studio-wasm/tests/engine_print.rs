@@ -17,9 +17,13 @@
 //! replayed from the converted golden of each (`tools/convert-v5/fixtures/
 //! expected/<name>.mbs.json`), through its thermal profile at the profile's
 //! dpi: 266 records, single and batch, the plan's length and SHA-256 or its
-//! error text. The records of `images` and `image-crop-small` are left out:
+//! error text. The 18 records of `images` and `image-crop-small` are apart:
 //! their goldens print another raster on v6 on purpose (question 4 of
-//! mb-studio's E1 stories; their thermal records hold a `v6` raster).
+//! mb-studio's E1 stories), the `v6` raster of their thermal records, which
+//! `renderMonoPageV6` draws, and `fixtures/engine-print.json` records what
+//! those rasters plan into; the one record whose error does not depend on
+//! the raster gives the recorded error. Run with `UPDATE_ENGINE_PRINT=1` to
+//! rewrite that file after a change meant to change those plans.
 use mb_printer_core::{capabilities, limits::PlanLimits, page, raster::PackedMonoRaster};
 use mb_studio_render::store::sha256_hex;
 use mb_studio_render::v5::limits::WireLimits;
@@ -29,6 +33,8 @@ use std::path::{Path, PathBuf};
 
 const RECORDS: &str = "fixtures/thermal-plan/records.json";
 const CORPUS: &str = "tools/convert-v5/fixtures/expected";
+const V6_PLANS: &str = "fixtures/engine-print.json";
+const UPDATE: &str = "UPDATE_ENGINE_PRINT";
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -77,8 +83,9 @@ fn plan_pages(model: &str, pages: &[page::Page], options: &str) -> Result<String
 }
 
 /// The page of a converted golden, through its thermal profile at the
-/// profile's dpi, as the printer module reads a `MonoPage`.
-fn golden_page(name: &str) -> page::Page {
+/// profile's dpi, as the printer module reads a `MonoPage`, and the SHA-256
+/// of its dots, packed as the thermal records pack a raster.
+fn golden_page(name: &str) -> (page::Page, String) {
     let path = format!("{CORPUS}/{name}.mbs.json");
     let bytes = fs::read(workspace().join(&path)).unwrap();
     let document: Value = serde_json::from_slice(&bytes).unwrap();
@@ -91,7 +98,8 @@ fn golden_page(name: &str) -> page::Page {
         &options.to_string(),
     )
     .unwrap_or_else(|error| panic!("{name}: {}", error.text()));
-    page::Page {
+    let sha256 = sha256_hex(mono.raster.bytes());
+    let page = page::Page {
         raster: PackedMonoRaster::try_new(
             mono.raster.width(),
             mono.raster.height(),
@@ -105,7 +113,40 @@ fn golden_page(name: &str) -> page::Page {
             height_um: mono.media.height_um,
             continuous: mono.media.continuous,
         },
+    };
+    (page, sha256)
+}
+
+/// The names of the v5 corpus documents of a record, or `None` for a record
+/// of another corpus.
+fn corpus_names(record: &Value) -> Option<Vec<String>> {
+    record["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|id| id.as_str().unwrap().strip_prefix("v5/").map(str::to_owned))
+        .collect()
+}
+
+/// Whether a golden prints its thermal record's `v6` raster (E1 question 4).
+fn prints_v6_raster(name: &str) -> bool {
+    json_file(&format!("{CORPUS}/{name}.thermal.json"))
+        .get("v6")
+        .is_some()
+}
+
+/// The plan of a record, from the pages of its goldens.
+fn replay(record: &Value, names: &[String]) -> Value {
+    let pages: Vec<page::Page> = names.iter().map(|name| golden_page(name).0).collect();
+    let mut options: Value = serde_json::from_str(record["options"].as_str().unwrap()).unwrap();
+    if record["call"] == "batch" {
+        options["batch"] = true.into();
     }
+    outcome(plan_pages(
+        record["model"].as_str().unwrap(),
+        &pages,
+        &options.to_string(),
+    ))
 }
 
 /// A plan as the records keep it: its length and SHA-256, or the error text.
@@ -122,37 +163,14 @@ fn the_plan_records_replayed_from_the_converted_goldens_give_the_same_plans() {
     let mut replayed = 0;
     let mut problems = Vec::new();
     for record in records["records"].as_array().unwrap() {
-        let documents: Vec<&str> = record["documents"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|id| id.as_str().unwrap())
-            .collect();
-        let Some(names) = documents
-            .iter()
-            .map(|id| id.strip_prefix("v5/"))
-            .collect::<Option<Vec<_>>>()
-        else {
+        let Some(names) = corpus_names(record) else {
             continue;
         };
         // The goldens that print another raster on v6 on purpose.
-        if names.iter().any(|name| {
-            json_file(&format!("{CORPUS}/{name}.thermal.json"))
-                .get("v6")
-                .is_some()
-        }) {
+        if names.iter().any(|name| prints_v6_raster(name)) {
             continue;
         }
-        let pages: Vec<page::Page> = names.iter().map(|name| golden_page(name)).collect();
-        let mut options: Value = serde_json::from_str(record["options"].as_str().unwrap()).unwrap();
-        if record["call"] == "batch" {
-            options["batch"] = true.into();
-        }
-        let plan = outcome(plan_pages(
-            record["model"].as_str().unwrap(),
-            &pages,
-            &options.to_string(),
-        ));
+        let plan = replay(record, &names);
         if plan != record["plan"] {
             problems.push(format!(
                 "{}: {plan}, recorded {}",
@@ -163,4 +181,56 @@ fn the_plan_records_replayed_from_the_converted_goldens_give_the_same_plans() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     assert_eq!(replayed, 266, "the records of the v5 corpus but images");
+}
+
+/// The 18 records of `images` and `image-crop-small`, whose goldens print
+/// the `v6` raster of their thermal records: `renderMonoPageV6` draws that
+/// raster, its plans are those `fixtures/engine-print.json` records, and the
+/// record whose error does not depend on the raster gives the error that
+/// `fixtures/thermal-plan/records.json` records.
+#[test]
+fn the_plan_records_of_the_v6_rasters_give_the_recorded_plans() {
+    for name in ["images", "image-crop-small"] {
+        let raster = &json_file(&format!("{CORPUS}/{name}.thermal.json"))["v6"];
+        let (page, sha256) = golden_page(name);
+        assert_eq!(
+            json!([page.raster.width(), page.raster.height(), sha256]),
+            json!([raster["width"], raster["height"], raster["sha256"]]),
+            "{name}: renderMonoPageV6 does not draw the v6 raster"
+        );
+    }
+    let records = json_file(RECORDS);
+    let mut plans = Vec::new();
+    for record in records["records"].as_array().unwrap() {
+        let Some(names) = corpus_names(record) else {
+            continue;
+        };
+        if !names.iter().any(|name| prints_v6_raster(name)) {
+            continue;
+        }
+        let plan = replay(record, &names);
+        if record["plan"]["error"]
+            .as_str()
+            .is_some_and(|error| error.starts_with("unsupported resource element"))
+        {
+            assert_eq!(plan, record["plan"], "{}", record["name"]);
+        }
+        plans.push(json!({ "name": record["name"], "plan": plan }));
+    }
+    assert_eq!(plans.len(), 18);
+    let fixture = json!({
+        "spdxLicense": "AGPL-3.0-or-later",
+        "description": "The plans of the records of fixtures/thermal-plan/records.json whose goldens print the v6 raster of their thermal records on purpose (images and image-crop-small, E1 question 4), story E3-05: each page drawn by renderMonoPageV6 from the converted golden and planned by the printer module, the plan's length and SHA-256 or its error text. Written by crates/mb-studio-wasm/tests/engine_print.rs; run it with UPDATE_ENGINE_PRINT=1 to rewrite; wasm-node-equivalence.cjs holds the module and the printer module to it.",
+        "records": plans,
+    });
+    let path = workspace().join(V6_PLANS);
+    let text = format!("{}\n", serde_json::to_string_pretty(&fixture).unwrap());
+    if std::env::var_os(UPDATE).is_some() {
+        fs::write(&path, text).unwrap();
+    } else {
+        assert!(
+            fs::read_to_string(&path).is_ok_and(|recorded| recorded == text),
+            "{V6_PLANS} differs from the plans; run with {UPDATE}=1 after a change meant to change them"
+        );
+    }
 }

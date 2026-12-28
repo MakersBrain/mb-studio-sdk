@@ -467,6 +467,17 @@ fn draw_cut_marks(
 mod tests {
     use super::*;
 
+    /// The defaults of the version-neutral plan's limits are those of the
+    /// v5 processing limits it reads, so a plan without limits of its own
+    /// is the v5 plan.
+    #[test]
+    fn the_impose_limits_default_to_the_processing_limits() {
+        assert_eq!(
+            impose::Limits::default(),
+            impose::Limits::from(&ProcessingLimits::default())
+        );
+    }
+
     fn grid(order: FillOrder) -> SheetDefinition {
         SheetDefinition::Grid {
             grid: SheetGrid {

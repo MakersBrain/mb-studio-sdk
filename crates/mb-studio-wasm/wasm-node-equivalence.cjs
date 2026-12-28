@@ -558,6 +558,69 @@ for (const test of engineV6.calls) {
   if (mono.kind !== "mono" || mono.width !== rgba.width || mono.height !== rgba.height || mono.dpi !== rgba.dpi || JSON.stringify(mono.media) !== JSON.stringify(rgba.media) || sha256(mono.pixels) !== sha256(packed)) throw new Error("renderMonoPageV6 diverged from renderPage");
   console.log(`v6 outputs: ${engineOutputs.calls.length} calls`);
 }
+// A document of over 5 MB, most of it an image in its own dataBase64,
+// exported 1,000 times onto a label sheet (story E3-05): each label shares
+// the image's bytes, so the export writes its PDF, where copying the data
+// into each label stopped the module (RuntimeError: unreachable), and the
+// module still answers after it.
+{
+  const crcTable = Array.from({length: 256}, (_, value) => {
+    for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    return value >>> 0;
+  });
+  const crc32 = bytes => {
+    let crc = 0xffffffff;
+    for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0);
+    out.write(type, 4, "latin1");
+    data.copy(out, 8);
+    out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+    return out;
+  };
+  // A grey PNG of 2100 x 2100 noise, stored without compression.
+  const side = 2100;
+  const raw = Buffer.alloc((side + 1) * side);
+  let state = 0x2545f491;
+  for (let index = 0; index < raw.length; index += 1) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    raw[index] = index % (side + 1) === 0 ? 0 : state & 255;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(side, 0);
+  header.writeUInt32BE(side, 4);
+  header[8] = 8;
+  const png = Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header),
+    chunk("IDAT", require("node:zlib").deflateSync(raw, {level: 0})), chunk("IEND", Buffer.alloc(0)),
+  ]);
+  const hash = sha256(png);
+  const document = readJson("tools/convert-v5/fixtures/expected/template.mbs.json");
+  document.outputs.push({
+    id: "sheet", name: "Sheet", kind: "label-sheet", colour: {space: "mono"}, raster: {dither: "auto", threshold: 128},
+    imposition: {firstSlot: 0, fillOrder: "row-major", sheet: {
+      kind: "grid", paperWidth: 210000, paperHeight: 297000, rows: 12, columns: 3, labelWidth: 60000,
+      labelHeight: 22000, marginLeft: 10000, marginTop: 5500, gapX: 5000, gapY: 2000,
+    }},
+  });
+  document.resources = [...(document.resources ?? []), {sha256: hash, byteLength: png.length, mediaType: "image/png", name: "noise.png", dataBase64: png.toString("base64")}];
+  document.pages[0].elements.push({id: "noise", name: "Noise", type: "image", resource: hash, fit: "contain", transform: {x: 45000, y: 1000, width: 10000, height: 10000, rotation: 0}});
+  const bytes = new TextEncoder().encode(JSON.stringify(document));
+  if (bytes.length < 5300000) throw new Error(`the large document is ${bytes.length} bytes`);
+  const started = Date.now();
+  const before = process.memoryUsage().rss;
+  const exported = wasm.exportDocument(bytes, JSON.stringify({format: "pdf", profile: "sheet", copies: 1000}));
+  const growth = process.memoryUsage().rss - before;
+  if (!(exported instanceof Uint8Array) || Buffer.from(exported.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new Error("the large sheet export wrote no PDF");
+  if (growth > 1024 * 1024 * 1024) throw new Error(`the large sheet export grew the memory by ${growth} bytes`);
+  if (JSON.parse(wasm.buildInfo()).name !== "mb-studio-wasm") throw new Error("the module did not answer after the large export");
+  console.log(`Large sheet export: ${bytes.length} bytes, 1000 copies, ${exported.length} bytes of PDF in ${(Date.now() - started) / 1000} s, memory grew ${Math.round(growth / 2 ** 20)} MiB`);
+}
 
 // Across the split, with the printer module: renderMonoPage here, then plan
 // there, gives every record its plan text or error text, or for a document
@@ -589,22 +652,29 @@ if (printer) {
   // Story E3-05: the records of the v5 corpus, replayed from the converted
   // goldens, renderMonoPageV6 here and plan there, give the same plans, as
   // natively (tests/engine_print.rs), or the same error texts; images and
-  // image-crop-small print another raster on v6 on purpose (E1 question 4).
+  // image-crop-small print another raster on v6 on purpose (E1 question 4),
+  // and their 18 records give the plans of fixtures/engine-print.json.
+  const v6Plans = new Map(readJson("fixtures/engine-print.json").records.map(record => [record.name, record.plan]));
   const goldens = new Map();
   const golden = name => {
     if (!goldens.has(name)) {
       const bytes = new Uint8Array(fs.readFileSync(path.join(root, `tools/convert-v5/fixtures/expected/${name}.mbs.json`)));
       const document = JSON.parse(new TextDecoder().decode(bytes));
       const thermal = readJson(`tools/convert-v5/fixtures/expected/${name}.thermal.json`);
-      goldens.set(name, thermal.v6 ? undefined : wasm.renderMonoPageV6(bytes, document.pages[0].id, JSON.stringify({dpi: document.outputs[0].dpi, profile: document.outputs[0].id})));
+      const page = wasm.renderMonoPageV6(bytes, document.pages[0].id, JSON.stringify({dpi: document.outputs[0].dpi, profile: document.outputs[0].id}));
+      if (thermal.v6 && (page.width !== thermal.v6.width || page.height !== thermal.v6.height || sha256(page.pixels) !== thermal.v6.sha256)) throw new Error(`renderMonoPageV6 of ${name} is not its v6 raster`);
+      goldens.set(name, {page, v6: thermal.v6 !== undefined});
     }
     return goldens.get(name);
   };
   let replayed = 0;
+  let v6Replayed = 0;
   for (const record of planRecords) {
     if (!record.documents.every(id => id.startsWith("v5/"))) continue;
-    const pagesV6 = record.documents.map(id => golden(id.slice(3)));
-    if (pagesV6.some(page => page === undefined)) continue;
+    const rendered = record.documents.map(id => golden(id.slice(3)));
+    const pagesV6 = rendered.map(entry => entry.page);
+    const expected = rendered.some(entry => entry.v6) ? v6Plans.get(record.name) : record.plan;
+    if (expected === undefined) throw new Error(`fixtures/engine-print.json has no plan for ${record.name}`);
     const options = record.call === "batch" ? JSON.stringify({...JSON.parse(record.options), batch: true}) : record.options;
     let actual;
     try {
@@ -613,11 +683,12 @@ if (printer) {
     } catch (error) {
       actual = {error: String(error)};
     }
-    if (actual.error !== record.plan.error || actual.length !== record.plan.length || actual.sha256 !== record.plan.sha256) throw new Error(`plan of v6 pages diverged: ${record.name}: ${JSON.stringify(actual)}`);
-    replayed += 1;
+    if (actual.error !== expected.error || actual.length !== expected.length || actual.sha256 !== expected.sha256) throw new Error(`plan of v6 pages diverged: ${record.name}: ${JSON.stringify(actual)}`);
+    if (rendered.some(entry => entry.v6)) v6Replayed += 1;
+    else replayed += 1;
   }
-  if (replayed !== 266) throw new Error(`only ${replayed} records replayed from the converted goldens`);
-  console.log(`v6 pages planned by the printer module: ${replayed} records`);
+  if (replayed !== 266 || v6Replayed !== 18) throw new Error(`only ${replayed} and ${v6Replayed} records replayed from the converted goldens`);
+  console.log(`v6 pages planned by the printer module: ${replayed} records, and ${v6Replayed} of the v6 rasters`);
 }
 // One allocation per put (story E2-46): the module keeps the block the glue
 // copies each Uint8Array into, so a fresh instance, made by the web glue, grows
