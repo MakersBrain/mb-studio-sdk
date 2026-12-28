@@ -241,3 +241,10 @@ These changes make the first release, 0.1.0.
   mb-studio records the reference's results for its reader's differential
   test and for the packages its writer makes, without a crate of its own.
   Without the variable the test reads the committed fixtures.
+- `convert-v5 --allow-over-flat-limit` (`Options::allow_over_flat_limit`)
+  writes a document larger than the 16 MiB a flat `.mbs.json` may be,
+  instead of refusing it with `document.too_large`, when it is valid as a
+  `.mbs` package would hold it, for mb-studio's
+  `tools/convert-drive --package` to write as a package (story E3-18). The
+  converter still refuses such a document by default, and the option
+  changes nothing for a document within the limit.
