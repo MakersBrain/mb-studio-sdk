@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 use thiserror::Error;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GrayRaster {
-    pub width: u32,
-    pub height: u32,
-    pub pixels: Vec<u8>,
-}
+// The grey raster moved to the version-neutral `crate::import` (story E3-05),
+// with `new`; this module keeps its checked constructor, its validation and
+// its dithering.
+pub use crate::import::GrayRaster;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonoRaster {
     pub width: u32,
@@ -76,13 +74,6 @@ impl GrayRaster {
         })
     }
 
-    pub fn new(width: u32, height: u32, white: u8) -> Self {
-        Self {
-            width,
-            height,
-            pixels: vec![white; width as usize * height as usize],
-        }
-    }
     pub fn validate(&self) -> Result<(), RasterError> {
         let expected = checked_pixel_len(self.width, self.height, u64::MAX)?;
         if self.pixels.len() == expected {

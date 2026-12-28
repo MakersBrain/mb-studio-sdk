@@ -143,6 +143,10 @@ jsonschema = { version = "0.33", default-features = false }
 # The v5 tests, moved from mb-printer-core (story E2-11), build only with the
 # feature of the code they test.
 [[test]]
+name = "import"
+required-features = ["model", "import-pdf"]
+
+[[test]]
 name = "v5_colour"
 required-features = ["v5"]
 

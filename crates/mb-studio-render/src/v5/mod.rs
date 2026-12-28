@@ -8,7 +8,9 @@
 //! for its paths and the removal of `render::render_for_printer*`, which
 //! mb-printer-wasm now composes. `template` re-exports the template
 //! evaluator, which moved to the version-neutral `crate::template` (story
-//! E3-03). `raster` and `limits` are this side's
+//! E3-03), and `laposte` and `pdf_import` the La Poste stamps and the PDF
+//! normalisation, which moved to the version-neutral `crate::import` (story
+//! E3-05). `raster` and `limits` are this side's
 //! copies: the raster types with the dithering the render ends with, and the
 //! document limits with the wire limits. A render reaches a printer as a
 //! packed mono page (`raster::PackedMonoRaster`), which the printer side
