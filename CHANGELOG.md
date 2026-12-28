@@ -638,3 +638,43 @@ These changes make the first release, 0.1.0.
   crates.io's krilla, has no PDF export: CI and the release test it without
   `pdf`, as without `text-layout`, turning `pdf` on there stops the build
   with a message that names the fork, and the release notes say so.
+- `crates/mb-studio-render/tests/thermal_identity.rs` holds the thermal
+  bytes of the corpus to today's records through whatever print path draws
+  them (story E4-16). Each page is drawn through one function,
+  `thermal_page(document, page)`, which returns the packed mono page or the
+  error text; today it is the v6 path of `renderMonoPageV6`, the projection
+  onto v5 and the v5 renderer through the golden's thermal profile at its
+  dpi, and story E4-17 points it at the scene. The page of each of the 18
+  converted goldens is held to its `.thermal.json`: the `v6` raster where
+  the record has one, which the v6 path prints on purpose (`images` and
+  `image-crop-small`), the `editor` raster otherwise; which goldens have one
+  is read from the records. The 284 records of
+  `fixtures/thermal-plan/records.json` whose documents all have a v6
+  conversion are replayed from those pages as `tests/thermal_plan.rs` plays
+  them, whose case list and planning step move to
+  `tests/support/thermal_plan.rs` so that both tests run the same code: 266
+  against `records.json`, head rasters and plan or the error text (127 hold
+  an error), and the 18 of `images` and `image-crop-small` against
+  `fixtures/engine-print.json`, the plan or its error text (6 hold an
+  error), with their inputs against `records.json`. The 113 records whose
+  documents have no v6 conversion are named as not compared. The new
+  `fixtures/engine-scene.json`, written with `UPDATE_SCENE_RECORDS=1`, holds
+  what the current path gives: each page's dither, size, black dots and
+  SHA-256, each compared record in `records.json`'s form, and the names of
+  the records not compared; today it equals its references. The new
+  `fixtures/rebaseline-e4.json` lists the pages and records allowed to
+  differ from their reference, each with its causes (`outline-text`, and
+  `qr-unfitted`, `drawing-96dpi`, `image-cover` and `image-crop` for causes
+  (a), (c), (e) and (f) of decision 3 of the E4 stories) and the dots that
+  differ; it is empty, and story E4-22 fills it. While the projection path
+  exists beside `thermal_page`, the test runs both, and for each page they
+  draw differently it names the element kinds on the page, counts the dots
+  that differ and writes a before and an after PNG to
+  `target/tmp/thermal-identity/`. Three tests of the file turn one dot of a
+  golden's page over, change a record's model or call, and break the list,
+  and check that each fails with the page's or the record's name. The
+  corpus is read through `tests/support/corpus.rs`, which
+  `tests/thermal_plan.rs` and `tests/scene_corpus.rs` now use too, so that
+  E3-46's move to `fixtures/v6/corpus/` changes the paths there alone. The
+  crate archive leaves the test out with the other tests that need
+  mb-printer-core. No record, golden, output or module changes.

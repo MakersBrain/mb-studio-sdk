@@ -1,0 +1,6 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "The corpus pages and E2-02 plan records allowed to print other bytes through the scene than their reference (their .thermal.json raster, fixtures/thermal-plan/records.json, or fixtures/engine-print.json for the records of documents that print their v6 raster), story E4-16; the one re-baseline of E4, which story E4-22 fills. Each entry gives the page's golden name or the record's name, its causes (outline-text, text in an outline font; qr-unfitted, drawing-96dpi, image-cover and image-crop, causes (a), (c), (e) and (f) of decision 3 of the E4 stories) and its dots, the dots that differ from the reference: the page's, or for a record the sum over the distinct pages of its documents, before the head fitting. Entries are in byte order of their names. crates/mb-studio-render/tests/thermal_identity.rs fails for a page or record that differs and is not listed, and for one that is listed and does not differ or whose dots are not those the projection path and the scene differ in.",
+  "pages": [],
+  "records": []
+}

@@ -1,0 +1,5350 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "What the current thermal print path gives for the corpus, story E4-16: each converted golden's page through thermal_page (its thermal profile, at its dpi), as dither, size, black dots and the SHA-256 of the packed rows; each record of fixtures/thermal-plan/records.json whose documents all have a v6 conversion, replayed from those pages and planned by mb-printer-core as the printer module plans, in that file's form; and the names of the records whose documents have none (v5Only), which tests/thermal_plan.rs guards on v5. Written by crates/mb-studio-render/tests/thermal_identity.rs with UPDATE_SCENE_RECORDS=1; byte-identical from then on. Every page and record equals its reference (its .thermal.json raster, records.json, or engine-print.json for the documents that print their v6 raster) unless fixtures/rebaseline-e4.json lists it.",
+  "pages": [
+    {
+      "name": "atelier-products",
+      "page": "page-1",
+      "dots": {
+        "black": 5331,
+        "dither": "Auto",
+        "height": 160,
+        "sha256": "82bfe2f505e5d69da7d2b5529dbf3c8234b1717b3c4e02cd00e6c01aa2ae0a0d",
+        "width": 240
+      }
+    },
+    {
+      "name": "colours",
+      "page": "page-1",
+      "dots": {
+        "black": 28220,
+        "dither": "Auto",
+        "height": 200,
+        "sha256": "a0e469818f4b0a66b5a6897cf582a1e55f940fc44cd72d8b1bd0075bb41620a8",
+        "width": 527
+      }
+    },
+    {
+      "name": "common",
+      "page": "page-1",
+      "dots": {
+        "black": 9423,
+        "dither": "Auto",
+        "height": 400,
+        "sha256": "ca8ec46ff83a3ab9e7dbd5e4c30684818ee950a27637b8dc668b198ae43dd84d",
+        "width": 575
+      }
+    },
+    {
+      "name": "elements",
+      "page": "page-1",
+      "dots": {
+        "black": 64192,
+        "dither": "Threshold(160)",
+        "height": 384,
+        "sha256": "640f5721d96b92db686826a80f6114525391ea48fb93ea429ec4d1faec624889",
+        "width": 719
+      }
+    },
+    {
+      "name": "example-label",
+      "page": "page-1",
+      "dots": {
+        "black": 4647,
+        "dither": "Auto",
+        "height": 160,
+        "sha256": "4ea50b14341ade04000d0259741c6384a635f5d65e473edc8e8b97b4fc9dec70",
+        "width": 240
+      }
+    },
+    {
+      "name": "groups",
+      "page": "page-1",
+      "dots": {
+        "black": 12212,
+        "dither": "Auto",
+        "height": 320,
+        "sha256": "b5bed12773e9fce0d667f629ca977c8aef8ce1ef77a7133503de952caca9b23b",
+        "width": 480
+      }
+    },
+    {
+      "name": "image-crop-small",
+      "page": "page-1",
+      "dots": {
+        "black": 6775,
+        "dither": "Auto",
+        "height": 128,
+        "sha256": "51b5d99b39e50accb07ff36bc4a65139e373bc9681f2d486dd191a1262c589f0",
+        "width": 176
+      }
+    },
+    {
+      "name": "images",
+      "page": "page-1",
+      "dots": {
+        "black": 41953,
+        "dither": "FloydSteinberg",
+        "height": 240,
+        "sha256": "7b311d1e1032cc8bb802ddcd59af4135f2d81d3beecf26f579909d5bdef8a52f",
+        "width": 575
+      }
+    },
+    {
+      "name": "media-continuous-fit",
+      "page": "page-1",
+      "dots": {
+        "black": 3185,
+        "dither": "Auto",
+        "height": 184,
+        "sha256": "238e526846e083a61f7f7a758bdf30fb6957e4c18bb0f09af76097477c171d1e",
+        "width": 400
+      }
+    },
+    {
+      "name": "media-continuous-fixed",
+      "page": "page-1",
+      "dots": {
+        "black": 13049,
+        "dither": "Bayer4",
+        "height": 320,
+        "sha256": "022d207ff90ffa8125cd568b641018afc8f57beadc5b97a565052561e4bec787",
+        "width": 400
+      }
+    },
+    {
+      "name": "media-rectangle",
+      "page": "page-1",
+      "dots": {
+        "black": 18653,
+        "dither": "Atkinson",
+        "height": 320,
+        "sha256": "b235a7df214843e669192c139cf7044f30d992155fb84eab2d569a2be0c58902",
+        "width": 480
+      }
+    },
+    {
+      "name": "media-round",
+      "page": "page-1",
+      "dots": {
+        "black": 8591,
+        "dither": "Auto",
+        "height": 320,
+        "sha256": "4637024ec2bbd111215a112111143ac59978583ad791b3de46a209c075c9b4e9",
+        "width": 320
+      }
+    },
+    {
+      "name": "product-label",
+      "page": "page-1",
+      "dots": {
+        "black": 5024,
+        "dither": "Auto",
+        "height": 160,
+        "sha256": "dffd4b574b9f544f8be2ace7a86d1a50da77060de847a0333a86527151813735",
+        "width": 240
+      }
+    },
+    {
+      "name": "resources",
+      "page": "page-1",
+      "dots": {
+        "black": 16029,
+        "dither": "Auto",
+        "height": 176,
+        "sha256": "208ee1f9fa4f96cac329f2798d0160afd119eb1402ff6004da3277f80d354651",
+        "width": 527
+      }
+    },
+    {
+      "name": "sdk-v5-text",
+      "page": "page-1",
+      "dots": {
+        "black": 1040,
+        "dither": "Auto",
+        "height": 271,
+        "sha256": "635d1261c7529c4157fb899276a2037c7630e682c9426d47e5115acff561c327",
+        "width": 508
+      }
+    },
+    {
+      "name": "shapes-drawn",
+      "page": "page-1",
+      "dots": {
+        "black": 24798,
+        "dither": "Auto",
+        "height": 320,
+        "sha256": "9acba9377cedcdd01f6fa0ee3e52adec5325e74c97c83b412e55437d2e55323a",
+        "width": 559
+      }
+    },
+    {
+      "name": "template",
+      "page": "page-1",
+      "dots": {
+        "black": 10081,
+        "dither": "Auto",
+        "height": 176,
+        "sha256": "ac8a75ae642f1c3407ed195d45f153ab84caaa37c3b65fa0c1b209a8246830e1",
+        "width": 480
+      }
+    },
+    {
+      "name": "text",
+      "page": "page-1",
+      "dots": {
+        "black": 19334,
+        "dither": "Auto",
+        "height": 400,
+        "sha256": "e2abbf31ce9e499680529ab1f8c7f3b5eee446260e757399d54df5aebe28dc5e",
+        "width": 639
+      }
+    }
+  ],
+  "records": [
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/atelier-products p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "8b88a90eb1b6a1d78dd76051973e2404b31823a986644b5ecbd2e8ac00bbf579",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/atelier-products m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 27461,
+        "sha256": "40fe89497f4cfe2f672b7ea908af36648c239e43fa2cdda46ec74acf6aec8415"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "3b675218bb31ee43499e802e3986721423f6c8256fe0e4ac8fb81f128cc63471",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/atelier-products m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 19785,
+        "sha256": "b55abdcba929796586e618dbfd8e3b5a9bc37f739b0929b932831ee7590301c5"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "f8b403028caa3749e288539e893945748eaf60f0970b097568da5c209d2e3769",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/atelier-products m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 26772,
+        "sha256": "403dd7639f69e268c35bda3d8a65751a9b07b333af80486e5e94b67f4bf2849f"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "40d6fd264b79461509d0922d8e06d5a65dbcd68f0cf43b97cc9a7e7f253ed9f1",
+        "widthBytes": 48
+      },
+      "model": "m110",
+      "name": "defaults v5/atelier-products m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 17876,
+        "sha256": "8eac3497f651ad06506506006fde204f38f7f396a17041ee0601d7cfd5e9b64d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e3dc0d6503b286702b59e841dc7655e5d67307db0c02315a410a6275969acbf0",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/atelier-products pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 66206,
+        "sha256": "ca705a55ffdf696a3dbd0e37ce23b91427b82c09074114abe2387532705c5213"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/atelier-products d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "5ef752da02d77259ae8d147b932a0a22edb192120b8fb95b5013f397230bf694",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/atelier-products ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 10409,
+        "sha256": "ed6b5feaed738841bae2b818327149c3a3a1f91095da460835e8c1539910805b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/atelier-products"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "5ef752da02d77259ae8d147b932a0a22edb192120b8fb95b5013f397230bf694",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/atelier-products ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 10409,
+        "sha256": "ed6b5feaed738841bae2b818327149c3a3a1f91095da460835e8c1539910805b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/colours p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "height": 200,
+        "sha256": "1ab1e7e0a5b6643e285f16beb81e7607debc0d4d91149019fff78e5a8f0f8065",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/colours m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 40028,
+        "sha256": "62aeabcd071593dcfeecc2107d8ff9635dc44fb2b04cd492f662d41996e94d80"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/colours m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "height": 200,
+        "sha256": "d2c7f424cd656a949a7222b0263030df379c3a7f2036aedc475795f001cf0731",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/colours m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 39099,
+        "sha256": "ea478e04749b5270688691ad8610262052850459c2d005bc3a070e3afdbf2b5f"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/colours m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "height": 200,
+        "sha256": "b0f64f6117050b1fb3a61dff1c76cb5422412303a22d9f1c0fbfe889cac67d9f",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/colours pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 77748,
+        "sha256": "dd6cadb4d4910fe5f1ecc7883d73cca154cb0b96c43f95031bf9224a6b0c3ca3"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/colours d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "height": 200,
+        "sha256": "d516a4de1618e7f7cb90ee4bd7ccc0349a13b981dcff30f065009f4ae6a8a249",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/colours ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 14412,
+        "sha256": "810dbb75679c97aff5a2567f2fc09733aca78a78f23666ae7a1b42c3173fa21a"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/colours"
+      ],
+      "head": {
+        "height": 200,
+        "sha256": "d516a4de1618e7f7cb90ee4bd7ccc0349a13b981dcff30f065009f4ae6a8a249",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/colours ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 14412,
+        "sha256": "810dbb75679c97aff5a2567f2fc09733aca78a78f23666ae7a1b42c3173fa21a"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/common p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "09eb7dc2d4d28638d348e915f5f6bd6877341e3719696e066349ab669993db2e",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/common m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 66737,
+        "sha256": "72ec1d633a182eb54e1caad83c6aa5a96cd5068351ec55a1f4cc80bc202f05c4"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/common m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "0b3e2cdd4a39684f5a1835f969a1d8db2f90798125feda949c0380b4e16e0b1e",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/common m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 64608,
+        "sha256": "aa94b6223ea3abf8fdc6a56ae8996e01d10fdb1881665cfd9af08cf7a8cf5685"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/common m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "d7b8a9fb6a0feaaeb9cbd551422b1958775e6114d0f492157217e51257e68df1",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/common pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 163564,
+        "sha256": "1baf8e5d5b205636d86dcaa0032c15e0f825bbfe7fadee41646bb5b76a1b147d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/common d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "6693c306b196f84865d968614501b8fc72ecf61cb3250389abf215ee3a042fd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/common ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 21506,
+        "sha256": "c1a159eb3e9e8385f0077163af8ffde51018a5b52ffaa476adda6b5631c3e97e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/common"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "6693c306b196f84865d968614501b8fc72ecf61cb3250389abf215ee3a042fd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/common ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 21506,
+        "sha256": "c1a159eb3e9e8385f0077163af8ffde51018a5b52ffaa476adda6b5631c3e97e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/elements p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/elements m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/elements m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/elements m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/elements m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "height": 384,
+        "sha256": "855e499ecb7ce8f5cdfab8d9f2cecd5c7988c4039cbdae2fbe99ede309d84735",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/elements pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 149413,
+        "sha256": "2c3935112aa11f93ff6acce22b10fa408e1791110fc05255b3c3fb0014f78301"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/elements d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "height": 384,
+        "sha256": "bc048f9287dfc38713e065bcbb02f44dfaa8c1fb25d53230e355385c30316c13",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/elements ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 60558,
+        "sha256": "ec614541b3fd43b7054a3ba17d45af7a9e85481a4224e1d04e2e2976e30a2635"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/elements"
+      ],
+      "head": {
+        "height": 384,
+        "sha256": "bc048f9287dfc38713e065bcbb02f44dfaa8c1fb25d53230e355385c30316c13",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/elements ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 60558,
+        "sha256": "ec614541b3fd43b7054a3ba17d45af7a9e85481a4224e1d04e2e2976e30a2635"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/example-label p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "f6da7fcad7d1646d44598de2606ed8f5b48a740d313eccef41f72ee96ace92b8",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/example-label m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 27251,
+        "sha256": "80965e489de87f85ecf2b302af753777792bc68c6219976ce097c2555aa4b8ed"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "8808ab83f1f539d93c25c7d06548f29afa4594305ed2f77cd0042111b85bbae0",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/example-label m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 19575,
+        "sha256": "9a8d6405967fd6a28cfd337596434031c72a1ca296eaf1935bdba5d90842149c"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e961ace896b48af0adcbdde6684fa16907e3857eb9201c3d78b85922f6e3f869",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/example-label m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 26562,
+        "sha256": "26ff5428e2ff8148cff815251b6f26bda82a48e032bc788a9f171624d6d8f3f5"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "77cba6a5536babec741315f60ffade624736bf3820436bb99e363ac2c0a9920f",
+        "widthBytes": 48
+      },
+      "model": "m110",
+      "name": "defaults v5/example-label m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 17666,
+        "sha256": "0e7d5c3f45199664ad2358c86ea9aab9d9d24c6b5f67b4a9cf3b52a9b9a3de2d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "8a16c6b7d9c1e7154f3183987893860a537219ea0139d66f485f0804f3ae9b30",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/example-label pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 66305,
+        "sha256": "d50a3693fffb1a9682cfbb4a5909bc7266b6ce045762b337d0f6306fea3b738d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/example-label d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/example-label ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 10113,
+        "sha256": "81abd82ddcd8f28866269ca396e2bd9ec389f5d9b7f6cd562d70b9464f5d488d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/example-label ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 10113,
+        "sha256": "81abd82ddcd8f28866269ca396e2bd9ec389f5d9b7f6cd562d70b9464f5d488d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/groups p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "65903564b20b2210ec2fb3b48212829ed1c13cca47c80fc7ae374294fc498234",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/groups m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 54302,
+        "sha256": "0c81807d2640cd40d723992b052490b8d60bfd57546ee83be213264f4c44294b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/groups m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "fb091d1209f707869863940aeb3faf77b30be7c33310230b7cef7106c28ada6c",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/groups m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 52653,
+        "sha256": "15d992fcb208cf81ab5d86b42861257fe8bd55ab97d945d0f6725d79aa97c1c2"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/groups m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "2bfeab2b3807326d5b100badbdbec61c45165318dbcd5760118958a40823e0d4",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/groups pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 129735,
+        "sha256": "b9eada8f2b6abcd8f87cc0aea732a9cdb29c61b7accedb64cb64e87128173cd2"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/groups d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "d8728284310383edb491e8f605d43f853276f7027f339f556f61a676a3277b5b",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/groups ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 13051,
+        "sha256": "f81cc7cef79169c4e911e3b0996e2c1a017098ebd03389addc1c0bf72fc0f30b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/groups"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "d8728284310383edb491e8f605d43f853276f7027f339f556f61a676a3277b5b",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/groups ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 13051,
+        "sha256": "f81cc7cef79169c4e911e3b0996e2c1a017098ebd03389addc1c0bf72fc0f30b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/image-crop-small p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "543031a4822d83f251b44d58c085a26ab92d419ef97b1199f2db39c650424a45",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/image-crop-small m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 23153,
+        "sha256": "82831d718442ef9387c46ed8f599ac413e04819446ca436ca3a31774043a7fd4"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "2ea0133b173bc01e5aa7c298985ea857052859741e3a7928f1aade57724cfa5a",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/image-crop-small m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 17013,
+        "sha256": "5ca73d9ce2a4d28eb74006c760003d9d77955107630d2a8a2b1b7835b72d550c"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "738a66bb0668c7a09374688322a5ae6fa72b62082ac6c2ba85f44370d562f3d4",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/image-crop-small m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 22656,
+        "sha256": "39f79570ec97c335f7fe4611986c0aad34a579b615f9143ab18e088eff758fc8"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "1d62333f6f035df631223bb41df6ff4e53ae53e9d53797cb9ea521fb00966a64",
+        "widthBytes": 48
+      },
+      "model": "m110",
+      "name": "defaults v5/image-crop-small m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 15488,
+        "sha256": "eac5b6b2cf89945c1b119d03f36b7c9eea56770b8983a299b45c875d07e6ea7e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "8131dd3653588e2cd8c173dc38c36549e2bf70d542c8ee0b659cfea4b5b8c2b3",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/image-crop-small pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 52954,
+        "sha256": "f5b21d00c62230cd7a90fe854ca0f632b4e3a238722d6ce760046d3ba2594ced"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/image-crop-small d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "e59a95ca418bfa8dfe8503dd52511b577395d3a984f5b600f7aed909534d6774",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/image-crop-small ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 6785,
+        "sha256": "cdc4329c6e5fc64b0983d48e3ae875ea228aca8c124c6bd1d4d895e501fbb589"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/image-crop-small"
+      ],
+      "head": {
+        "height": 128,
+        "sha256": "e59a95ca418bfa8dfe8503dd52511b577395d3a984f5b600f7aed909534d6774",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/image-crop-small ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 6785,
+        "sha256": "cdc4329c6e5fc64b0983d48e3ae875ea228aca8c124c6bd1d4d895e501fbb589"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/images p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "height": 240,
+        "sha256": "a9e3b46d4ab482fde8351dbc020065e85ab77bb7ae8e8df7bea1917d513762c9",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/images m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 52933,
+        "sha256": "d21f8e0fb62dbcf70575481625eba100d7bc7b28403bddfc77bde190e4bdbf98"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/images m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "height": 240,
+        "sha256": "0953eaf94db39d7a801432ff6bd8c629d099578c0e5e28e5c19f54de1ef4971c",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/images m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 51764,
+        "sha256": "4faa53b303f514f90213149115fb0fd242cf00024ea7e8d2406830468d2ec593"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/images m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "height": 240,
+        "sha256": "2eb3b0ddf84e9a00f18c8bcd068b52a94fff2612f15f79d4cc806ce81de21515",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/images pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 92978,
+        "sha256": "430fa5346dcf03963e7e8f0823296b0ccc36604d966a0efcad78527281c9fdfa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/images d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "height": 240,
+        "sha256": "725968288ba7e1fa0962387b54516d5e4b3795e5b96c61ed28e92ba2e6871aa9",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/images ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 41286,
+        "sha256": "5eb8f21f10963e197c043e607e27c31377c33a301445c6380367bd2b342cc12c"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/images"
+      ],
+      "head": {
+        "height": 240,
+        "sha256": "725968288ba7e1fa0962387b54516d5e4b3795e5b96c61ed28e92ba2e6871aa9",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/images ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 41286,
+        "sha256": "5eb8f21f10963e197c043e607e27c31377c33a301445c6380367bd2b342cc12c"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/media-continuous-fit p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "643e7ce3baf522c43e699d749c1011a38128586a4013743b4b220d5146665e7a",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/media-continuous-fit m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "163df494c89f8081fca0e4cdff6577ab7411b8b1d4399cfd8a7eac70e8ec8dea",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/media-continuous-fit m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "deca99425f2452dc120bcf306c236d6933eff6ea27d9a08821e3d7bba9f137a1",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/media-continuous-fit m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/media-continuous-fit m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "95fa5b4d2ace26c87bfaeb20fe2f0a00fe8444f89f08d6a0c23a3e41f046f5bd",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/media-continuous-fit pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/media-continuous-fit d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/media-continuous-fixed p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "55cae5aaa58a171552d5f28c9adb629b20ad4850089e5801bb703d16aad5e9ac",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/media-continuous-fixed m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "a608b92b53d9f68145afe34b268dd936c6a8c63f34e04be8a6f05d86ff8f8ea5",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/media-continuous-fixed m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "1a87e4cd70163cf6e413cc4aa670511c82818572de5ba0cc5dd5966726c27508",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/media-continuous-fixed m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/media-continuous-fixed m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "62abe01a7405c75904cd8eceefb885dc1c3d317d34dc11897f7e38e201177ee6",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/media-continuous-fixed pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/media-continuous-fixed d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 13763,
+        "sha256": "854ea40bb9748486809ca7f6e191d37da968c768f19dd48967e8329b7de3d536"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 13763,
+        "sha256": "854ea40bb9748486809ca7f6e191d37da968c768f19dd48967e8329b7de3d536"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/media-rectangle p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "8f7ad8f35f6c17fdee9e1bfaf876b3f4d8afe07135fb10b0c0f8b35839041827",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/media-rectangle m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 57422,
+        "sha256": "5308e2bb2ff3e8e62cd1f6af144b07b6ecee7576b0224eaa77f26e918d166068"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/media-rectangle m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "90c9a515c6f26bd6a1a6209f78faf5d79fc0b3ca129fa76aef48525c9e4be04e",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/media-rectangle m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 55773,
+        "sha256": "6754f811351ed0e0106bf5feea99089100b6523080686e37e7162202d968005f"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/media-rectangle m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "3d89e775231210d596b9d12c57fa22203b12205d7b833a579f601661f1085ba6",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/media-rectangle pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 129633,
+        "sha256": "b7907cf20f364f52aeee9a39e361c59c54097d3ed8320c2f4c904999789e131e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/media-rectangle d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "30498e0af3957e43db2ba895b0dee2bb3e0976aceecc011028322ba66774977f",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/media-rectangle ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 23015,
+        "sha256": "46c70bd7a5be0d9b07d1be1102eee4f565f179facaeefb29c2e17259511c86cf"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "30498e0af3957e43db2ba895b0dee2bb3e0976aceecc011028322ba66774977f",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/media-rectangle ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 23015,
+        "sha256": "46c70bd7a5be0d9b07d1be1102eee4f565f179facaeefb29c2e17259511c86cf"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/media-round p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "4ae5097bdc23a7e2e4bc1e3bda9c76c251c3a1a6ebc41b9175e4124f9b651561",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/media-round m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 53516,
+        "sha256": "f8f19c7246004efb77d4f16631755da18bc25a041799b542ae2c3f11f1054f3f"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "50eee57c73e3b08fa72a39b687587fdf71b0d2f70efdf5de4b4f041680e80091",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/media-round m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 38160,
+        "sha256": "6c46f5cb07219c126ee85c3e11eee932993f479622bade4b4edc30fa1477df1c"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "6aa5efd441f6d199debf27615b739e8a66553f75378d6310843a172dbd6a4910",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/media-round m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 51867,
+        "sha256": "3c4a0224184614d0946d2532834e11d442c0cee0c502fc1f8faa0a2fd84baeb1"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "af3f00ab968a78ac44ae23b8627405ce4f1944ee5daef517d75405034383c5bb",
+        "widthBytes": 48
+      },
+      "model": "m110",
+      "name": "defaults v5/media-round m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 34331,
+        "sha256": "685a3eb0c1a033aeeee6332e26fab13e662d90a9907bbb4baf1dd8226c40e24f"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "e62c6a661bd84c1df8213a6d831bb8195e498e6bae357fc03ddfdf25b168be24",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/media-round pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 130616,
+        "sha256": "c563713c5bbdbeffdd9740ef85060771591cab33dc0ce0f54940dc06560ab723"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/media-round d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "03f8f9dc21244e3ab592d0a506c8dd2f67db396c9ad9eadba1402cc814727fa9",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/media-round ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 17963,
+        "sha256": "4a9791902a7fa2a74f6fad8a94a43cf5440057213d494ab41bb96e13e4afb6fb"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-round"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "03f8f9dc21244e3ab592d0a506c8dd2f67db396c9ad9eadba1402cc814727fa9",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/media-round ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 17963,
+        "sha256": "4a9791902a7fa2a74f6fad8a94a43cf5440057213d494ab41bb96e13e4afb6fb"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/product-label p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "b29385108f3795d7b3251c65e82a5c7131690b2c207b5a2cc90ea98f84f0e3c1",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/product-label m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 27519,
+        "sha256": "669ae5956f212a1b5bd794e2397cf641e2b290c9460eb28feb56eeccfa07abc3"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "4fd306155d1a3b2aeb4e0280c29366918d10360f3b9af09111419c3d3121db70",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "defaults v5/product-label m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 19843,
+        "sha256": "70150467870fa28d5ce70544327b9b754c723d4429275c1e5f9aa54ac0e98347"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "3dab7e406c4229154503243ac34abbd204a179f9c112ac49bbfb915487f9f1e8",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/product-label m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 26830,
+        "sha256": "cfb2101a9b309b46fc2a846e5cd238475446b28ea8a3be0e851a900745e37560"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "9220985715ee2f98df508c9a863845efb65cb06fdc903a118a6d01879cb05659",
+        "widthBytes": 48
+      },
+      "model": "m110",
+      "name": "defaults v5/product-label m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 17934,
+        "sha256": "29372305b667b0d9b43c280c0494e30d9696bbdd74c2615eff43325c395cfbf3"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "435cd6fe733f1aafd9e0c7eb3525f203c9598fd076e7ea5ad6a52d9c5594ab30",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/product-label pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 66230,
+        "sha256": "7332f91333702834a72e8e7d20184bf352f6af39dfae667d1409a2621b4296fd"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/product-label d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "aba0a0ef8fba7c383fe884b66a313a89ddd2b895a3a812152d8e6343677bf479",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/product-label ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 11071,
+        "sha256": "e5957a69912146ffe82c59ef91d0beaf62240c85836071be0cfa8c5137dadd2e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/product-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "aba0a0ef8fba7c383fe884b66a313a89ddd2b895a3a812152d8e6343677bf479",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/product-label ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 11071,
+        "sha256": "e5957a69912146ffe82c59ef91d0beaf62240c85836071be0cfa8c5137dadd2e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/resources p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "a8a7f4fb83786def9765cf3d98b18cac9bbe79493fa427cff0c0ea3c3a1402c3",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/resources m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 33752,
+        "sha256": "0d650101ac459b2723ce11a01250724aaefae9902b51b862ab9c004858767636"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/resources m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "4413225eda7538e65719ed4229af34c7b33865cf8595f4c4783bb1e3d0c27856",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/resources m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 32967,
+        "sha256": "eccb248e8f049fabc909caaafbe06e6965eeb3c40c9e1ef6313ee5e3e87227ec"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/resources m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "1313ceb59ba9350852bed43f4705055ffdc30eafc4d1ee8e8c030b4b6d6af08b",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/resources pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 71074,
+        "sha256": "d4e3a3b246e4455a51e6519561ebb3d504465088af845e0944d34eaffe99e9be"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/resources d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "12bf8f0134acda338a951f4f877df3e579fcaf7d12ca78a4ea2d90d3ace0127d",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/resources ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 13860,
+        "sha256": "71d4ddf0c0d6a7c1e8b748f23e7e6a3f110ddeff212773989cfb28858aa8163e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/resources"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "12bf8f0134acda338a951f4f877df3e579fcaf7d12ca78a4ea2d90d3ace0127d",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/resources ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 13860,
+        "sha256": "71d4ddf0c0d6a7c1e8b748f23e7e6a3f110ddeff212773989cfb28858aa8163e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/sdk-v5-text p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "height": 271,
+        "sha256": "214f047bf66595778d9bb8462b053089b25e0832d5e82075142d65e72c3a7ba0",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/sdk-v5-text m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 43558,
+        "sha256": "9b8969e96a7c31447412cddf3060be1453140c7ddb454a689903a990b4c5fa23"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/sdk-v5-text m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "height": 271,
+        "sha256": "7ba8e885814614a90ae50f17e30ebf19ae29396c3fd6e2ebe826584e4568ed00",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/sdk-v5-text m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 42203,
+        "sha256": "650c0794897ce644e9b6093a19818b85ddaa499e394704b2ea24435b1f6614ba"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/sdk-v5-text m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "height": 271,
+        "sha256": "b5b59ab9e3cedae7bb9984d806ccd246dbb08ba32ccf2b5d8044c42cf4de55ec",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/sdk-v5-text pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 112160,
+        "sha256": "d054953e17e57fb599564b25b96fe8dd4bc9c3d9842a5fc82117c1ba0ff6a5eb"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/sdk-v5-text d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "height": 271,
+        "sha256": "f76706e05c507b5839939e01490e4a22be878f6ed321ab73b1431dc051af42d5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/sdk-v5-text ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 8568,
+        "sha256": "dcdc44c30d57e47ca5d561a38b94949218cc7e7e83ddf2804b2e5a851602b2e2"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/sdk-v5-text"
+      ],
+      "head": {
+        "height": 271,
+        "sha256": "f76706e05c507b5839939e01490e4a22be878f6ed321ab73b1431dc051af42d5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/sdk-v5-text ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 8568,
+        "sha256": "dcdc44c30d57e47ca5d561a38b94949218cc7e7e83ddf2804b2e5a851602b2e2"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/shapes-drawn p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "b073900040b938c57a7ee35acb61ec6e88aea7cb7580ab3ce9e9b37b0d9fbaa8",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/shapes-drawn m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 58625,
+        "sha256": "805c3da5a992e0153f0449e4e6c69e0b4982d0e1681aae7fa34a8a0a9154f984"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/shapes-drawn m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "a462d8fbb357cd1fc9c74bacd90bc09fefa74a88f64d66d0dd3a51ab7adc69d4",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/shapes-drawn m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 56976,
+        "sha256": "4aa1ee2ad2144e03eace7274345d60e282fb0d722fd842dfebd8fd86aa18fbcc"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/shapes-drawn m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "881b49c52bed1fb07916416182bdb46bdbf7fbd894d790e8f4b2482986b2d6af",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/shapes-drawn pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 127623,
+        "sha256": "7bcda937827fac36eee0362c50ffe08728d4c67b6bfb6eaecd4120afd6d658ad"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/shapes-drawn d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "dd11694ccb69031af9180ca6c2590491519b740d19a4c5b103197dbeb82a2487",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/shapes-drawn ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 29954,
+        "sha256": "aaf5ba67dd1145888b625b7d97df33281351cc19cf44063fdd4bac51e80c7b67"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/shapes-drawn"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "dd11694ccb69031af9180ca6c2590491519b740d19a4c5b103197dbeb82a2487",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/shapes-drawn ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 29954,
+        "sha256": "aaf5ba67dd1145888b625b7d97df33281351cc19cf44063fdd4bac51e80c7b67"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/template p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "442621384ed002d765e5ce251d99c6f2da5c9d7356d1eebfa47689c03ef94788",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/template m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 31597,
+        "sha256": "6f838b32dea24467daabd6344d1502cda23b14af589b8135816ccffd22e9bb06"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/template m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "bcb035af23d7d00d25e9d09ed265659458e46f9998299864f873db312f0350b7",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/template m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 30812,
+        "sha256": "a51194cf6f7fb8cc50f2134807946286b54634815f54cf174fd81c8fb3f8399a"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/template m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "13dc6cc189d7d60c724908d9e464a81de081718d643f82c78c26a245592368cc",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/template pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 71654,
+        "sha256": "80f4bdb1562138369479b518e608480364643f304a7d041b4a133a3e3a95214c"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/template d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/template ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 15443,
+        "sha256": "9d2567c73bdfabcf413d8d8188aa8d4cbfc493c930262122ea0ae54e75bb4063"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/template ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 15443,
+        "sha256": "9d2567c73bdfabcf413d8d8188aa8d4cbfc493c930262122ea0ae54e75bb4063"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "defaults v5/text p12",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m02-pro",
+      "name": "defaults v5/text m02-pro",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "defaults v5/text m03",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m04s-53",
+      "name": "defaults v5/text m04s-53",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "defaults v5/text m110",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "b7d61a413d0d54f5231e26f187777e1640956fce0423f55371fdedb5bcbca80a",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "defaults v5/text pm241",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 161470,
+        "sha256": "c1b3c9f8a9e348928428a1904c32b2d27effaf703c71f54ef887b5a65e4113bc"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "defaults v5/text d-series",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "7f1fdca6c8e79aca6f097f6fa52d3af591030e7c2e5f5101d869cc7cdacec2e0",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "defaults v5/text ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 30799,
+        "sha256": "bd7b047ad46890cff6f40261788560dbb1e4c31dbd4117ad3116c78cbc9cb1ee"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/text"
+      ],
+      "head": {
+        "height": 400,
+        "sha256": "7f1fdca6c8e79aca6f097f6fa52d3af591030e7c2e5f5101d869cc7cdacec2e0",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "defaults v5/text ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 30799,
+        "sha256": "bd7b047ad46890cff6f40261788560dbb1e4c31dbd4117ad3116c78cbc9cb1ee"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "copies-3-density-8 v5/example-label p12",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "f6da7fcad7d1646d44598de2606ed8f5b48a740d313eccef41f72ee96ace92b8",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "copies-3-density-8 v5/example-label m02-pro",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 81415,
+        "sha256": "f8e55d872304855442269870c3184343da16213de108c68a24b8874a23da4d11"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "8808ab83f1f539d93c25c7d06548f29afa4594305ed2f77cd0042111b85bbae0",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "copies-3-density-8 v5/example-label m03",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 58377,
+        "sha256": "f282f14e384198bdb3ef64f24775ad8231f1d3e69f59becb9c92f34756e1aebe"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e961ace896b48af0adcbdde6684fa16907e3857eb9201c3d78b85922f6e3f869",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "copies-3-density-8 v5/example-label m04s-53",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 79348,
+        "sha256": "1b9a9d1c23ec1d4f97de274565fff5060ee6cd4519d93d8c96a879d800e8c9b5"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "77cba6a5536babec741315f60ffade624736bf3820436bb99e363ac2c0a9920f",
+        "widthBytes": 48
+      },
+      "model": "m110",
+      "name": "copies-3-density-8 v5/example-label m110",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 52658,
+        "sha256": "05ab4c397717617f315498d2b65a7032f48d9642cb6c27ef1ede7ef534513b94"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "8a16c6b7d9c1e7154f3183987893860a537219ea0139d66f485f0804f3ae9b30",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "copies-3-density-8 v5/example-label pm241",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 66305,
+        "sha256": "98a2afca292a7098153d274138f8c1f5533a52b018dd9197dd419f9f101624b4"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "copies-3-density-8 v5/example-label d-series",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "copies-3-density-8 v5/example-label ql-1100",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 29993,
+        "sha256": "4e23b94ea352e7c9ff97785184f9ef31721f22d979fa3f31aa9984ea458debe4"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "copies-3-density-8 v5/example-label ql-1110nwb",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 29993,
+        "sha256": "4e23b94ea352e7c9ff97785184f9ef31721f22d979fa3f31aa9984ea458debe4"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "copies-3-density-8 v5/media-rectangle p12",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "8f7ad8f35f6c17fdee9e1bfaf876b3f4d8afe07135fb10b0c0f8b35839041827",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "copies-3-density-8 v5/media-rectangle m02-pro",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 171928,
+        "sha256": "1d86507be54399bcb76d4d7fafb590c586187537b661195744c5be5ba02bf253"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m03",
+      "name": "copies-3-density-8 v5/media-rectangle m03",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "90c9a515c6f26bd6a1a6209f78faf5d79fc0b3ca129fa76aef48525c9e4be04e",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "copies-3-density-8 v5/media-rectangle m04s-53",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 166981,
+        "sha256": "5a2853c131edda4eed618f760f3cfd9ae592d42ac23773ddcbb8c4755d9fea7e"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "copies-3-density-8 v5/media-rectangle m110",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "3d89e775231210d596b9d12c57fa22203b12205d7b833a579f601661f1085ba6",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "copies-3-density-8 v5/media-rectangle pm241",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 129633,
+        "sha256": "3908e0a1611ce9fe95d57159bb76b31d7386902be5562ff1663ea5d5ad6a308a"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "copies-3-density-8 v5/media-rectangle d-series",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "30498e0af3957e43db2ba895b0dee2bb3e0976aceecc011028322ba66774977f",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "copies-3-density-8 v5/media-rectangle ql-1100",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 68699,
+        "sha256": "ead0d9e09a7124b101e16e0d7fdef80354af9a667d19aa231c29de41ba480634"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-rectangle"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "30498e0af3957e43db2ba895b0dee2bb3e0976aceecc011028322ba66774977f",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "copies-3-density-8 v5/media-rectangle ql-1110nwb",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 68699,
+        "sha256": "ead0d9e09a7124b101e16e0d7fdef80354af9a667d19aa231c29de41ba480634"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "p12",
+      "name": "copies-3-density-8 v5/media-continuous-fit p12",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "643e7ce3baf522c43e699d749c1011a38128586a4013743b4b220d5146665e7a",
+        "widthBytes": 78
+      },
+      "model": "m02-pro",
+      "name": "copies-3-density-8 v5/media-continuous-fit m02-pro",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "163df494c89f8081fca0e4cdff6577ab7411b8b1d4399cfd8a7eac70e8ec8dea",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "copies-3-density-8 v5/media-continuous-fit m03",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "deca99425f2452dc120bcf306c236d6933eff6ea27d9a08821e3d7bba9f137a1",
+        "widthBytes": 75
+      },
+      "model": "m04s-53",
+      "name": "copies-3-density-8 v5/media-continuous-fit m04s-53",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "error": "canvas is too large"
+      },
+      "model": "m110",
+      "name": "copies-3-density-8 v5/media-continuous-fit m110",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "95fa5b4d2ace26c87bfaeb20fe2f0a00fe8444f89f08d6a0c23a3e41f046f5bd",
+        "widthBytes": 102
+      },
+      "model": "pm241",
+      "name": "copies-3-density-8 v5/media-continuous-fit pm241",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      },
+      "model": "d-series",
+      "name": "copies-3-density-8 v5/media-continuous-fit d-series",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "copies-3-density-8 v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "copies-3-density-8 v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":3,\"density\":8,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "streaming v5/example-label ql-1100",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "plan": {
+        "length": 10113,
+        "sha256": "81abd82ddcd8f28866269ca396e2bd9ec389f5d9b7f6cd562d70b9464f5d488d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "lzo v5/example-label ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "streaming-lzo v5/example-label ql-1100",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "streaming v5/example-label ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "plan": {
+        "length": 10113,
+        "sha256": "81abd82ddcd8f28866269ca396e2bd9ec389f5d9b7f6cd562d70b9464f5d488d"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "lzo v5/example-label ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "streaming-lzo v5/example-label ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "streaming v5/template ql-1100",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "plan": {
+        "length": 15443,
+        "sha256": "9d2567c73bdfabcf413d8d8188aa8d4cbfc493c930262122ea0ae54e75bb4063"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "lzo v5/template ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "streaming-lzo v5/template ql-1100",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "streaming v5/template ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "plan": {
+        "length": 15443,
+        "sha256": "9d2567c73bdfabcf413d8d8188aa8d4cbfc493c930262122ea0ae54e75bb4063"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "lzo v5/template ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/template"
+      ],
+      "head": {
+        "height": 176,
+        "sha256": "d58355525fba627b79b646f3c6ad69e97a63a311b491e7c53200a1f4f1522d38",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "streaming-lzo v5/template ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "streaming v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "plan": {
+        "length": 13763,
+        "sha256": "854ea40bb9748486809ca7f6e191d37da968c768f19dd48967e8329b7de3d536"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "lzo v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "streaming-lzo v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "streaming v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":false}",
+      "plan": {
+        "length": 13763,
+        "sha256": "854ea40bb9748486809ca7f6e191d37da968c768f19dd48967e8329b7de3d536"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "lzo v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "streaming-lzo v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":true,\"lzo\":true}",
+      "plan": {
+        "error": "protocol does not support this operation: LZO compression is not qualified for bundled printers"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each-chained v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each-extra-feed v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-job v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-job-chained v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-job-extra-feed v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "none v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "none-chained v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "none-extra-feed v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-each v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-each-chained v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-each-extra-feed v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-job v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-job-chained v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-job-extra-feed v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "none v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "none-chained v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "none-extra-feed v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "head": {
+        "height": 184,
+        "sha256": "163df494c89f8081fca0e4cdff6577ab7411b8b1d4399cfd8a7eac70e8ec8dea",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "after-each v5/media-continuous-fit m03",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "75bb07a5d91ae09e634086cdf70347fd702a97f748f9de89b0e804c1b607c06b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each-chained v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "e8547d88c3144593ba68a4a0fc4b06d6377c4fc7a8d21970fe495d3ca358f3aa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each-extra-feed v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous extra feed is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-job v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "e8547d88c3144593ba68a4a0fc4b06d6377c4fc7a8d21970fe495d3ca358f3aa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-job-chained v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "e8547d88c3144593ba68a4a0fc4b06d6377c4fc7a8d21970fe495d3ca358f3aa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-job-extra-feed v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous extra feed is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "none v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26995,
+        "sha256": "e20f657bc57cd678aa01235fc347d8bf154071a4b999203e281ce6b8ed140ccc"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "none-chained v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26995,
+        "sha256": "e20f657bc57cd678aa01235fc347d8bf154071a4b999203e281ce6b8ed140ccc"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "none-extra-feed v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous extra feed is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-each v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "75bb07a5d91ae09e634086cdf70347fd702a97f748f9de89b0e804c1b607c06b"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-each-chained v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "e8547d88c3144593ba68a4a0fc4b06d6377c4fc7a8d21970fe495d3ca358f3aa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-each-extra-feed v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous extra feed is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-job v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "e8547d88c3144593ba68a4a0fc4b06d6377c4fc7a8d21970fe495d3ca358f3aa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-job-chained v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 27353,
+        "sha256": "e8547d88c3144593ba68a4a0fc4b06d6377c4fc7a8d21970fe495d3ca358f3aa"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "after-job-extra-feed v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous extra feed is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "none v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26995,
+        "sha256": "e20f657bc57cd678aa01235fc347d8bf154071a4b999203e281ce6b8ed140ccc"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "none-chained v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26995,
+        "sha256": "e20f657bc57cd678aa01235fc347d8bf154071a4b999203e281ce6b8ed140ccc"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+        "widthBytes": 162
+      },
+      "model": "ql-1110nwb",
+      "name": "none-extra-feed v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":2000,\"extraFeedAfterUm\":3000,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous extra feed is outside the printer capability range"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "head": {
+        "height": 320,
+        "sha256": "a608b92b53d9f68145afe34b268dd936c6a8c63f34e04be8a6f05d86ff8f8ea5",
+        "widthBytes": 54
+      },
+      "model": "m03",
+      "name": "after-each v5/media-continuous-fixed m03",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "call": "single",
+      "documents": [
+        "v5/example-label"
+      ],
+      "head": {
+        "height": 160,
+        "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+        "widthBytes": 162
+      },
+      "model": "ql-1100",
+      "name": "after-each v5/example-label ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous print options require continuous media"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2 v5/example-label ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 18942,
+        "sha256": "0825bf883101baf87f7e88fa6233bf3ff1312cccaf60d66bad6a3e578a2a8f7f"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label",
+        "v5/atelier-products"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+          "widthBytes": 162
+        },
+        {
+          "height": 160,
+          "sha256": "5ef752da02d77259ae8d147b932a0a22edb192120b8fb95b5013f397230bf694",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2 v5/example-label+v5/atelier-products ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 37192,
+        "sha256": "dd57268053a52e122fe48fe0453a372225acfaa9b54fbfc62fe38c04629a376a"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "heads": [
+        {
+          "height": 184,
+          "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-each v5/media-continuous-fit ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2 v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 26242,
+        "sha256": "5ee727dcc2bb7720eed18a73b57194a54cfd4a81b1efa40bcb0eef5b0397ccfb"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-each v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "5ee727dcc2bb7720eed18a73b57194a54cfd4a81b1efa40bcb0eef5b0397ccfb"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-each-chained v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "c10cf445191b7f1126b9ac2e530d94a14ede03590fc93e938cea1ca7020d9f87"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-job v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "c10cf445191b7f1126b9ac2e530d94a14ede03590fc93e938cea1ca7020d9f87"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-job-chained v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "c10cf445191b7f1126b9ac2e530d94a14ede03590fc93e938cea1ca7020d9f87"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-none v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26063,
+        "sha256": "7741d6b81ca0003427202f58ac377f970b3d71d511ac7bae2ad7ef9105a274ab"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-none-chained v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26063,
+        "sha256": "7741d6b81ca0003427202f58ac377f970b3d71d511ac7bae2ad7ef9105a274ab"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2 v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 51200,
+        "sha256": "21cf358919f18026b97706b505a247372f27aa40168c29a73e1a7832485099b8"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-each v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "21cf358919f18026b97706b505a247372f27aa40168c29a73e1a7832485099b8"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-each-chained v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "dbb7675a7b9ad40a2f16b8c11b73b2c7d10e92bf1b187be68c22d4c454c6120f"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-job v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "7ae0d2e35959fe4318ea32945f68ccebd91c646487fe1a611e42dc8904902140"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-after-job-chained v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "7ae0d2e35959fe4318ea32945f68ccebd91c646487fe1a611e42dc8904902140"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-none v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 51021,
+        "sha256": "fdc9dd122c7c2f44ffcf3920fe2254ba74e02134e19e2fd5b9f3251077d2e410"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2-none-chained v5/media-continuous-fixed+v5/media-continuous-fixed ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 51021,
+        "sha256": "fdc9dd122c7c2f44ffcf3920fe2254ba74e02134e19e2fd5b9f3251077d2e410"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2 v5/example-label ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 18942,
+        "sha256": "0825bf883101baf87f7e88fa6233bf3ff1312cccaf60d66bad6a3e578a2a8f7f"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label",
+        "v5/atelier-products"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+          "widthBytes": 162
+        },
+        {
+          "height": 160,
+          "sha256": "5ef752da02d77259ae8d147b932a0a22edb192120b8fb95b5013f397230bf694",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2 v5/example-label+v5/atelier-products ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 37192,
+        "sha256": "dd57268053a52e122fe48fe0453a372225acfaa9b54fbfc62fe38c04629a376a"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fit"
+      ],
+      "heads": [
+        {
+          "height": 184,
+          "sha256": "a051f93c98a9b9934d4206e399af2bc204007fc9105f0e5e2d0c5da9358538c5",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-each v5/media-continuous-fit ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2 v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 26242,
+        "sha256": "5ee727dcc2bb7720eed18a73b57194a54cfd4a81b1efa40bcb0eef5b0397ccfb"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-each v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "5ee727dcc2bb7720eed18a73b57194a54cfd4a81b1efa40bcb0eef5b0397ccfb"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-each-chained v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "c10cf445191b7f1126b9ac2e530d94a14ede03590fc93e938cea1ca7020d9f87"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-job v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "c10cf445191b7f1126b9ac2e530d94a14ede03590fc93e938cea1ca7020d9f87"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-job-chained v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26242,
+        "sha256": "c10cf445191b7f1126b9ac2e530d94a14ede03590fc93e938cea1ca7020d9f87"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-none v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 26063,
+        "sha256": "7741d6b81ca0003427202f58ac377f970b3d71d511ac7bae2ad7ef9105a274ab"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-none-chained v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 26063,
+        "sha256": "7741d6b81ca0003427202f58ac377f970b3d71d511ac7bae2ad7ef9105a274ab"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2 v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 51200,
+        "sha256": "21cf358919f18026b97706b505a247372f27aa40168c29a73e1a7832485099b8"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-each v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "21cf358919f18026b97706b505a247372f27aa40168c29a73e1a7832485099b8"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-each-chained v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-each\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "dbb7675a7b9ad40a2f16b8c11b73b2c7d10e92bf1b187be68c22d4c454c6120f"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-job v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "7ae0d2e35959fe4318ea32945f68ccebd91c646487fe1a611e42dc8904902140"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-after-job-chained v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"after-job\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 51200,
+        "sha256": "7ae0d2e35959fe4318ea32945f68ccebd91c646487fe1a611e42dc8904902140"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-none v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":false}}",
+      "plan": {
+        "length": 51021,
+        "sha256": "fdc9dd122c7c2f44ffcf3920fe2254ba74e02134e19e2fd5b9f3251077d2e410"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/media-continuous-fixed",
+        "v5/media-continuous-fixed"
+      ],
+      "heads": [
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        },
+        {
+          "height": 320,
+          "sha256": "adab8442cfd3a22a972b506fdf6d6bb062010143ce85cdbf4ac41a46119f69a1",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1110nwb",
+      "name": "batch-copies-2-none-chained v5/media-continuous-fixed+v5/media-continuous-fixed ql-1110nwb",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false,\"continuous\":{\"cutMode\":\"none\",\"extraFeedBeforeUm\":0,\"extraFeedAfterUm\":0,\"chainCopies\":true}}",
+      "plan": {
+        "length": 51021,
+        "sha256": "fdc9dd122c7c2f44ffcf3920fe2254ba74e02134e19e2fd5b9f3251077d2e410"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/text",
+        "v5/text"
+      ],
+      "heads": [
+        {
+          "height": 400,
+          "sha256": "7f1fdca6c8e79aca6f097f6fa52d3af591030e7c2e5f5101d869cc7cdacec2e0",
+          "widthBytes": 162
+        },
+        {
+          "height": 400,
+          "sha256": "7f1fdca6c8e79aca6f097f6fa52d3af591030e7c2e5f5101d869cc7cdacec2e0",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2 v5/text+v5/text ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "length": 119344,
+        "sha256": "d7bf17e45a4c7da49690dfd69d5719d999619c7cc0b1c26a0ac872c0fc62f89f"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label",
+        "v5/atelier-products"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "8808ab83f1f539d93c25c7d06548f29afa4594305ed2f77cd0042111b85bbae0",
+          "widthBytes": 54
+        },
+        {
+          "height": 160,
+          "sha256": "3b675218bb31ee43499e802e3986721423f6c8256fe0e4ac8fb81f128cc63471",
+          "widthBytes": 54
+        }
+      ],
+      "model": "m03",
+      "name": "batch-copies-2 v5/example-label+v5/atelier-products m03",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "printer protocol does not support native variable-raster batches"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label",
+        "v5/colours"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+          "widthBytes": 162
+        },
+        {
+          "height": 200,
+          "sha256": "d516a4de1618e7f7cb90ee4bd7ccc0349a13b981dcff30f065009f4ae6a8a249",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-2 v5/example-label+v5/colours ql-1100",
+      "options": "{\"copies\":2,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "batch documents must use the same roll width, DPI, and media mode"
+      }
+    },
+    {
+      "call": "batch",
+      "documents": [
+        "v5/example-label",
+        "v5/atelier-products"
+      ],
+      "heads": [
+        {
+          "height": 160,
+          "sha256": "e852272a3146e8f19da3d870f819fc5fbee83cf9097447ff188c2aedc232dbd8",
+          "widthBytes": 162
+        },
+        {
+          "height": 160,
+          "sha256": "5ef752da02d77259ae8d147b932a0a22edb192120b8fb95b5013f397230bf694",
+          "widthBytes": 162
+        }
+      ],
+      "model": "ql-1100",
+      "name": "batch-copies-200 v5/example-label+v5/atelier-products ql-1100",
+      "options": "{\"copies\":200,\"streaming\":false,\"lzo\":false}",
+      "plan": {
+        "error": "batch label count exceeds cut-every range"
+      }
+    }
+  ],
+  "v5Only": [
+    "defaults golden/shapes p12",
+    "defaults golden/shapes m02-pro",
+    "defaults golden/shapes m03",
+    "defaults golden/shapes m04s-53",
+    "defaults golden/shapes m110",
+    "defaults golden/shapes pm241",
+    "defaults golden/shapes d-series",
+    "defaults golden/shapes ql-1100",
+    "defaults golden/shapes ql-1110nwb",
+    "defaults golden/codes p12",
+    "defaults golden/codes m02-pro",
+    "defaults golden/codes m03",
+    "defaults golden/codes m04s-53",
+    "defaults golden/codes m110",
+    "defaults golden/codes pm241",
+    "defaults golden/codes d-series",
+    "defaults golden/codes ql-1100",
+    "defaults golden/codes ql-1110nwb",
+    "defaults golden/text p12",
+    "defaults golden/text m02-pro",
+    "defaults golden/text m03",
+    "defaults golden/text m04s-53",
+    "defaults golden/text m110",
+    "defaults golden/text pm241",
+    "defaults golden/text d-series",
+    "defaults golden/text ql-1100",
+    "defaults golden/text ql-1110nwb",
+    "defaults golden/group p12",
+    "defaults golden/group m02-pro",
+    "defaults golden/group m03",
+    "defaults golden/group m04s-53",
+    "defaults golden/group m110",
+    "defaults golden/group pm241",
+    "defaults golden/group d-series",
+    "defaults golden/group ql-1100",
+    "defaults golden/group ql-1110nwb",
+    "defaults golden/embedded-font p12",
+    "defaults golden/embedded-font m02-pro",
+    "defaults golden/embedded-font m03",
+    "defaults golden/embedded-font m04s-53",
+    "defaults golden/embedded-font m110",
+    "defaults golden/embedded-font pm241",
+    "defaults golden/embedded-font d-series",
+    "defaults golden/embedded-font ql-1100",
+    "defaults golden/embedded-font ql-1110nwb",
+    "defaults golden/svg p12",
+    "defaults golden/svg m02-pro",
+    "defaults golden/svg m03",
+    "defaults golden/svg m04s-53",
+    "defaults golden/svg m110",
+    "defaults golden/svg pm241",
+    "defaults golden/svg d-series",
+    "defaults golden/svg ql-1100",
+    "defaults golden/svg ql-1110nwb",
+    "defaults thermal-plan/tape-12mm p12",
+    "defaults thermal-plan/tape-12mm m02-pro",
+    "defaults thermal-plan/tape-12mm m03",
+    "defaults thermal-plan/tape-12mm m04s-53",
+    "defaults thermal-plan/tape-12mm m110",
+    "defaults thermal-plan/tape-12mm pm241",
+    "defaults thermal-plan/tape-12mm d-series",
+    "defaults thermal-plan/tape-12mm ql-1100",
+    "defaults thermal-plan/tape-12mm ql-1110nwb",
+    "defaults thermal-plan/dk-near-62x29 p12",
+    "defaults thermal-plan/dk-near-62x29 m02-pro",
+    "defaults thermal-plan/dk-near-62x29 m03",
+    "defaults thermal-plan/dk-near-62x29 m04s-53",
+    "defaults thermal-plan/dk-near-62x29 m110",
+    "defaults thermal-plan/dk-near-62x29 pm241",
+    "defaults thermal-plan/dk-near-62x29 d-series",
+    "defaults thermal-plan/dk-near-62x29 ql-1100",
+    "defaults thermal-plan/dk-near-62x29 ql-1110nwb",
+    "copies-3-density-8 golden/text p12",
+    "copies-3-density-8 golden/text m02-pro",
+    "copies-3-density-8 golden/text m03",
+    "copies-3-density-8 golden/text m04s-53",
+    "copies-3-density-8 golden/text m110",
+    "copies-3-density-8 golden/text pm241",
+    "copies-3-density-8 golden/text d-series",
+    "copies-3-density-8 golden/text ql-1100",
+    "copies-3-density-8 golden/text ql-1110nwb",
+    "copies-3-density-8 thermal-plan/tape-12mm p12",
+    "copies-3-density-8 thermal-plan/tape-12mm m02-pro",
+    "copies-3-density-8 thermal-plan/tape-12mm m03",
+    "copies-3-density-8 thermal-plan/tape-12mm m04s-53",
+    "copies-3-density-8 thermal-plan/tape-12mm m110",
+    "copies-3-density-8 thermal-plan/tape-12mm pm241",
+    "copies-3-density-8 thermal-plan/tape-12mm d-series",
+    "copies-3-density-8 thermal-plan/tape-12mm ql-1100",
+    "copies-3-density-8 thermal-plan/tape-12mm ql-1110nwb",
+    "streaming thermal-plan/tape-12mm p12",
+    "streaming thermal-plan/tape-12mm m02-pro",
+    "streaming thermal-plan/tape-12mm m03",
+    "streaming thermal-plan/tape-12mm m04s-53",
+    "streaming thermal-plan/tape-12mm m110",
+    "streaming thermal-plan/tape-12mm pm241",
+    "lzo thermal-plan/tape-12mm m110",
+    "batch-copies-2 thermal-plan/dk-near-62x29 ql-1100",
+    "batch-copies-2 thermal-plan/dk-near-62x29 ql-1110nwb",
+    "batch-copies-2 v5/example-label+derived/example-label-300dpi ql-1100",
+    "batch-copies-2 v5/media-continuous-fixed+derived/media-continuous-fixed-die-cut ql-1100",
+    "batch-copies-2 thermal-plan/dk-near-62x29+derived/dk-near-62x29-100mm ql-1100",
+    "defaults derived/dk-near-62x29-203dpi ql-1100",
+    "batch-copies-2 thermal-plan/dk-near-62x29+derived/dk-near-62x29-100mm ql-1110nwb",
+    "defaults derived/dk-near-62x29-203dpi ql-1110nwb",
+    "batch-copies-2-after-each v5/media-continuous-fixed+derived/media-continuous-fixed-60mm ql-1100",
+    "batch-copies-2-after-each v5/media-continuous-fixed+derived/media-continuous-fixed-60mm ql-1110nwb",
+    "batch-copies-2-after-each derived/media-continuous-fixed-45mm-wide+derived/media-continuous-fixed-45mm-wide ql-1100",
+    "batch-copies-2-after-each derived/media-continuous-fixed-45mm-wide+derived/media-continuous-fixed-45mm-wide ql-1110nwb",
+    "defaults derived/media-continuous-fixed-60mm ql-1100",
+    "defaults derived/media-continuous-fixed-45mm-wide ql-1100",
+    "defaults derived/text-120mm-300dpi ql-1100",
+    "batch-copies-2 derived/text-120mm-300dpi ql-1100"
+  ]
+}
