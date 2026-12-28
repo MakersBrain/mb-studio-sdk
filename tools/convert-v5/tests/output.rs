@@ -15,14 +15,18 @@ mod catalogue;
 
 use convert_v5::editor_view::{Dither, DitherAlgorithm};
 use convert_v5::{Conversion, NoticeCode, Options, Refusal, convert};
+use mb_studio_render::model::{Container, DocumentLimits, MAX_DOCUMENT_BYTES, validate};
 use serde_json::{Value, json};
-use support::{assert_valid, corpus, corpus_file, fixtures};
+use support::{
+    assert_canonical_text, assert_valid, corpus, corpus_file, fixtures, over_flat_limit,
+};
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 
 fn options() -> Options {
     Options {
         converted_at: Some(CONVERTED_AT.parse().unwrap()),
+        ..Options::default()
     }
 }
 
@@ -914,33 +918,17 @@ fn an_unclosed_expression_in_barcode_data_is_refused_naming_the_v5_element() {
     assert!(!message.contains("secret"), "{message}");
 }
 
-/// A v5 file whose resources make its v6 output larger than the 16 MiB a
-/// flat file may be: `product-label` with three more PNG resources of 4.5
-/// MiB each (6 MiB of base64, under v5's 8 MiB per resource), whose bytes
-/// differ so they are not merged, and an unclosed `{{` in its text 2.
+/// A v5 file whose v6 output is larger than the 16 MiB a flat file may be
+/// (`support::over_flat_limit`), with an unclosed `{{` in its text 2.
 fn too_large() -> Vec<u8> {
-    use base64::Engine;
-    use sha2::{Digest, Sha256};
-    edited("product-label", |value| {
-        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
-        for index in 0..3 {
-            let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
-            while bytes.len() < 4_500_000 {
-                // A xorshift sequence: bytes that differ in every resource.
-                state ^= state << 13;
-                state ^= state >> 7;
-                state ^= state << 17;
-                bytes.extend_from_slice(&state.to_le_bytes());
-            }
-            value["resources"].as_array_mut().unwrap().push(json!({
-                "id": format!("large-{index}"),
-                "mediaType": "image/png",
-                "sha256": format!("{:x}", Sha256::digest(&bytes)),
-                "dataBase64": base64::engine::general_purpose::STANDARD.encode(&bytes),
-            }));
-        }
-        value["elements"][2]["text"] = json!("{{ref");
-    })
+    over_flat_limit(|value| value["elements"][2]["text"] = json!("{{ref"))
+}
+
+fn allowing_over_flat_limit() -> Options {
+    Options {
+        allow_over_flat_limit: true,
+        ..options()
+    }
 }
 
 #[test]
@@ -961,6 +949,66 @@ fn a_document_too_large_for_a_flat_file_is_refused_with_its_other_errors() {
          document.data_expression at /stories/1/text (v5 element 2): A {{...}} expression \
          does not parse."
     );
+}
+
+#[test]
+fn a_document_over_the_flat_limit_is_written_only_when_the_caller_allows_it() {
+    let input = over_flat_limit(|_| {});
+    let (errors, message) = invalid(&input);
+    let codes: Vec<&str> = errors
+        .iter()
+        .map(|error| error.error.code.as_str())
+        .collect();
+    assert_eq!(codes, ["document.too_large"], "{message}");
+
+    let conversion =
+        convert(&input, &allowing_over_flat_limit()).unwrap_or_else(|refusal| panic!("{refusal}"));
+    let bytes = conversion.document_json();
+    assert!(bytes.len() > MAX_DOCUMENT_BYTES, "{} bytes", bytes.len());
+    assert_canonical_text(&bytes);
+    // The whole document is valid with no limit on its size, resource bytes
+    // included, and its document.json is valid as a package's.
+    let mut unlimited = DocumentLimits::default();
+    unlimited.max_input_bytes = usize::MAX;
+    let document = validate(&bytes, Container::Flat, &unlimited).unwrap();
+    assert_eq!(document.resources.len(), 4);
+    let mut value: Value = serde_json::from_slice(&bytes).unwrap();
+    for resource in value["resources"].as_array_mut().unwrap() {
+        assert!(
+            resource
+                .as_object_mut()
+                .unwrap()
+                .remove("dataBase64")
+                .is_some()
+        );
+    }
+    let package = serde_json::to_vec(&value).unwrap();
+    assert!(package.len() < 64 * 1024, "{} bytes", package.len());
+    validate(&package, Container::Package, &DocumentLimits::default()).unwrap();
+}
+
+#[test]
+fn allowing_a_document_over_the_flat_limit_changes_nothing_else() {
+    // A document over the limit that is invalid otherwise is refused as it is
+    // without the option, with every error listed.
+    let input = too_large();
+    let refusals: Vec<String> = [options(), allowing_over_flat_limit()]
+        .iter()
+        .map(|options| match convert(&input, options) {
+            Err(refusal @ Refusal::InvalidV6(_)) => refusal.to_string(),
+            other => panic!("expected InvalidV6, got {other:?}"),
+        })
+        .collect();
+    assert_eq!(refusals[0], refusals[1]);
+    // Every corpus file converts to the same bytes.
+    for name in corpus() {
+        let input = corpus_file(&name);
+        let [plain, allowed] = [options(), allowing_over_flat_limit()].map(|options| {
+            convert(&input, &options).unwrap_or_else(|refusal| panic!("{name}: {refusal}"))
+        });
+        assert_eq!(plain.document_json(), allowed.document_json(), "{name}");
+        assert_eq!(plain.report_json(), allowed.report_json(), "{name}");
+    }
 }
 
 #[test]

@@ -118,6 +118,18 @@ pub struct Options {
     /// no valid one in its editor state (row H3). Without it, such a file is
     /// refused with [`Refusal::NeedsConvertedAt`].
     pub converted_at: Option<ConvertedAt>,
+    /// Write a document larger than the 16 MiB a flat `.mbs.json` may be,
+    /// instead of refusing it with `document.too_large`, when it is valid
+    /// as a `.mbs` package would hold it: the whole document, resource
+    /// bytes included, passes `model::validate` with no limit on its size,
+    /// and its `document.json`, without the resources' `dataBase64`, passes
+    /// as a package's with the default limits. The output is still the flat
+    /// form, which a package writer turns into a package: mb-studio's
+    /// `tools/convert-drive --package` with the writer of story E3-18. Off
+    /// by default: the converter writes flat files only, and refuses such a
+    /// document. A document that fails either check is refused as it is
+    /// without the option.
+    pub allow_over_flat_limit: bool,
 }
 
 /// A converted document and its report.
@@ -163,7 +175,7 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
     paints::map(&source, &mut document, &mut report)?;
     text::map(&source, &placement, &mut document, &mut report)?;
     output::map(&source, &mut document, &mut report)?;
-    check_valid(&document, &placement)?;
+    check_valid(&document, &placement, options)?;
     report.sort();
     Ok(Conversion { document, report })
 }
@@ -174,8 +186,17 @@ pub fn convert(input: &[u8], options: &Options) -> Result<Conversion, Refusal> {
 /// A document larger than a flat file may be is refused before anything
 /// else is checked, so it is checked again as a package's `document.json`,
 /// without the resources' `dataBase64`, and every other error is reported
-/// with `document.too_large`.
-fn check_valid(document: &StudioDocument, placement: &pages::Placement) -> Result<(), Refusal> {
+/// with `document.too_large`. With [`Options::allow_over_flat_limit`], such
+/// a document is accepted when that check passes and the whole flat
+/// document passes too with no limit on its size, which checks what the
+/// first check stopped before: the resources' bytes against their hashes
+/// and lengths (rule 7). P10's limits on the package itself, 500 MB in
+/// all, are the package writer's to keep.
+fn check_valid(
+    document: &StudioDocument,
+    placement: &pages::Placement,
+    options: &Options,
+) -> Result<(), Refusal> {
     let bytes = canonical::to_bytes(document);
     let limits = DocumentLimits::default();
     let Err(mut errors) = validate(&bytes, Container::Flat, &limits) else {
@@ -188,8 +209,17 @@ fn check_valid(document: &StudioDocument, placement: &pages::Placement) -> Resul
                 resource.remove("dataBase64");
             }
         }
-        if let Err(more) = validate(canonical::write(&value), Container::Package, &limits) {
-            errors.extend(more);
+        match validate(canonical::write(&value), Container::Package, &limits) {
+            Err(more) => errors.extend(more),
+            Ok(_) if options.allow_over_flat_limit => {
+                let mut unlimited = DocumentLimits::default();
+                unlimited.max_input_bytes = usize::MAX;
+                match validate(&bytes, Container::Flat, &unlimited) {
+                    Ok(_) => return Ok(()),
+                    Err(more) => errors.extend(more),
+                }
+            }
+            Ok(_) => {}
         }
     }
     let errors = errors

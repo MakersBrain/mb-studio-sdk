@@ -44,6 +44,35 @@ pub fn corpus_file(name: &str) -> Vec<u8> {
     fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
+/// A v5 file whose v6 output is larger than the 16 MiB a flat file may be:
+/// `product-label` with three more PNG resources of 4.5 MiB each (6 MiB of
+/// base64, under v5's 8 MiB per resource), whose bytes differ so they are
+/// not merged, then changed by `edit`. As a package's `document.json`,
+/// without the resources' bytes, it is a few kilobytes.
+pub fn over_flat_limit(edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+    use base64::Engine;
+    let mut value: Value = serde_json::from_slice(&corpus_file("product-label")).unwrap();
+    let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+    for index in 0..3 {
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        while bytes.len() < 4_500_000 {
+            // A xorshift sequence: bytes that differ in every resource.
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            bytes.extend_from_slice(&state.to_le_bytes());
+        }
+        value["resources"].as_array_mut().unwrap().push(json!({
+            "id": format!("large-{index}"),
+            "mediaType": "image/png",
+            "sha256": format!("{:x}", Sha256::digest(&bytes)),
+            "dataBase64": base64::engine::general_purpose::STANDARD.encode(&bytes),
+        }));
+    }
+    edit(&mut value);
+    serde_json::to_vec(&value).unwrap()
+}
+
 /// Reads JSON and fails unless the keys of every object appear in code
 /// point order, as written. A `serde_json::Value` cannot tell, because its
 /// map sorts the keys again when it reads them.

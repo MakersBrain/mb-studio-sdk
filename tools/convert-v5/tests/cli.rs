@@ -14,7 +14,8 @@ use std::process::{Command, Output};
 use std::thread::sleep;
 use std::time::Duration;
 
-use support::{corpus, fixtures};
+use mb_studio_render::model::MAX_DOCUMENT_BYTES;
+use support::{corpus, fixtures, over_flat_limit};
 
 const CONVERTED_AT: &str = "2026-12-21T12:00:00Z";
 
@@ -89,6 +90,7 @@ fn a_folder_converts_the_same_bytes_on_two_runs() {
         let input = fs::read(fixtures("v5").join(format!("{name}.mbs.json"))).unwrap();
         let options = convert_v5::Options {
             converted_at: Some(CONVERTED_AT.parse().unwrap()),
+            ..convert_v5::Options::default()
         };
         let conversion = convert_v5::convert(&input, &options).unwrap();
         let written = |file: String| &runs[0].iter().find(|(n, _)| *n == file).unwrap().1;
@@ -247,6 +249,25 @@ fn usage_errors_exit_with_2() {
             ],
             "--report is for a single file",
         ),
+        (
+            vec![
+                input.as_os_str(),
+                "-o".as_ref(),
+                out.as_os_str(),
+                "--allow-over-flat-limit=yes".as_ref(),
+            ],
+            "--allow-over-flat-limit takes no value",
+        ),
+        (
+            vec![
+                input.as_os_str(),
+                "-o".as_ref(),
+                out.as_os_str(),
+                "--allow-over-flat-limit".as_ref(),
+                "--allow-over-flat-limit".as_ref(),
+            ],
+            "--allow-over-flat-limit is given twice",
+        ),
     ];
     for (arguments, message) in cases {
         let output = command().args(&arguments).output().unwrap();
@@ -266,10 +287,63 @@ fn usage_errors_exit_with_2() {
     assert!(!out.exists());
     let help = command().arg("--help").output().unwrap();
     assert!(help.status.success());
+    let help = String::from_utf8(help.stdout).unwrap();
+    assert!(help.starts_with("usage: convert-v5 "));
+    // mb-studio's tools/convert-drive looks for the option here before it
+    // asks for a package (story E3-18).
+    assert!(help.contains("\n      --allow-over-flat-limit "), "{help}");
+}
+
+#[test]
+fn a_document_over_the_flat_limit_is_written_only_with_its_flag() {
+    let folder = scratch("over-flat-limit");
+    let bytes = over_flat_limit(|_| {});
+    let input = folder.join("large.mbs.json");
+    fs::write(&input, &bytes).unwrap();
+    let out = folder.join("large-v6.mbs.json");
+    let run = |allow: bool| {
+        let mut command = command();
+        command
+            .arg(&input)
+            .args(["-o".as_ref(), out.as_os_str()])
+            .args(["--converted-at", CONVERTED_AT]);
+        if allow {
+            command.arg("--allow-over-flat-limit");
+        }
+        command.output().unwrap()
+    };
+
+    let refused = run(false);
+    assert_eq!(refused.status.code(), Some(1), "{}", stderr(&refused));
     assert!(
-        String::from_utf8(help.stdout)
+        stderr(&refused).contains(
+            "large.mbs.json: refused: the converted document is not a valid v6 document, so it \
+             is not written: document.too_large: "
+        ),
+        "{}",
+        stderr(&refused)
+    );
+    assert!(!out.exists());
+
+    let written = run(true);
+    assert!(written.status.success(), "{}", stderr(&written));
+    assert!(
+        stderr(&written)
+            .contains("notices; larger than a flat .mbs.json may be: write it as a .mbs package)"),
+        "{}",
+        stderr(&written)
+    );
+    let options = convert_v5::Options {
+        converted_at: Some(CONVERTED_AT.parse().unwrap()),
+        allow_over_flat_limit: true,
+    };
+    let document = fs::read(&out).unwrap();
+    assert!(document.len() > MAX_DOCUMENT_BYTES);
+    assert_eq!(
+        document,
+        convert_v5::convert(&bytes, &options)
             .unwrap()
-            .starts_with("usage: convert-v5 ")
+            .document_json()
     );
 }
 
