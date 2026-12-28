@@ -264,6 +264,7 @@ pub fn resolve_record(
 ) -> Result<String, JsValue> {
     super::resolve_record_json(document, record_json, options_json).map_err(wire)
 }
+
 /// `Engine.projectForPrint` until C2 (story E3-06): JSON `[{"document",
 /// "copies", "record", "page"}]`, the v5 documents of a print job for the
 /// local agent and the cloud, the pages of the output profile `profile` of a

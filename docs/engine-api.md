@@ -647,10 +647,11 @@ characters, a message of at most 1,024, and details limited to `item`, `page`
 and `action` (non-negative integers) and `field` (a JSON pointer of at most
 256 characters), to which `render.qr_too_small` adds `dots` (story E3-02)
 and `print.too_large` adds `limit` (`"request"` or `"document"`), `bytes`
-and `limitBytes` (non-negative integers, story E3-06). `mb_studio_render::model::ModelError`, which E1-05 adds,
-has this shape (`code`, a fixed `message`, `details.page` and
-`details.field`). The page reports a value that fails the guard as an unknown
-error and never shows or logs it as is.
+and `limitBytes` (non-negative integers, story E3-06).
+`mb_studio_render::model::ModelError`, which E1-05 adds, has this shape
+(`code`, a fixed `message`, `details.page` and `details.field`). The page
+reports a value that fails the guard as an unknown error and never shows or
+logs it as is.
 
 Since story E2-36, every export of the Studio module rejects so, and so do
 the PDF module's from story E2-38 on: before it,
