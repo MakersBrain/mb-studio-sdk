@@ -1,0 +1,731 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The types of a page scene and their JSON form (see the module
+//! documentation of [`scene`](super), "Types").
+
+use std::fmt;
+
+use serde::de::{self, Deserializer};
+use serde::ser::{SerializeStruct, Serializer};
+use serde::{Deserialize, Serialize};
+
+/// A point, in micrometres. The coordinates the builder computes are whole
+/// nanometres (see the module documentation, "Types").
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    /// Micrometres to the right of the origin.
+    pub x: f64,
+    /// Micrometres below the origin.
+    pub y: f64,
+}
+
+/// A width and a height, in micrometres.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Size {
+    /// The width.
+    pub width: f64,
+    /// The height.
+    pub height: f64,
+}
+
+/// An upright rectangle, in micrometres: its top-left corner and its size.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    /// The left edge.
+    pub x: f64,
+    /// The top edge.
+    pub y: f64,
+    /// The width.
+    pub width: f64,
+    /// The height.
+    pub height: f64,
+}
+
+impl Rect {
+    /// The rectangle's centre.
+    #[must_use]
+    pub fn centre(&self) -> Point {
+        Point {
+            x: self.x + self.width / 2.0,
+            y: self.y + self.height / 2.0,
+        }
+    }
+}
+
+/// One page, drawn: everything every backend draws of it, in paint order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageScene {
+    /// The page's size: its trim box, at the origin.
+    pub size: Size,
+    /// The cut shape of the finished piece (decision W1). It clips nothing:
+    /// the PDF backend writes it as the trim box, the canvas shows it.
+    pub trim: Trim,
+    /// How far the artwork runs past the trim on each side.
+    pub bleed: f64,
+    /// The resolution, in dots per inch, of the output the scene was built
+    /// for: the profile's `dpi`, or the call's for a profile without one.
+    /// The items that keep to whole dots (a fitted QR code, story E4-08; the
+    /// bitmap face, story E4-11) were placed on this grid. `None` for a
+    /// vector output that has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dpi: Option<u16>,
+    /// The page's background, under every item, drawn over the whole
+    /// [`bleed_box`](Self::bleed_box), which is also the box a gradient or a
+    /// pattern background is laid out in. `None`: nothing is drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<Paint>,
+    /// The items, bottom first. Each element the page draws is one
+    /// [`Group`] here, whose [`element`](Group::element) names it.
+    pub items: Vec<Item>,
+}
+
+impl PageScene {
+    /// The page grown by its bleed on every side: what a vector output's
+    /// media box holds, and what every item is clipped to. The dots backend
+    /// draws the page alone, as v5 does.
+    #[must_use]
+    pub fn bleed_box(&self) -> Rect {
+        Rect {
+            x: -self.bleed,
+            y: -self.bleed,
+            width: self.size.width + 2.0 * self.bleed,
+            height: self.size.height + 2.0 * self.bleed,
+        }
+    }
+
+    /// The scene's JSON form, indented by two spaces and ended with a line
+    /// feed. The same scene always gives the same text.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        // Serialising these types cannot fail: every map key is a string and
+        // every value one serde_json writes.
+        let mut text = serde_json::to_string_pretty(self).unwrap_or_default();
+        text.push('\n');
+        text
+    }
+
+    /// A scene from its JSON form.
+    ///
+    /// # Errors
+    ///
+    /// serde_json's error when the text is not a scene's JSON form.
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(text)
+    }
+}
+
+/// The cut shape of the finished piece (decision W1).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "shape", rename_all = "camelCase")]
+pub enum Trim {
+    /// A rectangle, with rounded corners when the radius is above 0.
+    #[serde(rename_all = "camelCase")]
+    Rectangle {
+        /// The corners' radius.
+        corner_radius: f64,
+    },
+    /// The ellipse inscribed in the page: a round sticker.
+    Round,
+}
+
+/// Something the scene draws.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum Item {
+    /// A filled or stroked shape.
+    Shape(Shape),
+    /// A raster image.
+    Image(Image),
+    /// Glyphs of an outline face (story E4-12).
+    GlyphRun(GlyphRun),
+    /// Cells of the built-in bitmap face (story E4-11).
+    BitmapText(BitmapText),
+    /// Items placed and clipped together.
+    Group(Group),
+}
+
+/// Items placed and clipped together.
+///
+/// A group at the top of the scene, whose [`element`](Self::element) is set,
+/// is one placement of one element, and the unit every backend composites:
+/// its items are drawn as one, opaque, and the result is composited once
+/// over what is below at the alpha they share, as v5 blends each element
+/// back (`v5/render.rs`, `blend_back`) and the canvas draws each element at
+/// its opacity. So the fill and the outline of a translucent shape, or two
+/// glyphs that overlap, do not darken where they cross. A v6 group is never
+/// composited: it is not in the scene, and its opacity multiplies into the
+/// alpha of each element in it (decision 9). A group has no opacity of its
+/// own; a group inside an element's items (a placed SVG's, story E4-07) is
+/// drawn as part of its element.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    /// The index, in the page's `elements`, of the element this group draws.
+    /// Each element the page draws is one group at the top of the scene, two
+    /// or more when a zone that clones the element's zone draws it again,
+    /// each composited on its own as v5 blends each placement; the groups
+    /// inside an element's items (a placed SVG's, a code's) have none. Every
+    /// item of one element's group has the same alpha, the element's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub element: Option<usize>,
+    /// The element's locking with its groups applied: a locked group locks
+    /// its children. No backend reads it; it is there for an editor that
+    /// picks elements from the scene.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub locked: bool,
+    /// How the items are placed in the group's parent: an element's
+    /// rotation about the centre of its box. `None`: as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transform: Option<Transform>,
+    /// What the items are clipped to, in the items' coordinates; the
+    /// [`transform`](Self::transform) turns the clip with them. `None`:
+    /// nothing but the bleed box.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<Clip>,
+    /// The items, bottom first.
+    pub items: Vec<Item>,
+}
+
+// serde's `skip_serializing_if` passes a reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+/// How a group's items are placed in its parent.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum Transform {
+    /// Turned about `centre`, clockwise on the page (y grows downwards):
+    /// an element's rotation. It stays in millidegrees, from 0 to 359,999,
+    /// so that the dots backend turns it with v5's integer rotation
+    /// (story E4-17).
+    Rotate {
+        /// The angle.
+        millidegrees: i64,
+        /// The point it turns about.
+        centre: Point,
+    },
+    /// The affine map `x' = a x + c y + e`, `y' = b x + d y + f`, for the
+    /// transforms inside a placed SVG (story E4-07).
+    Matrix {
+        /// x' per x.
+        a: f64,
+        /// y' per x.
+        b: f64,
+        /// x' per y.
+        c: f64,
+        /// y' per y.
+        d: f64,
+        /// x' offset.
+        e: f64,
+        /// y' offset.
+        f: f64,
+    },
+}
+
+/// What a group's items are clipped to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum Clip {
+    /// An upright rectangle: a text frame whose overflow is `clip`.
+    Rect(Rect),
+    /// The inside of a path, for a placed SVG's clip paths (story E4-07).
+    #[serde(rename_all = "camelCase")]
+    Path {
+        /// The path.
+        commands: Vec<PathCommand>,
+        /// Which points are inside it.
+        fill_rule: FillRule,
+    },
+}
+
+/// A filled or stroked shape.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shape {
+    /// The element's box: where a rectangle, an ellipse or a triangle is
+    /// drawn, the box a gradient or a pattern is laid out in, and the box the
+    /// dots backend places a v5 kind by (story E4-17).
+    pub bounds: Rect,
+    /// The shape's kind and outline.
+    pub geometry: Geometry,
+    /// The fill. `None`: not filled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<Paint>,
+    /// The outline. `None`: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<Stroke>,
+    /// The alpha, in permille, of the element the shape belongs to: its
+    /// opacity times its v6 groups'. The shape is drawn opaque with the rest
+    /// of its element's group, the outline over the fill, and the group is
+    /// composited once at this alpha (see [`Group`]); it is not applied to
+    /// the fill and the outline one by one.
+    pub alpha: u16,
+}
+
+/// A shape's kind, kept so that the dots backend draws the kinds v5 draws
+/// with v5's integer rules (story E4-17), and its outline, which the PDF and
+/// SVG backends write as paths. Story E4-05 gives every kind the geometry
+/// the canvas draws.
+///
+/// Where the outline runs depends on the kind, as the canvas draws it (story
+/// E4-05, task 2; `element-style.ts`): a rectangle's and an ellipse's lies
+/// inside [`Shape::bounds`], inset by half its width, so the shape keeps to
+/// its box; every other kind's is centred on its edges.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum Geometry {
+    /// A rectangle filling [`Shape::bounds`].
+    Rect {
+        /// Its corner radius, as the document writes it.
+        radius: f64,
+    },
+    /// The ellipse inscribed in [`Shape::bounds`].
+    Ellipse,
+    /// The triangle in [`Shape::bounds`], its apex at the top centre and its
+    /// base along the bottom.
+    Triangle,
+    /// A straight segment.
+    Line {
+        /// Where it starts.
+        from: Point,
+        /// Where it ends.
+        to: Point,
+    },
+    /// A closed polygon through its corners.
+    Polygon {
+        /// The corners, in order.
+        points: Vec<Point>,
+    },
+    /// A path.
+    #[serde(rename_all = "camelCase")]
+    Path {
+        /// Its commands, in micrometres.
+        commands: Vec<PathCommand>,
+        /// Which points are inside it.
+        fill_rule: FillRule,
+    },
+}
+
+/// One command of a path, in micrometres.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum PathCommand {
+    /// Starts a subpath at the point.
+    #[serde(rename = "M")]
+    MoveTo(Point),
+    /// A straight segment to the point.
+    #[serde(rename = "L")]
+    LineTo(Point),
+    /// A quadratic curve through a control point to the point.
+    #[serde(rename = "Q")]
+    QuadTo(Point, Point),
+    /// A cubic curve through two control points to the point.
+    #[serde(rename = "C")]
+    CubicTo(Point, Point, Point),
+    /// Closes the subpath.
+    #[serde(rename = "Z")]
+    Close,
+}
+
+/// Which points are inside a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FillRule {
+    /// A point the path winds round a number of times other than 0.
+    Nonzero,
+    /// A point the path crosses an odd number of times to reach.
+    Evenodd,
+}
+
+/// An outline. Where it runs, inside the box or centred on the edges, is
+/// the shape's kind's (see [`Geometry`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Stroke {
+    /// Its paint.
+    pub paint: Paint,
+    /// Its width: inside the box for a rectangle or an ellipse, half each
+    /// side of the edges for the other kinds.
+    pub width: f64,
+    /// Its dashes, in micrometres: on, off, on and so on, from the start of
+    /// each subpath, whatever the width, as the canvas draws them
+    /// (`element-style.ts`, `strokeDashArray`): 3,000 on and 2,000 off for
+    /// `dashed`, 600 and 1,400 for `dotted`. Empty: solid.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dash: Vec<f64>,
+    /// Its ends.
+    pub cap: Cap,
+    /// Its corners.
+    pub join: Join,
+}
+
+/// The ends of an outline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Cap {
+    /// Cut square at the end.
+    Butt,
+    /// Rounded past the end by half the width.
+    Round,
+    /// Squared past the end by half the width.
+    Square,
+}
+
+/// The corners of an outline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Join {
+    /// Pointed.
+    Miter,
+    /// Rounded.
+    Round,
+    /// Cut off.
+    Bevel,
+}
+
+/// What an area is painted with: the schema's paints, with colours
+/// resolved. A gradient or a pattern is laid out in the box of the item it
+/// paints ([`Shape::bounds`], or the page's bleed box for the background).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum Paint {
+    /// One colour.
+    Solid {
+        /// The colour.
+        colour: Colour,
+    },
+    /// A linear gradient.
+    Linear {
+        /// Its direction, in millidegrees, as the document writes it. The
+        /// canvas turns it in the box's unit square (story E4-06).
+        angle: i64,
+        /// Its stops, in the document's order.
+        stops: Vec<Stop>,
+    },
+    /// A radial gradient, from the box's centre.
+    Radial {
+        /// Its stops, in the document's order.
+        stops: Vec<Stop>,
+    },
+    /// A repeated tile.
+    Pattern {
+        /// The tile.
+        pattern: Pattern,
+        /// The colour of the tile's marks.
+        foreground: Colour,
+        /// The colour under them.
+        background: Colour,
+        /// The tile's size in permille of the default size.
+        scale: u64,
+    },
+}
+
+/// A gradient stop.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Stop {
+    /// Where it lies along the gradient, in permille.
+    pub offset: u16,
+    /// Its colour; transparency comes from the colour's alpha.
+    pub colour: Colour,
+}
+
+/// The tile of a pattern paint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pattern {
+    /// A dot in each tile.
+    Dots,
+    /// Diagonal lines.
+    Diagonal,
+    /// A square grid.
+    Grid,
+}
+
+/// An sRGB colour with straight alpha, and the spot channel it prints on,
+/// if any.
+///
+/// Its JSON form is its hex text in lower case, `#rrggbb` when opaque and
+/// `#rrggbbaa` otherwise, or for a spot colour an object with that text as
+/// `rgba` and the [`Spot`] as `spot`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Colour {
+    /// Red, green, blue and alpha, from 0 to 255. For a spot colour, the
+    /// swatch's `color`: its fallback, drawn wherever the spot is not kept.
+    pub rgba: [u8; 4],
+    /// The spot channel of a swatch with a `spot`, which the scene keeps so
+    /// that a backend can keep, replace or leave out the channel as the
+    /// profile's `colour.spots` says (stories E4-18 and E4-26). Boxed, so
+    /// that the colours that have none, nearly all, stay small.
+    pub spot: Option<Box<Spot>>,
+}
+
+impl Colour {
+    /// The colour's hex text, `#rrggbb` or `#rrggbbaa`.
+    #[must_use]
+    pub fn hex(&self) -> String {
+        let [r, g, b, a] = self.rgba;
+        if a == 255 {
+            format!("#{r:02x}{g:02x}{b:02x}")
+        } else {
+            format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
+        }
+    }
+
+    /// The colour of hex text `#rrggbb` or `#rrggbbaa`, in either case,
+    /// without a spot. `None` for any other text.
+    #[must_use]
+    pub fn from_hex(text: &str) -> Option<Self> {
+        let digits = text.strip_prefix('#')?;
+        if !matches!(digits.len(), 6 | 8) || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        let byte = |at: usize| u8::from_str_radix(digits.get(at..at + 2)?, 16).ok();
+        let alpha = if digits.len() == 8 { byte(6)? } else { 255 };
+        Some(Self {
+            rgba: [byte(0)?, byte(2)?, byte(4)?, alpha],
+            spot: None,
+        })
+    }
+}
+
+impl Serialize for Colour {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.spot {
+            None => serializer.serialize_str(&self.hex()),
+            Some(spot) => {
+                let mut object = serializer.serialize_struct("Colour", 2)?;
+                object.serialize_field("rgba", &self.hex())?;
+                object.serialize_field("spot", spot)?;
+                object.end()
+            }
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Colour {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Form {
+            Hex(String),
+            Spot { rgba: String, spot: Spot },
+        }
+        let invalid = |text: &str| de::Error::invalid_value(de::Unexpected::Str(text), &HexText);
+        match Form::deserialize(deserializer)? {
+            Form::Hex(text) => Self::from_hex(&text).ok_or_else(|| invalid(&text)),
+            Form::Spot { rgba, spot } => {
+                let colour = Self::from_hex(&rgba).ok_or_else(|| invalid(&rgba))?;
+                Ok(Self {
+                    spot: Some(Box::new(spot)),
+                    ..colour
+                })
+            }
+        }
+    }
+}
+
+/// What [`Colour`]'s deserialiser expects.
+struct HexText;
+
+impl de::Expected for HexText {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a colour as #rrggbb or #rrggbbaa")
+    }
+}
+
+/// The spot channel a colour prints on: its swatch's `spot`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spot {
+    /// The swatch's id.
+    pub swatch: String,
+    /// The channel's name, which a PDF writes as its separation.
+    pub name: String,
+    /// What the channel is for.
+    pub role: SpotRole,
+}
+
+/// What a spot channel is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpotRole {
+    /// An ink.
+    Ink,
+    /// A cut line.
+    Cut,
+    /// White ink.
+    White,
+    /// Varnish.
+    Varnish,
+    /// Foil.
+    Foil,
+    /// A score line.
+    Score,
+    /// A perforation.
+    Perforation,
+    /// An engraving.
+    Engrave,
+}
+
+/// A raster image placed in a box. Story E4-07 decodes it once per resource
+/// hash, draws its crop exactly and fits it as `fit` says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Image {
+    /// The element's box.
+    pub bounds: Rect,
+    /// The SHA-256 of the image's resource, whose bytes are in the
+    /// document's `dataBase64` or in the resource store.
+    pub resource: String,
+    /// How the image, or its crop, fills the box.
+    pub fit: Fit,
+    /// The part of the image shown, in permille of its width and height, as
+    /// the document writes it. `None`: all of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<Crop>,
+    /// How a monochrome output turns this image into dots, where it differs
+    /// from the profile's `raster` (story E4-17).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<RasterHint>,
+    /// Its element's alpha, in permille, at which its element's group is
+    /// composited (see [`Group`]).
+    pub alpha: u16,
+}
+
+/// How an image fills its box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Fit {
+    /// As large as fits, keeping its aspect, centred.
+    Contain,
+    /// As small as covers the box, keeping its aspect, centred and clipped
+    /// to the box.
+    Cover,
+    /// Stretched to the box.
+    Stretch,
+}
+
+/// The visible part of an image, in permille of its width and height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Crop {
+    /// Its left edge.
+    pub x: u16,
+    /// Its top edge.
+    pub y: u16,
+    /// Its width.
+    pub width: u16,
+    /// Its height.
+    pub height: u16,
+}
+
+/// An image's own raster settings, which take precedence over the profile's
+/// `raster` for that image on a monochrome output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RasterHint {
+    /// The dithering. `None`: the profile's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dither: Option<Dither>,
+    /// The threshold, from 0 to 255. `None`: the profile's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<u8>,
+    /// Whether the image's greys are inverted.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub invert: bool,
+}
+
+/// How a monochrome output turns grey into dots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Dither {
+    /// The printer side's choice.
+    Auto,
+    /// One threshold.
+    Threshold,
+    /// Ordered dithering.
+    Bayer,
+    /// Floyd-Steinberg error diffusion.
+    FloydSteinberg,
+    /// Atkinson error diffusion.
+    Atkinson,
+}
+
+/// Glyphs of one outline face, size and colour, placed by the layout.
+/// Story E4-12 fills it, and may add to it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlyphRun {
+    /// The SHA-256 of the font's resource.
+    pub font: String,
+    /// The font size, the em, in micrometres.
+    pub size: f64,
+    /// The colour, its swatch resolved.
+    pub colour: Colour,
+    /// The slant of a face set italic that has no italic style, in permille
+    /// of the height (v5 slants by 213).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub slant: u16,
+    /// The glyphs, in order.
+    pub glyphs: Vec<Glyph>,
+    /// The text the glyphs' clusters index.
+    pub text: String,
+    /// Its element's alpha, in permille, at which its element's group is
+    /// composited (see [`Group`]).
+    pub alpha: u16,
+}
+
+// serde's `skip_serializing_if` passes a reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(value: &u16) -> bool {
+    *value == 0
+}
+
+/// One glyph of a [`GlyphRun`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Glyph {
+    /// The glyph's id in the font.
+    pub id: u32,
+    /// The x of its origin on the baseline.
+    pub x: f64,
+    /// The y of its baseline.
+    pub y: f64,
+    /// The byte offset in [`GlyphRun::text`] of the first character of the
+    /// glyph's cluster.
+    pub cluster: u32,
+}
+
+/// Characters of the built-in 8x8 bitmap face, laid out in whole dots as v5
+/// lays them out. Story E4-11 fills it, and may add to it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BitmapText {
+    /// The side of one dot at the scene's [`dpi`](PageScene::dpi), in
+    /// micrometres.
+    pub dot: f64,
+    /// The dots each of a cell's 8 by 8 bits covers, across and down.
+    pub scale: u32,
+    /// The colour, its swatch resolved.
+    pub colour: Colour,
+    /// The characters.
+    pub cells: Vec<BitmapCell>,
+    /// Its element's alpha, in permille, at which its element's group is
+    /// composited (see [`Group`]).
+    pub alpha: u16,
+}
+
+/// One character of a [`BitmapText`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BitmapCell {
+    /// The dot its top-left bit starts at, from the page's left edge.
+    pub x: i64,
+    /// The dot its top-left bit starts at, from the page's top edge.
+    pub y: i64,
+    /// Its eight rows, top first, the least significant bit leftmost, as
+    /// font8x8 gives them.
+    pub rows: [u8; 8],
+}

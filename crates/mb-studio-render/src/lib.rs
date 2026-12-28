@@ -28,6 +28,10 @@
 //! renderer draws (story E3-01), so that v6 prints the dots the editor prints
 //! today until the scene replaces it.
 //!
+//! The `scene` module, with `model`, builds the scene of one page of a v6
+//! document through one of its output profiles (story E4-04): the one
+//! drawing of the page, in paint order, that the backends are to draw.
+//!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
 //! keep-list names, within a ceiling of 256 MiB (story E2-47). The
@@ -101,6 +105,8 @@ pub mod import;
 pub mod impose;
 #[cfg(all(feature = "model", feature = "v5"))]
 pub mod project;
+#[cfg(feature = "model")]
+pub mod scene;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
 #[cfg(any(feature = "model", feature = "v5"))]

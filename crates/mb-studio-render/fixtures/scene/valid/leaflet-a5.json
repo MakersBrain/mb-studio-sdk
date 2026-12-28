@@ -1,0 +1,442 @@
+{
+  "pages": [
+    {
+      "page": "cover",
+      "profile": "o-pdf",
+      "pending": [
+        {
+          "element": 1,
+          "code": "scene.shape_pending"
+        },
+        {
+          "element": 2,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 3,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 148000.0,
+          "height": 210000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 3000.0,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": -3000.0,
+                  "y": -3000.0,
+                  "width": 154000.0,
+                  "height": 93000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "linear",
+                  "angle": 90000,
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9dfcc"
+                    }
+                  ]
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 15000,
+              "centre": {
+                "x": 121000.0,
+                "y": 87000.0
+              }
+            },
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 3,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 4,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 20000.0,
+                  "y": 155000.0,
+                  "width": 36000.0,
+                  "height": 36000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 27200.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 48800.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 48800.0,
+                        "y": 182000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 27200.0,
+                        "y": 182000.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#ffffff"
+                },
+                "alpha": 800
+              },
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 20000.0,
+                  "y": 155000.0,
+                  "width": 36000.0,
+                  "height": 36000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 27200.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 48800.0,
+                        "y": 164000.0
+                      }
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#e8e8e8"
+                },
+                "alpha": 800
+              },
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 20000.0,
+                  "y": 155000.0,
+                  "width": 36000.0,
+                  "height": 36000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 48800.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 27200.0,
+                        "y": 164000.0
+                      }
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#d0d0d0"
+                },
+                "alpha": 800
+              },
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 20000.0,
+                  "y": 155000.0,
+                  "width": 36000.0,
+                  "height": 36000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 27200.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 48800.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 48800.0,
+                        "y": 182000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 27200.0,
+                        "y": 182000.0
+                      }
+                    },
+                    "Z",
+                    {
+                      "M": {
+                        "x": 27200.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 48800.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "M": {
+                        "x": 48800.0,
+                        "y": 164000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 38000.0,
+                        "y": 156800.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 27200.0,
+                        "y": 164000.0
+                      }
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#1f1f1f"
+                  },
+                  "width": 600.0,
+                  "cap": "butt",
+                  "join": "round"
+                },
+                "alpha": 800
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 5,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 20000.0,
+                  "y": 191000.0,
+                  "width": 36000.0,
+                  "height": 4000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#2b211833"
+                },
+                "alpha": 800
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "page": "inside",
+      "profile": "o-pdf",
+      "pending": [
+        {
+          "element": 0,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 148000.0,
+          "height": 210000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 3000.0,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 12000.0,
+                  "y": 175000.0,
+                  "width": 124000.0,
+                  "height": 1.0
+                },
+                "geometry": {
+                  "kind": "line",
+                  "from": {
+                    "x": 12000.0,
+                    "y": 175000.5
+                  },
+                  "to": {
+                    "x": 136000.0,
+                    "y": 175000.5
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#b87333"
+                  },
+                  "width": 500.0,
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 66000.0,
+                  "y": 182000.0,
+                  "width": 16000.0,
+                  "height": 16000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#b87333",
+                  "background": "#ffffff",
+                  "scale": 1000
+                },
+                "alpha": 1000
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

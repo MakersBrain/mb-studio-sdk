@@ -25,14 +25,20 @@ publish = false
 # against or fail; build.rs turns each feature into a compile error there
 # instead. `src/layout/` is where the layout code goes (story E4-09), and
 # `src/backend/pdf` the PDF backend (story E4-23).
-# Rule: exclude every test that needs mb-printer-core, and every file that
-# only a fork's feature compiles; CI tests the archive.
+# The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
+# converted goldens of tools/convert-v5, outside the crate, so the archive
+# leaves it out, and the scenes it holds them to with it.
+# Rule: exclude every test that needs mb-printer-core, every test that reads
+# files outside the crate, and every file that only a fork's feature compiles;
+# CI tests the archive.
 exclude = [
+    "/fixtures/scene/corpus/",
     "/src/backend/pdf.rs",
     "/src/backend/pdf/",
     "/src/layout/",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
+    "/tests/scene_corpus.rs",
     "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
