@@ -13,6 +13,14 @@ whole. They are this SDK's own work and are under its licence.
 - `generate.cjs` writes the others (`node fixtures/pdf-bombs/generate.cjs`).
   The script uses Node's zlib alone, so it writes the same bytes each time.
 
+The module runs out of memory in three ways, and the refused files reach
+each: most make it abort, a trap the wrapper reads as memory; the JPEGs of
+65,535 by 65,535 pixels (`b08` and `jpeg-65535.pdf`) ask a collection for
+more than the module can address (a "capacity overflow" panic); and `jpeg-smask-5400x7600.pdf`, a
+uniform grey JPEG with a soft mask of its size, makes hayro's image scaler
+panic on an allocation that failed, which the module answers as memory only
+because its allocator noted the failure (`src/wasm/alloc_watch.rs`).
+
 `bombs.json` names each file with where it comes from, what it holds and
 whether the package's wrapper of the PDF module refuses it (`refused`).
 

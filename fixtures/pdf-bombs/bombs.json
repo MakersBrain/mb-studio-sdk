@@ -171,6 +171,12 @@
       "description": "a CCITT image mask whose parameters declare 100,000 by 100,000 pixels"
     },
     {
+      "file": "jpeg-smask-5400x7600.pdf",
+      "source": "generated",
+      "refused": true,
+      "description": "a uniform grey JPEG of 5,400 by 7,600 pixels with a soft mask of its size, which hayro takes to RGBA at that size; its image scaler panics on the allocation that fails, and the module answers memory because its allocator noted the failure"
+    },
+    {
       "file": "predictor-2e9.pdf",
       "source": "generated",
       "refused": false,

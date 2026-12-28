@@ -158,6 +158,38 @@ const jbig2Region = () => {
     ...[0, 3, 0xff, 0xfd, 0xff, 2, 0xfe, 0xfe, 0xfe, 0, 0, 0, 0],
   ]);
 };
+// A baseline JPEG of `width` by `height` grey pixels of 128: each block's DC
+// difference is 0 and its AC coefficients end at once, and each Huffman
+// table holds that one symbol as the one-bit code 0, so its scan is all zero
+// bits, two a block.
+const uniformJpeg = (width, height) => {
+  const bits = Math.ceil(width / 8) * Math.ceil(height / 8) * 2;
+  const scan = Buffer.alloc(Math.ceil(bits / 8));
+  const pad = scan.length * 8 - bits;
+  if (pad) scan[scan.length - 1] = (1 << pad) - 1;
+  const table = (classAndId) => [0xff, 0xc4, 0, 20, classAndId, 1, ...Array(15).fill(0), 0];
+  return Buffer.from([
+    ...[0xff, 0xd8],
+    ...[0xff, 0xdb, 0, 67, 0, ...Array(64).fill(1)],
+    ...[0xff, 0xc0, 0, 11, 8, height >> 8, height & 0xff, width >> 8, width & 0xff, 1, 1, 0x11, 0],
+    ...table(0x00),
+    ...table(0x10),
+    ...[0xff, 0xda, 0, 8, 1, 1, 0x00, 0, 63, 0],
+    ...scan,
+    ...[0xff, 0xd9],
+  ]);
+};
+// An A4 page drawing a grey JPEG of `width` by `height` pixels with a soft
+// mask of the same size, as a scanner or ImageMagick writes an image with an
+// alpha channel; the JPEG is deflated too, so that the PDF stays small.
+const softMaskedJpegPage = (width, height) =>
+  page(["<< /Length LEN >>", Buffer.from("q 595 0 0 842 0 0 cm /Im1 Do Q")], "<< /XObject << /Im1 5 0 R >> >>", [
+    [
+      greyImage(width, height, " /Filter [/FlateDecode /DCTDecode] /SMask 6 0 R"),
+      zlib.deflateSync(uniformJpeg(width, height), { level: 9 }),
+    ],
+    [greyImage(width, height, " /Filter /FlateDecode"), zlib.deflateSync(Buffer.alloc(width * height, 0xc0), { level: 9 })],
+  ]);
 
 const bombs = {
   // A content stream that inflates twice to 3 GiB of spaces.
@@ -180,6 +212,12 @@ const bombs = {
     mask(" /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 100000 /Rows 100000 >>"),
     Buffer.alloc(16),
   ]),
+  // A uniform grey JPEG of 5,400 by 7,600 pixels, an A4 page at 650 dpi,
+  // with a soft mask of its size: hayro takes it to RGBA at that size before
+  // it scales it, and its image scaler panics on the allocation that fails,
+  // which the module's allocator notes (wasm/alloc_watch.rs), so the module
+  // answers it as memory without trapping.
+  "jpeg-smask-5400x7600.pdf": softMaskedJpegPage(5400, 7600),
   // A content stream whose PNG predictor's rows are two billion bytes long.
   "predictor-2e9.pdf": page([
     "<< /Length LEN /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 2000000000 >> >>",
