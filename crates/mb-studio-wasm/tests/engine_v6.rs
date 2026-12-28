@@ -1032,3 +1032,20 @@ fn a_glyph_larger_than_the_page_is_too_large() {
     render(&bytes, "cover", &json!({"dpi": 96, "profile": "o-pdf"})).unwrap();
     mb_studio_wasm::measure_json(&bytes, r#"{"profile": "o-pdf", "pages": ["cover"]}"#).unwrap();
 }
+
+/// A shrink-to-fit text far larger than its box starts shrinking at the box's height, instead of
+/// shaping the text once per dot from its own size (story E3-04 review): the title of
+/// `leaflet-a5`, 160 characters at 100 m, renders and measures within seconds.
+#[test]
+fn a_huge_shrink_to_fit_text_shrinks_quickly() {
+    let mut document = json_file("fixtures/v6/valid/leaflet-a5.json");
+    document["stories"][0]["defaults"]["size"] = json!(100_000_000);
+    document["stories"][0]["text"] = json!("Spring workshop ".repeat(10));
+    let bytes = serde_json::to_vec(&document).unwrap();
+    let started = std::time::Instant::now();
+    render(&bytes, "cover", &json!({"dpi": 96, "profile": "o-pdf"})).unwrap();
+    mb_studio_wasm::measure_json(&bytes, r#"{"profile": "o-pdf", "pages": ["cover"]}"#).unwrap();
+    // 0.3 s in a debug build, 19 s before.
+    let took = started.elapsed();
+    assert!(took.as_secs() < 5, "{took:?}");
+}

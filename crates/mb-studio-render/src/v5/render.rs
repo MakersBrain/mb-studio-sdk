@@ -1385,6 +1385,10 @@ fn text_embedded(
         .map_err(|e| RenderError::Font(e.to_string()))?;
     layout.italic = layout.italic && !face.is_italic();
     if matches!(layout.overflow, TextOverflow::ShrinkToFit) {
+        // The loop below steps every size above the box's height down one dot at a time, so start
+        // it at that height: the same size, without shaping the text once per dot of a text far
+        // larger than its box.
+        layout.size = layout.size.min(layout.h.max(1));
         while layout.size > 1
             && (embedded_advance(&face, s, layout.size, layout.spacing) > layout.w
                 || layout.size > layout.h)
