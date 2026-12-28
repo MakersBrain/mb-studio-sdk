@@ -6,9 +6,10 @@
 //! The workspace's `.cargo/config.toml` sets `MB_STUDIO_FORKS_WORKSPACE` to
 //! the workspace root, and the cfg is set only when this crate is that root's
 //! `crates/mb-studio-render`. Cargo reads `.cargo/config.toml` from the
-//! directory it runs in and its parents, so a build in the unpacked crate
-//! archive under `target/package/` sees the variable too; the path tells the
-//! two apart. Without the cfg, `text-layout` is a compile error that names
+//! directory it runs in and its parents, so cargo must run inside the
+//! checkout (with `--manifest-path` from elsewhere it does not read the file),
+//! and a build in the unpacked crate archive under `target/package/` sees the
+//! variable too; the path tells the two apart. Without the cfg, `text-layout` is a compile error that names
 //! the fork (`src/lib.rs`): in the crate archive, which `cargo package` writes
 //! without `[patch]`, and in a workspace that takes this crate by path, such
 //! as mb-printer-cli's. Such a workspace can patch in the same fork and set

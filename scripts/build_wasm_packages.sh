@@ -8,6 +8,10 @@
 # alone, which the package exports as @makersbrain/studio-sdk/pdf.
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Cargo reads the workspace's .cargo/config.toml only inside the checkout, and
+# the Studio module's text layout needs it (crates/mb-studio-render/build.rs),
+# so cargo runs from the root whatever directory the script starts in.
+cd "$sdk_root"
 usage="usage: build_wasm_packages.sh mb-studio-wasm"
 crate_name=${1:?$usage}
 case "$crate_name" in

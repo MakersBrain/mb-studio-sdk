@@ -49,17 +49,21 @@
 
 // Decision 8 of the E4 stories: the feature stops here rather than with
 // errors from crates.io's parley 0.14.0, which lacks the fork's soft hyphen
-// fixes and differs in its API. Keep the message's fork and return condition in
-// step with the workspace's [patch.crates-io].
+// fixes and differs in its API. The message names the fork's repository and
+// branch, not its commit, which the workspace's [patch.crates-io] pins; keep
+// the branch and the return condition in step with it.
 #[cfg(all(feature = "text-layout", not(mb_studio_forks)))]
 compile_error!(
     "mb-studio-render's `text-layout` feature needs parley from the MakersBrain fork \
      (https://github.com/MakersBrain/parley, branch makersbrain/soft-hyphen-first-opportunity, \
-     commit 29fd529c2a32b1a7af5052aa7cf28c822a4256b5), which only the mb-studio-sdk workspace \
-     patches in. This build resolves crates.io's parley, as the crate archive attached to a \
-     release does, so the archive has no text layout. Build `text-layout` from the \
-     mb-studio-sdk workspace. The fork goes, and the feature builds everywhere, once a parley \
-     release carries linebender/parley#999 and the fork's first-opportunity fix."
+     at the rev that the [patch.crates-io] of the mb-studio-sdk workspace's Cargo.toml pins), \
+     and builds only as a member of that workspace. Either this build resolves crates.io's \
+     parley, as the crate archive attached to a release and other workspaces that take the \
+     crate do, so they have no text layout; or cargo ran outside the mb-studio-sdk checkout, \
+     so the checkout's .cargo/config.toml, which tells crates/mb-studio-render/build.rs where \
+     the workspace is, did not apply: run cargo from inside the checkout. The fork goes, and \
+     the feature builds everywhere, once a parley release carries linebender/parley#999 and \
+     the fork's first-opportunity fix."
 );
 
 #[cfg(feature = "model")]

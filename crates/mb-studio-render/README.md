@@ -74,7 +74,8 @@ editor needs (linebender/parley#999 and a fix on top of it, story E4-01);
 package` drops the workspace's `[patch]`, so the `.crate` archive resolves
 crates.io's parley and has no text layout: `build.rs` turns the feature into
 a compile error that names the fork in the archive and in any workspace but
-this one, which `.cargo/config.toml` names. The archive leaves out the files
+this one, which `.cargo/config.toml` names; cargo reads that file only when
+it runs inside the checkout. The archive leaves out the files
 only `text-layout` compiles (`src/layout/`, `tests/soft_hyphen.rs` and its
 data), and CI and the release test it with every other feature. When a
 parley release carries both fixes, the crate depends on it and the archive
