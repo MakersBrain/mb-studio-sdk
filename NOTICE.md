@@ -33,7 +33,12 @@ the public domain; the subset keeps the font's copyright and licence strings.
 The soft hyphen test's faces, `crates/mb-studio-render/tests/soft_hyphen/`,
 are subsets of DejaVu Sans 2.37 Book and Bold to the characters of its corpus,
 under the same licences, with their text in `DejaVu-LICENSE.txt` beside them;
-the crate archive leaves them out.
+the crate archive leaves them out. The layout test's faces,
+`crates/mb-studio-render/fixtures/layout/fonts/`, are subsets of the same two
+faces, some wrapped as WOFF, WOFF2 or a font collection, under the same
+licences, with their text in `DejaVu-LICENSE.txt` beside them and how they
+were made in `fixtures/layout/README.md`; the crate archive leaves them out
+too.
 
 Third-party components retain their own copyrights and licenses. The generated
 inventory is in `THIRD_PARTY_LICENSES.md`; release artifacts additionally include

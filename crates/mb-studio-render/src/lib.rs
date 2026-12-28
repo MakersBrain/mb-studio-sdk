@@ -39,14 +39,16 @@
 //! `hash-count` feature, for test builds only, counts the resources it
 //! hashes.
 //!
-//! The `text-layout` feature adds parley, from the MakersBrain fork that the
-//! mb-studio-sdk workspace patches in (story E4-01), for the text layout that
-//! later stories build. The `pdf` feature adds krilla, from the MakersBrain
-//! fork with its overprint switch (story E4-02), for the PDF backend that
-//! later stories build. The crate archive, which `cargo package` writes
-//! without the workspace's `[patch]`, cannot build either: there, and in any
-//! other workspace, each feature is a compile error that names its fork
-//! (`build.rs`).
+//! The `layout` module, with the `text-layout` feature, lays out a v6 story's
+//! paragraphs with parley (story E4-09): lines, clusters and glyphs in
+//! micrometres, from the document's font resources, with a paragraph cache.
+//! The feature takes parley from the MakersBrain fork that the mb-studio-sdk
+//! workspace patches in (story E4-01). The `pdf` feature adds krilla, from the
+//! MakersBrain fork with its overprint switch (story E4-02), for the PDF
+//! backend that later stories build. The crate archive, which `cargo package`
+//! writes without the workspace's `[patch]` and without the layout module,
+//! cannot build either: there, and in any other workspace, each feature is a
+//! compile error that names its fork (`build.rs`).
 //!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
@@ -106,6 +108,9 @@ mod codes;
 pub mod import;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod impose;
+// Without the fork, the compile error above is the build's only error.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+pub mod layout;
 #[cfg(all(feature = "model", feature = "v5"))]
 pub mod project;
 #[cfg(feature = "model")]
@@ -116,3 +121,11 @@ pub mod store;
 pub mod template;
 #[cfg(feature = "v5")]
 pub mod v5;
+// The WOFF headers' sizes, which the text layout checks before wuff
+// decompresses a face (story E4-09), and v5 can check too.
+#[cfg(any(feature = "v5", all(feature = "text-layout", mb_studio_forks)))]
+#[cfg_attr(
+    not(all(feature = "text-layout", mb_studio_forks)),
+    allow(dead_code, reason = "only the text layout calls it yet")
+)]
+mod woff;
