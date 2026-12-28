@@ -732,3 +732,37 @@ These changes make the first release, 0.1.0.
   goldens with a `v6` raster to `fixtures/engine-print.json`. No other
   recorded output changes. When mb-studio re-pins past this change, its
   tests count these records.
+- The scene draws every shape kind with the geometry mb-studio's canvas
+  draws (story E4-05). Polygons and stars are drawn, with the corners the
+  canvas's `shapeVertices` computes (the first at the top centre, 3 to 24 of
+  them, each varied from its seed), as a `Geometry::Polygon`, or with
+  rounded corners as a `Geometry::Path` of quadratic corners;
+  `scene.shape_pending` and `SceneErrorCode::ShapePending` are gone. The
+  projection's drawings take their corners from the same function, so the
+  scene and the print draw the same corners, and `model` now enables
+  `libm`. A rectangle's radius is the document's, at most half the shorter
+  side of its box. A line is the segment through the middle of its box; a
+  box with a height comes from older data, where a solid line with butt caps
+  is the box's diagonal, from the top-left corner to the bottom-right one,
+  as v5 printed it, and any other line runs through the middle (decision 4
+  of the E4 stories, as story E3-52 reads it). An outline 0 wide is left
+  out, and a shape with neither a fill nor an outline leaves its element's
+  group empty. `Shape::outline` gives the path every backend fills and
+  strokes, as the canvas draws each kind: a rectangle's and an ellipse's
+  inside the box by half the outline's width, the rectangle's corners at
+  most half the inset box across and down as SVG draws a `rect`, and
+  nothing when the outline is as wide as the box; a triangle's, polygon's,
+  star's, line's and path's centred on its edges. `Shape::fill_rule` gives
+  its fill rule and `scene::MITER_LIMIT`, SVG's 4, the miter limit of every
+  outline. The schema's `line` has a description that says so: writers
+  write a line in a box of no height, and a box with a height is read as
+  above (`schema/studio-v6.md`, "After the workshop", 8); `generated.rs`
+  carries it as the doc comment of `Element::Line`, and mb-studio's
+  generated types take it at their next re-pin. `fixtures/v6/sampler/`
+  holds a shape sampler, every kind with solid paints, whose scene
+  `fixtures/scene/sampler/` holds and `tests/scene_shapes.rs` checks, with
+  its polygons' and stars' corners as mb-studio computes them in Node. The
+  scenes of `common`, `elements`, `shapes-drawn`, `leaflet-a5` and
+  `shape-sampler-sheets` change only where their polygons and stars are
+  now drawn. No backend draws a scene yet, so no output, record or golden
+  changes.
