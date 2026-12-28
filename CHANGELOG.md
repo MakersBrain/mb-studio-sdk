@@ -788,7 +788,9 @@ These changes make the first release, 0.1.0.
   inside the box by half the outline's width, the rectangle's corners at
   most half the inset box across and down as SVG draws a `rect`, and
   nothing when the outline is as wide as the box; a triangle's, polygon's,
-  star's, line's and path's centred on its edges. `Shape::fill_rule` gives
+  star's, line's and path's centred on its edges; and for a code's
+  `Geometry::Modules`, which is only filled, a rectangle for each run of
+  dark cells in a row. `Shape::fill_rule` gives
   its fill rule and `scene::MITER_LIMIT`, SVG's 4, the miter limit of every
   outline. The schema's `line` has a description that says so: writers
   write a line in a box of no height, and a box with a height is read as
