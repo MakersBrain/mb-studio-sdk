@@ -12,7 +12,9 @@
 // the Studio module's, and its imports are checked against
 // fixtures/pdf-import/records.json, which the Studio module recorded before
 // E2-38. UPDATE_PDF_IMPORT=1 records the rasters again from the PDF module
-// instead, which gives up that origin (fixtures/pdf-import/README.md).
+// instead, which gives up that origin (fixtures/pdf-import/README.md). The
+// PNGs of its v6 imports (story E3-05) decode to the recorded pixels too.
+const zlib = require("node:zlib");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -28,7 +30,7 @@ const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 // functions of story E3-04, projectForPrint (story E3-06) and the three of
 // story E3-05 among them, and
 // nothing of the printer side or the PDF import, and the PDF module the PDF
-// import alone (story E2-38).
+// import alone (story E2-38), with its v6 forms of story E3-05.
 const studioExports = [
   "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "exportDocument",
   "fields", "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
@@ -39,7 +41,7 @@ const studioExports = [
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(studioExports)) throw new Error(`Studio exports diverged: ${exported.join(", ")}`);
 const pdfExported = Object.keys(pdf).filter(name => typeof pdf[name] === "function").sort();
-if (JSON.stringify(pdfExported) !== JSON.stringify(["extractLaPostePdf", "normalizePdf"])) throw new Error(`PDF module exports diverged: ${pdfExported.join(", ")}`);
+if (JSON.stringify(pdfExported) !== JSON.stringify(["extractLaPostePdf", "importLaPoste", "importPdf", "normalizePdf"])) throw new Error(`PDF module exports diverged: ${pdfExported.join(", ")}`);
 const info = JSON.parse(wasm.buildInfo());
 if (info.name !== "mb-studio-wasm" || typeof info.version !== "string" || typeof info.commit !== "string" || typeof info.dirty !== "boolean" || "protocolSourceCommit" in info) throw new Error(`buildInfo diverged: ${JSON.stringify(info)}`);
 
@@ -153,6 +155,79 @@ if (updatePdfRecords) fs.writeFileSync(pdfRecordsFile, JSON.stringify(pdfRecords
 if (pdfRasters < 30) throw new Error(`only ${pdfRasters} PDF import rasters`);
 console.log(`PDF module imports ${updatePdfRecords ? "recorded" : "match their records"}: ${pdfRecords.cases.length} cases, ${pdfRasters} rasters`);
 
+// The v6 imports (story E3-05): every record, imported with importPdf or
+// importLaPoste, gives the record's pages, slots and sizes, and PNGs that
+// decode to the recorded grey pixels, the pixels today's editor encodes on
+// an OffscreenCanvas, whose bytes differ between browsers: the pixels are
+// compared, not the bytes. Each resource is its PNG's SHA-256 and length.
+const greyPng = (png, dpi, name) => {
+  if (!(png instanceof Uint8Array) || !Buffer.from(png.subarray(0, 8)).equals(Buffer.from("89504e470d0a1a0a", "hex"))) throw new Error(`${name}: not a PNG`);
+  const view = Buffer.from(png.buffer, png.byteOffset, png.byteLength);
+  let header, density;
+  const data = [];
+  for (let at = 8; at < view.length;) {
+    const length = view.readUInt32BE(at), type = view.toString("latin1", at + 4, at + 8), body = view.subarray(at + 8, at + 8 + length);
+    if (type === "IHDR") header = body;
+    if (type === "pHYs") density = body;
+    if (type === "IDAT") data.push(body);
+    at += 12 + length;
+  }
+  const width = header.readUInt32BE(0), height = header.readUInt32BE(4);
+  if (header[8] !== 8 || header[9] !== 0 || header[12] !== 0) throw new Error(`${name}: not eight-bit grey without interlace`);
+  const ppm = Math.floor((dpi * 10000 + 127) / 254);
+  if (density.readUInt32BE(0) !== ppm || density.readUInt32BE(4) !== ppm || density[8] !== 1) throw new Error(`${name}: not ${dpi} dpi`);
+  const rows = zlib.inflateSync(Buffer.concat(data));
+  const pixels = new Uint8Array(width * height);
+  for (let y = 0; y < height; y++) {
+    const filter = rows[y * (width + 1)];
+    for (let x = 0; x < width; x++) {
+      const raw = rows[y * (width + 1) + 1 + x];
+      const left = x > 0 ? pixels[y * width + x - 1] : 0, up = y > 0 ? pixels[(y - 1) * width + x] : 0;
+      const corner = x > 0 && y > 0 ? pixels[(y - 1) * width + x - 1] : 0;
+      const p = left + up - corner, pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - corner);
+      const predictor = [0, left, up, (left + up) >> 1, pa <= pb && pa <= pc ? left : pb <= pc ? up : corner][filter];
+      if (predictor === undefined) throw new Error(`${name}: filter ${filter}`);
+      pixels[y * width + x] = (raw + predictor) & 255;
+    }
+  }
+  return {width, height, pixels};
+};
+const checkResource = (image, name) => {
+  if (!(image.bytes instanceof Uint8Array)) throw new Error(`${name}: the bytes are not a Uint8Array`);
+  const expected = {sha256: sha256(image.bytes), mediaType: "image/png", byteLength: image.bytes.length};
+  if (JSON.stringify(Object.keys(image).sort()) !== JSON.stringify(["bytes", "resource"]) || JSON.stringify(Object.fromEntries(Object.keys(expected).map(key => [key, image.resource[key]]))) !== JSON.stringify(expected) || Object.keys(image.resource).length !== 3) throw new Error(`${name}: resource ${JSON.stringify(image.resource)}`);
+};
+let importedImages = 0;
+for (const test of pdfRecords.cases) {
+  const bytes = fs.readFileSync(path.join(root, "fixtures/pdf-import", test.pdf));
+  const got = [];
+  if (test.call === "normalizePdf") {
+    const content = pdf.importPdf(bytes, JSON.stringify(test.firstPageOnly ? {dpi: test.dpi, pages: [1]} : {dpi: test.dpi}));
+    for (const page of content.pages) {
+      const [element] = page.elements;
+      if (page.elements.length !== 1 || element.type !== "image" || element.id !== `pdf-page-${page.sourcePage}` || element.fit !== "stretch" || JSON.stringify(element.transform) !== JSON.stringify({height: page.size.height, rotation: 0, width: page.size.width, x: 0, y: 0})) throw new Error(`importPdf ${test.name}: page ${JSON.stringify(page)}`);
+      const image = content.resources.find(({resource}) => resource.sha256 === element.resource);
+      checkResource(image, `importPdf ${test.name}`);
+      got.push({page: page.sourcePage, size: page.size, image});
+    }
+  } else {
+    for (const stamp of pdf.importLaPoste(bytes, JSON.stringify({format: test.code, dpi: test.dpi}))) {
+      checkResource(stamp.image, `importLaPoste ${test.name}`);
+      got.push({page: stamp.sourcePage, slot: stamp.slot, size: stamp.size, image: stamp.image});
+    }
+  }
+  if (got.length !== test.rasters.length) throw new Error(`v6 import ${test.name}: ${got.length} images for ${test.rasters.length} rasters`);
+  got.forEach((item, index) => {
+    const raster = test.rasters[index];
+    const decoded = greyPng(item.image.bytes, test.dpi, `v6 import ${test.name} image ${index}`);
+    if (item.page !== raster.sourcePage || item.slot !== raster.slot || item.size.width !== raster.widthUm || item.size.height !== raster.heightUm || decoded.width !== raster.rasterWidth || decoded.height !== raster.rasterHeight) throw new Error(`v6 import ${test.name} image ${index}: other fields than the record's`);
+    if (sha256(decoded.pixels) !== raster.pixelsSha256) throw new Error(`v6 import ${test.name} image ${index}: other pixels than the record's`);
+    importedImages++;
+  });
+}
+if (importedImages !== pdfRasters) throw new Error(`only ${importedImages} v6 import images`);
+console.log(`PDF module v6 imports decode to the records' pixels: ${importedImages} images`);
+
 // renderMonoPage: the page each document of the E2-02 records prints from is
 // its render packed, as renderPacked gives it, with its dpi and media, and a
 // document that does not render fails with renderPacked's error.
@@ -224,7 +299,7 @@ const readForms = value => {
 };
 // The PDF import's cases run in the PDF module (story E2-38), every other
 // case in the Studio module; a $pdf form is still the Studio module's PDF.
-const PDF_EXPORTS = ["normalizePdf", "extractLaPostePdf"];
+const PDF_EXPORTS = ["normalizePdf", "extractLaPostePdf", "importPdf", "importLaPoste"];
 const errorCodes = new Set();
 for (const test of engineErrors.cases) {
   if (test.feature !== undefined) {
