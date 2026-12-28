@@ -34,7 +34,9 @@ crate-type = ["cdylib", "rlib"]
 # holds every function.
 [features]
 default = ["studio"]
-studio = []
+# The Studio module lays out text with parley, from the MakersBrain fork that
+# the workspace patches in (story E4-01).
+studio = ["mb-studio-render/text-layout"]
 import-pdf = ["mb-studio-render/import-pdf"]
 # Test builds only: `resource_hash_count` (and, in the Studio module,
 # `resourceHashCount`), how many resources the module has hashed, for the

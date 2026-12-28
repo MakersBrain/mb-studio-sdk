@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The root of this workspace, whose [patch.crates-io] pins the MakersBrain
+# forks (Cargo.toml). crates/mb-studio-render/build.rs builds the features that
+# need a fork, `text-layout`, only when it finds itself under this root; the
+# crate archive, which `cargo package` writes without [patch], and other
+# workspaces that take the crate by path get a compile error that names the
+# fork instead (story E4-01). Cargo reads this file only when it runs inside
+# this checkout, so run cargo from here (scripts/build_wasm_packages.sh changes
+# to the root first). `force` lets this checkout's root win over a
+# MB_STUDIO_FORKS_WORKSPACE exported for another checkout. Drop this with the
+# last fork.
+[env]
+MB_STUDIO_FORKS_WORKSPACE = { value = ".", relative = true, force = true }

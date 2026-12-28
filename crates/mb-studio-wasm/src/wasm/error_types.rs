@@ -21,8 +21,8 @@ export interface StudioErrorDetails {
     field?: string;
     /** The printer dots a QR code fitted to its box needs at least, for `render.qr_too_small`. */
     dots?: number;
-    /** The limit a print job is over, for `print.too_large`: the whole request or one document. */
-    limit?: "request" | "document";
+    /** The limit a print job is over, for `print.too_large`: the whole request or one document; or the limit an isolated PDF import ran out of, for `pdf.too_large`: the PDF module's memory or the import's time. */
+    limit?: "request" | "document" | "memory" | "time";
     /** The bytes of the request or the document over the limit, for `print.too_large`. */
     bytes?: number;
     /** The limit in bytes, for `print.too_large`. */

@@ -47,6 +47,14 @@ printer side as a packed mono page. `import-pdf` adds `v5::pdf_import` and
 hayro. The v5 tests build only with their feature, so run them with
 `cargo test -p mb-studio-render --all-features`.
 
+The PDF import (`import::pdf`) holds a PDF to limits on its bytes, pages and
+rendered pixels, but nothing bounds the memory or the time reading it takes
+natively: hayro bounds neither the bytes a stream inflates to nor the size
+of an image a page embeds (story E3-51). The PDF module of `mb-studio-wasm`
+bounds both in WebAssembly. A native caller that takes untrusted PDFs runs
+the import in a child process with a memory limit, such as `RLIMIT_AS` on
+Linux, and a timeout, and kills it past them.
+
 The `template` module, with `model` or `v5`, holds the template expressions
 every document version shares (story E3-03): the evaluator, which `v5`
 re-exports as `v5::template`, and, with `model`, the v6 functions that
@@ -64,6 +72,22 @@ own, the settings of a paragraph that an expression's own line feeds join
 to the one before are dropped, and paragraphs at the end that set nothing
 get no entry. The settings count against the copy's 128 MiB, at the
 length of their JSON.
+
+The `text-layout` feature adds parley 0.14 for the text layout of epic E4,
+without parley's system font discovery and without its dictionaries for
+complex scripts (Latin, Greek and Cyrillic in 1.0). The workspace takes
+parley from the MakersBrain fork, which carries the soft hyphen fixes the
+editor needs (linebender/parley#999 and a fix on top of it, story E4-01);
+`tests/soft_hyphen.rs` holds them and fails without the fork. `cargo
+package` drops the workspace's `[patch]`, so the `.crate` archive resolves
+crates.io's parley and has no text layout: `build.rs` turns the feature into
+a compile error that names the fork in the archive and in any workspace but
+this one, which `.cargo/config.toml` names; cargo reads that file only when
+it runs inside the checkout. The archive leaves out the files
+only `text-layout` compiles (`src/layout/`, `tests/soft_hyphen.rs` and its
+data), and CI and the release test it with every other feature. When a
+parley release carries both fixes, the crate depends on it and the archive
+has text layout again.
 
 The `scene` module, with `model`, builds the scene of one page of a v6
 document through an output profile (story E4-04):

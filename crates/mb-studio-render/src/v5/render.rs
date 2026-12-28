@@ -1270,23 +1270,169 @@ fn rect(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, 
         }
     }
 }
+/// The ellipse inscribed in the w by h box, read at dot centres in half dots from the box's
+/// centre. Its outline is the band `t` dots wide about the (w - t) by (h - t) ellipse, which
+/// runs half the outline's width inside the box: the dots whose centre is within t / 2 of it,
+/// as an SVG stroke of that ellipse covers them and mb-studio's canvas draws it
+/// (`insetOutline`). An outline that meets itself (2t >= min(w, h)) leaves no hole: every
+/// point inside the centre line is within t / 2 of it, so the band covers the box's whole
+/// ellipse and reaches past it where the stroke does. An outline as wide as the box's shorter
+/// side or wider (t >= min(w, h)), which has no centre line, fills the shape.
 #[allow(clippy::too_many_arguments)]
 fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, ink: Ink) {
     let rx = w as i64;
     let ry = h as i64;
     let cx = 2 * x as i64 + w as i64 - 1;
     let cy = 2 * y as i64 + h as i64 - 1;
-    let edge = (t.max(1) * 4) as i64;
+    let t = i64::from(t.max(1));
+    let band = (!fill && t < rx.min(ry)).then(|| OutlineBand::new(rx - t, ry - t, t));
+    let meets = 2 * t >= rx.min(ry);
+    let inner_x = rx - 2 * t;
+    let inner_y = ry - 2 * t;
     for yy in y..y + h {
         for xx in x..x + w {
             let dx = 2 * xx as i64 - cx;
             let dy = 2 * yy as i64 - cy;
-            let lhs = dx * dx * ry * ry + dy * dy * rx * rx;
-            let rhs = rx * rx * ry * ry;
-            if lhs <= rhs && (fill || rhs - lhs <= edge * (rx * ry).max(1)) {
+            let outer = dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry;
+            let inside = match &band {
+                // The ring between the box's ellipse and the one inset by t is all in the band:
+                // each of its points lies on the ellipse whose semi-axes are both s longer than
+                // the centre line's, for some s of at most t / 2 dots either way, and so within
+                // |s| of the centre line's point at the same parameter. When the outline meets
+                // itself the ring is the box's whole ellipse. Only the dots outside the ring
+                // are measured.
+                Some(band) => {
+                    (outer
+                        && (meets
+                            || dx * dx * inner_y * inner_y + dy * dy * inner_x * inner_x
+                                >= inner_x * inner_x * inner_y * inner_y))
+                        || band.contains(dx.abs(), dy.abs())
+                }
+                None => outer,
+            };
+            if inside {
                 paint(c, xx, yy, ink, 255)
             }
         }
+    }
+}
+/// The dots within a distance of an ellipse centred on the origin, all in whole half dots: an
+/// outline's band about its centre line, beyond the ring `ellipse` paints. On the major axis it
+/// decides in integers; elsewhere it reads only IEEE basic operations and square roots of
+/// `f64`, in a fixed order, so every target paints the same dots.
+struct OutlineBand {
+    /// The semi-axes, the larger first, and the band's half width.
+    major: i64,
+    minor: i64,
+    radius: i64,
+    /// Whether the major axis is the box's vertical one.
+    swapped: bool,
+    /// The squared semi-axes of the ellipses outside and inside which no point is within
+    /// `radius` of this one, so that only the points between them are measured.
+    beyond: (f64, f64),
+    within: Option<(f64, f64)>,
+}
+impl OutlineBand {
+    /// The band `radius` wide either side of the ellipse with semi-axes `a` (across) and `b`
+    /// (down), each above zero.
+    fn new(a: i64, b: i64, radius: i64) -> Self {
+        let (major, minor) = (a.max(b), a.min(b));
+        let (long, short, half) = (major as f64, minor as f64, radius as f64);
+        // The ellipse with both semi-axes s longer stands off this one by at least k s in
+        // every direction (its support function, against this one's), where k, the least over
+        // directions u of (a ux^2 + b uy^2) / sqrt(a^2 ux^2 + b^2 uy^2), is
+        // 2 sqrt(a b) / (a + b); the one s shorter by at least k s - s^2 / (2 minor). A point
+        // outside the first or inside the second, for an s that makes that more than
+        // `radius`, is farther than `radius` from this ellipse. The margins cover rounding.
+        let k = 2.0 * (long * short).sqrt() / (long + short);
+        let longer = half / k * (1.0 + 1e-9) + 1e-6;
+        let discriminant = k * k - 2.0 * half / short;
+        let shorter = (discriminant > 0.0)
+            .then(|| 2.0 * half / (k + discriminant.sqrt()) * (1.0 + 1e-9) + 1e-6)
+            .filter(|&shorter| shorter < short);
+        let squared = |s: f64| ((long + s) * (long + s), (short + s) * (short + s));
+        Self {
+            major,
+            minor,
+            radius,
+            swapped: b > a,
+            beyond: squared(longer),
+            within: shorter.map(|shorter| squared(-shorter)),
+        }
+    }
+    /// Whether the point (x, y), with x and y at least 0, is within the band, for a point
+    /// outside the ring `ellipse` paints, between the box's ellipse and the one inset by
+    /// `radius` (the box's whole ellipse when the outline meets itself). For a point inside
+    /// that ring the answer does not matter.
+    fn contains(&self, x: i64, y: i64) -> bool {
+        let (y0, y1) = if self.swapped { (y, x) } else { (x, y) };
+        let (e0, e1, r) = (self.major, self.minor, self.radius);
+        let (f0, f1) = (y0 as f64, y1 as f64);
+        // Against 1, the point's (y0 / p)^2 + (y1 / q)^2 for squared semi-axes p and q.
+        let level = |(p, q): (f64, f64)| f0 * f0 * q + f1 * f1 * p - p * q;
+        if level(self.beyond) > 0.0 || self.within.is_some_and(|within| level(within) < 0.0) {
+            return false;
+        }
+        // On a circle the nearest point of the ellipse lies along the radius, and on the minor
+        // axis it is that axis's end, so the band there is the ring, which holds every point
+        // within `radius` of the ellipse, both edges included: nothing more prints.
+        if e0 == e1 || y0 == 0 {
+            return false;
+        }
+        if y1 == 0 {
+            // Short of the centre of curvature of the major axis's end the nearest points are
+            // off the axis, e1^2 (1 - y0^2 / (e0^2 - e1^2)) away squared, decided exactly so
+            // that a dot exactly `radius` away prints; past it the nearest point is the end,
+            // and the ring holds the band there.
+            let squares = e0 * e0 - e1 * e1;
+            return e0 * y0 < squares && e1 * e1 * (squares - y0 * y0) <= r * r * squares;
+        }
+        self.distance_squared(f0, f1) <= (r * r) as f64
+    }
+    /// The squared distance from (y0, y1), both above 0 with y0 along the major axis, to the
+    /// ellipse: the robust method of D. Eberly, "Distance from a Point to an Ellipse, an
+    /// Ellipsoid, or a Hyperellipsoid", with its root found by bisection.
+    fn distance_squared(&self, y0: f64, y1: f64) -> f64 {
+        let (e0, e1) = (self.major as f64, self.minor as f64);
+        let (z0, z1) = (y0 / e0, y1 / e1);
+        let g = z0 * z0 + z1 * z1 - 1.0;
+        if g == 0.0 {
+            return 0.0;
+        }
+        let r0 = (e0 / e1) * (e0 / e1);
+        let s = Self::root(r0, z0, z1, g);
+        let x0 = r0 * y0 / (s + r0);
+        let x1 = y1 / (s + 1.0);
+        (x0 - y0) * (x0 - y0) + (x1 - y1) * (x1 - y1)
+    }
+    /// The root of (r0 z0 / (s + r0))^2 + (z1 / (s + 1))^2 = 1 by bisection, which stops when
+    /// the interval no longer narrows or after a fixed number of steps.
+    fn root(r0: f64, z0: f64, z1: f64, g: f64) -> f64 {
+        let n0 = r0 * z0;
+        let mut s0 = z1 - 1.0;
+        let mut s1 = if g < 0.0 {
+            0.0
+        } else {
+            (n0 * n0 + z1 * z1).sqrt() - 1.0
+        };
+        let mut s = 0.0;
+        for _ in 0..160 {
+            s = (s0 + s1) / 2.0;
+            if s == s0 || s == s1 {
+                break;
+            }
+            let ratio0 = n0 / (s + r0);
+            let ratio1 = z1 / (s + 1.0);
+            let value = ratio0 * ratio0 + ratio1 * ratio1 - 1.0;
+            if value > 0.0 {
+                s0 = s;
+            } else if value < 0.0 {
+                s1 = s;
+            } else {
+                break;
+            }
+        }
+        s
     }
 }
 #[allow(clippy::too_many_arguments)]

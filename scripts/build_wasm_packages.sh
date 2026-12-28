@@ -8,6 +8,10 @@
 # alone, which the package exports as @makersbrain/studio-sdk/pdf.
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Cargo reads the workspace's .cargo/config.toml only inside the checkout, and
+# the Studio module's text layout needs it (crates/mb-studio-render/build.rs),
+# so cargo runs from the root whatever directory the script starts in.
+cd "$sdk_root"
 usage="usage: build_wasm_packages.sh mb-studio-wasm"
 crate_name=${1:?$usage}
 case "$crate_name" in
@@ -16,6 +20,10 @@ case "$crate_name" in
 esac
 crate="$sdk_root/crates/$crate_name"
 lib=$(printf '%s' "$crate_name" | tr - _)
+# The module sizes of this build (story E4-03): first remove an earlier
+# build's, so a build that stops before the end leaves none to check.
+sizes="$sdk_root/target/wasm-sizes.json"
+rm -f "$sizes"
 tool="$sdk_root/.tools/wasm-bindgen/bin/wasm-bindgen"
 if [ ! -x "$tool" ]; then
   cargo install wasm-bindgen-cli --version 0.2.127 --locked --root "$sdk_root/.tools/wasm-bindgen"
@@ -105,7 +113,18 @@ build_module() {
     "$crate/pkg/node/${name}_bg.wasm.d.ts"
 }
 build_module "$lib"
-build_module mb_studio_pdf --no-default-features --features import-pdf
+# The PDF module's memory may grow to 512 MiB and no more (story E3-51): an
+# allocation past it fails, and the module, or the package's wrapper of it
+# (js/pdf_host.js), answers pdf.too_large with details.limit "memory". The
+# legitimate PDFs measured peak at 240 MiB, under half of it.
+build_module mb_studio_pdf --no-default-features --features import-pdf \
+  -- -C link-arg=--max-memory=536870912
+# The PDF module's wrapper (story E3-51), which runs each call in a worker of
+# its own: its browser files beside the web bindings, its Node files beside
+# the Node bindings.
+cp "$crate/js/pdf.js" "$crate/js/pdf.d.ts" "$crate/js/pdf_host.js" "$crate/js/pdf_call.js" \
+  "$crate/js/pdf_worker.js" "$crate/pkg/web/"
+cp "$crate/js/pdf.mjs" "$crate/js/pdf_worker.mjs" "$crate/pkg/node/"
 python3 "$sdk_root/scripts/stamp_wasm_bindings.py" "$crate/pkg" "$crate_name"
 cp "$sdk_root/LICENSE" "$crate/LICENSE"
 (cd "$crate" && npm run build:types && npm run check:types)
@@ -113,16 +132,25 @@ cp "$sdk_root/LICENSE" "$crate/LICENSE"
 cp "$sdk_root/schema/mb-label-v4.schema.json" "$crate/dist/mb-label-v4.schema.json"
 cp "$sdk_root/schema/mb-label-v5.schema.json" "$crate/dist/mb-label-v5.schema.json"
 # Brotli at quality 11 with a 16 MiB window, as `brotli -q 11` compresses.
+# Every module of pkg/web is measured, and the sizes also go to
+# target/wasm-sizes.json, keyed by each module's path from the repository,
+# which scripts/check_wasm_size.py holds to scripts/wasm-size-ceilings.json
+# (story E4-03), so a module without a ceiling fails it.
 # shellcheck disable=SC2016
 node -e '
 const fs = require("node:fs");
+const path = require("node:path");
 const zlib = require("node:zlib");
 const {BROTLI_PARAM_QUALITY, BROTLI_PARAM_LGWIN, BROTLI_PARAM_SIZE_HINT} = zlib.constants;
-for (const file of process.argv.slice(1)) {
+const [sizesFile, root, ...files] = process.argv.slice(1);
+const sizes = {};
+for (const file of files) {
   const bytes = fs.readFileSync(file);
   const brotli = zlib.brotliCompressSync(bytes, {params: {
     [BROTLI_PARAM_QUALITY]: 11, [BROTLI_PARAM_LGWIN]: 24, [BROTLI_PARAM_SIZE_HINT]: bytes.length,
   }}).length;
   console.log(`${file.split("/crates/").pop()}: ${bytes.length} bytes raw, ${brotli} bytes brotli`);
+  sizes[path.relative(root, file)] = {raw: bytes.length, brotli};
 }
-' "$crate/pkg/web/${lib}_bg.wasm" "$crate/pkg/web/mb_studio_pdf_bg.wasm"
+fs.writeFileSync(sizesFile, JSON.stringify(sizes, null, 2) + "\n");
+' "$sizes" "$sdk_root" "$crate"/pkg/web/*.wasm
