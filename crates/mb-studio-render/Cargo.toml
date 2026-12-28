@@ -56,10 +56,15 @@ workspace = true
 
 [features]
 default = ["model"]
-# Document types, validation and limits of the v6 schema.
+# Document types, validation and limits of the v6 schema, and the scene,
+# which encodes barcodes and QR codes and sets their human-readable line in
+# the bitmap face (story E4-08).
 model = [
+    "dep:barcoders",
     "dep:base64",
+    "dep:font8x8",
     "dep:json-serde",
+    "dep:qrcode",
     "dep:serde",
     "dep:serde_json",
     "dep:sha2",
@@ -112,8 +117,10 @@ hash-count = []
 # patterns the generated types and the schema check match are not a crate:
 # src/model/pattern.rs matches the schema's seven patterns by hand under the
 # name `regress` (story E2-40), which the regress crate and its Unicode tables
-# cost the WebAssembly module about 67 KB brotli for. All are optional, so a
-# build without `model` compiles none.
+# cost the WebAssembly module about 67 KB brotli for. The scene adds the QR
+# and barcode encoders v5 takes, qrcode and barcoders, and font8x8 for a
+# barcode's human-readable line (story E4-08). All are optional, so a build
+# without `model` compiles none.
 #
 # The v5 code takes the crates it used in mb-printer-core, at the same
 # versions, all optional too: serde, serde_json, sha2, base64, thiserror and

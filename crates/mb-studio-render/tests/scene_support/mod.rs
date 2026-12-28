@@ -10,9 +10,12 @@
 //! given none (rule 8 of `schema/studio-v6.md`), and with
 //! `scene::build_page_partial_by_id`, so that each element the scene does not draw
 //! yet is listed under `pending` with its empty group in place. Fixture files
-//! that no document of the set gives fail the test.
+//! that no document of the set gives fail the test. `codes` draws a scene's
+//! barcodes and QR codes to dots (story E4-08).
 
 #![allow(dead_code)]
+
+pub mod codes;
 
 use std::fs;
 use std::path::{Path, PathBuf};
