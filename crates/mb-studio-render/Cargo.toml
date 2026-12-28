@@ -33,6 +33,7 @@ exclude = [
     "/src/layout/",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
+    "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
     "/tests/support/",
@@ -268,3 +269,9 @@ required-features = ["v5"]
 [[test]]
 name = "soft_hyphen"
 required-features = ["text-layout"]
+
+# The overprint switch of the krilla fork (story E4-02), which crates.io's
+# krilla lacks; the archive leaves the test out.
+[[test]]
+name = "separations"
+required-features = ["pdf"]
