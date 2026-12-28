@@ -209,9 +209,9 @@ are exported as `planZoneBatchV6` and `materializeZoneBatchV6` until the v5
   `template.*` error of the first column that does not evaluate, with the
   field of its expression (`/data/derived/1/expression`). With `"lenient":
   true`, it never rejects for a column: a column that does not evaluate
-  takes the text of its error after a warning sign (`⚠ unknown field:
-  price`), and the columns after it are still computed, as the canvas shows
-  them.
+  takes the text of its error after the warning sign U+26A0 and a space
+  (U+26A0 then `unknown field: price`), and the columns after it are still
+  computed, as the canvas shows them.
 
 The functions reject with existing codes only, as the story's English copy
 asks: a page or profile the document lacks, or a record index it lacks, is
