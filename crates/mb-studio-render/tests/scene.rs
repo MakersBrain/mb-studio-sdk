@@ -12,10 +12,10 @@ use std::path::Path;
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
-    Cap, Clip, Colour, Crop, Dither, Fit, Geometry, Group, Item, Join, MAX_PLACEMENTS, PageScene,
-    Paint, PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode, SceneOptions, Shape,
-    Size, Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page, build_page_by_id,
-    build_page_partial, build_page_partial_by_id,
+    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Item, Join, MAX_PLACEMENTS,
+    PageScene, Paint, PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode,
+    SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page,
+    build_page_by_id, build_page_partial, build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
@@ -144,7 +144,7 @@ fn the_json_form_is_stable() {
                             PathCommand::QuadTo(Point { x: 3.0, y: 4.0 }, Point { x: 5.0, y: 6.5 }),
                             PathCommand::Close,
                         ],
-                        fill_rule: mb_studio_render::scene::FillRule::Evenodd,
+                        fill_rule: FillRule::Evenodd,
                     },
                     fill: Some(Paint::Solid { colour: spot }),
                     stroke: Some(Stroke {
@@ -695,18 +695,25 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
             alpha: 1000,
         })]
     );
-    // Three faces: the first two take the face fills, the third none; each
-    // keeps the outline; the path's own fill is not drawn.
-    let faces: Vec<(Option<Paint>, Vec<PathCommand>)> = groups[3]
+    // As the canvas draws a 3D box: the two faces with a face fill, each
+    // filled without an outline, then the whole path with the outline and
+    // no fill; the third face has no fill, and the path's own fill is not
+    // drawn.
+    let shapes: Vec<(Option<Paint>, bool, Vec<PathCommand>)> = groups[3]
         .items
         .iter()
         .map(|item| match item {
             Item::Shape(Shape {
-                geometry: Geometry::Path { commands, .. },
+                geometry:
+                    Geometry::Path {
+                        commands,
+                        fill_rule: FillRule::Nonzero,
+                    },
                 fill,
-                stroke: Some(_),
+                stroke,
+                alpha: 1000,
                 ..
-            }) => (fill.clone(), commands.clone()),
+            }) => (fill.clone(), stroke.is_some(), commands.clone()),
             other => panic!("{other:?}"),
         })
         .collect();
@@ -714,35 +721,39 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
         x: 10000.0 + x * 10000.0,
         y: 25000.0 + y * 10000.0,
     };
+    let faces = [
+        vec![
+            PathCommand::MoveTo(at(0.0, 0.0)),
+            PathCommand::LineTo(at(1.0, 0.0)),
+            PathCommand::Close,
+        ],
+        vec![
+            PathCommand::MoveTo(at(0.0, 1.0)),
+            PathCommand::CubicTo(at(0.5, 0.5), at(0.25, 0.75), at(1.0, 1.0)),
+        ],
+        vec![
+            PathCommand::MoveTo(at(0.5, 0.5)),
+            PathCommand::QuadTo(at(0.1, 0.2), at(0.3, 0.4)),
+        ],
+    ];
     assert_eq!(
-        faces,
+        shapes,
         [
             (
                 Some(Paint::Solid {
                     colour: colour("#111111")
                 }),
-                vec![
-                    PathCommand::MoveTo(at(0.0, 0.0)),
-                    PathCommand::LineTo(at(1.0, 0.0)),
-                    PathCommand::Close
-                ]
+                false,
+                faces[0].clone()
             ),
             (
                 Some(Paint::Solid {
                     colour: colour("#22222280")
                 }),
-                vec![
-                    PathCommand::MoveTo(at(0.0, 1.0)),
-                    PathCommand::CubicTo(at(0.5, 0.5), at(0.25, 0.75), at(1.0, 1.0))
-                ]
+                false,
+                faces[1].clone()
             ),
-            (
-                None,
-                vec![
-                    PathCommand::MoveTo(at(0.5, 0.5)),
-                    PathCommand::QuadTo(at(0.1, 0.2), at(0.3, 0.4))
-                ]
-            ),
+            (None, true, faces.concat()),
         ]
     );
 }

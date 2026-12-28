@@ -75,11 +75,13 @@
 //! integer rules (story E4-17), and images are [`Image`]s. A rectangle keeps
 //! the corner radius the document writes, a line is the segment across the
 //! middle of its box, and a path's coordinates, fractions of its box (W5),
-//! become micrometres; the faces of a 3D box with face fills are one shape
-//! each. Story E4-05 gives every kind the geometry the canvas draws (the
-//! radius at most half the shorter side, where an outline runs, an older
-//! line whose box has a height, decision 4), and story E4-07 decodes, crops
-//! and fits images.
+//! become micrometres. A 3D box with face fills is drawn as the canvas draws
+//! it (`ElementLayer.svelte`): each face that has a fill is a shape with
+//! that fill and no outline, and then the whole path is one shape with the
+//! outline and no fill. Story E4-05 gives every kind the geometry the
+//! canvas draws (the radius at most half the shorter side, where an outline
+//! runs, an older line whose box has a height, decision 4), and story E4-07
+//! decodes, crops and fits images.
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it

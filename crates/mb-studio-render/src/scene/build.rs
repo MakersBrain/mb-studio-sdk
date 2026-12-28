@@ -659,10 +659,11 @@ impl<'d> Builder<'d> {
         }))
     }
 
-    /// A path's shapes: one, or one per subpath of a 3D box whose faces have
-    /// their own fills (`faceFills`), each with its face's colour, no fill
-    /// past the last one, and the path's outline, as the projection's
-    /// drawing writes them (`project/drawing.rs`).
+    /// A path's shapes: one, or, for a 3D box whose faces have their own
+    /// fills (`faceFills`), as the canvas draws it (`ElementLayer.svelte`):
+    /// one shape per face that has a fill, with that fill and no outline,
+    /// and then the whole path, every face, with the outline and no fill.
+    /// The path's own fill is not drawn.
     #[allow(clippy::too_many_arguments)]
     fn path(
         &self,
@@ -677,41 +678,40 @@ impl<'d> Builder<'d> {
     ) -> Result<Vec<Item>, SceneError> {
         let commands =
             path_commands(commands, bounds).ok_or(self.error(SceneErrorCode::OutOfRange, at))?;
+        let fill_rule = match fill_rule {
+            ElementFillRule::Nonzero => FillRule::Nonzero,
+            ElementFillRule::Evenodd => FillRule::Evenodd,
+        };
         let face_fills = match generator {
             Some(PathGenerator::Box3d { face_fills, .. }) if !face_fills.is_empty() => face_fills,
             _ => {
                 let geometry = Geometry::Path {
                     commands,
-                    fill_rule: match fill_rule {
-                        ElementFillRule::Nonzero => FillRule::Nonzero,
-                        ElementFillRule::Evenodd => FillRule::Evenodd,
-                    },
+                    fill_rule,
                 };
                 return Ok(vec![self.shape(bounds, geometry, fill, stroke, alpha, at)?]);
             }
         };
-        let stroke = stroke.map(|stroke| self.stroke(stroke, at)).transpose()?;
         let mut shapes = Vec::new();
-        for (face, commands) in subpaths(&commands).into_iter().enumerate() {
-            let fill = face_fills
-                .get(face)
-                .map(|colour| {
-                    Ok::<_, SceneError>(Paint::Solid {
-                        colour: self.colour(colour, at)?,
-                    })
-                })
-                .transpose()?;
+        for (face, colour) in subpaths(&commands).into_iter().zip(face_fills) {
             shapes.push(Item::Shape(Shape {
                 bounds,
                 geometry: Geometry::Path {
-                    commands: commands.to_vec(),
+                    commands: face.to_vec(),
                     fill_rule: FillRule::Nonzero,
                 },
-                fill,
-                stroke: stroke.clone(),
+                fill: Some(Paint::Solid {
+                    colour: self.colour(colour, at)?,
+                }),
+                stroke: None,
                 alpha,
             }));
         }
+        let geometry = Geometry::Path {
+            commands,
+            fill_rule,
+        };
+        shapes.push(self.shape(bounds, geometry, None, stroke, alpha, at)?);
         Ok(shapes)
     }
 
