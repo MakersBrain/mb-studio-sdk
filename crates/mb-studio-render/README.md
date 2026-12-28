@@ -105,7 +105,12 @@ continuation, missing). Paragraphs are split at line feeds and keep their
 own `align` and `lineHeight` over the defaults'; lines break as the canvas
 breaks them (`overflow-wrap: anywhere`), two or more soft hyphens count as
 one, and a character its run's face lacks draws that face's `.notdef`, with
-no fallback across fonts. Each engine caches paragraph layouts, at most
+no fallback across fonts; a font collection lays out as its first face
+alone, as v5 draws it. A document's own `dataBase64` must have its
+resource's hash (`resource.hash_mismatch`), and a WOFF or WOFF2 file whose
+headers claim more than 50 MiB is refused before wuff decompresses it
+(`layout.font_too_large`); the WOFF header check lives in `src/woff.rs`,
+where v5 can call it too. Each engine caches paragraph layouts, at most
 4096 paragraphs and about 16 MiB, under a key of the paragraph's text, its
 runs' faces, sizes and letter spacing, its settings, the width and the
 scale, so a keystroke lays out one paragraph. The bitmap face is not laid

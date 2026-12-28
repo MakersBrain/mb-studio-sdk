@@ -21,7 +21,11 @@ with the MakersBrain fork of parley.
   `z`, U+002D and U+00AD, so a soft hyphen draws U+002D; `.woff` and
   `.woff2` are the same face wrapped by fontTools (`--flavor`);
 - `dejavu-sans-no-hyphens.ttf`: the same without U+002D, so a soft hyphen
-  draws nothing, and Greek is missing.
+  draws nothing, and Greek is missing;
+- `dejavu-sans-collection.ttc`: a font collection of
+  `dejavu-sans-no-u2010.ttf` and of the Book face with only the space and
+  `A` to `Z`, so that a capital is missing from the first face alone
+  (`fonttools ttLib -o dejavu-sans-collection.ttc <the two faces>`).
 
 ```sh
 pyftsubset dejavu-sans-$w.ttf --unicodes=<the characters> \
@@ -70,8 +74,23 @@ and `29fd529` changes a line of the 200 frames, and none is listed.
 E4-09's lines differ from S2's only by E4-09's own rules. All 200 frames
 keep S2's line ranges, widths and shrink-to-fit scales, bit for bit. The
 heights of 34 word-wrap frames of 6 to 18 lines differ, by at most
-0.0234 um (`diff.json`): E4-09 places lines itself, as v5 does and the
-schema's `lineHeight` describes (each line the largest size on it times
-the line height), and sums the line heights in `f32` in its own order,
-where S2 read parley's `Layout::height`. One-line frames, and so every shrink-to-fit scale, are
-unchanged.
+0.0234 um (`diff.json`). Each line's height is the one S2's parley gave,
+bit for bit: E4-09 places lines itself, as v5 does and the schema's
+`lineHeight` describes (each line the largest size on it times the line
+height), and sums their `f32` heights in its own order, where S2 read
+parley's `Layout::height`; the totals differ by that order alone.
+One-line frames, and so every shrink-to-fit scale, are unchanged.
+
+`diff.json` records no line's x, since S2's lines have none. Against the
+x that S2's engine gives an unwrapped line (centred or right-aligned in
+the box by its own arithmetic):
+
+- the 8 lines of no-wrap frames wider than their box (labels 33, 51, 53,
+  62, 113, 140, 141 and 152) start at 0, at the box's left edge, as CSS
+  and so the canvas start-align an overflowing line; S2, like v5, centred
+  or right-aligned them, to the left of the box;
+- 5 lines of shrink-to-fit frames, which the closed-form scale makes
+  0.001 to 0.004 um wider than the box (labels 0, 92, 93, 101 and 131),
+  start at 0 rather than at -0.004 to -0.001 um, for the same reason;
+- 14 other centred or right-aligned lines, whose x E4-09 takes from
+  parley, differ from S2's arithmetic by at most 0.004 um in `f32`.
