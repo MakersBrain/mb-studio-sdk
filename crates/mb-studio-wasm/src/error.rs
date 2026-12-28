@@ -148,11 +148,15 @@ pub enum ErrorCode {
     /// `resource.store_full`: `putResource` bytes that would take the store
     /// over the bytes it holds at most, 256 MiB (story E2-47).
     ResourceStoreFull,
+    // Story E3-05.
+    /// `export.unsupported`: an export to a format the module does not
+    /// write yet, `svg` or `cut` (story E3-05), until E4 and E6b.
+    ExportUnsupported,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 50] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -202,6 +206,8 @@ impl ErrorCode {
         Self::ResourceHashMismatch,
         Self::ResourceTooLarge,
         Self::ResourceStoreFull,
+        // Story E3-05.
+        Self::ExportUnsupported,
     ];
 
     /// The dotted lower-case code.
@@ -256,6 +262,8 @@ impl ErrorCode {
             Self::ResourceHashMismatch => "resource.hash_mismatch",
             Self::ResourceTooLarge => "resource.too_large",
             Self::ResourceStoreFull => "resource.store_full",
+            // Story E3-05.
+            Self::ExportUnsupported => "export.unsupported",
         }
     }
 
@@ -339,6 +347,8 @@ impl ErrorCode {
             }
             Self::ResourceTooLarge => "The resource is larger than the label engine stores.",
             Self::ResourceStoreFull => "The label engine has no room for more images or fonts.",
+            // Story E3-05.
+            Self::ExportUnsupported => "This export format is not available yet.",
         }
     }
 }
@@ -598,6 +608,8 @@ mod tests {
                 ErrorCode::ResourceHashMismatch => 46,
                 ErrorCode::ResourceTooLarge => 47,
                 ErrorCode::ResourceStoreFull => 48,
+                // Story E3-05.
+                ErrorCode::ExportUnsupported => 49,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

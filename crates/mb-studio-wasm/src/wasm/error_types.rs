@@ -73,7 +73,8 @@ export type StudioErrorCode =
     | "resource.missing"
     | "resource.hash_mismatch"
     | "resource.too_large"
-    | "resource.store_full";
+    | "resource.store_full"
+    | "export.unsupported";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

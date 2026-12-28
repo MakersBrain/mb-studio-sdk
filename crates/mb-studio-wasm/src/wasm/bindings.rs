@@ -264,3 +264,33 @@ pub fn resolve_record(
 ) -> Result<String, JsValue> {
     super::resolve_record_json(document, record_json, options_json).map_err(wire)
 }
+// Story E3-05.
+/// `Engine.export` (story E3-05): the file that `requestJson`
+/// (`ExportRequest`) asks for of a v6 document given as the bytes of its
+/// JSON: a batch PDF, the PDF of a label sheet, or a PNG. Throws a
+/// `StudioError` when it fails, `export.unsupported` for `svg` and `cut`.
+#[wasm_bindgen(js_name=exportDocument)]
+pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue> {
+    super::export_document(document, request_json).map_err(wire)
+}
+/// `Engine.planSheet` on a v6 imposition (story E3-05), under this name
+/// until the v5 `planSheet` goes: JSON `SheetPlan` of `requestJson`
+/// (`SheetPlanRequest`). Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=planSheetV6)]
+pub fn plan_sheet_v6(request_json: &str) -> Result<String, JsValue> {
+    super::plan_sheet_v6_json(request_json).map_err(wire)
+}
+/// `renderMonoPageV6` (story E3-05): the page whose id is `page` of a v6
+/// document, given as the bytes of its JSON, drawn through the output
+/// profile of `optionsJson` (`RenderOptions`) as `renderPage` draws it, as
+/// the `MonoPage` that the printer module's `plan` takes, for
+/// `Engine.planPrint`. Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=renderMonoPageV6, unchecked_return_type = "MonoPage")]
+pub fn render_mono_page_v6(
+    document: &[u8],
+    page: &str,
+    options_json: &str,
+) -> Result<JsValue, JsValue> {
+    let page = super::render_mono_page_v6(document, page, options_json).map_err(wire)?;
+    Ok(mono_page_value(&page))
+}

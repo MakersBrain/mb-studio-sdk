@@ -112,20 +112,20 @@ struct MeasureOptionsWire {
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct IndicesWire {
+pub(crate) struct IndicesWire {
     indices: Vec<u64>,
 }
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RowsWire {
+pub(crate) struct RowsWire {
     rows: Vec<BTreeMap<String, String>>,
 }
 
 /// `RecordSelection`: indices into `data.records`, or rows.
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
-enum RecordSelectionWire {
+pub(crate) enum RecordSelectionWire {
     Indices(IndicesWire),
     Rows(RowsWire),
 }
@@ -269,7 +269,7 @@ pub fn layout_version() -> String {
 /// valid against the schema (`document.invalid`, with the field of the
 /// first fault), and read with the model types (`request.invalid_json`), in
 /// the order `validate` checks them.
-fn parse(json: &[u8]) -> Result<StudioDocument, StudioError> {
+pub(crate) fn parse(json: &[u8]) -> Result<StudioDocument, StudioError> {
     if json.len() > model::MAX_DOCUMENT_BYTES {
         return Err(StudioError::new(
             ErrorCode::RequestTooLarge,
@@ -373,7 +373,7 @@ fn projection_error(error: &ProjectError, document: &StudioDocument) -> StudioEr
 /// A template that fails: its `template.*` code, with the derived column's
 /// expression or the element as the field, and `item`, the record's index in
 /// the call, where the call takes several.
-fn template_failure(error: &MaterializeError, item: Option<usize>) -> StudioError {
+pub(crate) fn template_failure(error: &MaterializeError, item: Option<usize>) -> StudioError {
     let field = match error {
         MaterializeError::Derived { index, .. } => format!("/data/derived/{index}/expression"),
         MaterializeError::Element { page, element, .. } => element_field(*page, *element),
@@ -431,7 +431,7 @@ fn stored_record(
 
 /// The records a selection names: at most the 1,000 of a call
 /// (`request.too_many_documents`).
-fn selected_records(
+pub(crate) fn selected_records(
     document: &StudioDocument,
     selection: RecordSelectionWire,
 ) -> Result<Vec<BTreeMap<String, String>>, StudioError> {
@@ -463,7 +463,7 @@ fn is_mono(profile: &OutputProfile) -> bool {
 /// The page whose id is `page` projected through the profile whose id is
 /// `profile`, in the form the editor prints (`thermal`), its resources read
 /// from the store and validated within [`limits`].
-fn projected(
+pub(crate) fn projected(
     document: &StudioDocument,
     page: &str,
     profile: &str,
@@ -546,41 +546,8 @@ pub fn render_page(
     page: &str,
     options_json: &str,
 ) -> Result<RgbaPage, StudioError> {
-    enforce_json_wire(&[page, options_json])?;
-    let mut document = parse(document)?;
-    let options: RenderOptionsWire = serde_json::from_str(options_json).map_err(invalid_json)?;
-    if let Some(record) = options.record {
-        let record = match record {
-            RecordWire::Index(index) => stored_record(&document, index)?,
-            RecordWire::Row(row) => row,
-        };
-        document = templates::materialize(
-            &document,
-            &record,
-            templates::Options {
-                locale: &options.locale,
-                current_date: &options.current_date,
-            },
-        )
-        .map_err(|error| template_failure(&error, None))?
-        .document;
-    }
-    if let Some(profile) = document
-        .outputs
-        .iter_mut()
-        .find(|profile| profile.id.as_str() == options.profile)
-        && !is_mono(profile)
-    {
-        profile.dpi = None;
-    }
     let limits = limits();
-    let projected = projected(
-        &document,
-        page,
-        &options.profile,
-        options.dpi.get(),
-        &limits,
-    )?;
+    let projected = render_projection(document, page, options_json, &limits)?;
     // Four bytes a dot: a page whose RGBA would be over the output limit is
     // refused before it is drawn, as the canvas is the page's dots.
     let dots = |micrometres| {
@@ -621,6 +588,46 @@ pub fn render_page(
             continuous: projected.media.continuous,
         },
     })
+}
+
+/// The page [`render_page`] draws, projected and validated within `limits`:
+/// the document read, filled with the record of `options_json`, and the
+/// page projected through its profile at the dpi [`render_page`] says.
+/// `renderMonoPageV6` (story E3-05) draws the same page.
+pub(crate) fn render_projection(
+    document: &[u8],
+    page: &str,
+    options_json: &str,
+    limits: &ProcessingLimits,
+) -> Result<Document, StudioError> {
+    enforce_json_wire(&[page, options_json])?;
+    let mut document = parse(document)?;
+    let options: RenderOptionsWire = serde_json::from_str(options_json).map_err(invalid_json)?;
+    if let Some(record) = options.record {
+        let record = match record {
+            RecordWire::Index(index) => stored_record(&document, index)?,
+            RecordWire::Row(row) => row,
+        };
+        document = templates::materialize(
+            &document,
+            &record,
+            templates::Options {
+                locale: &options.locale,
+                current_date: &options.current_date,
+            },
+        )
+        .map_err(|error| template_failure(&error, None))?
+        .document;
+    }
+    if let Some(profile) = document
+        .outputs
+        .iter_mut()
+        .find(|profile| profile.id.as_str() == options.profile)
+        && !is_mono(profile)
+    {
+        profile.dpi = None;
+    }
+    projected(&document, page, &options.profile, options.dpi.get(), limits)
 }
 
 /// `Engine.measure`: the laid-out bounds of the elements of each page, as
