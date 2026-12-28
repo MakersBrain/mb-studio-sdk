@@ -258,6 +258,10 @@ name = "v5_store"
 required-features = ["v5"]
 
 [[test]]
+name = "v5_svg_references"
+required-features = ["v5"]
+
+[[test]]
 name = "v5_template_corpus"
 required-features = ["v5"]
 
