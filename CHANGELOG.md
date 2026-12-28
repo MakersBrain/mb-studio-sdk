@@ -420,8 +420,12 @@ These changes make the first release, 0.1.0.
   about the ellipse that runs half the outline's width inside its box: the
   dots whose centre is within half the outline's width of that ellipse, as
   an SVG stroke of it covers them. The outline is as wide as `strokeWidth`
-  all round, its outer edge meets the box at the ends of both axes, and an
-  outline at least half as wide as the box's shorter side fills the
+  all round and its outer edge meets the box at the ends of both axes. An
+  outline at least half as wide as the box's shorter side leaves no hole,
+  and like the stroke it covers the whole ellipse and a little past it at
+  the shoulders, so a thicker outline never prints fewer dots: a 6 by 4 mm
+  ellipse with a 2 mm outline prints 1,224 dots at 203 dpi, the filled
+  ellipse 1,208. One as wide as the shorter side or wider fills the
   ellipse. Before, the ring test kept the dots within about 4t / (w h) of
   the edge, in parts of the radius, where a ring t dots wide needs about
   4t / w, so an ellipse printed almost none of its outline: at 203 dpi a 15
