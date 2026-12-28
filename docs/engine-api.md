@@ -498,7 +498,8 @@ bytes differ between browsers. hayro draws a few pixels otherwise natively
 than in WebAssembly, so the records' SHA-256s are the module's, and
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` decode the
 module's PNGs and hold their pixels to them. The test also feeds large and
-hostile PDFs, each refused with its typed error in well under a second.
+hostile PDFs, each refused with its typed error before it is rendered past
+the limits.
 hayro bounds neither a stream's decompressed size nor an embedded image's
 dimensions, so a small PDF that inflates to gigabytes can still exhaust the
 module's memory, as it can `normalizePdf`'s ("Open for E2 and E4").
