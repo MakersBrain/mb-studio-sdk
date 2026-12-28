@@ -173,17 +173,19 @@ pub fn pdf(
     options: SheetOptions,
     limits: &ProcessingLimits,
 ) -> Result<Vec<u8>, SheetError> {
-    pdf_validated(documents, definition, options, limits, |document| {
+    let documents: Vec<&Document> = documents.iter().collect();
+    pdf_validated(&documents, definition, options, limits, |document| {
         document.validate()
     })
 }
 
-/// [`pdf`], with each document validated within `limits` instead of the
-/// default limits, which [`pdf`] validates with whatever `limits` it is
+/// [`pdf`] of borrowed documents, each validated within `limits` instead of
+/// the default limits, which [`pdf`] validates with whatever `limits` it is
 /// given. The v6 export (story E3-05) calls it with limits that take a
-/// resource of 50 MiB, the most a package holds.
+/// resource of 50 MiB, the most a package holds, and with each label once
+/// for all its copies.
 pub fn pdf_within_limits(
-    documents: &[Document],
+    documents: &[&Document],
     definition: &SheetDefinition,
     options: SheetOptions,
     limits: &ProcessingLimits,
@@ -194,7 +196,7 @@ pub fn pdf_within_limits(
 }
 
 fn pdf_validated(
-    documents: &[Document],
+    documents: &[&Document],
     definition: &SheetDefinition,
     options: SheetOptions,
     limits: &ProcessingLimits,
@@ -252,7 +254,7 @@ fn validate_document_limits(
 }
 
 fn pdf_documents_planned(
-    documents: &[Document],
+    documents: &[&Document],
     plan: SheetPlan,
     options: SheetOptions,
     limits: &ProcessingLimits,
@@ -277,7 +279,7 @@ fn pdf_documents_planned(
             .iter()
             .filter(|placement| placement.page == page_index)
         {
-            let document = &documents[placement.item];
+            let document = documents[placement.item];
             let mut render_document = document.clone();
             render_document.media.dpi = options.dpi.get();
             let mut render_options = render::options_for_document(&render_document);

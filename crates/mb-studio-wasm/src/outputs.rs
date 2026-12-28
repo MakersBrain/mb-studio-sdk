@@ -28,18 +28,21 @@
 
 use std::num::{NonZeroU16, NonZeroU32};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use mb_studio_render::impose;
 use mb_studio_render::model::{
     OutputProfile, OutputProfileImposition, OutputProfileKind, Sheet, Size, StudioDocument,
 };
+use mb_studio_render::store::ResourceStore;
 use mb_studio_render::template as templates;
 use mb_studio_render::v5::{Document, export, limits::WireLimits, render, sheet};
 
 use crate::v6::{self, RecordSelectionWire};
 use crate::{
-    ErrorCode, MonoPage, StudioError, batch_pdf, default_current_date, default_locale,
-    enforce_json_wire, enforce_sheet_wire, export_error, invalid_json, mono_page, render_error,
-    sheet_error,
+    ErrorCode, ErrorDetails, MonoPage, STORE, StudioError, batch_pdf, default_current_date,
+    default_locale, enforce_json_wire, enforce_sheet_wire, export_error, invalid_json, mono_page,
+    render_error, sheet_error,
 };
 
 /// The dpi of a raster export through a profile without one, and of the
@@ -246,10 +249,18 @@ enum Output {
 /// a `png` of more than one page, record or copy; `request.too_many_documents`
 /// for more than 1,000 records, or more than 100 PDF pages or 1,000 sheet
 /// labels; `request.empty_batch` for no record; the `sheet.*` codes of the
-/// layout and its plan; a `template.*` code for the first record that does
-/// not fill, with `item`, its index in the request; then the errors of
-/// `renderPage`'s projection, validation and render for each page, and
-/// those of the v5 batch PDF, sheet PDF or PNG.
+/// layout and its plan; `request.too_large` where the inline resource data
+/// it cannot share, times the pages it projects, is over 64 MiB; a
+/// `template.*` code for the first record that does not fill, with `item`,
+/// its index in the request; then the errors of `renderPage`'s projection
+/// and validation for each page, with the `item` of its record where the
+/// request has records, and those of the v5 batch PDF, sheet PDF or PNG.
+///
+/// Each record is filled and its pages projected in turn, each label of a
+/// sheet is borrowed once for all its copies, and every page shares the
+/// bytes of the document's resources, its inline ones too
+/// (`share_inline_resources`), so the memory an export takes does not
+/// grow with the copies of a large image.
 pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, StudioError> {
     enforce_json_wire(&[request_json])?;
     let request: ExportRequestWire = serde_json::from_str(request_json).map_err(invalid_json)?;
@@ -383,38 +394,50 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, S
         }
         _ => {}
     }
-    let filled: Vec<StudioDocument> = match records {
-        None => vec![document],
-        Some(records) => {
-            let options = templates::Options {
-                locale: &request.locale,
-                current_date: &request.current_date,
-            };
-            records
-                .iter()
-                .enumerate()
-                .map(|(item, record)| {
-                    templates::materialize(&document, record, options)
-                        .map(|filled| filled.document)
-                        .map_err(|error| v6::template_failure(&error, Some(item)))
-                })
-                .collect::<Result<_, _>>()?
-        }
-    };
-    let mut projected = Vec::with_capacity(filled.len() * pages.len());
-    for filled in &filled {
+    // Each page projected shares the bytes of the document's resources,
+    // its inline ones too, and each record is filled and projected in turn,
+    // its filled document dropped before the next.
+    let (store, unshared) = share_inline_resources(&mut document);
+    let projections = record_count.saturating_mul(pages.len());
+    if unshared.saturating_mul(projections) > COPIED_RESOURCE_BYTES {
+        return Err(StudioError::new(
+            ErrorCode::RequestTooLarge,
+            "export copies more resource data than it may",
+        ));
+    }
+    let mut projected = Vec::with_capacity(projections);
+    let mut project = |filled: &StudioDocument, item: Option<usize>| {
         for page in &pages {
-            projected.push(v6::projected(
+            let page = v6::projected_in(
+                &store,
                 filled,
                 page,
                 &request.profile,
                 Some(dpi.get()),
                 true,
                 &limits,
-            )?);
+            )
+            .map_err(|error| at_item(error, item))?;
+            projected.push(page);
+        }
+        Ok::<_, StudioError>(())
+    };
+    match records {
+        None => project(&document, None)?,
+        Some(records) => {
+            let options = templates::Options {
+                locale: &request.locale,
+                current_date: &request.current_date,
+            };
+            for (item, record) in records.iter().enumerate() {
+                let filled = templates::materialize(&document, record, options)
+                    .map_err(|error| v6::template_failure(&error, Some(item)))?;
+                project(&filled.document, Some(item))?;
+            }
         }
     }
-    // Each record's pages, `copies` times, record after record.
+    // Each record's pages, `copies` times, record after record, each label
+    // borrowed once for all its copies.
     let labels: Vec<&Document> = projected
         .chunks(pages.len())
         .flat_map(|record| (0..copies).flat_map(move |_| record.iter()))
@@ -428,20 +451,78 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, S
             export::png_with_limits(&raster, page.media.dpi, &limits).map_err(export_error)
         }
         Output::Batch => batch_pdf(&labels, &limits),
-        Output::Sheet(imposition) => {
-            let labels: Vec<Document> = labels.into_iter().cloned().collect();
-            sheet::pdf_within_limits(
-                &labels,
-                &sheet_definition(&imposition)?,
-                sheet_options(
-                    &imposition,
-                    request.first_slot,
-                    sheet_dpi.unwrap_or_else(default_dpi),
-                ),
-                &limits,
-            )
-            .map_err(sheet_error)
+        Output::Sheet(imposition) => sheet::pdf_within_limits(
+            &labels,
+            &sheet_definition(&imposition)?,
+            sheet_options(
+                &imposition,
+                request.first_slot,
+                sheet_dpi.unwrap_or_else(default_dpi),
+            ),
+            &limits,
+        )
+        .map_err(sheet_error),
+    }
+}
+
+/// The most bytes of resource data an export copies into the pages it
+/// projects: the base64 of the inline resources it cannot share, a data
+/// that is not the canonical base64 of bytes with the resource's SHA-256,
+/// times the pages it projects (records times pages). Over it, the export
+/// is refused with `request.too_large` before any record is filled, where
+/// it would copy the data into every page and run out of memory.
+const COPIED_RESOURCE_BYTES: usize = 64 * 1024 * 1024;
+
+/// Puts each inline resource of `document` whose `dataBase64` is the
+/// canonical base64 of bytes with its SHA-256 into a copy of the module's
+/// store, and leaves its `dataBase64` out of the document, so that every
+/// record filled and every page projected shares its bytes, as they share
+/// those of a resource from the store, instead of copying its data. The
+/// copy has no ceiling, and the module's store is left as it was. Returns
+/// the copy and the bytes of base64 left in the document, of the resources
+/// it cannot share, which are read as before. Bytes the copy holds already
+/// are not stored twice.
+fn share_inline_resources(document: &mut StudioDocument) -> (ResourceStore, usize) {
+    let mut store = STORE.with(|store| store.borrow().clone_with_ceiling(usize::MAX));
+    let mut unshared = 0usize;
+    for resource in &mut document.resources {
+        let Some(data) = resource
+            .data_base64
+            .as_deref()
+            .filter(|data| !data.is_empty())
+        else {
+            continue;
+        };
+        let shared = STANDARD.decode(data).is_ok_and(|bytes| {
+            store
+                .put(
+                    resource.sha256.as_str(),
+                    &resource.media_type.to_string(),
+                    bytes,
+                )
+                .is_ok()
+        });
+        if shared {
+            resource.data_base64 = None;
+        } else {
+            unshared = unshared.saturating_add(data.len());
         }
+    }
+    (store, unshared)
+}
+
+/// `error` with `item`, the index of the record in the request, where it
+/// has none: a page of a record that does not project or validate.
+fn at_item(error: StudioError, item: Option<usize>) -> StudioError {
+    match item {
+        Some(item) if error.details().item.is_none() => {
+            let details = ErrorDetails {
+                item: u32::try_from(item).ok(),
+                ..error.details().clone()
+            };
+            error.with_details(details)
+        }
+        _ => error,
     }
 }
 

@@ -39,7 +39,7 @@ use std::num::NonZeroU16;
 
 use mb_studio_render::model::{self, OutputProfile, StudioDocument};
 use mb_studio_render::project::{ProjectError, ProjectErrorCode, ProjectOptions, project_page};
-use mb_studio_render::store::MAX_RESOURCE_BYTES;
+use mb_studio_render::store::{MAX_RESOURCE_BYTES, ResourceStore};
 use mb_studio_render::template::{self as templates, MaterializeError, Quantity, ZoneBatchError};
 use mb_studio_render::v5::document::Bounds;
 use mb_studio_render::v5::{Document, limits::ProcessingLimits, limits::WireLimits, render};
@@ -481,39 +481,59 @@ pub(crate) fn projected(
     thermal: bool,
     limits: &ProcessingLimits,
 ) -> Result<Document, StudioError> {
-    let mut projected = STORE
-        .with(|store| {
-            project_page(
-                document,
-                page,
-                profile,
-                &ProjectOptions {
-                    dpi,
-                    thermal,
-                    store: Some(&store.borrow()),
-                },
-            )
+    STORE.with(|store| {
+        projected_in(
+            &store.borrow(),
+            document,
+            page,
+            profile,
+            dpi,
+            thermal,
+            limits,
+        )
+    })
+}
+
+/// [`projected`], its resources read from `store` instead of the module's
+/// store: the v6 export (story E3-05) projects through a copy of it that
+/// also holds the document's inline resources.
+pub(crate) fn projected_in(
+    store: &ResourceStore,
+    document: &StudioDocument,
+    page: &str,
+    profile: &str,
+    dpi: Option<u16>,
+    thermal: bool,
+    limits: &ProcessingLimits,
+) -> Result<Document, StudioError> {
+    let mut projected = project_page(
+        document,
+        page,
+        profile,
+        &ProjectOptions {
+            dpi,
+            thermal,
+            store: Some(store),
+        },
+    )
+    .map_err(|error| projection_error(&error, document))?;
+    projected.resolve_resources(store).map_err(|missing| {
+        let field = projected
+            .resources
+            .get(missing.index)
+            .and_then(|resource| resource_field(document, &resource.sha256));
+        StudioError::new(
+            ErrorCode::ResourceMissing,
+            format!(
+                "resource missing from the store: {}",
+                field.as_deref().unwrap_or_default()
+            ),
+        )
+        .with_details(ErrorDetails {
+            field,
+            ..ErrorDetails::default()
         })
-        .map_err(|error| projection_error(&error, document))?;
-    STORE
-        .with(|store| projected.resolve_resources(&store.borrow()))
-        .map_err(|missing| {
-            let field = projected
-                .resources
-                .get(missing.index)
-                .and_then(|resource| resource_field(document, &resource.sha256));
-            StudioError::new(
-                ErrorCode::ResourceMissing,
-                format!(
-                    "resource missing from the store: {}",
-                    field.as_deref().unwrap_or_default()
-                ),
-            )
-            .with_details(ErrorDetails {
-                field,
-                ..ErrorDetails::default()
-            })
-        })?;
+    })?;
     projected
         .validate_with_limits(limits)
         .map_err(|errors| invalid_document(&errors))?;
