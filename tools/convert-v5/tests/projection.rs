@@ -641,99 +641,267 @@ fn keys(document: &Document) -> BTreeMap<&str, String> {
 fn the_projection_writes_what_the_editor_sends_to_print() {
     for name in corpus() {
         let document = golden(&name);
-        let mut projected =
+        let projected =
             project_golden(&document, &thermal()).unwrap_or_else(|error| panic!("{name}: {error}"));
-        let mut input = print_input(&name);
-        // The converter drops a group without children (`group.empty_dropped`),
-        // which draws nothing.
-        let left_out: BTreeSet<String> = input
-            .elements
-            .iter()
-            .filter(
-                |element| matches!(element, Element::Group { children, .. } if children.is_empty()),
+        assert_drawn_as(&name, projected, print_input(&name));
+    }
+}
+
+/// Holds `projected`, a golden's page projected onto v5, to `input`, what
+/// the editor sends for the file, in every field the renderer reads (see
+/// [`the_projection_writes_what_the_editor_sends_to_print`]).
+fn assert_drawn_as(name: &str, mut projected: Document, mut input: Document) {
+    // The converter drops a group without children (`group.empty_dropped`),
+    // which draws nothing.
+    let left_out: BTreeSet<String> = input
+        .elements
+        .iter()
+        .filter(|element| matches!(element, Element::Group { children, .. } if children.is_empty()))
+        .map(|element| element_id(element).to_owned())
+        .collect();
+    input
+        .elements
+        .retain(|element| !left_out.contains(element_id(element)));
+    for element in &mut input.elements {
+        if let Element::Group { children, .. } = element {
+            children.retain(|child| !left_out.contains(child));
+        }
+    }
+
+    rename(&mut projected, &input);
+    assert_eq!(paint_order(&projected), paint_order(&input), "{name}");
+    let (ours, theirs) = (keys(&projected), keys(&input));
+    let by_id: BTreeMap<&str, &Element> = input
+        .elements
+        .iter()
+        .map(|element| (element_id(element), element))
+        .collect();
+    for element in &projected.elements {
+        let id = element_id(element);
+        assert_eq!(
+            read_as_drawn(element, &ours),
+            read_as_drawn(by_id[id], &theirs),
+            "{name}: element {id}"
+        );
+    }
+
+    let media = |document: &Document| {
+        let mut value = serde_json::to_value(&document.media).unwrap();
+        value.as_object_mut().unwrap().remove("orientation");
+        value
+    };
+    assert_eq!(media(&projected), media(&input), "{name}");
+    for key in ["makersbrain.render:dither", "makersbrain.render:images"] {
+        assert_eq!(
+            projected.extensions.get(key),
+            input.extensions.get(key),
+            "{name}: {key}"
+        );
+    }
+    // The resources the page uses, each once by its key, with the
+    // editor's media type.
+    let used: BTreeSet<(&str, &str)> = projected
+        .resources
+        .iter()
+        .map(|resource| {
+            (
+                ours[resource.id.as_str()].as_str(),
+                resource.media_type.as_str(),
             )
-            .map(|element| element_id(element).to_owned())
-            .collect();
-        input
-            .elements
-            .retain(|element| !left_out.contains(element_id(element)));
-        for element in &mut input.elements {
-            if let Element::Group { children, .. } = element {
-                children.retain(|child| !left_out.contains(child));
-            }
-        }
-
-        rename(&mut projected, &input);
-        assert_eq!(paint_order(&projected), paint_order(&input), "{name}");
-        let (ours, theirs) = (keys(&projected), keys(&input));
-        let by_id: BTreeMap<&str, &Element> = input
-            .elements
-            .iter()
-            .map(|element| (element_id(element), element))
-            .collect();
-        for element in &projected.elements {
-            let id = element_id(element);
-            assert_eq!(
-                read_as_drawn(element, &ours),
-                read_as_drawn(by_id[id], &theirs),
-                "{name}: element {id}"
-            );
-        }
-
-        let media = |document: &Document| {
-            let mut value = serde_json::to_value(&document.media).unwrap();
-            value.as_object_mut().unwrap().remove("orientation");
-            value
-        };
-        assert_eq!(media(&projected), media(&input), "{name}");
-        for key in ["makersbrain.render:dither", "makersbrain.render:images"] {
-            assert_eq!(
-                projected.extensions.get(key),
-                input.extensions.get(key),
-                "{name}: {key}"
-            );
-        }
-        // The resources the page uses, each once by its key, with the
-        // editor's media type.
-        let used: BTreeSet<(&str, &str)> = projected
+        })
+        .collect();
+    let sent: BTreeSet<(&str, &str)> = input
+        .resources
+        .iter()
+        .map(|resource| {
+            (
+                theirs[resource.id.as_str()].as_str(),
+                resource.media_type.as_str(),
+            )
+        })
+        .collect();
+    assert!(used.is_subset(&sent), "{name}");
+    assert_eq!(used.len(), projected.resources.len(), "{name}");
+    assert!(
+        projected
             .resources
             .iter()
-            .map(|resource| {
-                (
-                    ours[resource.id.as_str()].as_str(),
-                    resource.media_type.as_str(),
-                )
-            })
-            .collect();
-        let sent: BTreeSet<(&str, &str)> = input
-            .resources
+            .all(|resource| resource.id == resource.sha256),
+        "{name}"
+    );
+    // The fields; v6 derived columns have no label of their own.
+    let keys = |document: &Document| -> Vec<String> {
+        document
+            .fields
             .iter()
-            .map(|resource| {
-                (
-                    theirs[resource.id.as_str()].as_str(),
-                    resource.media_type.as_str(),
-                )
-            })
-            .collect();
-        assert!(used.is_subset(&sent), "{name}");
-        assert_eq!(used.len(), projected.resources.len(), "{name}");
-        assert!(
-            projected
-                .resources
+            .map(|field| field.key.clone())
+            .collect()
+    };
+    assert_eq!(keys(&projected), keys(&input), "{name}");
+    // The title, which the converter cuts at 256 characters.
+    assert!(input.name.starts_with(&projected.name), "{name}");
+}
+
+/// The two known files that today's editor does not save as they are: it
+/// opens an image or text without a dither with the `auto` dither it prints
+/// with, so what it sends for them is not the committed file but what it
+/// sends to print, which prints the record's `editor` raster, not `saved`
+/// (mb-studio's `tools/convert-v5-corpus/check.ts`, `FIRST_SAVE_CHANGES` and
+/// `STORED_ADDITIONS`).
+const OPENED_WITH_AUTO_DITHER: [&str; 2] = ["product-label", "sdk-v5-text"];
+
+/// A document as JSON without the editor's state, which v6 does not hold.
+fn without_editor_state(mut document: Value) -> Value {
+    document["extensions"]
+        .as_object_mut()
+        .unwrap()
+        .remove("makersbrain.editor:state");
+    document
+}
+
+/// What the editor sends the local agent and the cloud for the file, as JSON
+/// without its editor state: `toSdkDocument` of the document it opens the
+/// file as (story E3-06). `toSdkDocument` and `toThermalDocument` differ only
+/// in a visible QR code fitted to its box, which the print form draws
+/// (`print only` in the record) and `toSdkDocument` writes as the native QR
+/// code the file holds; mb-studio's `check:v5-corpus` holds
+/// `<name>.thermal-input.json` to `toThermalDocument` byte for byte. So this
+/// is that file with each such drawing given back as the file's QR code of
+/// the same id, and without its drawing's resource.
+fn sdk_input(name: &str) -> Value {
+    let path = fixtures("v5").join(format!("{name}.thermal-input.json"));
+    let mut input: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let file: Value = serde_json::from_slice(&support::corpus_file(name)).unwrap();
+    let print_only: BTreeSet<String> = record(name)["editorDrawings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|drawing| drawing["drawnIn"] == "print only")
+        .map(|drawing| drawing["id"].as_str().unwrap().to_owned())
+        .collect();
+    let mut dropped = BTreeSet::new();
+    for element in input["elements"].as_array_mut().unwrap() {
+        if print_only.contains(element["id"].as_str().unwrap()) {
+            dropped.insert(element["resource"].as_str().unwrap().to_owned());
+            *element = file["elements"]
+                .as_array()
+                .unwrap()
                 .iter()
-                .all(|resource| resource.id == resource.sha256),
+                .find(|native| native["id"] == element["id"])
+                .unwrap()
+                .clone();
+            assert_eq!(element["type"], "qr-code", "{name}");
+        }
+    }
+    assert_eq!(dropped.len(), print_only.len(), "{name}");
+    input["resources"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|resource| !dropped.contains(resource["id"].as_str().unwrap()));
+    without_editor_state(input)
+}
+
+/// The v5 documents `projectForPrint` returns for a golden through its
+/// thermal profile, without a record, within `limits`.
+fn print_form(document: &[u8], profile: &str) -> String {
+    mb_studio_wasm::project_for_print_json(document, profile, "{}")
+        .unwrap_or_else(|error| panic!("{profile}: {}", error.text()))
+}
+
+/// Story E3-06: for each golden, the v5 document `projectForPrint` returns
+/// (the projection with `thermal` off, every resource's data written) is what
+/// the editor sends the local agent and the cloud for the file (see
+/// [`sdk_input`]), in every field the renderer reads, as
+/// [`the_projection_writes_what_the_editor_sends_to_print`] compares the
+/// print form, apart from the editor's state and resource ids, which become
+/// hashes. Both print the record's `saved` raster, but for the two known
+/// files that the editor opens with the `auto` dither
+/// ([`OPENED_WITH_AUTO_DITHER`]), whose form prints the `editor` raster, and
+/// for the two goldens whose record has a `v6` raster (E1 question 4), which
+/// the projection prints. A document whose data is in the store gives the
+/// same text.
+#[test]
+fn the_print_form_writes_what_the_editor_sends_the_agent() {
+    for name in corpus() {
+        let reference = sdk_input(&name);
+        // The derivation gives the file itself wherever the editor saves it
+        // as it is.
+        let file =
+            without_editor_state(serde_json::from_slice(&support::corpus_file(&name)).unwrap());
+        assert_eq!(
+            reference == file,
+            !OPENED_WITH_AUTO_DITHER.contains(&name.as_str()),
             "{name}"
         );
-        // The fields; v6 derived columns have no label of their own.
-        let keys = |document: &Document| -> Vec<String> {
-            document
-                .fields
-                .iter()
-                .map(|field| field.key.clone())
-                .collect()
+        let path = fixtures("expected").join(format!("{name}.mbs.json"));
+        let bytes = fs::read(&path).unwrap();
+        let document = golden(&name);
+        let profile = document.outputs[0].id.as_str();
+        let text = print_form(&bytes, profile);
+        let job: Value = serde_json::from_str(&text).unwrap();
+        let [entry] = job.as_array().unwrap().as_slice() else {
+            panic!("{name}: {text:.200}");
         };
-        assert_eq!(keys(&projected), keys(&input), "{name}");
-        // The title, which the converter cuts at 256 characters.
-        assert!(input.name.starts_with(&projected.name), "{name}");
+        assert_eq!(
+            entry.as_object().unwrap().keys().collect::<Vec<_>>(),
+            ["document", "page"],
+            "{name}"
+        );
+        assert_eq!(entry["page"], document.pages[0].id.as_str(), "{name}");
+        let printed = Document::from_json(&entry["document"].to_string()).unwrap();
+        printed.validate().unwrap();
+        assert!(
+            printed
+                .resources
+                .iter()
+                .all(|resource| !resource.data_base64.is_empty()),
+            "{name}"
+        );
+        // The projection with `thermal` off, as it is.
+        let mut agent_form = projected(&name, &agent());
+        agent_form.embed_stored_resources();
+        assert_eq!(
+            serde_json::to_value(&printed).unwrap(),
+            serde_json::to_value(&agent_form).unwrap(),
+            "{name}"
+        );
+
+        let input = Document::from_json(&reference.to_string()).unwrap();
+        let record = record(&name);
+        let expected = if V6_RECORDS.contains(&name.as_str()) {
+            v6_raster(&name)
+        } else {
+            raster_record(&name, &input)
+        };
+        assert_eq!(raster_record(&name, &printed), expected, "{name}");
+        let form = if OPENED_WITH_AUTO_DITHER.contains(&name.as_str()) {
+            "editor"
+        } else {
+            "saved"
+        };
+        assert_eq!(raster_record(&name, &input), record[form], "{name}");
+        assert_drawn_as(&name, printed, input);
+
+        // The same document with its data in the store.
+        let mut value: Value = serde_json::from_slice(&bytes).unwrap();
+        let resources = value.get_mut("resources").and_then(Value::as_array_mut);
+        for resource in resources.into_iter().flatten() {
+            let data = resource
+                .as_object_mut()
+                .unwrap()
+                .remove("dataBase64")
+                .unwrap();
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data.as_str().unwrap())
+                .unwrap();
+            mb_studio_wasm::put_resource(
+                resource["sha256"].as_str().unwrap(),
+                resource["mediaType"].as_str().unwrap(),
+                bytes,
+            )
+            .unwrap();
+        }
+        let stored = serde_json::to_vec(&value).unwrap();
+        assert_eq!(print_form(&stored, profile), text, "{name}");
     }
 }

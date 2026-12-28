@@ -48,5 +48,8 @@ wuff = "=0.2.9"
 # mb-studio-render's tests/support/catalogue.rs, which reads them from
 # mb-printer-core's catalogue: the git revision of mb-printer-sdk's main that
 # crates/mb-studio-render's tests name (story E2-13, question 5).
+# tests/projection.rs holds mb-studio-wasm's projectForPrint to what the
+# editor sends the local agent and the cloud for each golden (story E3-06).
 [dev-dependencies]
 mb-printer-core = { git = "https://github.com/MakersBrain/mb-printer-sdk", rev = "fb3c2e75cca1dab7671970ac9bef6485986e2df0" }
+mb-studio-wasm = { version = "=0.1.0", path = "../../crates/mb-studio-wasm" }
