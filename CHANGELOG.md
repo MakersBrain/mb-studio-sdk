@@ -768,3 +768,21 @@ These changes make the first release, 0.1.0.
   No backend draws the scene yet, so no output, record or golden changes;
   the Studio module goes from 3,452,021 bytes raw and 974,901 brotli to
   3,451,988 and 975,098, and the PDF module keeps its bytes.
+
+### Fixed
+
+- A placed SVG can no longer make a native build read a local file. v5
+  parsed placed SVGs with usvg's default options, which read an `<image>`
+  or `<feImage>` whose reference has no scheme from the file system; the
+  text check before the parse refuses only `http:`, `https:` and `file:`
+  references, so mb-printer-cli, or any native caller printing a document
+  it did not write, could draw a file of the machine into the print.
+  WebAssembly has no file system and was not affected. v5 now parses
+  them with the crate-private `safe_svg_options`, which resolves a data
+  URL as usvg does and no other reference, for the scene's placed SVGs to
+  take too. `tests/v5_svg_references.rs` checks that a path in any form
+  draws nothing and reads nothing and that a data URL still draws. No
+  output changes: every thermal record, golden and fixture keeps its
+  bytes, and `fixtures/rebaseline-e4.json` stays empty. The Studio module
+  goes from 3,452,750 bytes raw and 975,737 brotli to 3,452,878 and
+  976,489; the PDF module keeps its bytes.
