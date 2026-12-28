@@ -1,6 +1,122 @@
 {
-  "description": "The plans of the records of fixtures/thermal-plan/records.json whose goldens print the v6 raster of their thermal records on purpose (images and image-crop-small, E1 question 4), story E3-05: each page drawn by renderMonoPageV6 from the converted golden and planned by the printer module, the plan's length and SHA-256 or its error text. Written by crates/mb-studio-wasm/tests/engine_print.rs; run it with UPDATE_ENGINE_PRINT=1 to rewrite; wasm-node-equivalence.cjs holds the module and the printer module to it.",
+  "description": "The plans of the records of fixtures/thermal-plan/records.json whose goldens print the v6 raster of their thermal records on purpose (images and image-crop-small, E1 question 4; colours, elements and media-continuous-fit, story E3-52), story E3-05: each page drawn by renderMonoPageV6 from the converted golden and planned by the printer module, the plan's length and SHA-256 or its error text. Written by crates/mb-studio-wasm/tests/engine_print.rs; run it with UPDATE_ENGINE_PRINT=1 to rewrite; wasm-node-equivalence.cjs holds the module and the printer module to it.",
   "records": [
+    {
+      "name": "defaults v5/colours p12",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/colours m02-pro",
+      "plan": {
+        "length": 40025,
+        "sha256": "7852bb8bf5a8e062c3f9c3bdb0de623b29afef3befc799ed22322ae21a79d964"
+      }
+    },
+    {
+      "name": "defaults v5/colours m03",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/colours m04s-53",
+      "plan": {
+        "length": 39096,
+        "sha256": "60c8b011a8c0cd17da71e0edc3f7ba981687e0dcc664739369204ca48a10b9de"
+      }
+    },
+    {
+      "name": "defaults v5/colours m110",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/colours pm241",
+      "plan": {
+        "length": 77756,
+        "sha256": "8c166dc4a0ff4184c0c15a8cf2134277ca8fcae7a64fc3c194d69067a0cd3dae"
+      }
+    },
+    {
+      "name": "defaults v5/colours d-series",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "name": "defaults v5/colours ql-1100",
+      "plan": {
+        "length": 14423,
+        "sha256": "b169cba0160274673ecfb932e42c1e11b41592cccc8660ead30fdafa730a7e5c"
+      }
+    },
+    {
+      "name": "defaults v5/colours ql-1110nwb",
+      "plan": {
+        "length": 14423,
+        "sha256": "b169cba0160274673ecfb932e42c1e11b41592cccc8660ead30fdafa730a7e5c"
+      }
+    },
+    {
+      "name": "defaults v5/elements p12",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/elements m02-pro",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/elements m03",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/elements m04s-53",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/elements m110",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/elements pm241",
+      "plan": {
+        "length": 149422,
+        "sha256": "f3941a28195259eb1b4a873a1ed6357fec286701ae59effeefa3a0bd78fcc419"
+      }
+    },
+    {
+      "name": "defaults v5/elements d-series",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "name": "defaults v5/elements ql-1100",
+      "plan": {
+        "length": 60613,
+        "sha256": "b2c621912e118e97ed6d7e36b90cfad5c96f87a217f26bc5be7b35b30fef9238"
+      }
+    },
+    {
+      "name": "defaults v5/elements ql-1110nwb",
+      "plan": {
+        "length": 60613,
+        "sha256": "b2c621912e118e97ed6d7e36b90cfad5c96f87a217f26bc5be7b35b30fef9238"
+      }
+    },
     {
       "name": "defaults v5/image-crop-small p12",
       "plan": {
@@ -119,6 +235,246 @@
       "plan": {
         "length": 41286,
         "sha256": "5eb8f21f10963e197c043e607e27c31377c33a301445c6380367bd2b342cc12c"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit p12",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit m02-pro",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit m03",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit m04s-53",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit m110",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit pm241",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit d-series",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "defaults v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit p12",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit m02-pro",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit m03",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit m04s-53",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit m110",
+      "plan": {
+        "error": "canvas is too large"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit pm241",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit d-series",
+      "plan": {
+        "error": "unsupported resource element: printer has media-dependent head width"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "copies-3-density-8 v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each-chained v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each-extra-feed v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-job v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-job-chained v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-job-extra-feed v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "none v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "none-chained v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "none-extra-feed v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each-chained v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each-extra-feed v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-job v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-job-chained v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-job-extra-feed v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "none v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "none-chained v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "none-extra-feed v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "after-each v5/media-continuous-fit m03",
+      "plan": {
+        "error": "printer does not support qualified continuous-media jobs"
+      }
+    },
+    {
+      "name": "batch-copies-2-after-each v5/media-continuous-fit ql-1100",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "batch-copies-2-after-each v5/media-continuous-fit ql-1110nwb",
+      "plan": {
+        "error": "continuous document length is outside the printer capability range"
+      }
+    },
+    {
+      "name": "batch-copies-2 v5/example-label+v5/colours ql-1100",
+      "plan": {
+        "error": "batch documents must use the same roll width, DPI, and media mode"
       }
     }
   ],

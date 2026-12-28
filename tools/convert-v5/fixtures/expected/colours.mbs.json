@@ -244,11 +244,11 @@
             "width": 600
           },
           "transform": {
-            "height": 1000,
-            "rotation": 0,
-            "width": 60000,
-            "x": 2000,
-            "y": 12000
+            "height": 2,
+            "rotation": 955,
+            "width": 60008,
+            "x": 1996,
+            "y": 12499
           },
           "type": "line",
           "visible": true

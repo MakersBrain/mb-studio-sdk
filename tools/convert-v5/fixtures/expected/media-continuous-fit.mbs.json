@@ -78,11 +78,11 @@
             "width": 400
           },
           "transform": {
-            "height": 1000,
-            "rotation": 0,
-            "width": 46000,
-            "x": 2000,
-            "y": 20000
+            "height": 2,
+            "rotation": 1245,
+            "width": 46010,
+            "x": 1995,
+            "y": 20499
           },
           "type": "line",
           "visible": true

@@ -13,5 +13,13 @@
     "height": 184,
     "sha256": "238e526846e083a61f7f7a758bdf30fb6957e4c18bb0f09af76097477c171d1e",
     "width": 400
+  },
+  "v6": {
+    "black": 3175,
+    "dither": "Auto",
+    "height": 184,
+    "reason": "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the bottom-right one; v6 holds the line as that diagonal, in a box of no height about the same centre, as the editor reads it, and draws it turned. fit-rule, in a 46 by 1 mm box, is 46.01 mm long at 1.245 degrees: the same place, other dots.",
+    "sha256": "08245576420541fe1a0d6a49b525ce4827307857c71c83e844599fb1f67f0262",
+    "width": 400
   }
 }

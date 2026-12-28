@@ -39,5 +39,13 @@
     "height": 384,
     "sha256": "71ae49995b850cd3fda0f169577e31f7ad9f039100d4276630c5441dd8221fae",
     "width": 719
+  },
+  "v6": {
+    "black": 64166,
+    "dither": "Threshold(160)",
+    "height": 384,
+    "reason": "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the bottom-right one; v6 holds the line as that diagonal, in a box of no height about the same centre, as the editor reads it, and draws it turned. line, in a 30 by 1 mm box, is 30.016 mm long at 1.909 degrees: the same place, other dots.",
+    "sha256": "cddebf317f80c1907613d819c6e40c2235582848ffa0625ea11237fe06beff8d",
+    "width": 719
   }
 }

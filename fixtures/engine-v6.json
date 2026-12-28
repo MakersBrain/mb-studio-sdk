@@ -26,9 +26,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 28220,
+        "black": 28193,
         "height": 200,
-        "sha256": "a0e469818f4b0a66b5a6897cf582a1e55f940fc44cd72d8b1bd0075bb41620a8",
+        "sha256": "c5374b8d6f2944764b35a2b18a82edb11db71cb2754e47f7f20ffc6a9d5baef5",
         "width": 527
       }
     },
@@ -56,9 +56,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 64188,
+        "black": 64166,
         "height": 384,
-        "sha256": "df5b4fbc73ce2f78bd91e76cf79000767e5c17c840a9c32c70016e3d9b24d650",
+        "sha256": "cddebf317f80c1907613d819c6e40c2235582848ffa0625ea11237fe06beff8d",
         "width": 719
       }
     },
@@ -131,9 +131,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 3185,
+        "black": 3175,
         "height": 184,
-        "sha256": "238e526846e083a61f7f7a758bdf30fb6957e4c18bb0f09af76097477c171d1e",
+        "sha256": "08245576420541fe1a0d6a49b525ce4827307857c71c83e844599fb1f67f0262",
         "width": 400
       }
     },
@@ -800,7 +800,7 @@
       ],
       "export": "projectForPrint",
       "name": "the elements golden printed, its fitted QR codes native",
-      "sha256": "0af1184e2befaf1d8b4d57e75d51fcc1129a968c69f9d92d26dac82cfa963c98"
+      "sha256": "18658e4736976bfb8be69aec946d5984df00bf8a03003b338d04940a32737cca"
     },
     {
       "args": [
