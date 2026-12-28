@@ -73,6 +73,22 @@ to the one before are dropped, and paragraphs at the end that set nothing
 get no entry. The settings count against the copy's 128 MiB, at the
 length of their JSON.
 
+The `text-layout` feature adds parley 0.14 for the text layout of epic E4,
+without parley's system font discovery and without its dictionaries for
+complex scripts (Latin, Greek and Cyrillic in 1.0). The workspace takes
+parley from the MakersBrain fork, which carries the soft hyphen fixes the
+editor needs (linebender/parley#999 and a fix on top of it, story E4-01);
+`tests/soft_hyphen.rs` holds them and fails without the fork. `cargo
+package` drops the workspace's `[patch]`, so the `.crate` archive resolves
+crates.io's parley and has no text layout: `build.rs` turns the feature into
+a compile error that names the fork in the archive and in any workspace but
+this one, which `.cargo/config.toml` names; cargo reads that file only when
+it runs inside the checkout. The archive leaves out the files
+only `text-layout` compiles (`src/layout/`, `tests/soft_hyphen.rs` and its
+data), and CI and the release test it with every other feature. When a
+parley release carries both fixes, the crate depends on it and the archive
+has text layout again.
+
 It builds for native Rust and `wasm32-unknown-unknown`. `validate` checks
 the schema with an interpreter of its own, written for the keywords the v6
 schema uses, so the wasm32 build validates exactly as the native one without

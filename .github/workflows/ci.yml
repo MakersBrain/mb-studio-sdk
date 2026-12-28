@@ -144,10 +144,13 @@ jobs:
       - run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --all-features --no-deps --locked
       - name: Build the Studio module and the PDF module for wasm32
         # The default features make the Studio module, import-pdf alone the PDF
-        # module (story E2-38).
+        # module (story E2-38). The Studio module's studio feature turns on
+        # mb-studio-render's text-layout (story E4-01), which the last line
+        # builds alone.
         run: |
           cargo build -p mb-studio-wasm --target wasm32-unknown-unknown --release --locked
           cargo build -p mb-studio-wasm --target wasm32-unknown-unknown --release --no-default-features --features import-pdf --locked
+          cargo build -p mb-studio-render --target wasm32-unknown-unknown --release --no-default-features --features text-layout --locked
       - name: Lint the WebAssembly crate for wasm32, where its bindings build
         # Each module's features, and both together, as the tests build them.
         run: |
@@ -155,25 +158,42 @@ jobs:
           cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --no-default-features --features import-pdf --locked -- -D warnings
           cargo clippy -p mb-studio-wasm --target wasm32-unknown-unknown --all-features --locked -- -D warnings
       - name: Lint the Studio render crate for wasm32 with each feature set
-        # No default features, model (the default), v5 and import-pdf: each
-        # is a build a consumer can ask for.
+        # No default features, model (the default), v5, import-pdf and
+        # text-layout: each is a build a consumer can ask for, text-layout
+        # only in this workspace, which patches in the parley fork.
         run: |
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --locked -- -D warnings
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features v5 --locked -- -D warnings
           cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features import-pdf --locked -- -D warnings
+          cargo clippy -p mb-studio-render --target wasm32-unknown-unknown --no-default-features --features text-layout --locked -- -D warnings
       - name: Build and test the Studio render crate archive
         # Releases attach the .crate archive. mb-studio-wasm and convert-v5
         # depend on mb-studio-render, which publish = false keeps out of the
         # registry cargo package builds, so they cannot be packaged. cargo
-        # package --no-verify writes only the .crate, so unpack it first. All
-        # features, so the v5 and import-pdf tests run from the archive too;
-        # the archive leaves out the tests that need mb-printer-core.
+        # package --no-verify writes only the .crate, so unpack it first. Every
+        # feature but text-layout, so the v5 and import-pdf tests run from the
+        # archive too; the archive leaves out the tests that need
+        # mb-printer-core. While the workspace patches in a MakersBrain fork
+        # (decision 8 of the E4 stories), the archive, which cargo package
+        # writes without [patch], resolves crates.io's parley: the test leaves
+        # out text-layout, which needs the fork, and building it must fail
+        # with the message that names the fork (story E4-01). Back to
+        # --all-features when the fork goes.
         run: |
           version=$(cargo pkgid -p mb-studio-render | sed 's/.*[#@]//')
           cargo package -p mb-studio-render --locked --no-verify
           tar -xzf "target/package/mb-studio-render-$version.crate" -C target/package
-          cd "target/package/mb-studio-render-$version" && cargo test --all-features --locked
+          cd "target/package/mb-studio-render-$version"
+          cargo test --features model,schema,v5,import-pdf,hash-count --locked
+          if cargo check --features text-layout --locked > ../text-layout.log 2>&1; then
+            echo "the crate archive built text-layout without the parley fork" >&2
+            exit 1
+          fi
+          grep -F "needs parley from the MakersBrain fork (https://github.com/MakersBrain/parley" ../text-layout.log || {
+            cat ../text-layout.log
+            exit 1
+          }
       - name: Check that mb-studio-render mirrors the label and Studio schemas and fixtures
         run: |
           diff -qr schema crates/mb-studio-render/schema

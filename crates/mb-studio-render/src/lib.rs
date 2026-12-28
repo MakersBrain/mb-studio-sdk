@@ -34,11 +34,37 @@
 //! `hash-count` feature, for test builds only, counts the resources it
 //! hashes.
 //!
+//! The `text-layout` feature adds parley, from the MakersBrain fork that the
+//! mb-studio-sdk workspace patches in (story E4-01), for the text layout that
+//! later stories build. The crate archive, which `cargo package` writes
+//! without the workspace's `[patch]`, cannot build it: there, and in any
+//! other workspace, the feature is a compile error that names the fork
+//! (`build.rs`).
+//!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
 //! and `wasm32-unknown-unknown`.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+
+// Decision 8 of the E4 stories: the feature stops here rather than with
+// errors from crates.io's parley 0.14.0, which lacks the fork's soft hyphen
+// fixes and differs in its API. The message names the fork's repository and
+// branch, not its commit, which the workspace's [patch.crates-io] pins; keep
+// the branch and the return condition in step with it.
+#[cfg(all(feature = "text-layout", not(mb_studio_forks)))]
+compile_error!(
+    "mb-studio-render's `text-layout` feature needs parley from the MakersBrain fork \
+     (https://github.com/MakersBrain/parley, branch makersbrain/soft-hyphen-first-opportunity, \
+     at the rev that the [patch.crates-io] of the mb-studio-sdk workspace's Cargo.toml pins), \
+     and builds only as a member of that workspace. Either this build resolves crates.io's \
+     parley, as the crate archive attached to a release and other workspaces that take the \
+     crate do, so they have no text layout; or cargo ran outside the mb-studio-sdk checkout, \
+     so the checkout's .cargo/config.toml, which tells crates/mb-studio-render/build.rs where \
+     the workspace is, did not apply: run cargo from inside the checkout. The fork goes, and \
+     the feature builds everywhere, once a parley release carries linebender/parley#999 and \
+     the fork's first-opportunity fix."
+);
 
 #[cfg(feature = "model")]
 pub mod model;

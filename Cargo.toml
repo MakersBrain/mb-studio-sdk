@@ -23,6 +23,22 @@ thiserror = "2"
 sha2 = "0.10"
 tracing = "0.1"
 
+# parley from the MakersBrain fork (story E4-01; plan 9, decided 2026-12-28):
+# branch makersbrain/soft-hyphen-first-opportunity, which is the head of
+# linebender/parley#999 (a soft hyphen at a line end draws a hyphen and counts
+# its width) plus one commit that keeps a line whose first break opportunity is
+# a soft hyphen in its box when overflow-wrap allows emergency breaks. Only
+# `parley` is patched: the fork's parley takes fontique, parlance,
+# parley_engine, parley_data and parley_emoji from its own workspace by path.
+# Return to crates.io when a parley release carries #999 and the fix: bump the
+# version in crates/mb-studio-render/Cargo.toml, drop this patch and
+# .cargo/config.toml's MB_STUDIO_FORKS_WORKSPACE, and test the crate archive with
+# --all-features again (.github/workflows/ci.yml and release.yml).
+# `cargo package` drops [patch], so the archive cannot build `text-layout`
+# (crates/mb-studio-render/build.rs).
+[patch.crates-io]
+parley = { git = "https://github.com/MakersBrain/parley", rev = "29fd529c2a32b1a7af5052aa7cf28c822a4256b5" }
+
 # The WebAssembly package, as scripts/build_wasm_packages.sh builds it: spike
 # S3 measured this profile plus wasm-opt -Oz at 38 % less raw and 14 % less
 # brotli than the release profile, compiling 36 % faster in the browser. A
@@ -32,6 +48,26 @@ inherits = "release"
 lto = true
 codegen-units = 1
 opt-level = "s"
+
+# Text layout's shaping and line breaking crates are built at opt-level 3, as
+# spike S3 recommends; S3 measured that this adds 40 to 46 KB brotli to the
+# module over opt-level "s" (story E4-01). The tables name crates, not
+# versions, so read-fonts 0.39 of the PDF module's hayro gets opt-level 3 too,
+# which adds about 11 KB raw and 2 KB brotli to the PDF module.
+[profile.wasm-release.package.parley]
+opt-level = 3
+
+[profile.wasm-release.package.parley_engine]
+opt-level = 3
+
+[profile.wasm-release.package.harfrust]
+opt-level = 3
+
+[profile.wasm-release.package.read-fonts]
+opt-level = 3
+
+[profile.wasm-release.package.icu_segmenter]
+opt-level = 3
 
 [workspace.lints.rust]
 future-incompatible = "warn"

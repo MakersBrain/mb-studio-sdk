@@ -58,6 +58,14 @@ release:
 - `mb-studio-sdk.spdx.json`, an SPDX SBOM made by Syft;
 - `SHA256SUMS` of all of these, and GitHub artifact provenance for each.
 
+While the workspace takes a dependency from a MakersBrain fork through
+`[patch.crates-io]` (parley, story E4-01), the `.crate` archive cannot build
+the features that need the fork, since `cargo package` drops `[patch]`: the
+release tests the archive with every feature but `text-layout`, turning
+`text-layout` on in the archive stops the build with a message that names the
+fork, and the release notes say so. The npm tarball is built in the
+workspace and has the forks' code.
+
 `mb-studio-wasm` has no `.crate` archive: it depends on `mb-studio-render`,
 which `publish = false` keeps out of the local registry `cargo package`
 resolves dependencies against, so cargo cannot package it. Its release form is
