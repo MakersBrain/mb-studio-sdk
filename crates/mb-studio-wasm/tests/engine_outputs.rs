@@ -464,9 +464,10 @@ fn a_png_export_takes_the_requests_dpi_then_the_profiles() {
 }
 
 /// Each converted golden whose thermal record is its v5 raster (all but
-/// `images` and `image-crop-small`, E1 question 4) exports through its
-/// thermal profile the PNG of `renderPng` and the PDF of `renderBatchPdf`
-/// of its `thermal-input` document, the document today's editor prints.
+/// `images` and `image-crop-small`, E1 question 4, and `colours`, `elements`
+/// and `media-continuous-fit`, story E3-52) exports through its thermal
+/// profile the PNG of `renderPng` and the PDF of `renderBatchPdf` of its
+/// `thermal-input` document, the document today's editor prints.
 #[test]
 fn each_converted_golden_exports_what_its_thermal_input_renders() {
     let mut names: Vec<String> = fs::read_dir(workspace().join(CORPUS))
@@ -499,7 +500,7 @@ fn each_converted_golden_exports_what_its_thermal_input_renders() {
         );
         compared += 1;
     }
-    assert_eq!(compared, 16);
+    assert_eq!(compared, 13);
 }
 
 /// `planSheetV6` gives the plan of the v5 `planSheet` for the same layout,

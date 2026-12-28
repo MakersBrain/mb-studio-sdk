@@ -16,13 +16,15 @@
 //! all of the v5 corpus (`v5/<name>`, the `thermal-input` documents) is
 //! replayed from the converted golden of each (`tools/convert-v5/fixtures/
 //! expected/<name>.mbs.json`), through its thermal profile at the profile's
-//! dpi: 266 records, single and batch, the plan's length and SHA-256 or its
-//! error text. The 18 records of `images` and `image-crop-small` are apart:
-//! their goldens print another raster on v6 on purpose (question 4 of
-//! mb-studio's E1 stories), the `v6` raster of their thermal records, which
+//! dpi: 208 records, single and batch, the plan's length and SHA-256 or its
+//! error text. The 76 records of the five goldens that print another raster
+//! on v6 on purpose are apart: `images` and `image-crop-small` (question 4
+//! of mb-studio's E1 stories), and `colours`, `elements` and
+//! `media-continuous-fit`, whose line the SDK drew along its box's diagonal
+//! (story E3-52). They print the `v6` raster of their thermal records, which
 //! `renderMonoPageV6` draws, and `fixtures/engine-print.json` records what
-//! those rasters plan into; the one record whose error does not depend on
-//! the raster gives the recorded error. Run with `UPDATE_ENGINE_PRINT=1` to
+//! those rasters plan into; the records whose error does not depend on the
+//! raster give the recorded error. Run with `UPDATE_ENGINE_PRINT=1` to
 //! rewrite that file after a change meant to change those plans.
 use mb_printer_core::{capabilities, limits::PlanLimits, page, raster::PackedMonoRaster};
 use mb_studio_render::store::sha256_hex;
@@ -180,17 +182,41 @@ fn the_plan_records_replayed_from_the_converted_goldens_give_the_same_plans() {
         replayed += 1;
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
-    assert_eq!(replayed, 266, "the records of the v5 corpus but images");
+    assert_eq!(
+        replayed, 208,
+        "the records of the v5 corpus but those of the v6 rasters"
+    );
 }
 
-/// The 18 records of `images` and `image-crop-small`, whose goldens print
-/// the `v6` raster of their thermal records: `renderMonoPageV6` draws that
-/// raster, its plans are those `fixtures/engine-print.json` records, and the
-/// record whose error does not depend on the raster gives the error that
+/// The goldens whose thermal record has a `v6` raster: crops read in
+/// permille (E1 question 4) and lines whose box has a height (story E3-52).
+const V6_RASTERS: [&str; 5] = [
+    "colours",
+    "elements",
+    "image-crop-small",
+    "images",
+    "media-continuous-fit",
+];
+
+/// The 76 records of the goldens whose thermal record has a `v6` raster
+/// ([`V6_RASTERS`]): `renderMonoPageV6` draws that raster, its plans are
+/// those `fixtures/engine-print.json` records, and the records whose error
+/// does not depend on the raster give the error that
 /// `fixtures/thermal-plan/records.json` records.
 #[test]
 fn the_plan_records_of_the_v6_rasters_give_the_recorded_plans() {
-    for name in ["images", "image-crop-small"] {
+    let goldens = fs::read_dir(workspace().join(CORPUS)).unwrap();
+    for name in goldens.filter_map(|entry| {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        name.strip_suffix(".mbs.json").map(str::to_owned)
+    }) {
+        assert_eq!(
+            prints_v6_raster(&name),
+            V6_RASTERS.contains(&name.as_str()),
+            "{name}"
+        );
+    }
+    for name in V6_RASTERS {
         let raster = &json_file(&format!("{CORPUS}/{name}.thermal.json"))["v6"];
         let (page, sha256) = golden_page(name);
         assert_eq!(
@@ -217,10 +243,10 @@ fn the_plan_records_of_the_v6_rasters_give_the_recorded_plans() {
         }
         plans.push(json!({ "name": record["name"], "plan": plan }));
     }
-    assert_eq!(plans.len(), 18);
+    assert_eq!(plans.len(), 76);
     let fixture = json!({
         "spdxLicense": "AGPL-3.0-or-later",
-        "description": "The plans of the records of fixtures/thermal-plan/records.json whose goldens print the v6 raster of their thermal records on purpose (images and image-crop-small, E1 question 4), story E3-05: each page drawn by renderMonoPageV6 from the converted golden and planned by the printer module, the plan's length and SHA-256 or its error text. Written by crates/mb-studio-wasm/tests/engine_print.rs; run it with UPDATE_ENGINE_PRINT=1 to rewrite; wasm-node-equivalence.cjs holds the module and the printer module to it.",
+        "description": "The plans of the records of fixtures/thermal-plan/records.json whose goldens print the v6 raster of their thermal records on purpose (images and image-crop-small, E1 question 4; colours, elements and media-continuous-fit, story E3-52), story E3-05: each page drawn by renderMonoPageV6 from the converted golden and planned by the printer module, the plan's length and SHA-256 or its error text. Written by crates/mb-studio-wasm/tests/engine_print.rs; run it with UPDATE_ENGINE_PRINT=1 to rewrite; wasm-node-equivalence.cjs holds the module and the printer module to it.",
         "records": plans,
     });
     let path = workspace().join(V6_PLANS);

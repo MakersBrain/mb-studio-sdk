@@ -191,11 +191,11 @@
             "width": 400
           },
           "transform": {
-            "height": 8000,
-            "rotation": 0,
-            "width": 12000,
-            "x": 44000,
-            "y": 2000
+            "height": 2,
+            "rotation": 33690,
+            "width": 14422,
+            "x": 42789,
+            "y": 5999
           },
           "type": "line",
           "visible": true
@@ -219,11 +219,11 @@
             "width": 400
           },
           "transform": {
-            "height": 8000,
-            "rotation": 15000,
-            "width": 12000,
-            "x": 44000,
-            "y": 12000
+            "height": 2,
+            "rotation": 48690,
+            "width": 14422,
+            "x": 42789,
+            "y": 15999
           },
           "type": "line",
           "visible": false
