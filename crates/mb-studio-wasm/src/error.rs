@@ -148,11 +148,17 @@ pub enum ErrorCode {
     /// `resource.store_full`: `putResource` bytes that would take the store
     /// over the bytes it holds at most, 256 MiB (story E2-47).
     ResourceStoreFull,
+    /// `print.too_large`: a print job whose v5 documents are over a limit of
+    /// the service that would print them; `details.limit` names the limit,
+    /// `"request"` or `"document"`, `details.bytes` the size and
+    /// `details.limitBytes` the limit (story E3-06). Deleted by C2, with
+    /// `projectForPrint`.
+    PrintTooLarge,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 50] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -202,6 +208,7 @@ impl ErrorCode {
         Self::ResourceHashMismatch,
         Self::ResourceTooLarge,
         Self::ResourceStoreFull,
+        Self::PrintTooLarge,
     ];
 
     /// The dotted lower-case code.
@@ -256,6 +263,7 @@ impl ErrorCode {
             Self::ResourceHashMismatch => "resource.hash_mismatch",
             Self::ResourceTooLarge => "resource.too_large",
             Self::ResourceStoreFull => "resource.store_full",
+            Self::PrintTooLarge => "print.too_large",
         }
     }
 
@@ -263,7 +271,9 @@ impl ErrorCode {
     /// every error of the code. The materialization and zone batch codes
     /// keep the messages the editor has shown for them. The message of
     /// `render.qr_too_small` holds `{dots}`, for the host to replace with
-    /// the dots of its `details`.
+    /// the dots of its `details`, and that of `print.too_large` holds
+    /// `{service}`, for the host to replace with the name of the service it
+    /// sends the job to, which the module does not know.
     pub const fn message(self) -> &'static str {
         match self {
             Self::RequestTooLarge => "The request is larger than the label engine accepts.",
@@ -339,6 +349,10 @@ impl ErrorCode {
             }
             Self::ResourceTooLarge => "The resource is larger than the label engine stores.",
             Self::ResourceStoreFull => "The label engine has no room for more images or fonts.",
+            Self::PrintTooLarge => {
+                "This design is too large to print through {service}. Use smaller images, or \
+                 print from this device."
+            }
         }
     }
 }
@@ -365,6 +379,39 @@ pub struct ErrorDetails {
     /// `render.qr_too_small` (story E3-02).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dots: Option<u32>,
+    /// The limit a print job is over, for `print.too_large` (story E3-06).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<PrintLimit>,
+    /// The bytes of JSON over the limit, for `print.too_large`: those of the
+    /// document, or of the documents up to the first that takes the request
+    /// over its limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<u32>,
+    /// The limit in bytes, for `print.too_large`.
+    #[serde(rename = "limitBytes", skip_serializing_if = "Option::is_none")]
+    pub limit_bytes: Option<u32>,
+}
+
+/// The limit of the service a print job goes to that it is over, for
+/// `print.too_large` (story E3-06): written `"request"` or `"document"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum PrintLimit {
+    /// The bytes of one request: the job's documents together.
+    Request,
+    /// The bytes of one document.
+    Document,
+}
+
+impl PrintLimit {
+    /// The limit as the wire error writes it.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Request => "request",
+            Self::Document => "document",
+        }
+    }
 }
 
 impl ErrorDetails {
@@ -598,6 +645,7 @@ mod tests {
                 ErrorCode::ResourceHashMismatch => 46,
                 ErrorCode::ResourceTooLarge => 47,
                 ErrorCode::ResourceStoreFull => 48,
+                ErrorCode::PrintTooLarge => 49,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

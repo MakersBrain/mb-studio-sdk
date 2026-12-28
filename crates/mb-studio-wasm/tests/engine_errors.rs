@@ -250,6 +250,9 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         "resolveRecord" => {
             mb_studio_wasm::resolve_record_json(&bytes(&args[0]), &text(1), &text(2)).map(drop)
         }
+        "projectForPrint" => {
+            mb_studio_wasm::project_for_print_json(&bytes(&args[0]), &text(1), &text(2)).map(drop)
+        }
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
@@ -258,7 +261,8 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
 }
 
 /// Whether `error` is a wire error of 8.2: version 1, a code and message of
-/// the codes, and details of indices, a pointer and dots only.
+/// the codes, and details of indices, a pointer, dots, and the limit and
+/// sizes of `print.too_large` only.
 fn check_wire(name: &str, error: &Value, messages: &BTreeMap<String, String>) {
     let object = error
         .as_object()
@@ -281,9 +285,10 @@ fn check_wire(name: &str, error: &Value, messages: &BTreeMap<String, String>) {
         assert!(!details.is_empty(), "{name}: empty details");
         for (key, value) in details {
             match key.as_str() {
-                "item" | "page" | "action" | "dots" => {
+                "item" | "page" | "action" | "dots" | "bytes" | "limitBytes" => {
                     assert!(value.is_u64(), "{name}: {key}")
                 }
+                "limit" => assert!(value == "request" || value == "document", "{name}: {value}"),
                 "field" => assert!(
                     value.as_str().is_some_and(|field| field.starts_with('/')
                         && !field.ends_with('/')
@@ -357,6 +362,12 @@ fn written(file: &Value) -> String {
         field: Option<&'a Value>,
         #[serde(skip_serializing_if = "Option::is_none")]
         dots: Option<&'a Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        limit: Option<&'a Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        bytes: Option<&'a Value>,
+        #[serde(rename = "limitBytes", skip_serializing_if = "Option::is_none")]
+        limit_bytes: Option<&'a Value>,
     }
     fn wire(error: &Value) -> Wire<'_> {
         Wire {
@@ -369,6 +380,9 @@ fn written(file: &Value) -> String {
                 action: details.get("action"),
                 field: details.get("field"),
                 dots: details.get("dots"),
+                limit: details.get("limit"),
+                bytes: details.get("bytes"),
+                limit_bytes: details.get("limitBytes"),
             }),
         }
     }
@@ -540,9 +554,9 @@ fn engine_errors_match_the_exports() {
         studio.len(),
         // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
         // (story E2-39), `putResource` (story E2-35), `validate` (story
-        // E2-40), `retainResources` (story E2-47) and the seven v6 functions
-        // of story E3-04.
-        24,
+        // E2-40), `retainResources` (story E2-47), the seven v6 functions
+        // of story E3-04 and `projectForPrint` (story E3-06).
+        25,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]

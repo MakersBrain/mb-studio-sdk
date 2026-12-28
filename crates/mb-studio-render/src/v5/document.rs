@@ -534,6 +534,19 @@ impl Document {
             })
     }
 
+    /// Writes the bytes of each resource read from a store into its `dataBase64`, as canonical
+    /// base64, and lets the store's bytes go: the document a reader without the store reads, such
+    /// as the local agent and the cloud, which take whole documents (story E3-06). Its serialised
+    /// JSON is longer by [`stored_encoded_len`](Self::stored_encoded_len) as it was before, since
+    /// base64 needs no escaping in JSON. A resource with its data is left as it is.
+    pub fn embed_stored_resources(&mut self) {
+        for resource in &mut self.resources {
+            if let Some(bytes) = resource.stored.take() {
+                resource.data_base64 = base64::engine::general_purpose::STANDARD.encode(&*bytes);
+            }
+        }
+    }
+
     pub fn validate(&self) -> Result<(), Vec<ValidationError>> {
         self.validate_with_limits(&ProcessingLimits::default())
     }

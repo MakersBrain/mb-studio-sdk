@@ -54,6 +54,10 @@ small-store = []
 mb-studio-render = { version = "=0.1.0", path = "../mb-studio-render", default-features = false, features = ["model", "v5"] }
 serde_json.workspace = true
 serde.workspace = true
+# `projectForPrint` writes a stored resource's base64 straight into its
+# output (story E3-06), with the base64 crate mb-studio-render encodes it
+# with, at its version.
+base64 = "0.22"
 # The tests' JPEG of over 20 MB (story E3-04), encoded with the image crate
 # that mb-studio-render decodes images with.
 [dev-dependencies]

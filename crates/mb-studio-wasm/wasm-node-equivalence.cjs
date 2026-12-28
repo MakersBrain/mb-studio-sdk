@@ -23,14 +23,15 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 26 Studio functions, putResource (story E2-35),
-// validate (story E2-40), retainResources (story E2-47) and the seven v6
-// functions of story E3-04 among them, and nothing of the printer side or the
-// PDF import, and the PDF module the PDF import alone (story E2-38).
+// The module exports the 27 Studio functions, putResource (story E2-35),
+// validate (story E2-40), retainResources (story E2-47), the seven v6
+// functions of story E3-04 and projectForPrint (story E3-06) among them, and
+// nothing of the printer side or the PDF import, and the PDF module the PDF
+// import alone (story E2-38).
 const studioExports = [
   "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "fields",
   "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
-  "measureDocument", "planSheet", "planZoneBatch", "planZoneBatchV6", "putResource", "renderBatchPdf",
+  "measureDocument", "planSheet", "planZoneBatch", "planZoneBatchV6", "projectForPrint", "putResource", "renderBatchPdf",
   "renderMonoPage", "renderPacked", "renderPage", "renderPdf", "renderPng", "resolveRecord", "retainResources",
   "validate", "validateDocument",
 ];
@@ -423,6 +424,49 @@ for (const test of engineV6.calls) {
     text = text.replace(`,"layoutVersion":${JSON.stringify(layoutVersion)}`, "");
   }
   if (sha256(text) !== test.sha256) throw new Error(`v6 call diverged: ${test.name}: ${text.slice(0, 400)}`);
+}
+// projectForPrint (story E3-06): a job with a 20 MB image whose bytes are in
+// the store is refused with print.too_large under the services' default
+// limits, its details naming the document limit, the document's size and the
+// limit; within limits of 64 MiB its one document carries the image's bytes
+// from the store as base64, and its JSON has the size the error named.
+{
+  const image = new Uint8Array(20 * 1000 * 1000 + 1);
+  let state = 0x2545f491;
+  for (let index = 0; index < image.length; index += 1) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    image[index] = state & 255;
+  }
+  const hash = sha256(image);
+  wasm.putResource(hash, "image/jpeg", image);
+  const document = new TextEncoder().encode(JSON.stringify({
+    createdAt: "2026-12-28T10:00:00Z", fonts: [], format: "makersbrain.studio", id: "large-image",
+    modifiedAt: "2026-12-28T10:00:00Z",
+    outputs: [{colour: {space: "mono"}, dpi: 203, id: "thermal", kind: "thermal", name: "Thermal 40 x 30 mm"}],
+    pages: [{
+      elements: [{fit: "cover", id: "photo", resource: hash, type: "image", transform: {height: 26000, width: 36000, x: 2000, y: 2000}}],
+      id: "page", size: {height: 30000, width: 40000},
+    }],
+    resources: [{byteLength: image.length, mediaType: "image/jpeg", sha256: hash}],
+    stories: [], title: "A large image", version: 6,
+  }));
+  const refused = outcome(() => wasm.projectForPrint(document, "thermal", "{}")).error;
+  const {item, limit, bytes, limitBytes, ...other} = refused?.details ?? {};
+  if (refused?.version !== 1 || refused.code !== "print.too_large"
+    || refused.message !== "This design is too large to print through {service}. Use smaller images, or print from this device."
+    || item !== 0 || limit !== "document" || limitBytes !== 6 * 1024 * 1024 || !(bytes > Math.ceil(image.length / 3) * 4)
+    || Object.keys(other).length) throw new Error(`projectForPrint of a 20 MB image: ${JSON.stringify(refused)}`);
+  const wide = 64 * 1024 * 1024;
+  const job = JSON.parse(wasm.projectForPrint(document, "thermal", JSON.stringify({limits: {requestBytes: wide, documentBytes: wide}})));
+  const [{document: printed, page, ...rest}] = job;
+  const [resource] = printed.resources;
+  if (job.length !== 1 || page !== "page" || Object.keys(rest).length || printed.resources.length !== 1
+    || Buffer.byteLength(JSON.stringify(printed)) !== bytes || resource.sha256 !== hash
+    || resource.dataBase64.length !== Math.ceil(image.length / 3) * 4
+    || sha256(Buffer.from(resource.dataBase64, "base64")) !== hash) throw new Error("projectForPrint did not write the image from the store");
+  console.log(`projectForPrint: a ${image.length}-byte image refused at ${bytes} bytes, written within 64 MiB`);
 }
 // The zone batch plans of a v6 page are those of the v5 planZoneBatch of its
 // projection, which reads only its zones: the native test checks that, and

@@ -23,7 +23,8 @@
 //! `calls` of `fixtures/engine-v6.json` record the SHA-256 of what each of a
 //! few calls returns natively, for the Node and Chromium runs to compare with
 //! the module's; for `measure`, without the `layoutVersion` member, which
-//! names the build. Run with `UPDATE_ENGINE_V6=1` to rewrite `pages` and the
+//! names the build. Three are calls of `projectForPrint` (story E3-06),
+//! which `tests/print.rs` tests. Run with `UPDATE_ENGINE_V6=1` to rewrite `pages` and the
 //! SHA-256s after a change that is meant to change them.
 //!
 //! Each test thread has its own store, so the tests do not share resources.
@@ -226,6 +227,7 @@ fn call(fixture: &Value, case: &Value) -> String {
         }
         "renderPage" => mb_studio_wasm::render_page(bytes(0), string(1), string(2))
             .map(|page| raster_of(name, &page).to_string()),
+        "projectForPrint" => mb_studio_wasm::project_for_print_json(bytes(0), string(1), string(2)),
         other => panic!("{name}: no export {other}"),
     };
     result.unwrap_or_else(|error| panic!("{name}: {}", error.text()))

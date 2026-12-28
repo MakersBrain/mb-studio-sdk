@@ -38,6 +38,18 @@ pub(crate) fn wire(error: crate::StudioError) -> JsValue {
         if let Some(dots) = details.dots {
             set(&object, "dots", &JsValue::from_f64(f64::from(dots)));
         }
+        // The limit, size and limit of `print.too_large` (story E3-06).
+        if let Some(limit) = details.limit {
+            set(&object, "limit", &JsValue::from_str(limit.as_str()));
+        }
+        for (name, bytes) in [
+            ("bytes", details.bytes),
+            ("limitBytes", details.limit_bytes),
+        ] {
+            if let Some(bytes) = bytes {
+                set(&object, name, &JsValue::from_f64(f64::from(bytes)));
+            }
+        }
         set(&value, "details", &object);
     }
     value.into()
