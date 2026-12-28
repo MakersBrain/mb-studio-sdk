@@ -981,6 +981,36 @@ fn measure_gives_the_layout_of_the_projected_page() {
     }
 }
 
+/// Without `pages`, `measure` measures the pages of the profile, in its order, when it lists
+/// some, and every page of the document when it does not (story E3-04 review).
+#[test]
+fn measure_without_pages_measures_the_profile_s_pages() {
+    let (mut design, _) = zoned();
+    let mut other_page = design["pages"][0].clone();
+    other_page["id"] = json!("page-2");
+    other_page["elements"] = json!([]);
+    other_page.as_object_mut().unwrap().remove("zones");
+    design["pages"].as_array_mut().unwrap().push(other_page);
+    let measured = |design: &Value| -> Vec<String> {
+        let bytes = serde_json::to_vec(design).unwrap();
+        validate(&bytes, Container::Flat, &DocumentLimits::default())
+            .unwrap_or_else(|errors| panic!("the design: {errors:?}"));
+        let result: Value = serde_json::from_str(
+            &mb_studio_wasm::measure_json(&bytes, r#"{"profile": "thermal"}"#).unwrap(),
+        )
+        .unwrap();
+        array(&result["pages"])
+            .iter()
+            .map(|page| text(&page["page"]).to_owned())
+            .collect()
+    };
+    assert_eq!(measured(&design), ["page-1", "page-2"]);
+    design["outputs"][0]["pages"] = json!(["page-2"]);
+    assert_eq!(measured(&design), ["page-2"]);
+    design["outputs"][0]["pages"] = json!(["page-2", "page-1"]);
+    assert_eq!(measured(&design), ["page-2", "page-1"]);
+}
+
 /// Every element kind of the page reads in the zone batch: a text along a
 /// path names its path's copy.
 #[test]
