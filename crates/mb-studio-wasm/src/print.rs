@@ -28,11 +28,15 @@ use crate::{
     enforce_json_wire, invalid_json,
 };
 
-/// The request limit of both services by default: 8 MiB, the
-/// `max_request_bytes` of mb-printer-cli and mb-print-cloud.
-pub const DEFAULT_REQUEST_BYTES: u64 = 8 * 1024 * 1024;
-/// The document limit of the local agent by default: 6 MiB, mb-printer-cli's
-/// `max_document_bytes`.
+/// The request limit by default: 6 MiB, mb-printer-cli's default
+/// `max_document_bytes`. The agent holds a whole `/v1/jobs` body to it,
+/// inside its 8 MiB request body limit, and the request JSON of a cloud job
+/// when it receives it; the cloud itself refuses a request over 8 MiB. So
+/// with the defaults a job is at most 6 MiB of request JSON on both routes.
+pub const DEFAULT_REQUEST_BYTES: u64 = 6 * 1024 * 1024;
+/// The document limit by default: 6 MiB, mb-printer-cli's default
+/// `max_document_bytes`, which also bounds the body of its routes of one
+/// document, such as validate, preview and export.
 pub const DEFAULT_DOCUMENT_BYTES: u64 = 6 * 1024 * 1024;
 
 /// The request of `projectForPrint`.
@@ -241,7 +245,7 @@ impl Job<'_> {
 /// `profile` names the output profile the job prints through, which must
 /// have a `dpi`; the job prints its pages, every page of the document when
 /// it lists none. `request_json` is `{"records": {"indices": [0, 1]},
-/// "limits": {"requestBytes": 8388608, "documentBytes": 6291456}, "locale":
+/// "limits": {"requestBytes": 6291456, "documentBytes": 6291456}, "locale":
 /// "fr", "currentDate": "2026-12-24"}`, every key optional:
 ///
 /// - `records`, as `materialize` takes them (indices into `data.records`, or
@@ -252,13 +256,17 @@ impl Job<'_> {
 ///   `quantityField` (absent without one). Without `records` the pages print
 ///   as written, each `{{...}}` unsubstituted, and the entries have
 ///   neither. The entries follow the records, then the pages.
-/// - `limits`, the service's, in bytes of JSON: `documentBytes` for each
-///   document, and `requestBytes` for the documents together, written as
-///   one JSON array; 8 MiB ([`DEFAULT_REQUEST_BYTES`]) and 6 MiB
-///   ([`DEFAULT_DOCUMENT_BYTES`]) when left out, the defaults of
-///   mb-printer-cli and mb-print-cloud. Each is a whole number from 1 to
-///   128 MiB. The caller takes off what its request adds around the
-///   documents, and calls once for each request it sends.
+/// - `limits`, in bytes of JSON: `requestBytes` for the documents
+///   together, written as one JSON array, and `documentBytes` for each
+///   document. Both are 6 MiB when left out ([`DEFAULT_REQUEST_BYTES`] and
+///   [`DEFAULT_DOCUMENT_BYTES`]), mb-printer-cli's default
+///   `max_document_bytes`, which the agent applies to a whole `/v1/jobs`
+///   body, from the browser or from the cloud. The caller passes a
+///   `requestBytes` of at most the agent's value less what its request adds
+///   around the documents, on both routes, and calls once for each request
+///   it sends; `documentBytes` is the limit of the agent's routes of one
+///   document, such as validate, preview and export. Each is a whole number
+///   from 1 to 128 MiB.
 /// - `locale` and `currentDate`, `en` and `1970-01-01` when left out.
 ///
 /// Each page is projected with `thermal` off, the form of `toSdkDocument`,

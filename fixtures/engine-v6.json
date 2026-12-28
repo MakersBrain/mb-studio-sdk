@@ -812,7 +812,7 @@
           "$json": {
             "limits": {
               "documentBytes": 6291456,
-              "requestBytes": 8388608
+              "requestBytes": 6291456
             }
           }
         }

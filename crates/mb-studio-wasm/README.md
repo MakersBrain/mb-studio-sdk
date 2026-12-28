@@ -135,10 +135,11 @@ documents, until C2 moves them to v6 and deletes it (story E3-06):
 `requestJson` each page of the output profile `profile`, projected in the
 form of the editor's `toSdkDocument`, with every resource's `dataBase64`
 written from the store. `requestJson` gives the records, as `materialize`
-takes them, and the service's limits, `{"limits": {"requestBytes": 8388608,
-"documentBytes": 6291456}}` when left out; a job over them throws
-`print.too_large` before any document is written. `docs/engine-api.md`
-describes it ("The print form until C2").
+takes them, and the limits, `{"limits": {"requestBytes": 6291456,
+"documentBytes": 6291456}}` when left out, mb-printer-cli's default
+`max_document_bytes`, which the agent applies to a whole `/v1/jobs` body on
+both routes; a job over them throws `print.too_large` before any document is
+written. `docs/engine-api.md` describes it ("The print form until C2").
 
 ```js
 const job = JSON.parse(projectForPrint(bytes, "thermal", JSON.stringify({ records: { indices: [0, 1] } })));

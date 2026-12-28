@@ -246,7 +246,7 @@ which stays in mb-studio).
   the output profile the job prints through, which must have a `dpi`
   (`request.invalid_json` otherwise, as for a profile the document lacks);
   `request` the JSON `{"records": {"indices": [0, 1]}, "limits":
-  {"requestBytes": 8388608, "documentBytes": 6291456}, "locale": "fr",
+  {"requestBytes": 6291456, "documentBytes": 6291456}, "locale": "fr",
   "currentDate": "2026-12-24"}`, every key optional. It returns `[{"document":
   ..., "copies": 2, "record": 0, "page": "page-1"}, ...]`: for each record,
   in the request's order, one v5 document for each page of the profile
@@ -273,17 +273,21 @@ which stays in mb-studio).
   as mb-studio's `executeBatch` decides today; repeating the documents in
   the result would repeat their resources' data in it too. A caller that
   sends a record's document twice in one request passes its index twice.
-- **Limits.** `limits` are the service's, in bytes of JSON: `documentBytes`
-  for each document, and `requestBytes` for the documents together, written
-  as one JSON array (`[`, the documents with a comma between two, `]`); 8
-  MiB and 6 MiB when left out, the defaults of both services (mb-printer-cli
-  `max_request_bytes` and `max_document_bytes`, mb-print-cloud
-  `max_request_bytes`), and from 1 byte to 128 MiB
-  (`request.invalid_json` otherwise). The caller takes off what its request
-  adds around the documents, gives the route's limits where they differ,
-  and calls once for each request it sends. Each document's size counts
-  the base64 of its stored resources before any is written, and a job over
-  a limit rejects with `print.too_large` before any document is written:
+- **Limits.** `limits` are in bytes of JSON: `requestBytes` for the
+  documents together, written as one JSON array (`[`, the documents with a
+  comma between two, `]`), and `documentBytes` for each document. Both are
+  6 MiB when left out, mb-printer-cli's default `max_document_bytes`. The
+  agent holds a whole `/v1/jobs` body to that value, inside its 8 MiB
+  request body limit, and the request JSON of a cloud job when it receives
+  it; the cloud itself refuses a request over 8 MiB. So with the defaults a
+  job is at most 6 MiB of request JSON on both routes, and the caller passes
+  a `requestBytes` of at most the agent's value less what its request adds
+  around the documents, on both routes, and calls once for each request it
+  sends. `documentBytes` is the limit of the agent's routes of one document,
+  such as validate, preview and export. Each limit is from 1 byte to 128 MiB
+  (`request.invalid_json` otherwise). Each document's size counts the base64
+  of its stored resources before any is written, and a job over a limit
+  rejects with `print.too_large` before any document is written:
   `details.limit` is `"document"`, with `details.item`, the document's index
   in the result, or `"request"` once the documents so far are over it;
   `details.bytes` is the size of the document, or of the documents up to the

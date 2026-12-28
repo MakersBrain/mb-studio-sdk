@@ -111,18 +111,18 @@ fn limits(request_bytes: usize, document_bytes: usize) -> Value {
 
 /// Story E3-06's criterion: a job with a 20 MB image is refused with
 /// `print.too_large` and its message under the default limits, 6 MiB a
-/// document and 8 MiB a request, and its details give the limit, the
-/// document's size and the limit; with a document limit of 64 MiB the
-/// request limit refuses it. Within limits of 64 MiB the document carries
-/// the image's bytes from the store as its base64, and its length is the
-/// size the error gave.
+/// document and 6 MiB a request, mb-printer-cli's `max_document_bytes`, and
+/// its details give the limit, the document's size and the limit; with a
+/// document limit of 64 MiB the request limit refuses it. Within limits of
+/// 64 MiB the document carries the image's bytes from the store as its
+/// base64, and its length is the size the error gave.
 #[test]
 fn a_job_with_a_20_mb_image_is_refused_with_print_too_large() {
     let jpeg = large_jpeg();
     let sha256 = sha256_hex(&jpeg);
     let document = image_page(&sha256, jpeg.len());
     mb_studio_wasm::put_resource(&sha256, "image/jpeg", jpeg.clone()).unwrap();
-    assert_eq!(DEFAULT_REQUEST_BYTES, 8_388_608);
+    assert_eq!(DEFAULT_REQUEST_BYTES, 6_291_456);
     assert_eq!(DEFAULT_DOCUMENT_BYTES, 6_291_456);
 
     let error = print(&document, "thermal", &json!({})).unwrap_err();
@@ -156,7 +156,7 @@ fn a_job_with_a_20_mb_image_is_refused_with_print_too_large() {
     assert_eq!(error.code(), ErrorCode::PrintTooLarge);
     assert_eq!(error.details().limit, Some(PrintLimit::Request));
     assert_eq!(error.details().bytes, Some((size + 2) as u32));
-    assert_eq!(error.details().limit_bytes, Some(8_388_608));
+    assert_eq!(error.details().limit_bytes, Some(6_291_456));
     assert_eq!(error.details().item, None);
 
     let job = print(

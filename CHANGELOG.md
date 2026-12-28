@@ -306,21 +306,24 @@ These changes make the first release, 0.1.0.
   document for each page of the output profile, projected with `thermal`
   off, the form of the editor's `toSdkDocument`, with every resource's
   `dataBase64` written from the store, and the record's index and copies
-  beside it. The caller gives the service's limits in bytes of JSON, 8 MiB
-  for the documents of a request and 6 MiB for each document by default,
-  the defaults of mb-printer-cli and mb-print-cloud, and a job over them is
-  refused before any document is written with the new `print.too_large`,
-  "This design is too large to print through {service}. Use smaller images,
-  or print from this device.", whose `details.limit` (`"request"` or
-  `"document"`), `details.bytes` and `details.limitBytes` give the limit,
-  the size and the limit, and `details.item` the document. Each converted
-  golden's document is what today's editor sends the agent for the file in
-  every field the renderer reads, and prints its record's `saved` raster
-  but where E1 question 4 or the editor's `auto` dither changes it
-  (`tools/convert-v5/tests/projection.rs`, which takes `mb-studio-wasm` as
-  a dev-dependency); `docs/engine-api.md` describes it ("The print form
-  until C2"), `fixtures/engine-errors.json` lists 50 codes and two cases of
-  the new one, and `fixtures/engine-v6.json` three calls of it.
+  beside it. The caller gives the limits in bytes of JSON, of the documents
+  of a request and of each document, both 6 MiB by default: mb-printer-cli's
+  default `max_document_bytes`, which the agent applies to a whole
+  `/v1/jobs` body, from the browser or from the cloud, so that the caller
+  passes a `requestBytes` of at most that value less its envelope on both
+  routes; a job over them is refused before any document is written with the
+  new `print.too_large`, "This design is too large to print through
+  {service}. Use smaller images, or print from this device.", whose
+  `details.limit` (`"request"` or `"document"`), `details.bytes` and
+  `details.limitBytes` give the limit, the size and the limit, and
+  `details.item` the document. Each converted golden's document is what
+  today's editor sends the agent for the file in every field the renderer
+  reads, and prints its record's `saved` raster but where E1 question 4 or
+  the editor's `auto` dither changes it
+  (`tools/convert-v5/tests/projection.rs`, which takes `mb-studio-wasm` as a
+  dev-dependency); `docs/engine-api.md` describes it ("The print form until
+  C2"), `fixtures/engine-errors.json` lists 50 codes and two cases of the
+  new one, and `fixtures/engine-v6.json` three calls of it.
   `mb_studio_render::v5::Document::embed_stored_resources` writes a
   document's stored resources into it as canonical base64. Nothing else
   changes, and thermal output does not. When mb-studio re-pins past this
