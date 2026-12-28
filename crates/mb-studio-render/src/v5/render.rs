@@ -1270,20 +1270,29 @@ fn rect(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, 
         }
     }
 }
+/// The ellipse inscribed in the w by h box, read at dot centres in half dots from the box's
+/// centre. Its outline is inset as `rect`'s is: the dots inside the ellipse and outside the
+/// (w - 2t) by (h - 2t) one, so it is `t` dots wide at the ends of both axes, and an outline
+/// that meets itself (2t >= min(w, h)) fills the shape.
 #[allow(clippy::too_many_arguments)]
 fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, ink: Ink) {
     let rx = w as i64;
     let ry = h as i64;
     let cx = 2 * x as i64 + w as i64 - 1;
     let cy = 2 * y as i64 + h as i64 - 1;
-    let edge = (t.max(1) * 4) as i64;
+    let inner_x = rx - 2 * t.max(1) as i64;
+    let inner_y = ry - 2 * t.max(1) as i64;
+    let ring = !fill && inner_x > 0 && inner_y > 0;
     for yy in y..y + h {
         for xx in x..x + w {
             let dx = 2 * xx as i64 - cx;
             let dy = 2 * yy as i64 - cy;
             let lhs = dx * dx * ry * ry + dy * dy * rx * rx;
             let rhs = rx * rx * ry * ry;
-            if lhs <= rhs && (fill || rhs - lhs <= edge * (rx * ry).max(1)) {
+            let inside_inner = ring
+                && dx * dx * inner_y * inner_y + dy * dy * inner_x * inner_x
+                    < inner_x * inner_x * inner_y * inner_y;
+            if lhs <= rhs && !inside_inner {
                 paint(c, xx, yy, ink, 255)
             }
         }
