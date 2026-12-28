@@ -623,8 +623,8 @@ These changes make the first release, 0.1.0.
   plates, which keep the band under the overprinting spots and lose it under
   the other; it fails without the `push_overprint` call. No code calls
   krilla yet, so the Studio module carries none of it: 3,452,021 bytes raw
-  and 975,617 brotli, from 3,452,078 and 975,156 (`npm run build` from git
-  archives, so with the build stamp `unknown`). The few hundred bytes come
+  and 974,901 brotli, from 3,452,078 and 974,606 on main (`npm run build`
+  from git archives, so with the build stamp `unknown`). The few hundred bytes come
   from features krilla turns on in crates the module already has
   (float-cmp's `num-traits` and `ratio`, smallvec's `const_new` and
   `write`, memchr's `default`). The PDF module does not change. krilla adds
