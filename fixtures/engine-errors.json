@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the feature projection (render.qr_too_small, story E3-02) is no feature of the crate but the v6 projection, which no export runs until story E3-04: its projectPage, (document JSON, page id, output profile id), runs natively in the print form in every build, and the Node and Chromium runs skip it; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -1531,67 +1531,73 @@
     },
     {
       "name": "a fitted QR code in fewer printer dots than it has modules",
-      "export": "projectPage",
+      "export": "renderPage",
       "args": [
         {
-          "$json": {
-            "createdAt": "2026-12-27T10:00:00Z",
-            "fonts": [],
-            "format": "makersbrain.studio",
-            "id": "e2-36-marker",
-            "modifiedAt": "2026-12-27T10:00:00Z",
-            "outputs": [
-              {
-                "colour": {
-                  "space": "mono"
-                },
-                "dpi": 203,
-                "id": "thermal",
-                "kind": "thermal",
-                "media": {
-                  "preset": "40x20"
-                },
-                "name": "e2-36-marker",
-                "printer": {
-                  "model": "m110"
-                }
-              }
-            ],
-            "pages": [
-              {
-                "elements": [
-                  {
-                    "data": "e2-36-marker",
-                    "errorCorrection": "M",
-                    "fitToBox": true,
-                    "id": "e2-36-marker",
-                    "transform": {
-                      "height": 3500,
-                      "width": 3500,
-                      "x": 1000,
-                      "y": 1000
-                    },
-                    "type": "qr-code"
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
                   }
-                ],
-                "id": "e2-36-marker",
-                "size": {
-                  "height": 20000,
-                  "width": 40000
                 }
-              }
-            ],
-            "resources": [],
-            "stories": [],
-            "title": "e2-36-marker",
-            "version": 6
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "data": "e2-36-marker",
+                      "errorCorrection": "M",
+                      "fitToBox": true,
+                      "id": "e2-36-marker",
+                      "transform": {
+                        "height": 3500,
+                        "width": 3500,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "qr-code"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
           }
         },
         "e2-36-marker",
-        "thermal"
+        {
+          "$json": {
+            "dpi": 203,
+            "profile": "thermal"
+          }
+        }
       ],
       "native": true,
-      "feature": "projection",
       "text": "render.qr_too_small: This QR code needs at least 29 printer dots. Enlarge it or shorten its data. (page 0, element 0)",
       "error": {
         "version": 1,
@@ -3799,6 +3805,630 @@
         "version": 1,
         "code": "request.invalid_json",
         "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "an image over 25 megapixels to render",
+      "export": "renderPage",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "id": "e2-36-marker",
+                      "resource": "8ee647ed7ed7ff22e8cea28382e3f4ce43b25da231ca3dea0f751fb705289a15",
+                      "transform": {
+                        "height": 10000,
+                        "width": 10000,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "image"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [
+                {
+                  "byteLength": 8122,
+                  "dataBase64": "iVBORw0KGgoAAAANSUhEUgAAE4kAABOIAQAAAACaIdFYAAAfgUlEQVR42u3SMQ0AAAgDsAX/nsEE2dVqaBaqJlClHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHyqEcKIdyoBzKoRwoh3KgHMqBciiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyqEcKIdyoBzKgXIoh3KgHMqBcigHyqEcyoFyKAfKoRwoh3IoB8qhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKIdyoBzKgXIoB8qhHMqBcigHyqEcKIdyKAfKoRwoh3KgHMqhHCiHcqAcyoFyKAfKoRzKgXIoB8qhHCiHcigHvw7RUpa7MQTuPwAAAABJRU5ErkJggg==",
+                  "mediaType": "image/png",
+                  "name": "e2-36-marker",
+                  "sha256": "8ee647ed7ed7ff22e8cea28382e3f4ce43b25da231ca3dea0f751fb705289a15"
+                }
+              ],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        "e2-36-marker",
+        {
+          "$json": {
+            "dpi": 203,
+            "profile": "thermal"
+          }
+        }
+      ],
+      "native": true,
+      "text": "unsupported resource element: resource raster is too large",
+      "error": {
+        "version": 1,
+        "code": "render.resource",
+        "message": "An image in the label cannot be read."
+      }
+    },
+    {
+      "name": "a v6 page whose image the store lacks",
+      "export": "renderPage",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "id": "e2-36-marker",
+                      "resource": "1111111111111111111111111111111111111111111111111111111111111111",
+                      "transform": {
+                        "height": 10000,
+                        "width": 10000,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "image"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [
+                {
+                  "byteLength": 1,
+                  "mediaType": "image/png",
+                  "name": "e2-36-marker",
+                  "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+                }
+              ],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        "e2-36-marker",
+        {
+          "$json": {
+            "dpi": 203,
+            "profile": "thermal"
+          }
+        }
+      ],
+      "native": true,
+      "text": "resource missing from the store: /resources/0/dataBase64",
+      "error": {
+        "version": 1,
+        "code": "resource.missing",
+        "message": "A resource the call refers to is not in the label engine.",
+        "details": {
+          "field": "/resources/0/dataBase64"
+        }
+      }
+    },
+    {
+      "name": "measure options with another key",
+      "export": "measure",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "id": "e2-36-marker",
+                      "stroke": {
+                        "paint": {
+                          "color": "#000000",
+                          "type": "solid"
+                        },
+                        "width": 250
+                      },
+                      "transform": {
+                        "height": 8000,
+                        "width": 8000,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "rectangle"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        {
+          "$json": {
+            "e2-36-marker": true,
+            "profile": "thermal"
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown field `e2-36-marker`, expected `profile` or `pages` at line 1 column 15",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a record that lacks the field of a derived column to materialize",
+      "export": "materialize",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "data": {
+                "derived": [
+                  {
+                    "expression": "{{e2-36-marker}}",
+                    "name": "e2-36-marker"
+                  }
+                ],
+                "fields": [
+                  {
+                    "key": "e2-36-marker"
+                  }
+                ]
+              },
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        {
+          "$json": {
+            "records": {
+              "rows": [
+                {
+                  "name": "e2-36-marker"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "derived column 0: unknown field: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_field",
+        "message": "A template expression names a field that the record does not have.",
+        "details": {
+          "item": 0,
+          "field": "/data/derived/0/expression"
+        }
+      }
+    },
+    {
+      "name": "a v6 zone batch of zones of two pages",
+      "export": "planZoneBatchV6",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  },
+                  "zones": [
+                    {
+                      "bounds": {
+                        "height": 10000,
+                        "width": 20000,
+                        "x": 0,
+                        "y": 0
+                      },
+                      "id": "e2-36-marker-a"
+                    }
+                  ]
+                },
+                {
+                  "elements": [],
+                  "id": "e2-36-marker-page-2",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  },
+                  "zones": [
+                    {
+                      "bounds": {
+                        "height": 10000,
+                        "width": 20000,
+                        "x": 0,
+                        "y": 0
+                      },
+                      "id": "e2-36-marker-b"
+                    }
+                  ]
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        {
+          "$json": {
+            "recordCount": 2,
+            "zones": [
+              "e2-36-marker-a",
+              "e2-36-marker-b"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "zone selection 1 does not exist in the document",
+      "error": {
+        "version": 1,
+        "code": "batch.unknown_zone",
+        "message": "A selected batch zone no longer exists.",
+        "details": {
+          "item": 1
+        }
+      }
+    },
+    {
+      "name": "a v6 zone batch whose copy's id is over 128 characters",
+      "export": "materializeZoneBatchV6",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "id": "e2-36-marker-e2-36-marker-e2-36-marker-e2-36-marker-e2-36-marker-e2-36-marker-e2-36-marker-e2-36-marker-e2-36-marker-xx",
+                      "stroke": {
+                        "paint": {
+                          "color": "#000000",
+                          "type": "solid"
+                        },
+                        "width": 250
+                      },
+                      "transform": {
+                        "height": 8000,
+                        "width": 8000,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "rectangle"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  },
+                  "zones": [
+                    {
+                      "bounds": {
+                        "height": 10000,
+                        "width": 20000,
+                        "x": 0,
+                        "y": 0
+                      },
+                      "id": "e2-36-marker-zone"
+                    }
+                  ]
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        {
+          "$json": {
+            "records": {
+              "rows": [
+                {
+                  "name": "e2-36-marker"
+                }
+              ]
+            },
+            "zones": [
+              "e2-36-marker-zone"
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "materialization exceeds configured limits",
+      "error": {
+        "version": 1,
+        "code": "materialize.limit_exceeded",
+        "message": "The materialized output exceeds the safe processing limits."
+      }
+    },
+    {
+      "name": "fields of a document that is not a v6 document",
+      "export": "fields",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "title": "e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "missing field `createdAt` at line 1 column 24",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a record that lacks the field of a derived column to resolve",
+      "export": "resolveRecord",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "data": {
+                "derived": [
+                  {
+                    "expression": "{{e2-36-marker}}",
+                    "name": "e2-36-marker"
+                  }
+                ],
+                "fields": [
+                  {
+                    "key": "e2-36-marker"
+                  }
+                ]
+              },
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        {
+          "$json": {
+            "name": "e2-36-marker"
+          }
+        },
+        {
+          "$json": {
+            "locale": "e2-36-marker"
+          }
+        }
+      ],
+      "native": true,
+      "text": "derived column 0: unknown field: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_field",
+        "message": "A template expression names a field that the record does not have.",
+        "details": {
+          "field": "/data/derived/0/expression"
+        }
       }
     }
   ],

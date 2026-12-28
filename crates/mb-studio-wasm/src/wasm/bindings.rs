@@ -30,23 +30,35 @@ fn mono_page_value(page: &super::MonoPage) -> JsValue {
         "pixels",
         &js_sys::Uint8Array::from(page.raster.bytes()),
     );
-    let media = js_sys::Object::new();
+    set(&value, "media", &media_value(&page.media));
+    value.into()
+}
+/// The media of a page as plain numbers in micrometres.
+fn media_value(media: &super::PageMedia) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "widthUm", &JsValue::from_f64(media.width_um as f64));
     set(
-        &media,
-        "widthUm",
-        &JsValue::from_f64(page.media.width_um as f64),
-    );
-    set(
-        &media,
+        &value,
         "heightUm",
-        &JsValue::from_f64(page.media.height_um as f64),
+        &JsValue::from_f64(media.height_um as f64),
     );
+    set(&value, "continuous", &JsValue::from_bool(media.continuous));
+    value.into()
+}
+/// A page as `renderPage` returns it: plain numbers, the pixels as a
+/// `Uint8Array` and the media in micrometres.
+fn rgba_page_value(page: &super::RgbaPage) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "kind", &JsValue::from_str("rgba"));
+    set(&value, "width", &JsValue::from_f64(f64::from(page.width)));
+    set(&value, "height", &JsValue::from_f64(f64::from(page.height)));
+    set(&value, "dpi", &JsValue::from_f64(f64::from(page.dpi)));
     set(
-        &media,
-        "continuous",
-        &JsValue::from_bool(page.media.continuous),
+        &value,
+        "pixels",
+        &js_sys::Uint8Array::from(page.pixels.as_slice()),
     );
-    set(&value, "media", &media);
+    set(&value, "media", &media_value(&page.media));
     value.into()
 }
 #[wasm_bindgen(js_name=validateDocument)]
@@ -194,4 +206,61 @@ pub fn build_sheet_pdf(
 pub fn render_mono_page(input: &str) -> Result<JsValue, JsValue> {
     let page = super::render_mono_page(input).map_err(wire)?;
     Ok(mono_page_value(&page))
+}
+/// `Engine.renderPage` (story E3-04): the page whose id is `page` of a v6
+/// document, given as the bytes of its JSON, drawn through the output
+/// profile of `optionsJson` (`RenderOptions`), as an `RgbaPage`. Throws a
+/// `StudioError` when it fails.
+#[wasm_bindgen(js_name=renderPage, unchecked_return_type = "RgbaPage")]
+pub fn render_page(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue> {
+    let page = super::render_page(document, page, options_json).map_err(wire)?;
+    Ok(rgba_page_value(&page))
+}
+/// `Engine.measure` (story E3-04): JSON `MeasureResult` of a v6 document's
+/// pages through the profile of `optionsJson` (`MeasureOptions`). Throws a
+/// `StudioError` when it fails.
+#[wasm_bindgen]
+pub fn measure(document: &[u8], options_json: &str) -> Result<String, JsValue> {
+    super::measure_json(document, options_json).map_err(wire)
+}
+/// `Engine.materialize` (story E3-04): JSON `[{"document", "copies"}]`, a v6
+/// document filled with each record of `requestJson` (`MaterializeRequest`).
+/// Throws a `StudioError` when it fails.
+#[wasm_bindgen]
+pub fn materialize(document: &[u8], request_json: &str) -> Result<String, JsValue> {
+    super::materialize_json(document, request_json).map_err(wire)
+}
+/// `Engine.planZoneBatch` on a v6 document (story E3-04), under this name
+/// until the v5 `planZoneBatch` goes: JSON `ZoneBatchPlan` of `requestJson`
+/// (`ZoneBatchRequest`). Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=planZoneBatchV6)]
+pub fn plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue> {
+    super::plan_zone_batch_v6_json(document, request_json).map_err(wire)
+}
+/// `Engine.materializeZoneBatch` on a v6 document (story E3-04), under this
+/// name until the v5 `materializeZoneBatch` goes: JSON array of one v6
+/// document per batch page of `requestJson` (`ZoneBatchMaterializeRequest`).
+/// Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=materializeZoneBatchV6)]
+pub fn materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue> {
+    super::materialize_zone_batch_v6_json(document, request_json).map_err(wire)
+}
+/// `fields` (story E3-04): JSON `{"placeholders", "inputs", "derived"}`, the
+/// fields a v6 document's expressions read. Throws a `StudioError` when it
+/// fails.
+#[wasm_bindgen]
+pub fn fields(document: &[u8]) -> Result<String, JsValue> {
+    super::fields_json(document).map_err(wire)
+}
+/// `resolveRecord` (story E3-04): the JSON record of `recordJson` with a v6
+/// document's derived columns computed, in the locale and on the date of
+/// `optionsJson`, leniently with `"lenient": true`. Throws a `StudioError`
+/// when it fails.
+#[wasm_bindgen(js_name=resolveRecord)]
+pub fn resolve_record(
+    document: &[u8],
+    record_json: &str,
+    options_json: &str,
+) -> Result<String, JsValue> {
+    super::resolve_record_json(document, record_json, options_json).map_err(wire)
 }

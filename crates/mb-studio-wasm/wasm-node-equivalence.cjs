@@ -23,14 +23,15 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 19 Studio functions, putResource (story E2-35),
-// validate (story E2-40) and retainResources (story E2-47) among them, and
-// nothing of the printer side or the PDF import, and the PDF module the PDF
-// import alone (story E2-38).
+// The module exports the 26 Studio functions, putResource (story E2-35),
+// validate (story E2-40), retainResources (story E2-47) and the seven v6
+// functions of story E3-04 among them, and nothing of the printer side or the
+// PDF import, and the PDF module the PDF import alone (story E2-38).
 const studioExports = [
-  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext",
-  "materializeRecord", "materializeZoneBatch", "measureDocument", "planSheet", "planZoneBatch",
-  "putResource", "renderBatchPdf", "renderMonoPage", "renderPacked", "renderPdf", "renderPng", "retainResources",
+  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "fields",
+  "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
+  "measureDocument", "planSheet", "planZoneBatch", "planZoneBatchV6", "putResource", "renderBatchPdf",
+  "renderMonoPage", "renderPacked", "renderPage", "renderPdf", "renderPng", "resolveRecord", "retainResources",
   "validate", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
@@ -193,8 +194,7 @@ try {
 // The error cases (story E2-36): each export rejects with the plain wire
 // error the case records, of a code with its message, and no error holds the
 // marker the requests carry. A case with a feature needs a test build with it
-// (resource.store_full, story E2-47, a store of 1 KiB) or runs in Rust only
-// (render.qr_too_small, story E3-02, the v6 projection): this shipped build
+// (resource.store_full, story E2-47, a store of 1 KiB): this shipped build
 // skips it, and its code counts as the case records it.
 const isPlainObject = value => typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const MARKER = "e2-36-marker";
@@ -214,7 +214,7 @@ const readForms = value => {
   if ("$json" in value) return JSON.stringify(readForms(value.$json));
   if ("$bytes" in value) return Uint8Array.from(Buffer.from(value.$bytes, "hex"));
   if ("$zeros" in value) return new Uint8Array(value.$zeros);
-  if ("$utf8" in value) return new TextEncoder().encode(value.$utf8);
+  if ("$utf8" in value) return new TextEncoder().encode(readForms(value.$utf8));
   if ("$pdf" in value) return wasm.renderPdf(JSON.stringify(readForms(value.$pdf)));
   if ("$file" in value) return new Uint8Array(fs.readFileSync(path.join(root, value.$file)));
   if ("$packaged" in value) return new TextEncoder().encode(JSON.stringify(packaged(value.$packaged)));

@@ -12,7 +12,9 @@
 //!
 //! - `{"$bytes": "<hex>"}` is a `Uint8Array` of those bytes;
 //! - `{"$zeros": <n>}` is a `Uint8Array` of `n` zero bytes;
-//! - `{"$utf8": "<text>"}` is a `Uint8Array` of the text's UTF-8 bytes;
+//! - `{"$utf8": <text>}` is a `Uint8Array` of the text's UTF-8 bytes, the
+//!   text a string or one of the forms below that give one (a v6 document's
+//!   bytes are `{"$utf8": {"$json": <document>}}`, story E3-04);
 //! - `{"$pdf": <document>}` is the `Uint8Array` that `renderPdf` returns for
 //!   the document;
 //! - `{"$string": "<text>", "$times": <n>}` is the text `n` times over;
@@ -35,13 +37,9 @@
 //! code's message and the marker. The Node and Chromium runs, which load the
 //! shipped build, skip it.
 //!
-//! The feature `projection` is no feature of the crate: its case,
-//! `render.qr_too_small` (story E3-02), is a refusal of the v6 projection,
-//! which no export runs until story E3-04 renders v6 pages. This test runs
-//! its `projectPage`, `(document JSON, page id, output profile id)`, through
-//! `mb_studio_render::project::project_page` in the print form and
-//! `StudioError::from_projection`, in every build; the Node and Chromium
-//! runs skip it, and its export is not counted among the module's.
+//! The case of `render.qr_too_small` (story E3-02), a refusal of the v6
+//! projection, ran the projection alone, under the feature `projection`,
+//! until story E3-04 gave it to `renderPage`, which runs it everywhere.
 //!
 //! `validationCases` (story E2-40) give `validate` a v6 document and its
 //! options, and record what it returns: `{"valid": true}` for a document it
@@ -85,9 +83,6 @@ use std::{
 const FILE: &str = "fixtures/engine-errors.json";
 /// The feature of the cases that need a store of 1 KiB (story E2-47).
 const SMALL_STORE: &str = "small-store";
-/// The feature of the cases of the v6 projection, which no export runs yet
-/// (story E3-02).
-const PROJECTION: &str = "projection";
 const UPDATE: &str = "UPDATE_ENGINE_ERRORS";
 /// The string the requests put where a request value could reach a
 /// message: document names, element ids and data, template fields and
@@ -148,8 +143,8 @@ fn bytes(value: &Value) -> Vec<u8> {
             .map(|index| u8::from_str_radix(&hex[index..index + 2], 16).unwrap())
             .collect();
     }
-    if let Some(text) = value["$utf8"].as_str() {
-        return text.as_bytes().to_vec();
+    if let Some(text) = value.get("$utf8") {
+        return string(text).into_bytes();
     }
     if let Some(document) = value.get("$pdf") {
         let json = serde_json::to_string(&read(document)).unwrap();
@@ -242,35 +237,24 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         "validate" => mb_studio_wasm::validate_json(&bytes(&args[0]), &text(1)).map(drop),
         "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), bytes(&args[2])),
         "retainResources" => mb_studio_wasm::retain_resources(&text(0)),
+        "renderPage" => mb_studio_wasm::render_page(&bytes(&args[0]), &text(1), &text(2)).map(drop),
+        "measure" => mb_studio_wasm::measure_json(&bytes(&args[0]), &text(1)).map(drop),
+        "materialize" => mb_studio_wasm::materialize_json(&bytes(&args[0]), &text(1)).map(drop),
+        "planZoneBatchV6" => {
+            mb_studio_wasm::plan_zone_batch_v6_json(&bytes(&args[0]), &text(1)).map(drop)
+        }
+        "materializeZoneBatchV6" => {
+            mb_studio_wasm::materialize_zone_batch_v6_json(&bytes(&args[0]), &text(1)).map(drop)
+        }
+        "fields" => mb_studio_wasm::fields_json(&bytes(&args[0])).map(drop),
+        "resolveRecord" => {
+            mb_studio_wasm::resolve_record_json(&bytes(&args[0]), &text(1), &text(2)).map(drop)
+        }
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
     };
     Some(result.expect_err("the request succeeded"))
-}
-
-/// The projection of a case of the feature `projection`: its error, or a
-/// panic when the page projects.
-fn project(args: &[Value]) -> StudioError {
-    let document = mb_studio_render::model::validate_value(
-        serde_json::from_str(&string(&args[0])).unwrap(),
-        mb_studio_render::model::Container::Flat,
-        &mb_studio_render::model::DocumentLimits::default(),
-    )
-    .expect("the projection case's document is valid");
-    let options = mb_studio_render::project::ProjectOptions {
-        thermal: true,
-        ..Default::default()
-    };
-    let error = mb_studio_render::project::project_page(
-        &document,
-        &string(&args[1]),
-        &string(&args[2]),
-        &options,
-    )
-    .expect_err("the page projected");
-    StudioError::from_projection(&error)
-        .unwrap_or_else(|| panic!("{error}: a code of the projection only"))
 }
 
 /// Whether `error` is a wire error of 8.2: version 1, a code and message of
@@ -481,7 +465,6 @@ fn engine_errors_match_the_exports() {
             Some(SMALL_STORE) => mb_studio_wasm::with_small_store(|| run(&export, &args)),
             #[cfg(not(feature = "small-store"))]
             Some(SMALL_STORE) => None,
-            Some(PROJECTION) => Some(project(&args)),
             Some(other) => panic!("{name}: no feature {other}"),
         };
         let Some(error) = outcome else {
@@ -548,7 +531,6 @@ fn engine_errors_match_the_exports() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|case| case.get("feature").and_then(Value::as_str) != Some(PROJECTION))
         .map(|case| case["export"].as_str().unwrap())
         .collect();
     let (pdf, studio): (Vec<&str>, Vec<&str>) = exports
@@ -558,8 +540,9 @@ fn engine_errors_match_the_exports() {
         studio.len(),
         // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
         // (story E2-39), `putResource` (story E2-35), `validate` (story
-        // E2-40) and `retainResources` (story E2-47).
-        17,
+        // E2-40), `retainResources` (story E2-47) and the seven v6 functions
+        // of story E3-04.
+        24,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]
