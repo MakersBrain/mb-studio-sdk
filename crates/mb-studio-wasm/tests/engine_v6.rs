@@ -343,7 +343,9 @@ fn a_page_keeps_its_media_and_a_colour_profile_draws_at_the_options_dpi() {
         document["pages"][0]["size"]["height"]
     );
     assert!(!thermal.media.continuous);
+    // The schema keeps a thermal profile mono: the same profile as a PDF's.
     let mut colour = document.clone();
+    colour["outputs"][0]["kind"] = json!("pdf");
     colour["outputs"][0]["colour"]["space"] = json!("srgb");
     colour["outputs"][0]["dpi"] = json!(300);
     let colour = serde_json::to_vec(&colour).unwrap();
@@ -1048,4 +1050,125 @@ fn a_huge_shrink_to_fit_text_shrinks_quickly() {
     // 0.3 s in a debug build, 19 s before.
     let took = started.elapsed();
     assert!(took.as_secs() < 5, "{took:?}");
+}
+
+/// A document whose numbers the model types hold but the schema refuses is refused by every v6
+/// function before the v5 code computes with them: the documents of the review of story E3-04,
+/// with which a debug build overflowed and a release build ran for 9 to 20 seconds or more. A
+/// number beyond 2^53 is not I-JSON (`request.invalid_json`); one within it but outside the
+/// schema's range is `document.invalid` at its field.
+#[test]
+fn a_document_the_schema_refuses_is_refused_at_once() {
+    const LEAFLET: &str = "fixtures/v6/valid/leaflet-a5.json";
+    const STICKER: &str = "fixtures/v6/valid/sticker-print-and-cut.json";
+    let colours = golden_path("colours");
+    let elements = golden_path("elements");
+    // A document, the values set in it, and the field the schema refuses (none: not I-JSON).
+    type Case<'a> = (&'a str, &'a [(&'a str, Value)], Option<&'a str>);
+    let cases: [Case; 7] = [
+        (
+            LEAFLET,
+            &[("/stories/0/defaults/size", json!(i64::MAX))],
+            None,
+        ),
+        (
+            LEAFLET,
+            &[
+                ("/stories/0/defaults/size", json!(1_i64 << 31)),
+                ("/pages/0/elements/4/commands/0/values/1", json!(1001)),
+            ],
+            Some("/stories/0/defaults/size"),
+        ),
+        (
+            &colours,
+            &[
+                ("/pages/0/elements/2/transform/width", json!(i64::MAX)),
+                ("/pages/0/elements/2/stroke/width", json!(1_i64 << 32)),
+                ("/pages/0/elements/6/cornerRadius", json!(i64::MIN)),
+            ],
+            None,
+        ),
+        (
+            &colours,
+            &[("/pages/0/elements/2/stroke/width", json!(1_i64 << 32))],
+            Some("/pages/0/elements/2/stroke/width"),
+        ),
+        (
+            &colours,
+            &[("/pages/0/elements/6/cornerRadius", json!(-1))],
+            Some("/pages/0/elements/6/cornerRadius"),
+        ),
+        (
+            STICKER,
+            &[("/pages/0/elements/3/transform/width", json!(1_i64 << 32))],
+            Some("/pages/0/elements/3/transform/width"),
+        ),
+        (
+            &elements,
+            &[("/pages/0/elements/3/transform/height", json!(i64::MAX))],
+            None,
+        ),
+    ];
+    for (path, changes, field) in cases {
+        let mut document = json_file(path);
+        for (pointer, value) in changes {
+            *document.pointer_mut(pointer).unwrap() = value.clone();
+        }
+        let bytes = serde_json::to_vec(&document).unwrap();
+        let page = text(&document["pages"][0]["id"]);
+        let profile = text(&document["outputs"][0]["id"]);
+        let row = r#"{"name": "n"}"#;
+        let zones = r#"{"recordCount": 1, "zones": ["z"]}"#;
+        let started = std::time::Instant::now();
+        let errors = [
+            render(&bytes, page, &json!({"dpi": 203, "profile": profile})).map(|_| String::new()),
+            mb_studio_wasm::measure_json(&bytes, &json!({"profile": profile}).to_string()),
+            mb_studio_wasm::materialize_json(
+                &bytes,
+                &format!(r#"{{"records": {{"rows": [{row}]}}}}"#),
+            ),
+            mb_studio_wasm::plan_zone_batch_v6_json(&bytes, zones),
+            mb_studio_wasm::materialize_zone_batch_v6_json(
+                &bytes,
+                &format!(r#"{{"records": {{"rows": [{row}]}}, "zones": ["z"]}}"#),
+            ),
+            mb_studio_wasm::fields_json(&bytes),
+            mb_studio_wasm::resolve_record_json(&bytes, row, "{}"),
+        ];
+        for (call, result) in errors.into_iter().enumerate() {
+            let error = result.unwrap_err();
+            match field {
+                None => {
+                    assert_eq!(
+                        error.code(),
+                        ErrorCode::RequestInvalidJson,
+                        "{path} call {call}"
+                    );
+                    assert_eq!(error.text(), "The document is not I-JSON.");
+                }
+                Some(field) => {
+                    assert_eq!(
+                        error.code(),
+                        ErrorCode::DocumentInvalid,
+                        "{path} call {call}"
+                    );
+                    assert!(
+                        error
+                            .text()
+                            .starts_with("document does not match the v6 schema: "),
+                        "{}",
+                        error.text()
+                    );
+                    assert_eq!(
+                        error.details().field.as_deref(),
+                        Some(field),
+                        "{path} call {call}"
+                    );
+                }
+            }
+        }
+        // The seven calls in a debug build take a few milliseconds.
+        let took = started.elapsed();
+        assert!(took.as_secs() < 2, "{path}: {took:?}");
+    }
 }

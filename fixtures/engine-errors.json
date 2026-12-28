@@ -4343,7 +4343,31 @@
         }
       ],
       "native": true,
-      "text": "missing field `createdAt` at line 1 column 24",
+      "text": "document does not match the v6 schema: A required property is missing.",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid.",
+        "details": {
+          "field": "/format"
+        }
+      }
+    },
+    {
+      "name": "fields of a document that is not I-JSON",
+      "export": "fields",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "size": 9223372036854775807,
+              "title": "e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "The document is not I-JSON.",
       "error": {
         "version": 1,
         "code": "request.invalid_json",

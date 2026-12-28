@@ -113,13 +113,16 @@ are exported as `planZoneBatchV6` and `materializeZoneBatchV6` until the v5
 - **The document.** Each takes the document as the UTF-8 bytes of its JSON
   (`Uint8Array`), as `validate` does, so that the editor can bound it at
   the 16 MiB of a document (`boundDocument`, `request.too_large`); its other
-  arguments are JSON text. The document is read with the model types
-  (`request.invalid_json` when it does not read), within the page, element
-  and resource counts of `DocumentLimits` (`document.limit_exceeded`), and
-  without the schema and the rules: the editor sends documents that
-  `validate` accepted, and a call's document may carry the data of some
-  resources and not of others, which neither container of `validate`
-  allows.
+  arguments are JSON text. The document is read as I-JSON
+  (`request.invalid_json` when it is not), held to the page, element and
+  resource counts of `DocumentLimits` (`document.limit_exceeded`) and to
+  the schema (`document.invalid`, "document does not match the v6 schema",
+  with `details.field`, the first field the schema refuses), and read with
+  the model types (`request.invalid_json`), as `validate` begins, but
+  without the rules: a call's document may carry the data of some resources
+  and not of others, which neither container of `validate` allows. The
+  schema bounds the numbers the v5 code computes with, so that a value the
+  model types hold but the schema refuses cannot overflow or stall it.
 - **Resources.** A resource whose `dataBase64` is absent or empty is read
   from the module's store by its `sha256`, as for a v5 document; one that
   the store lacks rejects with `resource.missing`, the field of its data in

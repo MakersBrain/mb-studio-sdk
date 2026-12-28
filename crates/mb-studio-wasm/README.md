@@ -106,8 +106,9 @@ the form below, of the `document.*` codes of the v6 validation. It throws
 only for its options (story E2-40); `docs/engine-api.md` describes it.
 
 The functions of v6 documents (story E3-04) take the document as its JSON
-bytes, a `Uint8Array`, and their other arguments as JSON text, and read
-resources without data from the store. `renderPage(document, page,
+bytes, a `Uint8Array`, and their other arguments as JSON text, hold the
+document to the schema but not to the rules, and read resources without
+data from the store. `renderPage(document, page,
 optionsJson)` returns an `RgbaPage`, `{kind: "rgba", width, height, dpi,
 pixels, media}`, the page drawn in opaque black and white through the output
 profile of `optionsJson`, `{"dpi": 203, "profile": "thermal"}`, filled with

@@ -9,15 +9,17 @@
 //! Each takes the document as the UTF-8 bytes of its JSON, as `validate`
 //! does, so that the editor can cut it at the 16 MiB of a document
 //! (`boundDocument`); its other arguments are JSON text. The document is
-//! read with the model types, without the schema and the rules, as the
-//! editor sends documents that `validate` accepted: a call's document may
-//! hold the `dataBase64` of some resources and not of others (the resources
-//! the store refused travel in the call, story E2-47), which neither
-//! container of `validate` allows, and a materialized document need not
-//! validate again. The projection and the template functions take any such
-//! document without panicking, the projected v5 document is validated
-//! before it is drawn, and the document limits of `validate` (pages,
-//! elements, resources) are checked first.
+//! read as I-JSON, held to the document limits of `validate` (pages,
+//! elements, resources) and to the schema, then read with the model types,
+//! as the first steps of `validate`, but without the rules: a call's
+//! document may hold the `dataBase64` of some resources and not of others
+//! (the resources the store refused travel in the call, story E2-47), which
+//! neither container of `validate` allows (rule 7), and a materialized
+//! document need not validate again. The schema bounds every number the v5
+//! code computes with, so that a value the model types hold but the schema
+//! refuses, such as a text size of 2^31 micrometres, does not overflow the
+//! v5 arithmetic or keep it busy for seconds (found in the review of story
+//! E3-04). The projected v5 document is validated before it is drawn.
 //!
 //! A resource whose `dataBase64` is absent or empty is read from the
 //! module's store by its SHA-256, as for a v5 document; one the store lacks
@@ -41,6 +43,7 @@ use mb_studio_render::store::MAX_RESOURCE_BYTES;
 use mb_studio_render::template::{self as templates, MaterializeError, Quantity, ZoneBatchError};
 use mb_studio_render::v5::document::Bounds;
 use mb_studio_render::v5::{Document, limits::ProcessingLimits, limits::WireLimits, render};
+use serde_json::Value;
 
 use crate::{
     BUILD_INFO, ErrorCode, ErrorDetails, PageMedia, STORE, StudioError, bounded_json,
@@ -261,9 +264,11 @@ pub fn layout_version() -> String {
 }
 
 /// A v6 document of a call: at most the 16 MiB of a document
-/// (`request.too_large`), read with the model types
-/// (`request.invalid_json`), within the page, element and resource limits of
-/// `validate` (`document.limit_exceeded`).
+/// (`request.too_large`), I-JSON (`request.invalid_json`), within the page,
+/// element and resource limits of `validate` (`document.limit_exceeded`),
+/// valid against the schema (`document.invalid`, with the field of the
+/// first fault), and read with the model types (`request.invalid_json`), in
+/// the order `validate` checks them.
 fn parse(json: &[u8]) -> Result<StudioDocument, StudioError> {
     if json.len() > model::MAX_DOCUMENT_BYTES {
         return Err(StudioError::new(
@@ -271,21 +276,41 @@ fn parse(json: &[u8]) -> Result<StudioDocument, StudioError> {
             "request exceeds encoded input limit",
         ));
     }
-    let document: StudioDocument = serde_json::from_slice(json).map_err(invalid_json)?;
+    let value = model::parse_document_json(json)
+        .map_err(|error| StudioError::new(ErrorCode::RequestInvalidJson, error.message))?;
+    let count = |key: &str| value.get(key).and_then(Value::as_array).map_or(0, Vec::len);
+    let elements = value
+        .get("pages")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|page| {
+            page.get("elements")
+                .and_then(Value::as_array)
+                .map_or(0, Vec::len)
+        })
+        .fold(0usize, usize::saturating_add);
     let limits = model::DocumentLimits::default();
-    let elements = document.pages.iter().fold(0usize, |total, page| {
-        total.saturating_add(page.elements.len())
-    });
-    if document.pages.len() > limits.max_pages
+    if count("pages") > limits.max_pages
         || elements > limits.max_elements
-        || document.resources.len() > limits.max_resources
+        || count("resources") > limits.max_resources
     {
         return Err(StudioError::new(
             ErrorCode::DocumentLimitExceeded,
             "document exceeds the page, element or resource limits",
         ));
     }
-    Ok(document)
+    if let Some(error) = model::check_schema(&value).into_iter().next() {
+        return Err(StudioError::new(
+            ErrorCode::DocumentInvalid,
+            format!("document does not match the v6 schema: {}", error.message),
+        )
+        .with_details(ErrorDetails {
+            field: error.details.field,
+            ..ErrorDetails::default()
+        }));
+    }
+    serde_json::from_value(value).map_err(invalid_json)
 }
 
 /// The pointer of the data of the document's resource whose SHA-256 is
@@ -501,10 +526,11 @@ fn projected(
 /// # Errors
 ///
 /// `request.too_large` for a document over 16 MiB or arguments over the
-/// encoded input limit; `request.invalid_json` for a document that does not
-/// read as the model types, options that do not parse or have another key,
-/// a record index the document does not have, or a page or profile it does
-/// not have; `document.limit_exceeded` over the document limits; a
+/// encoded input limit; `request.invalid_json` for a document that is not
+/// I-JSON or does not read as the model types, options that do not parse or
+/// have another key, a record index the document does not have, or a page
+/// or profile it does not have; `document.limit_exceeded` over the document
+/// limits; `document.invalid` for a document the schema refuses; a
 /// `template.*` code where the record does not fill the document, with the
 /// field of the derived column or element; then the errors of the
 /// projection (`render.qr` and `render.qr_too_small`; `resource.missing`
@@ -679,8 +705,8 @@ pub fn measure_json(document: &[u8], options_json: &str) -> Result<String, Studi
 /// # Errors
 ///
 /// `request.too_large`, `request.invalid_json` (a record index the document
-/// does not have included) and `document.limit_exceeded` as for
-/// [`render_page`]; `request.too_many_documents` for more than 1,000
+/// does not have included), `document.limit_exceeded` and `document.invalid`
+/// as for [`render_page`]; `request.too_many_documents` for more than 1,000
 /// records; a `template.*` code for the first record that does not fill,
 /// with `item`, its index in the request, and the field of its derived
 /// column or element; `materialize.limit_exceeded` for documents over 128
@@ -734,8 +760,8 @@ pub fn materialize_json(document: &[u8], request_json: &str) -> Result<String, S
 ///
 /// # Errors
 ///
-/// `request.too_large`, `request.invalid_json` and
-/// `document.limit_exceeded` as for [`render_page`];
+/// `request.too_large`, `request.invalid_json`, `document.limit_exceeded`
+/// and `document.invalid` as for [`render_page`];
 /// `request.too_many_documents` for more than 1,000 records;
 /// `batch.no_zones`, and `batch.duplicate_zone` or `batch.unknown_zone`
 /// with `item`, the zone's index in the request (a zone of another page than
@@ -805,8 +831,8 @@ pub fn materialize_zone_batch_v6_json(
 ///
 /// # Errors
 ///
-/// `request.too_large`, `request.invalid_json` and
-/// `document.limit_exceeded` as for [`render_page`].
+/// `request.too_large`, `request.invalid_json`, `document.limit_exceeded`
+/// and `document.invalid` as for [`render_page`].
 pub fn fields_json(document: &[u8]) -> Result<String, StudioError> {
     let document = parse(document)?;
     let fields = templates::fields(&document);
@@ -839,8 +865,8 @@ pub fn fields_json(document: &[u8]) -> Result<String, StudioError> {
 ///
 /// # Errors
 ///
-/// `request.too_large`, `request.invalid_json` and
-/// `document.limit_exceeded` as for [`render_page`]; without `lenient`, the
+/// `request.too_large`, `request.invalid_json`, `document.limit_exceeded`
+/// and `document.invalid` as for [`render_page`]; without `lenient`, the
 /// `template.*` code of the first derived column that does not evaluate,
 /// with the field of its expression, such as
 /// `/data/derived/0/expression`.

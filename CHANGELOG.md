@@ -252,7 +252,13 @@ These changes make the first release, 0.1.0.
   `render.resource`. The zone batch functions keep the suffix `V6` while
   the v5 `planZoneBatch` and `materializeZoneBatch`, which the editor's v5
   adapter calls, stay. `mb_studio_render::template` gains
-  `plan_zone_batch` and `materialize_zone_batch` for v6 pages. The case of
+  `plan_zone_batch` and `materialize_zone_batch` for v6 pages. Each v6
+  function reads the document as I-JSON and holds it to the document
+  limits and the schema before the model types, as `validate` does, but
+  not to the rules: a document the schema refuses is `document.invalid`
+  with the field of the first fault, so that numbers outside the schema's
+  ranges never reach the v5 code, which they overflowed or kept busy for
+  seconds (found in the review). The case of
   `render.qr_too_small` in `fixtures/engine-errors.json` is now
   `renderPage`'s, so the feature `projection` of the harness goes, and each
   new export has a case; `fixtures/engine-v6.json` records the rasters and
