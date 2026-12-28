@@ -537,9 +537,10 @@ fn projected(
 /// and `render.resource` for a cropped image whose bytes are missing or
 /// whose size cannot be read; `render.too_large` for a value outside what
 /// v5 holds; `document.invalid` for a reference to nothing and for what v5
-/// cannot draw yet, until E4), `resource.missing`, the validation of the
-/// projected page and its render; and `render.too_large` for a page whose
-/// pixels would take more than the 128 MiB of an output.
+/// cannot draw yet, until E4), `resource.missing`; `render.too_large` for a
+/// page whose RGBA pixels would take more than the 128 MiB of an output,
+/// before it is drawn; then the validation of the projected page and its
+/// render.
 pub fn render_page(
     document: &[u8],
     page: &str,
@@ -580,17 +581,27 @@ pub fn render_page(
         options.dpi.get(),
         &limits,
     )?;
+    // Four bytes a dot: a page whose RGBA would be over the output limit is
+    // refused before it is drawn, as the canvas is the page's dots.
+    let dots = |micrometres| {
+        u64::try_from(render::micrometres_to_dots(
+            micrometres,
+            projected.media.dpi,
+        ))
+        .ok()
+    };
+    let length = dots(projected.media.width)
+        .zip(dots(projected.media.height))
+        .and_then(|(width, height)| width.checked_mul(height)?.checked_mul(4))
+        .and_then(|length| usize::try_from(length).ok())
+        .filter(|length| *length <= limits.max_output_bytes)
+        .ok_or_else(|| export_error("RGBA page exceeds processing limit"))?;
     let raster = render::render_with_limits(
         &projected,
         render::options_for_document(&projected),
         &limits,
     )
     .map_err(render_error)?;
-    let length = (raster.width as usize)
-        .checked_mul(raster.height as usize)
-        .and_then(|pixels| pixels.checked_mul(4))
-        .filter(|length| *length <= limits.max_output_bytes)
-        .ok_or_else(|| export_error("RGBA page exceeds processing limit"))?;
     let mut pixels = Vec::with_capacity(length);
     for &dot in &raster.pixels {
         pixels.extend_from_slice(if dot == 0 {

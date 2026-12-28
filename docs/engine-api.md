@@ -156,7 +156,7 @@ are exported as `planZoneBatchV6` and `materializeZoneBatchV6` until the v5
   bottom, and the page's media in micrometres (`widthUm`, `heightUm`,
   `continuous`), so that it is also the `rgba` form of a `PrinterPage`. A
   page whose pixels would take more than 128 MiB rejects with
-  `render.too_large`.
+  `render.too_large` before it is drawn.
 - **`measure(document, options)`.** `options` is `MeasureOptions`
   (`{"profile": "thermal", "pages": ["page-1"]}`; without `pages`, the
   profile's pages, every page when it lists none). Each page is projected as

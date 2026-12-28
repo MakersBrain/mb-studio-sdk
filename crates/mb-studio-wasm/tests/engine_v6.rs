@@ -1133,6 +1133,21 @@ fn a_zone_batch_keeps_the_profiles_of_its_page() {
     assert!(output[0].get("defaultOutput").is_none());
 }
 
+/// A page whose RGBA would be over the 128 MiB of an output is refused before it is drawn (story
+/// E3-04 review): the A5 leaflet at 1,200 dpi, 69 megapixels, which the canvas limit of 100
+/// megapixels lets through.
+#[test]
+fn a_page_over_the_output_limit_is_refused_before_it_is_drawn() {
+    let bytes = read("fixtures/v6/valid/leaflet-a5.json");
+    let started = std::time::Instant::now();
+    let error = render(&bytes, "cover", &json!({"dpi": 1200, "profile": "o-pdf"})).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::RenderTooLarge);
+    assert_eq!(error.text(), "RGBA page exceeds processing limit");
+    // Drawing it first took 2.4 s in a debug build.
+    let took = started.elapsed();
+    assert!(took.as_millis() < 1000, "{took:?}");
+}
+
 /// A shrink-to-fit text far larger than its box starts shrinking at the box's height, instead of
 /// shaping the text once per dot from its own size (story E3-04 review): the title of
 /// `leaflet-a5`, 160 characters at 100 m, renders and measures within seconds.
