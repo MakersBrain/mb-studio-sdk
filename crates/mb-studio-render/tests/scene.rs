@@ -526,6 +526,19 @@ fn unknown_pages_and_profiles_are_refused() {
     let error = build_page_by_id(&document, "p1", "nope", &options).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::UnknownProfile);
     assert_eq!(error.page, Some(0));
+    // Neither: the page is looked for first, as `build_page` looks for it.
+    let neither = SceneError {
+        code: SceneErrorCode::UnknownPage,
+        page: None,
+        element: None,
+    };
+    let error = build_page_by_id(&document, "nope", "nope", &options).unwrap_err();
+    assert_eq!(error, neither);
+    let error = build_page_partial_by_id(&document, "nope", "nope", &options).unwrap_err();
+    assert_eq!(error, neither);
+    let error = build_page_partial_by_id(&document, "p1", "nope", &options).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::UnknownProfile);
+    assert_eq!(error.page, Some(0));
 }
 
 /// A page of the shapes the scene draws: a rotated rectangle in a group
@@ -1144,6 +1157,11 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
 
 /// A page with these zones and these rectangles, each in the zone it names.
 fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
+    validated(zoned_value(zones, elements))
+}
+
+/// [`zoned`]'s document, not validated.
+fn zoned_value(zones: Vec<Value>, elements: &[&str]) -> Value {
     let elements: Vec<Value> = elements
         .iter()
         .enumerate()
@@ -1157,7 +1175,7 @@ fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
             })
         })
         .collect();
-    validated(json!({
+    json!({
         "format": "makersbrain.studio",
         "version": 6,
         "id": "zoned",
@@ -1169,7 +1187,7 @@ fn zoned(zones: Vec<Value>, elements: &[&str]) -> StudioDocument {
         "fonts": [],
         "resources": [],
         "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
-    }))
+    })
 }
 
 fn zone(index: usize, clone_of: Option<usize>) -> Value {
@@ -1208,6 +1226,59 @@ fn a_long_chain_of_cloned_zones_builds_quickly() {
         .collect();
     assert_eq!(lefts, [0.0, 1.0, 2.0]);
     assert!(took.as_secs() < 2, "{took:?}");
+}
+
+/// The left edges of the rectangles of a scene, in paint order.
+fn lefts(scene: &PageScene) -> Vec<f64> {
+    groups(scene)
+        .iter()
+        .map(|group| match &group.items[0] {
+            Item::Shape(shape) => shape.bounds.x,
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+/// A tree of clones whose depth-first order is not the page's order of
+/// zones: `z0` is cloned by `z2` and `z3`, `z2` by `z1`, and `z1` by `z4`.
+/// Depth first from `z0`, that meets `z2`, `z3`, `z1` and `z4`; v5 draws
+/// the element again in every zone that clones its own, in the page's order
+/// of zones (`v5/render.rs`, `zone_clones`), and so does the scene.
+#[test]
+fn clones_are_drawn_in_the_order_of_zones_whatever_their_tree() {
+    let zones = vec![
+        zone(0, None),
+        zone(1, Some(2)),
+        zone(2, Some(0)),
+        zone(3, Some(0)),
+        zone(4, Some(1)),
+    ];
+    let document = zoned(zones, &["z0", "z2"]);
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    // The first rectangle from every zone; the second from `z2`, then from
+    // `z1`, which clones it, and `z4`, which clones `z1`.
+    assert_eq!(lefts(&scene), [0.0, 1.0, 2.0, 3.0, 4.0, 2.0, 1.0, 4.0]);
+}
+
+/// A loop of clones, which `validate` refuses (rule 3): `z0` clones `z2`,
+/// which clones `z1`, which clones `z0`, `z3` clones `z1` and `z4` clones
+/// itself. Each zone the loop reaches draws the element once, as v5's walk
+/// up each zone's `cloneOf` finds the element's zone once; `z4`'s loop
+/// reaches no other zone.
+#[test]
+fn a_loop_of_clones_ends_in_an_unvalidated_document() {
+    let zones = vec![
+        zone(0, Some(2)),
+        zone(1, Some(0)),
+        zone(2, Some(1)),
+        zone(3, Some(1)),
+        zone(4, Some(4)),
+    ];
+    let value = zoned_value(zones, &["z0", "z4", "z3"]);
+    assert!(validate_value(value.clone(), Container::Flat, &DocumentLimits::default()).is_err());
+    let document: StudioDocument = serde_json::from_value(value).unwrap();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    assert_eq!(lefts(&scene), [0.0, 1.0, 2.0, 3.0, 4.0, 3.0]);
 }
 
 /// Five elements in a zone that 1,999 others clone fill the page's 10,000
