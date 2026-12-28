@@ -205,8 +205,8 @@ fn first_face(bytes: &[u8]) -> Result<Vec<u8>, LayoutErrorCode> {
         .map(|count| usize::from(u16::from_be_bytes([count[0], count[1]])))
         .ok_or_else(unreadable)?;
     let directory = face.get(..12 + 16 * tables).ok_or_else(unreadable)?;
-    let records = || directory[12..].chunks_exact(16);
-    let length = |record: &[u8]| be32(&record[12..16]);
+    let records = || directory[12..].as_chunks::<16>().0.iter();
+    let length = |record: &[u8; 16]| be32(&record[12..16]);
     // A record may name a table another names too: the face must still fit
     // where an unwrapped face does.
     let size = directory.len() as u64
