@@ -275,6 +275,11 @@ jobs:
           echo "chrome-path=$chrome_path" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm run build
+      # The build writes each module's raw and brotli size to
+      # target/wasm-sizes.json; a module over its ceiling fails the job, and
+      # the Studio module past spike S3's trigger warns (story E4-03).
+      - name: Check the module sizes against scripts/wasm-size-ceilings.json
+        run: python3 ../../scripts/check_wasm_size.py
       - run: npm run test:schema && npm run test:wasm-node
       - run: npm run test:wasm-browser
         env:
