@@ -143,6 +143,7 @@ and the questions cited here are the decisions recorded there.
 | element `id`, `type` | `id`, replaced with every reference when it does not match the v6 pattern; `type`, with `qr` as `qr-code` (W9) |
 | element `name`, `visible`, `locked` (editor state for the SDK file) | `name`, cut to 256 characters; the element's own `visible` and `locked`. A hidden or locked group hides or locks its children (question 11). |
 | `transform` `x`, `y`, `width`, `height` (editor in mm, SDK in µm), `rotation` in degrees (SDK `rotationMillidegrees`) | `transform` in µm, `rotation` in millidegrees |
+| SDK `line` whose box has a height, which v5 drew along the box's diagonal, from the top-left corner to the bottom-right one | a `line` in a box of no height along that diagonal, about the same centre: its width the diagonal's length, its rotation the box's plus the diagonal's angle (story E3-52, `printed_line`). A dashed, dotted or capped line, which v5 printed as a drawing across the middle of its box, keeps its box. |
 | `opacity` from 0 to 1 (SDK `opacityPermille`) | `opacity` in permille. Opacities multiply down the chain of groups (question 11). |
 | constraint kinds `aspect`, `zone`, `min-size`, `inside-media` (SDK `constraints` `preserveAspect`, `zone`) | `preserveAspect`, `zone`. `min-size` and `inside-media` are dropped (W8). A child without a zone takes its group's (question 11). |
 | `TextElement` `text`, `runs` and character settings | a `story` (W3). The frame keeps the box, overflow, vertical alignment and text path. |
@@ -348,16 +349,16 @@ and wide-gamut colours.
    a derived column's name and `quantityField` may have 1,024 characters,
    as the editor's table headers do (S13). The descriptions of
    `colour.spots` (S9), `outputs` (S10) and `colour.icc` (S12) change.
-8. Done on 2026-12-28: `line` has a description (story E4-05 of the
+8. Done on 2026-12-28, amended on 2026-12-29: `line` has a description
+   (story E4-05 of the
    [E4 stories](https://github.com/MakersBrain/mb-studio/blob/main/docs/stories/e4-scene-backends.md),
    decision 4, with story E3-52 of the editor stories). A line is the
-   segment through the middle of its box, from its left edge to its right,
-   turned with the box about its centre. Writers write a line in a box of no
-   height, 1 or 2 µm high so that its centre stays whole. A box with a
-   height comes from older data, such as v5 files and lines written before
-   E3-52, and is read as it printed: a solid line with butt caps, which v5
-   drew itself, is the box's diagonal, from the top-left corner to the
-   bottom-right one, and any other line (dashed, dotted, or with round or
-   square caps), which v5 printed as a drawing, runs through the middle of
-   its box. No document changes: the description says how renderers read
-   what the schema already allows.
+   segment through the middle of its box, from the middle of its left edge
+   to the middle of its right, turned with the box about its centre,
+   whatever its cap or dash. Writers write a line in a box of no height, 1
+   or 2 µm high so that its centre stays whole; a box with a height draws
+   the same segment. v5 drew a solid line with butt caps along its box's
+   diagonal, and the converter writes such a line as it printed, in a box of
+   no height along that diagonal (the table above). No document changes:
+   the description says how renderers read what the schema already allows,
+   as the projection has drawn it since E3-52.
