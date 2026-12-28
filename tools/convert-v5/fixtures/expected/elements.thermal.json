@@ -1,9 +1,9 @@
 {
   "editor": {
-    "black": 64188,
+    "black": 64192,
     "dither": "Threshold(160)",
     "height": 384,
-    "sha256": "df5b4fbc73ce2f78bd91e76cf79000767e5c17c840a9c32c70016e3d9b24d650",
+    "sha256": "640f5721d96b92db686826a80f6114525391ea48fb93ea429ec4d1faec624889",
     "width": 719
   },
   "editorDrawings": [
@@ -34,10 +34,10 @@
     }
   ],
   "saved": {
-    "black": 63685,
+    "black": 63689,
     "dither": "Threshold(160)",
     "height": 384,
-    "sha256": "71ae49995b850cd3fda0f169577e31f7ad9f039100d4276630c5441dd8221fae",
+    "sha256": "ec93c0f0003a18e4302ac6c0d30eaa1eb4ce154bbcc56637e8a2e6aab056e634",
     "width": 719
   }
 }
