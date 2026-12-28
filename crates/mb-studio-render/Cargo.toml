@@ -19,26 +19,34 @@ publish = false
 # archive leaves out (see [dev-dependencies]), so the archive leaves those
 # tests out too.
 # The archive leaves out the code and tests of the features that need a
-# MakersBrain fork too, `text-layout` (story E4-01): `cargo package` drops the
-# workspace's [patch.crates-io], so the archive resolves crates.io's parley,
-# which those files do not build against or fail; build.rs turns the feature
-# into a compile error there instead. `src/layout/` is where the layout code
-# goes (story E4-09).
+# MakersBrain fork too, `text-layout` (story E4-01) and `pdf` (story E4-02):
+# `cargo package` drops the workspace's [patch.crates-io], so the archive
+# resolves crates.io's parley and krilla, which those files do not build
+# against or fail; build.rs turns each feature into a compile error there
+# instead. `src/layout/` is where the layout code goes (story E4-09), and
+# `src/backend/pdf` the PDF backend (story E4-23).
 # The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
 # converted goldens of tools/convert-v5, outside the crate, so the archive
-# leaves it out, and the scenes it holds them to with it.
+# leaves it out, and the scenes it holds them to with it. The thermal identity
+# test, tests/thermal_identity.rs (story E4-16), reads them too and plans with
+# mb-printer-core. tests/support/ holds what those tests share, the corpus's
+# paths and the plan records' cases among it.
 # Rule: exclude every test that needs mb-printer-core, every test that reads
 # files outside the crate, and every file that only a fork's feature compiles;
 # CI tests the archive.
 exclude = [
     "/fixtures/scene/corpus/",
+    "/src/backend/pdf.rs",
+    "/src/backend/pdf/",
     "/src/layout/",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
     "/tests/scene_corpus.rs",
+    "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
     "/tests/support/",
+    "/tests/thermal_identity.rs",
     "/tests/thermal_plan.rs",
     "/tests/v5_render.rs",
 ]
@@ -88,6 +96,11 @@ import-pdf = ["v5", "dep:hayro"]
 # that the workspace's [patch.crates-io] pins. The crate archive cannot build
 # it: there it is a compile error that names the fork (build.rs).
 text-layout = ["dep:parley"]
+# PDF pages with krilla (story E4-02; spike S4), from the MakersBrain fork that
+# the workspace's [patch.crates-io] pins, whose `Surface::push_overprint` lets
+# a spot colour overprint. The crate archive cannot build it: there it is a
+# compile error that names the fork (build.rs).
+pdf = ["dep:krilla"]
 # Test builds only: `store::hash_count`, how many resources this thread has
 # hashed, for the tests that check each resource is hashed once (story E2-35).
 hash-count = []
@@ -117,6 +130,9 @@ fontdue = { version = "=0.9.4", optional = true }
 hayro = { version = "=0.7.1", default-features = false, features = ["embed-cmaps", "embed-fonts"], optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
 json-serde = { version = "1.1.1", optional = true }
+# Without krilla's default `simple-text` (rustybuzz shaping: the text comes
+# shaped by parley) and with `raster-images` for the images (spike S4).
+krilla = { version = "0.8.2", optional = true, default-features = false, features = ["raster-images"] }
 libm = { version = "0.2.16", optional = true }
 # Without parley's default `system` feature (no system font discovery: fonts
 # come from the document) and without `complex-scripts` (decision 11 of the E4
@@ -142,10 +158,11 @@ jsonschema = { version = "0.33", default-features = false, optional = true }
 # media presets of the fixtures against its catalogue, for the two head raster
 # tests of tests/v5_render.rs, which render a v5 document and fit it to a
 # printer's head as the print path does, for tests/thermal_plan.rs, which plans
-# the rendered pages of the E2-02 records, and for tests/dither_copies.rs, which
-# holds the two copies of raster.rs to the same dithering (story E2-12) (plan
-# 3.2 allows a dev-dependency for tests; neither crate depends on the other
-# otherwise). It is a git revision of mb-printer-sdk's main (story E2-13,
+# the rendered pages of the E2-02 records, for tests/thermal_identity.rs, which
+# plans them from the converted goldens through the current print path (story
+# E4-16), and for tests/dither_copies.rs, which holds the two copies of
+# raster.rs to the same dithering (story E2-12) (plan 3.2 allows a
+# dev-dependency for tests; neither crate depends on the other otherwise). It is a git revision of mb-printer-sdk's main (story E2-13,
 # question 5); tools/convert-v5 names the same revision. A git dependency
 # without a version is dropped by `cargo package` from the archive's manifest
 # and lock file, so the archive never names mb-printer-core; `exclude` above
@@ -258,8 +275,21 @@ required-features = ["v5"]
 name = "dither_copies"
 required-features = ["v5"]
 
+# Story E4-16: the corpus's pages and plan records through the current print
+# path, which reads the converted goldens (model) and today projects them
+# onto v5.
+[[test]]
+name = "thermal_identity"
+required-features = ["model", "v5"]
+
 # The soft hyphen fixes of the parley fork (story E4-01), which crates.io's
 # parley fails; the archive leaves the test out.
 [[test]]
 name = "soft_hyphen"
 required-features = ["text-layout"]
+
+# The overprint switch of the krilla fork (story E4-02), which crates.io's
+# krilla lacks; the archive leaves the test out.
+[[test]]
+name = "separations"
+required-features = ["pdf"]

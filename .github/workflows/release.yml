@@ -70,12 +70,13 @@ jobs:
         # Packaging verifies that the archive builds on its own.
         run: cargo package -p mb-studio-render --locked
       - name: Test the unpacked crate archive
-        # Every feature but text-layout, so the v5 and import-pdf tests run
-        # from the archive too; the archive leaves out the tests that need
-        # mb-printer-core. text-layout needs the parley fork that the
-        # workspace patches in and cargo package drops, so the archive cannot
-        # build it (decision 8 of the E4 stories, story E4-01; CI checks the
-        # message). Back to --all-features when the fork goes.
+        # Every feature but text-layout and pdf, so the v5 and import-pdf
+        # tests run from the archive too; the archive leaves out the tests
+        # that need mb-printer-core. text-layout and pdf need the parley and
+        # krilla forks that the workspace patches in and cargo package drops,
+        # so the archive cannot build them (decision 8 of the E4 stories,
+        # stories E4-01 and E4-02; CI checks the messages). Back to
+        # --all-features when the last fork goes.
         run: cd "target/package/mb-studio-render-$(cat VERSION)" && cargo test --features model,schema,v5,import-pdf,hash-count --locked
       - run: npm ci && npm run build && npm run test:schema && npm run test:wasm-node
         working-directory: crates/mb-studio-wasm
@@ -123,16 +124,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           # Put before the generated notes while the workspace patches in the
-          # parley fork (story E4-01); drop it with the fork.
+          # parley and krilla forks (stories E4-01 and E4-02); drop each
+          # sentence with its fork, and the note with the last one.
           FORK_NOTE: >-
-            The attached mb-studio-render crate archive has no text layout: its
-            `text-layout` feature needs parley from the MakersBrain fork
-            (https://github.com/MakersBrain/parley, branch
-            makersbrain/soft-hyphen-first-opportunity), which only the
-            mb-studio-sdk workspace patches in, and turning it on in the
-            archive stops the build with a message that names the fork. The
-            archive gets text layout once a parley release carries
-            linebender/parley#999 and the fork's fix and the SDK drops the
-            fork. The npm package's Studio module is built in the workspace
+            The attached mb-studio-render crate archive has no text layout and
+            no PDF export: its `text-layout` feature needs parley from the
+            MakersBrain fork (https://github.com/MakersBrain/parley, branch
+            makersbrain/soft-hyphen-first-opportunity), and its `pdf` feature
+            needs krilla from the MakersBrain fork
+            (https://github.com/MakersBrain/krilla, branch
+            makersbrain/overprint). Only the mb-studio-sdk workspace patches
+            them in, and turning either feature on in the archive stops the
+            build with a message that names its fork. The archive gets text
+            layout once a parley release carries linebender/parley#999 and the
+            fork's fix, and PDF export once a krilla release can set overprint
+            as the fork's `Surface::push_overprint` does, and the SDK drops the
+            forks. The npm package's Studio module is built in the workspace
             and is not affected.
         run: gh release create "$GITHUB_REF_NAME" release-artifacts/* --generate-notes --notes "$FORK_NOTE" --verify-tag

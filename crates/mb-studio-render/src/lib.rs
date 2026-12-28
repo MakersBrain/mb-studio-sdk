@@ -42,9 +42,11 @@
 //!
 //! The `text-layout` feature adds parley, from the MakersBrain fork that the
 //! mb-studio-sdk workspace patches in (story E4-01), for the text layout that
+//! later stories build. The `pdf` feature adds krilla, from the MakersBrain
+//! fork with its overprint switch (story E4-02), for the PDF backend that
 //! later stories build. The crate archive, which `cargo package` writes
-//! without the workspace's `[patch]`, cannot build it: there, and in any
-//! other workspace, the feature is a compile error that names the fork
+//! without the workspace's `[patch]`, cannot build either: there, and in any
+//! other workspace, each feature is a compile error that names its fork
 //! (`build.rs`).
 //!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
@@ -70,6 +72,24 @@ compile_error!(
      the workspace is, did not apply: run cargo from inside the checkout. The fork goes, and \
      the feature builds everywhere, once a parley release carries linebender/parley#999 and \
      the fork's first-opportunity fix."
+);
+
+// The same for the `pdf` feature (story E4-02): crates.io's krilla 0.8.2 has
+// no `Surface::push_overprint`, so without the fork a spot colour would knock
+// out the inks under it. Keep the branch and the return condition in step with
+// the workspace's [patch.crates-io], as above.
+#[cfg(all(feature = "pdf", not(mb_studio_forks)))]
+compile_error!(
+    "mb-studio-render's `pdf` feature needs krilla from the MakersBrain fork \
+     (https://github.com/MakersBrain/krilla, branch makersbrain/overprint, at the rev that \
+     the [patch.crates-io] of the mb-studio-sdk workspace's Cargo.toml pins), and builds only \
+     as a member of that workspace. Either this build resolves crates.io's krilla, as the \
+     crate archive attached to a release and other workspaces that take the crate do, so they \
+     have no PDF export; or cargo ran outside the mb-studio-sdk checkout, so the checkout's \
+     .cargo/config.toml, which tells crates/mb-studio-render/build.rs where the workspace is, \
+     did not apply: run cargo from inside the checkout. The fork goes, and the feature builds \
+     everywhere, once a krilla release can set overprint as the fork's \
+     `Surface::push_overprint` does."
 );
 
 #[cfg(feature = "model")]

@@ -6,14 +6,15 @@
 //! `cover` fit, and the placed SVGs of `common` and `elements` are vectors.
 //!
 //! The goldens are read from `tools/convert-v5/fixtures/expected/`, through
-//! [`corpus`] alone, so that E3-46's move to `fixtures/v6/corpus/` changes
-//! one path. The crate archive does not hold that folder, so it leaves this
-//! test out (`Cargo.toml`, `exclude`).
+//! `tests/support/corpus.rs`, as every test of this crate reads them, so that
+//! E3-46's move to `fixtures/v6/corpus/` changes one path. The crate archive
+//! does not hold that folder, so it leaves this test out (`Cargo.toml`,
+//! `exclude`).
 #![cfg(all(feature = "model", feature = "v5"))]
 
+#[path = "support/corpus.rs"]
+mod corpus;
 mod scene_support;
-
-use std::path::PathBuf;
 
 use mb_studio_render::scene::{
     Fit, Geometry, Group, Image, Item, PageScene, PixelSize, Rect, SceneOptions,
@@ -23,13 +24,8 @@ use serde_json::Value;
 
 use scene_support::{Named, check_set, fixture, read_documents};
 
-/// The folder of the converted goldens.
-fn corpus() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/convert-v5/fixtures/expected")
-}
-
 fn goldens() -> Vec<Named> {
-    let documents = read_documents(&corpus(), ".mbs.json");
+    let documents = read_documents(&corpus::goldens(), ".mbs.json");
     assert_eq!(documents.len(), 18);
     documents
 }
