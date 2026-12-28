@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use crate::model::generated::{
-    Bounds, ColorRef, Constraints, Dither as DocumentDither, Element, ElementFillRule, ElementFit,
+    Bounds, ColorRef, Dither as DocumentDither, Element, ElementFillRule, ElementFit,
     ElementOverflow, ImageCrop, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
     PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
     Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
@@ -18,7 +18,7 @@ use super::types::{
     Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop,
     Stroke, Transform, Trim,
 };
-use super::{MAX_PLACEMENTS, SceneOptions};
+use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
 
 /// The dashes of a `dashed` outline, in micrometres: 3 mm on, 2 mm off, as
 /// the canvas (`element-style.ts`, `strokeDashArray`) and the projection's
@@ -27,12 +27,11 @@ const DASHED: [f64; 2] = [3_000.0, 2_000.0];
 /// The dashes of a `dotted` outline: 0.6 mm on, 1.4 mm off.
 const DOTTED: [f64; 2] = [600.0, 1_400.0];
 
-/// The most a coordinate the builder computes may be from the origin, in
-/// micrometres: 10^12, a thousand kilometres, far past any page (the schema
-/// bounds lengths to 10^8) and small enough that a whole number of
-/// nanometres below it has at most 15 digits, which serde_json reads back
-/// exactly.
-const MAX_COORDINATE: f64 = 1e12;
+/// The most groups whose opacity reaches an element: its 32 nearest. v5
+/// reads no group past the 32nd (`v5/render.rs`, `effective_opacity`), nor
+/// does the canvas (mb-studio's `effectiveOpacity`, `model/model.ts`), so the
+/// dots backend blends what v5 blends and the canvas shows.
+const OPACITY_DEPTH: usize = 32;
 
 /// The scene of the page whose id is `page`, through `profile`, and what it
 /// does not draw yet: with `partial`, each element the scene does not draw
@@ -58,15 +57,28 @@ pub(super) fn build(
     if !printable_bounds_fit(profile, page) {
         return Err(at_page(SceneErrorCode::PrintableBounds));
     }
+    let out_of_range = at_page(SceneErrorCode::OutOfRange);
     let dpi = match profile.dpi {
         Some(dpi) => Some(
             u16::try_from(dpi)
                 .ok()
                 .filter(|dpi| *dpi > 0)
-                .ok_or(at_page(SceneErrorCode::OutOfRange))?,
+                .ok_or(out_of_range)?,
         ),
         None => options.dpi.filter(|dpi| *dpi > 0),
     };
+    let size = Size {
+        width: micrometres(page.size.width.0.get()).ok_or(out_of_range)?,
+        height: micrometres(page.size.height.0.get()).ok_or(out_of_range)?,
+    };
+    let trim = match &page.trim {
+        Some(trim) if trim.shape == PageTrimShape::Round => Trim::Round,
+        Some(trim) => Trim::Rectangle {
+            corner_radius: micrometres(trim.corner_radius.0.max(0)).ok_or(out_of_range)?,
+        },
+        None => Trim::Rectangle { corner_radius: 0.0 },
+    };
+    let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
     let mut builder = Builder::new(document, page, page_index, partial);
     let background = page
         .background
@@ -75,18 +87,9 @@ pub(super) fn build(
         .transpose()?;
     let items = builder.items()?;
     let scene = PageScene {
-        size: Size {
-            width: length_u(page.size.width.0.get()),
-            height: length_u(page.size.height.0.get()),
-        },
-        trim: match &page.trim {
-            Some(trim) if trim.shape == PageTrimShape::Round => Trim::Round,
-            Some(trim) => Trim::Rectangle {
-                corner_radius: length(trim.corner_radius.0.max(0)),
-            },
-            None => Trim::Rectangle { corner_radius: 0.0 },
-        },
-        bleed: length(page.bleed.0.max(0)),
+        size,
+        trim,
+        bleed,
         dpi,
         background,
         items,
@@ -118,17 +121,13 @@ fn inside(bounds: &Bounds, width: u64, height: u64) -> bool {
     right.is_some_and(|right| right <= width) && bottom.is_some_and(|bottom| bottom <= height)
 }
 
-/// Micrometres as the scene holds them. The schema bounds every length to
-/// plus or minus 10^8 µm, far inside the integers an `f64` holds exactly.
+/// Whole micrometres of the document as the scene holds them, which an
+/// `f64` holds exactly within [`MAX_COORDINATE`]: `None` past it (see
+/// [`coordinate`]). The schema bounds every length to plus or minus 10^8 µm,
+/// so only a document it refuses can be past it.
 #[allow(clippy::cast_precision_loss)]
-fn length(micrometres: i64) -> f64 {
-    micrometres as f64
-}
-
-/// [`length`] of an unsigned length.
-#[allow(clippy::cast_precision_loss)]
-fn length_u(micrometres: u64) -> f64 {
-    micrometres as f64
+fn micrometres(value: impl Into<i128>) -> Option<f64> {
+    coordinate(value.into() as f64)
 }
 
 /// A permille value of the document as the scene holds it, within 0 to
@@ -149,7 +148,8 @@ struct Common<'e> {
     visible: bool,
     locked: bool,
     opacity: i64,
-    constraints: Option<&'e Constraints>,
+    /// The zone the element names (`constraints.zone`), if any.
+    zone: Option<&'e str>,
 }
 
 fn common(element: &Element) -> Common<'_> {
@@ -276,9 +276,52 @@ fn common(element: &Element) -> Common<'_> {
             visible: *visible,
             locked: *locked,
             opacity: opacity.0,
-            constraints: constraints.as_ref(),
+            zone: constraints
+                .as_ref()
+                .and_then(|constraints| constraints.zone.as_ref())
+                .map(|zone| zone.as_str()),
         },
     }
+}
+
+/// What an element passes on to the elements it encloses, with what the
+/// groups around it pass on to it: whether they show, whether one of them is
+/// locked, and the nearest zone, as the projection reads them (`project.rs`,
+/// `effective`).
+#[derive(Debug, Clone, Copy)]
+struct Inherited<'d> {
+    visible: bool,
+    locked: bool,
+    zone: Option<&'d str>,
+}
+
+impl<'d> Inherited<'d> {
+    /// What the page passes on to the elements at its top.
+    const PAGE: Self = Self {
+        visible: true,
+        locked: false,
+        zone: None,
+    };
+
+    /// What an element passes on, inside groups that pass on `self`.
+    fn within(self, element: &Common<'d>) -> Self {
+        Self {
+            visible: element.visible && self.visible,
+            locked: element.locked || self.locked,
+            zone: element.zone.or(self.zone),
+        }
+    }
+}
+
+/// How far [`Builder::inherited`] has got with an element.
+#[derive(Debug, Clone, Copy)]
+enum Visit<'d> {
+    /// Not reached yet.
+    New,
+    /// On the walk under way, at this place in it.
+    Walking(usize),
+    /// Worked out.
+    Done(Inherited<'d>),
 }
 
 /// One page being built.
@@ -286,11 +329,14 @@ struct Builder<'d> {
     document: &'d StudioDocument,
     page: &'d Page,
     page_index: usize,
-    /// The group that lists each element of the page among its children,
-    /// the first one when two do, which `validate` refuses (rule 3).
-    parents: HashMap<&'d str, &'d str>,
-    /// The page's elements by id, the first of each id.
-    elements: HashMap<&'d str, &'d Element>,
+    /// For each element of the page, by index, the element that encloses it:
+    /// the group that lists its id among its children, the first one when two
+    /// do, which `validate` refuses (rule 3), or the first element of that
+    /// group's id when two elements have it.
+    up: Vec<Option<usize>>,
+    /// For each element, what it passes on, once an element it encloses has
+    /// needed it.
+    visits: Vec<Visit<'d>>,
     /// The page's zones by id, as indices in its `zones`, the first of each
     /// id.
     zones: HashMap<&'d str, usize>,
@@ -299,27 +345,39 @@ struct Builder<'d> {
     /// For each zone, once an element in it needs them, the origins it is
     /// drawn from: its own, then those of every zone whose chain of
     /// `cloneOf` leads to it, in the page's order of zones.
-    origins: Vec<Option<Vec<Point>>>,
+    origins: Vec<Option<Vec<[i64; 2]>>>,
     /// The element groups the scene holds so far, at most
     /// [`MAX_PLACEMENTS`].
     placed: usize,
     partial: bool,
     /// What the scene does not draw yet, one entry per element.
     pending: Vec<SceneError>,
+    /// The links from an element to the one that encloses it followed so
+    /// far, for the test that the work grows with the page's elements.
+    #[cfg(test)]
+    links: usize,
 }
 
 impl<'d> Builder<'d> {
     fn new(document: &'d StudioDocument, page: &'d Page, page_index: usize, partial: bool) -> Self {
         let mut parents = HashMap::new();
-        let mut elements = HashMap::new();
-        for element in &page.elements {
-            elements.entry(common(element).id).or_insert(element);
+        let mut first = HashMap::new();
+        for (index, element) in page.elements.iter().enumerate() {
+            first.entry(common(element).id).or_insert(index);
             if let Element::Group { id, children, .. } = element {
                 for child in children {
                     parents.entry(child.as_str()).or_insert(id.as_str());
                 }
             }
         }
+        let up = page
+            .elements
+            .iter()
+            .map(|element| {
+                let group = parents.get(common(element).id)?;
+                first.get(group).copied()
+            })
+            .collect();
         let mut zones = HashMap::new();
         for (index, zone) in page.zones.iter().enumerate() {
             zones.entry(zone.id.as_str()).or_insert(index);
@@ -334,14 +392,16 @@ impl<'d> Builder<'d> {
             document,
             page,
             page_index,
-            parents,
-            elements,
+            up,
+            visits: vec![Visit::New; page.elements.len()],
             zones,
             cloned_by,
             origins: vec![None; page.zones.len()],
             placed: 0,
             partial,
             pending: Vec::new(),
+            #[cfg(test)]
+            links: 0,
         }
     }
 
@@ -353,32 +413,113 @@ impl<'d> Builder<'d> {
         }
     }
 
-    /// The groups that enclose an element, innermost first. Bounded by the
-    /// number of elements, so that a cycle of groups, which `validate`
-    /// refuses (rule 3), ends.
-    fn ancestors(&self, own: &Common<'d>) -> Vec<Common<'d>> {
-        let mut chain = Vec::new();
-        let mut current = own.id;
-        for _ in 0..self.page.elements.len() {
-            let Some(group) = self
-                .parents
-                .get(current)
-                .and_then(|id| self.elements.get(id))
-            else {
+    /// What the element at `index` passes on to the elements it encloses
+    /// (see [`Inherited`]), worked out once per page from what the element
+    /// that encloses it passes on, so that each group costs one step however
+    /// deep the groups nest. Each group of a cycle of groups, which `validate`
+    /// refuses (rule 3), passes on what the whole cycle has, as walking up
+    /// from it would find every group of the cycle.
+    fn inherited(&mut self, index: usize) -> Inherited<'d> {
+        let page = self.page;
+        // Up to an element worked out, the top of the page, or a cycle.
+        let mut walk = Vec::new();
+        let mut next = Some(index);
+        let mut above = Inherited::PAGE;
+        while let Some(at) = next {
+            match self.visits[at] {
+                Visit::Done(done) => {
+                    above = done;
+                    break;
+                }
+                Visit::Walking(start) => {
+                    above = self.cycle(&walk[start..]);
+                    walk.truncate(start);
+                    break;
+                }
+                Visit::New => {
+                    self.visits[at] = Visit::Walking(walk.len());
+                    walk.push(at);
+                    next = self.up[at];
+                    #[cfg(test)]
+                    {
+                        self.links += 1;
+                    }
+                }
+            }
+        }
+        for &at in walk.iter().rev() {
+            above = above.within(&common(&page.elements[at]));
+            self.visits[at] = Visit::Done(above);
+        }
+        above
+    }
+
+    /// What each group of a cycle passes on, `cycle` listing them as walking
+    /// up meets them, each enclosed by the next and the last by the first:
+    /// each shows if they all do and is locked if one is, and its zone is the
+    /// first that walking up from it meets. Returns what the first passes on.
+    fn cycle(&mut self, cycle: &[usize]) -> Inherited<'d> {
+        let page = self.page;
+        let groups: Vec<Common<'d>> = cycle.iter().map(|&at| common(&page.elements[at])).collect();
+        let visible = groups.iter().all(|group| group.visible);
+        let locked = groups.iter().any(|group| group.locked);
+        // Twice round, from the last group back to the first: the first time
+        // finds the zone the last one meets after it, the second gives each
+        // group its own.
+        let mut zone = None;
+        for round in 0..2 {
+            for (&at, group) in cycle.iter().zip(&groups).rev() {
+                zone = group.zone.or(zone);
+                if round == 1 {
+                    self.visits[at] = Visit::Done(Inherited {
+                        visible,
+                        locked,
+                        zone,
+                    });
+                }
+            }
+        }
+        Inherited {
+            visible,
+            locked,
+            zone,
+        }
+    }
+
+    /// The alpha of the element at `index`: its opacity times each of its
+    /// [`OPACITY_DEPTH`] nearest groups', innermost first, each product
+    /// truncated to a whole permille, as v5 multiplies them (`v5/render.rs`,
+    /// `effective_opacity`) and the canvas does (mb-studio's
+    /// `effectiveOpacity`), so that the dots backend blends what v5 blends
+    /// (decision 9). A group further out does not reach the element, and a
+    /// group met again, in a cycle of groups, which `validate` refuses (rule
+    /// 3), ends the walk, as it ends the canvas's.
+    fn alpha(&mut self, index: usize, own: &Common<'d>) -> u16 {
+        let page = self.page;
+        let mut met = [index; OPACITY_DEPTH + 1];
+        let mut alpha = own.opacity.clamp(0, 1000);
+        let mut next = self.up[index];
+        for depth in 1..=OPACITY_DEPTH {
+            let Some(at) = next.filter(|at| !met[..depth].contains(at)) else {
                 break;
             };
-            let group = common(group);
-            current = group.id;
-            chain.push(group);
+            met[depth] = at;
+            alpha = alpha * common(&page.elements[at]).opacity.clamp(0, 1000) / 1000;
+            next = self.up[at];
+            #[cfg(test)]
+            {
+                self.links += 1;
+            }
         }
-        chain
+        permille(alpha)
     }
 
     /// Every item of the page, in paint order: one group per element the
     /// page draws, and one more per zone that clones the element's zone.
     fn items(&mut self) -> Result<Vec<Item>, SceneError> {
+        let page = self.page;
         let mut items = Vec::new();
-        for (index, element) in self.page.elements.iter().enumerate() {
+        for (index, element) in page.elements.iter().enumerate() {
             // A group draws nothing of its own: its children, placed on the
             // page, are elements of the page in their own place in paint
             // order, which need not be next to each other (W2).
@@ -386,24 +527,23 @@ impl<'d> Builder<'d> {
                 continue;
             }
             let own = common(element);
-            let ancestors = self.ancestors(&own);
+            let above = match self.up[index] {
+                Some(group) => self.inherited(group),
+                None => Inherited::PAGE,
+            };
             // A hidden group hides its children and a locked one locks them
-            // (`project.rs`, `effective`).
-            if !own.visible || ancestors.iter().any(|group| !group.visible) {
+            // (`project.rs`, `effective`), and an element without a zone of
+            // its own takes its nearest group's.
+            let Inherited {
+                visible,
+                locked,
+                zone,
+            } = above.within(&own);
+            if !visible {
                 continue;
             }
-            let locked = own.locked || ancestors.iter().any(|group| group.locked);
-            // The element's opacity times each of its groups', innermost
-            // first, each product truncated to a whole permille, as v5
-            // multiplies them (`v5/render.rs`, `effective_opacity`), so that
-            // the dots backend blends what v5 blends (decision 9).
-            let alpha = ancestors
-                .iter()
-                .fold(own.opacity.clamp(0, 1000), |alpha, group| {
-                    alpha * group.opacity.clamp(0, 1000) / 1000
-                });
-            let alpha = permille(alpha);
-            for origin in self.placements(index, &own, &ancestors)? {
+            let alpha = self.alpha(index, &own);
+            for origin in self.placements(index, zone)? {
                 let group = self.element(index, element, &own, origin, alpha, locked)?;
                 items.push(Item::Group(group));
             }
@@ -411,27 +551,23 @@ impl<'d> Builder<'d> {
         Ok(items)
     }
 
-    /// The origins an element is drawn from: the page's, or its zone's and
-    /// then each zone's that clones it, in the page's order of zones, as v5
-    /// draws an element again in every zone whose `cloneOf` leads to its own
-    /// (`v5/render.rs`, `zone_clones`). An element without a zone of its own
-    /// takes its nearest group's. Refused once the page would hold more than
+    /// The origins an element is drawn from, `zone` being its own or its
+    /// nearest group's: the page's, or the zone's and then each zone's that
+    /// clones it, in the page's order of zones, as v5 draws an element again
+    /// in every zone whose `cloneOf` leads to its own (`v5/render.rs`,
+    /// `zone_clones`). Refused once the page would hold more than
     /// [`MAX_PLACEMENTS`] element groups.
     fn placements(
         &mut self,
         index: usize,
-        own: &Common<'d>,
-        ancestors: &[Common<'d>],
-    ) -> Result<Vec<Point>, SceneError> {
-        let zone = std::iter::once(own)
-            .chain(ancestors)
-            .find_map(|item| item.constraints.and_then(|c| c.zone.as_ref()));
+        zone: Option<&str>,
+    ) -> Result<Vec<[i64; 2]>, SceneError> {
         let source = match zone {
             None => None,
             Some(zone) => Some(
                 *self
                     .zones
-                    .get(zone.as_str())
+                    .get(zone)
                     .ok_or(self.error(SceneErrorCode::Reference, Some(index)))?,
             ),
         };
@@ -441,7 +577,7 @@ impl<'d> Builder<'d> {
         }
         self.placed += count;
         Ok(match source {
-            None => vec![Point { x: 0.0, y: 0.0 }],
+            None => vec![[0, 0]],
             Some(source) => self.zone_origins(source).to_vec(),
         })
     }
@@ -450,7 +586,7 @@ impl<'d> Builder<'d> {
     /// per zone: every zone the reversed `cloneOf` links reach from it, each
     /// once, so that a loop of clones, which `validate` refuses (rule 3),
     /// ends.
-    fn zone_origins(&mut self, source: usize) -> &[Point] {
+    fn zone_origins(&mut self, source: usize) -> &[[i64; 2]] {
         let zones = &self.page.zones;
         let cloned_by = &self.cloned_by;
         self.origins[source].get_or_insert_with(|| {
@@ -470,10 +606,7 @@ impl<'d> Builder<'d> {
             clones.sort_unstable();
             std::iter::once(source)
                 .chain(clones)
-                .map(|zone| Point {
-                    x: length(zones[zone].bounds.x.0),
-                    y: length(zones[zone].bounds.y.0),
-                })
+                .map(|zone| [zones[zone].bounds.x.0, zones[zone].bounds.y.0])
                 .collect()
         })
     }
@@ -485,25 +618,34 @@ impl<'d> Builder<'d> {
         index: usize,
         element: &'d Element,
         own: &Common<'d>,
-        origin: Point,
+        origin: [i64; 2],
         alpha: u16,
         locked: bool,
     ) -> Result<Group, SceneError> {
+        let out_of_range = self.error(SceneErrorCode::OutOfRange, Some(index));
         let transform = own.transform;
         let bounds = Rect {
-            x: origin.x + length(transform.x.0),
-            y: origin.y + length(transform.y.0),
-            width: length_u(transform.width.0.get()),
-            height: length_u(transform.height.0.get()),
+            x: micrometres(i128::from(origin[0]) + i128::from(transform.x.0))
+                .ok_or(out_of_range)?,
+            y: micrometres(i128::from(origin[1]) + i128::from(transform.y.0))
+                .ok_or(out_of_range)?,
+            width: micrometres(transform.width.0.get()).ok_or(out_of_range)?,
+            height: micrometres(transform.height.0.get()).ok_or(out_of_range)?,
         };
         let millidegrees = transform.rotation.0.rem_euclid(360_000);
         let mut group = Group {
             element: Some(index),
             locked,
-            transform: (millidegrees != 0).then(|| Transform::Rotate {
-                millidegrees,
-                centre: bounds.centre(),
-            }),
+            transform: match millidegrees {
+                0 => None,
+                _ => {
+                    let centre = bounds.centre();
+                    Some(Transform::Rotate {
+                        millidegrees,
+                        centre: point(centre.x, centre.y).ok_or(out_of_range)?,
+                    })
+                }
+            },
             clip: None,
             items: Vec::new(),
         };
@@ -516,7 +658,7 @@ impl<'d> Builder<'d> {
                 ..
             } => {
                 let geometry = Geometry::Rect {
-                    radius: length(corner_radius.0.max(0)),
+                    radius: micrometres(corner_radius.0.max(0)).ok_or(out_of_range)?,
                 };
                 vec![self.shape(bounds, geometry, fill.as_ref(), stroke.as_ref(), alpha, at)?]
             }
@@ -546,14 +688,8 @@ impl<'d> Builder<'d> {
             Element::Line { stroke, .. } => {
                 let middle = bounds.y + bounds.height / 2.0;
                 let geometry = Geometry::Line {
-                    from: Point {
-                        x: bounds.x,
-                        y: middle,
-                    },
-                    to: Point {
-                        x: bounds.x + bounds.width,
-                        y: middle,
-                    },
+                    from: point(bounds.x, middle).ok_or(out_of_range)?,
+                    to: point(bounds.x + bounds.width, middle).ok_or(out_of_range)?,
                 };
                 vec![self.shape(bounds, geometry, None, Some(stroke), alpha, at)?]
             }
@@ -718,7 +854,8 @@ impl<'d> Builder<'d> {
     fn stroke(&self, stroke: &DocumentStroke, at: Option<usize>) -> Result<Stroke, SceneError> {
         Ok(Stroke {
             paint: self.paint(&stroke.paint, at)?,
-            width: length(stroke.width.0.max(0)),
+            width: micrometres(stroke.width.0.max(0))
+                .ok_or(self.error(SceneErrorCode::OutOfRange, at))?,
             dash: match stroke.dash {
                 StrokeDash::Solid => Vec::new(),
                 StrokeDash::Dashed => DASHED.to_vec(),
@@ -831,37 +968,40 @@ impl<'d> Builder<'d> {
 /// element's box (W5), x of its width and y of its height. `None` when a
 /// point lies more than [`MAX_COORDINATE`] from the origin.
 fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathCommand>> {
-    let point = |x: f64, y: f64| {
-        Some(Point {
-            x: coordinate(bounds.x + x * bounds.width)?,
-            y: coordinate(bounds.y + y * bounds.height)?,
-        })
-    };
+    let at = |x: f64, y: f64| point(bounds.x + x * bounds.width, bounds.y + y * bounds.height);
     commands
         .iter()
         .map(|command| {
             Some(match command {
-                DocumentCommand::M { values: [x, y] } => PathCommand::MoveTo(point(*x, *y)?),
-                DocumentCommand::L { values: [x, y] } => PathCommand::LineTo(point(*x, *y)?),
+                DocumentCommand::M { values: [x, y] } => PathCommand::MoveTo(at(*x, *y)?),
+                DocumentCommand::L { values: [x, y] } => PathCommand::LineTo(at(*x, *y)?),
                 DocumentCommand::Q {
                     values: [x1, y1, x, y],
-                } => PathCommand::QuadTo(point(*x1, *y1)?, point(*x, *y)?),
+                } => PathCommand::QuadTo(at(*x1, *y1)?, at(*x, *y)?),
                 DocumentCommand::C {
                     values: [x1, y1, x2, y2, x, y],
-                } => PathCommand::CubicTo(point(*x1, *y1)?, point(*x2, *y2)?, point(*x, *y)?),
+                } => PathCommand::CubicTo(at(*x1, *y1)?, at(*x2, *y2)?, at(*x, *y)?),
                 DocumentCommand::Z { .. } => PathCommand::Close,
             })
         })
         .collect()
 }
 
-/// A coordinate the builder computes, rounded to whole nanometres, so that
-/// the scene's JSON form reads back exactly (see the module documentation,
-/// "Types"). `None` past [`MAX_COORDINATE`], and for a value that is not a
-/// number.
+/// A length or a coordinate as the scene holds it, rounded to whole
+/// nanometres, so that the scene's JSON form reads back exactly (see the
+/// module documentation, "Types"). `None` past [`MAX_COORDINATE`], and for a
+/// value that is not a number.
 fn coordinate(micrometres: f64) -> Option<f64> {
     let rounded = (micrometres * 1000.0).round() / 1000.0;
     (rounded.abs() <= MAX_COORDINATE).then_some(rounded)
+}
+
+/// The point at `x`, `y` as the scene holds it (see [`coordinate`]).
+fn point(x: f64, y: f64) -> Option<Point> {
+    Some(Point {
+        x: coordinate(x)?,
+        y: coordinate(y)?,
+    })
 }
 
 /// A path's subpaths, as the editor's `pathSubpaths` splits them
@@ -908,7 +1048,10 @@ fn scene_hint(hint: &DocumentHint) -> RasterHint {
 mod tests {
     use std::num::NonZeroU64;
 
-    use super::{PathCommand, Point, inside, permille, subpaths};
+    use serde_json::{Value, json};
+
+    use super::{Builder, Item, OPACITY_DEPTH, PathCommand, Point, inside, permille, subpaths};
+    use crate::model::StudioDocument;
     use crate::model::generated::{Bounds, Um, UmPositive};
 
     fn bounds(x: i64, y: i64, width: u64, height: u64) -> Bounds {
@@ -951,6 +1094,111 @@ mod tests {
         let parts = subpaths(&commands);
         assert_eq!(parts, [&commands[..1], &commands[1..2], &commands[2..]]);
         assert!(subpaths(&[]).is_empty());
+    }
+
+    /// A page of `groups` groups, each in the next, `g0` the innermost,
+    /// with `leaves` rectangles in `g0`, and then `cycle` groups that hold
+    /// each other in a cycle, which `validate` refuses (rule 3), each with
+    /// a rectangle of its own. Every group is at 999.
+    fn chained(groups: usize, leaves: usize, cycle: usize) -> StudioDocument {
+        let rectangle = |id: String| {
+            json!({
+                "id": id,
+                "type": "rectangle",
+                "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+                "fill": {"type": "solid", "color": "#000000"}
+            })
+        };
+        let group = |id: String, children: Vec<String>| {
+            json!({
+                "id": id,
+                "type": "group",
+                "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+                "opacity": 999,
+                "children": children
+            })
+        };
+        let mut elements: Vec<Value> = (0..leaves)
+            .map(|leaf| rectangle(format!("leaf{leaf}")))
+            .collect();
+        for level in 0..groups {
+            let children = match level {
+                0 => (0..leaves).map(|leaf| format!("leaf{leaf}")).collect(),
+                _ => vec![format!("g{}", level - 1)],
+            };
+            elements.push(group(format!("g{level}"), children));
+        }
+        for at in 0..cycle {
+            elements.push(rectangle(format!("in-c{at}")));
+            let next = format!("c{}", (at + 1) % cycle);
+            elements.push(group(format!("c{at}"), vec![format!("in-c{at}"), next]));
+        }
+        serde_json::from_value(json!({
+            "format": "makersbrain.studio",
+            "version": 6,
+            "id": "chained",
+            "title": "Chained",
+            "createdAt": "2026-12-28T10:00:00Z",
+            "modifiedAt": "2026-12-28T10:00:00Z",
+            "pages": [{"id": "p", "size": {"width": 1000, "height": 1000}, "elements": elements}],
+            "stories": [],
+            "fonts": [],
+            "resources": [],
+            "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+        }))
+        .unwrap()
+    }
+
+    /// The links from an element to the one that encloses it that building
+    /// the page of [`chained`] follows, and the alphas of its rectangles.
+    fn build_chained(groups: usize, leaves: usize, cycle: usize) -> (usize, Vec<u16>) {
+        let document = chained(groups, leaves, cycle);
+        let mut builder = Builder::new(&document, &document.pages[0], 0, false);
+        let alphas = builder
+            .items()
+            .unwrap()
+            .iter()
+            .map(|item| match item {
+                Item::Group(group) => match group.items.as_slice() {
+                    [Item::Shape(shape)] => shape.alpha,
+                    other => panic!("{other:?}"),
+                },
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        (builder.links, alphas)
+    }
+
+    /// Each group's visibility, locking and zone are worked out once per
+    /// page, and an element's opacity reads its 32 nearest groups at most,
+    /// so the work grows with the page's elements however deep the groups
+    /// nest: for 5,000 rectangles in the innermost of 4,999 groups, each
+    /// group once and then 32 groups per rectangle, 164,999 links, where
+    /// walking each rectangle's whole chain followed 4,999 links for each of
+    /// the 5,000.
+    #[test]
+    fn a_deep_chain_of_groups_is_walked_once() {
+        let (links, alphas) = build_chained(4_999, 5_000, 0);
+        assert_eq!(links, 4_999 + 5_000 * OPACITY_DEPTH);
+        assert_eq!(alphas, vec![968; 5_000]);
+        // Shallower than 32 groups, a rectangle's opacity reads them all.
+        let (links, alphas) = build_chained(10, 50, 0);
+        assert_eq!(links, 10 + 50 * 10);
+        assert_eq!(alphas, vec![990; 50]);
+    }
+
+    /// A cycle of 100 groups, each with a rectangle: each group of the cycle
+    /// is reached once, however many of its rectangles need it, and each
+    /// rectangle's opacity reads 32 of the groups.
+    #[test]
+    fn a_cycle_of_groups_is_walked_once() {
+        let (links, alphas) = build_chained(0, 0, 100);
+        assert_eq!(links, 100 + 100 * OPACITY_DEPTH);
+        assert_eq!(alphas, vec![968; 100]);
+        // Fewer than 32, each group once for each rectangle's opacity.
+        let (links, alphas) = build_chained(0, 0, 3);
+        assert_eq!(links, 3 + 3 * 3);
+        assert_eq!(alphas, vec![997; 3]);
     }
 
     #[test]

@@ -29,8 +29,9 @@
 //! today until the scene replaces it.
 //!
 //! The `scene` module, with `model`, builds the scene of one page of a v6
-//! document through one of its output profiles (story E4-04): the one
-//! drawing of the page, in paint order, that the backends are to draw.
+//! document through an output profile, the document's or another (story
+//! E4-04): the one drawing of the page, in paint order, that the backends
+//! are to draw.
 //!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
