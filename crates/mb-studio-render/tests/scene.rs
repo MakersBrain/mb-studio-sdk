@@ -800,6 +800,249 @@ fn opacity_is_truncated_at_each_group_as_v5_truncates_it() {
     assert_eq!(dot.alpha, 143);
 }
 
+/// A rectangle at the bottom of `depth` nested groups, `g0` the innermost,
+/// each at `opacity`, the outermost with `outermost`'s fields too.
+fn nested(depth: usize, opacity: i64, outermost: &Value) -> StudioDocument {
+    let mut elements = vec![json!({
+        "id": "dot",
+        "type": "rectangle",
+        "transform": {"x": 1000, "y": 1000, "width": 5000, "height": 5000},
+        "fill": {"type": "solid", "color": "#000000"}
+    })];
+    for level in 0..depth {
+        let child = match level {
+            0 => "dot".to_owned(),
+            _ => format!("g{}", level - 1),
+        };
+        let mut group = json!({
+            "id": format!("g{level}"),
+            "type": "group",
+            "transform": {"x": 0, "y": 0, "width": 10000, "height": 10000},
+            "opacity": opacity,
+            "children": [child]
+        });
+        if level + 1 == depth {
+            for (key, value) in outermost.as_object().unwrap() {
+                group[key] = value.clone();
+            }
+        }
+        elements.push(group);
+    }
+    validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "nested",
+        "title": "Nested",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{"id": "page", "size": {"width": 40000, "height": 40000}, "elements": elements}],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "pdf", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+}
+
+/// The rectangle of [`nested`]'s page, drawn: its alpha and its locking.
+/// `None` when it is hidden.
+fn nested_dot(depth: usize, opacity: i64, outermost: &Value) -> Option<(u16, bool)> {
+    let document = nested(depth, opacity, outermost);
+    let scene = build_page_by_id(&document, "page", "pdf", &SceneOptions::default()).unwrap();
+    let groups = groups(&scene);
+    let group = groups.first()?;
+    assert_eq!(groups.len(), 1);
+    let [Item::Shape(dot)] = group.items.as_slice() else {
+        panic!("{:?}", group.items);
+    };
+    Some((dot.alpha, group.locked))
+}
+
+/// v5 multiplies the opacities of an element's 32 nearest groups and no
+/// more (`v5/render.rs`, `effective_opacity`), and so does the canvas
+/// (mb-studio's `effectiveOpacity`): so does the scene, for the dots
+/// backend to blend what v5 blends. Visibility and locking still come
+/// through every group.
+#[test]
+fn opacity_reaches_an_element_through_its_32_nearest_groups() {
+    let plain = json!({});
+    // Each group at 999 takes one permille off: 1000 x 999 / 1000 = 999,
+    // 999 x 999 / 1000 = 998 (998.001), and so on.
+    assert_eq!(nested_dot(31, 999, &plain), Some((969, false)));
+    assert_eq!(nested_dot(32, 999, &plain), Some((968, false)));
+    assert_eq!(nested_dot(33, 999, &plain), Some((968, false)));
+    assert_eq!(nested_dot(40, 999, &plain), Some((968, false)));
+    // The outermost group's opacity reaches the rectangle at depth 32, not at
+    // depth 33; its locking and its visibility reach it at both.
+    let half = json!({"opacity": 500, "locked": true});
+    assert_eq!(nested_dot(32, 1000, &half), Some((500, true)));
+    assert_eq!(nested_dot(33, 1000, &half), Some((1000, true)));
+    let hidden = json!({"visible": false});
+    assert_eq!(nested_dot(32, 1000, &hidden), None);
+    assert_eq!(nested_dot(33, 1000, &hidden), None);
+}
+
+/// A chain of 4,999 groups, each in the next, with 5,000 rectangles in the
+/// innermost, the outermost locked, naming a zone, and every group at 999
+/// (about 1.2 MB): the lock and the zone reach every rectangle, and the
+/// opacity of its 32 nearest groups. Each group's visibility, locking and
+/// zone are worked out once, and each rectangle's opacity reads 32 groups,
+/// so the page builds in milliseconds, where walking each rectangle's whole
+/// chain took seconds. The bound here is loose for debug builds; the unit
+/// test `a_deep_chain_of_groups_is_walked_once` (`src/scene/build.rs`)
+/// counts the work.
+#[test]
+fn a_deep_chain_of_groups_builds_quickly() {
+    const GROUPS: usize = 4_999;
+    const LEAVES: usize = 5_000;
+    let mut elements: Vec<Value> = (0..LEAVES)
+        .map(|leaf| {
+            json!({
+                "id": format!("leaf{leaf}"),
+                "type": "rectangle",
+                "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+                "fill": {"type": "solid", "color": "#000000"}
+            })
+        })
+        .collect();
+    for level in 0..GROUPS {
+        let children: Vec<String> = match level {
+            0 => (0..LEAVES).map(|leaf| format!("leaf{leaf}")).collect(),
+            _ => vec![format!("g{}", level - 1)],
+        };
+        let mut group = json!({
+            "id": format!("g{level}"),
+            "type": "group",
+            "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+            "opacity": 999,
+            "children": children
+        });
+        if level + 1 == GROUPS {
+            group["locked"] = json!(true);
+            group["constraints"] = json!({"zone": "z7"});
+        }
+        elements.push(group);
+    }
+    // A valid document, read without `validate`, which takes longer in a
+    // debug build than building the scene.
+    let document: StudioDocument = serde_json::from_value(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "deep",
+        "title": "Deep",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{
+            "id": "p",
+            "size": {"width": 100000, "height": 100000},
+            "zones": [zone(7, None)],
+            "elements": elements
+        }],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+    .unwrap();
+    let started = std::time::Instant::now();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let took = started.elapsed();
+    let groups = groups(&scene);
+    assert_eq!(groups.len(), LEAVES);
+    for group in groups {
+        let [Item::Shape(leaf)] = group.items.as_slice() else {
+            panic!("{:?}", group.items);
+        };
+        // The outermost group's lock and zone, and 32 groups' opacity.
+        assert!(group.locked);
+        assert_eq!(leaf.bounds.x, 7.0);
+        assert_eq!(leaf.alpha, 968);
+    }
+    assert!(took.as_secs() < 2, "{took:?}");
+}
+
+/// Groups that enclose each other in a cycle, which `validate` refuses
+/// (rule 3): each group of the cycle passes on what the whole cycle has,
+/// as walking up from any of them finds them all, and an element's opacity
+/// counts each group once, as the canvas does.
+#[test]
+fn a_cycle_of_groups_ends_in_an_unvalidated_document() {
+    let rectangle = |id: &str| {
+        json!({
+            "id": id,
+            "type": "rectangle",
+            "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+            "fill": {"type": "solid", "color": "#000000"}
+        })
+    };
+    let group = |id: &str, children: [&str; 2], extra: Value| {
+        let mut group = json!({
+            "id": id,
+            "type": "group",
+            "transform": {"x": 0, "y": 0, "width": 10, "height": 10},
+            "children": children
+        });
+        for (key, value) in extra.as_object().unwrap() {
+            group[key] = value.clone();
+        }
+        group
+    };
+    // `a` holds `b`, `b` holds `c` and `c` holds `a`, and each holds one
+    // rectangle: walking up from `a` meets `c`, then `b`, then `a` again.
+    // `a` names a zone and is at 500, `c` names another and is locked.
+    let value = |c_visible: bool| {
+        json!({
+            "format": "makersbrain.studio",
+            "version": 6,
+            "id": "cycle",
+            "title": "Cycle",
+            "createdAt": "2026-12-28T10:00:00Z",
+            "modifiedAt": "2026-12-28T10:00:00Z",
+            "pages": [{
+                "id": "p",
+                "size": {"width": 100000, "height": 100000},
+                "zones": [zone(1, None), zone(2, None)],
+                "elements": [
+                    rectangle("in-a"),
+                    rectangle("in-b"),
+                    rectangle("in-c"),
+                    group("a", ["in-a", "b"], json!({"opacity": 500, "constraints": {"zone": "z1"}})),
+                    group("b", ["in-b", "c"], json!({})),
+                    group("c", ["in-c", "a"], json!({"constraints": {"zone": "z2"}, "locked": true, "visible": c_visible}))
+                ]
+            }],
+            "stories": [],
+            "fonts": [],
+            "resources": [],
+            "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+        })
+    };
+    assert!(validate_value(value(true), Container::Flat, &DocumentLimits::default()).is_err());
+    let document: StudioDocument = serde_json::from_value(value(true)).unwrap();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let drawn: Vec<(Option<usize>, bool, f64, u16)> = groups(&scene)
+        .iter()
+        .map(|group| match group.items.as_slice() {
+            [Item::Shape(shape)] => (group.element, group.locked, shape.bounds.x, shape.alpha),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // The nearest zone walking up: from `a` and from `b`, which meets `a`
+    // after it, `a`'s; from `c`, its own. Every rectangle is locked by `c`,
+    // and at `a`'s 500 once.
+    assert_eq!(
+        drawn,
+        [
+            (Some(0), true, 1.0, 500),
+            (Some(1), true, 1.0, 500),
+            (Some(2), true, 2.0, 500)
+        ]
+    );
+    // A hidden group of the cycle hides every rectangle in it.
+    let document: StudioDocument = serde_json::from_value(value(false)).unwrap();
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    assert!(scene.items.is_empty());
+}
+
 #[test]
 fn an_image_keeps_its_resource_fit_crop_and_hint() {
     let document = validated(read_value("label-thermal.json"));

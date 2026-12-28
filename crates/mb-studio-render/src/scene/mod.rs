@@ -27,7 +27,9 @@
 //! - **Visibility and locking**, through the groups, as the projection reads
 //!   them (`project.rs`, `effective`): a hidden group hides its children,
 //!   which the scene leaves out, and a locked one locks them
-//!   ([`Group::locked`]).
+//!   ([`Group::locked`]). What each group passes on, its visibility, its
+//!   locking and its zone, is worked out once per page, so that the work
+//!   grows with the page's elements however deep its groups nest.
 //! - **Opacity.** Each element's group at the top of the scene is the
 //!   compositing unit: its items are drawn as one, opaque, and composited
 //!   once over what is below at the alpha they share, as v5 blends each
@@ -39,8 +41,12 @@
 //!   (`schema/studio-v6.md`: "Opacities multiply down the chain of groups")
 //!   and v5 does (`v5/render.rs`, `effective_opacity`): its own opacity
 //!   times each group's, innermost first, each product truncated to a whole
-//!   permille as v5 truncates it. A v6 group is never composited: it has no
-//!   opacity and no item in the scene (decision 9).
+//!   permille as v5 truncates it, through its 32 nearest groups. v5 reads no
+//!   group's opacity past the 32nd, nor does the canvas (mb-studio's
+//!   `effectiveOpacity`), so neither does the scene, which keeps the dots
+//!   backend to v5's dots; visibility, locking and zones still come through
+//!   every group. A v6 group is never composited: it has no opacity and no
+//!   item in the scene (decision 9).
 //! - **Zones.** An element with a zone, its own or its nearest group's, is
 //!   placed from the zone's origin, and drawn again from the origin of every
 //!   zone whose `cloneOf` leads to that zone, each one more group, as v5
