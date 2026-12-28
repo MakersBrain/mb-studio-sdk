@@ -130,8 +130,8 @@ pub enum Trim {
 /// Something the scene draws.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub enum Item {
 #[non_exhaustive]
+pub enum Item {
     /// A filled or stroked shape.
     Shape(Shape),
     /// A raster image.
@@ -195,8 +195,8 @@ fn is_false(value: &bool) -> bool {
 /// How a group's items are placed in its parent.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Transform {
 #[non_exhaustive]
+pub enum Transform {
     /// Turned about `centre`, clockwise on the page (y grows downwards):
     /// an element's rotation. It stays in millidegrees, from 0 to 359,999,
     /// so that the dots backend turns it with v5's integer rotation
@@ -228,8 +228,8 @@ pub enum Transform {
 /// What a group's items are clipped to.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Clip {
 #[non_exhaustive]
+pub enum Clip {
     /// An upright rectangle: a text frame whose overflow is `clip`.
     Rect(Rect),
     /// The inside of a path, for a placed SVG's clip paths (story E4-07).
@@ -277,8 +277,8 @@ pub struct Shape {
 /// its box; every other kind's is centred on its edges.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Geometry {
 #[non_exhaustive]
+pub enum Geometry {
     /// A rectangle filling [`Shape::bounds`].
     Rect {
         /// Its corner radius, as the document writes it.
@@ -392,8 +392,8 @@ pub enum Join {
 /// paints ([`Shape::bounds`], or the page's bleed box for the background).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
-pub enum Paint {
 #[non_exhaustive]
+pub enum Paint {
     /// One colour.
     Solid {
         /// The colour.
