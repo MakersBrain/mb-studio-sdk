@@ -3,7 +3,10 @@
 <!--
   The bounds of @makersbrain/studio-sdk/pdf, the package's wrapper of the PDF
   module, in Chromium (story E3-51), as wasm-node-pdf-bounds.mjs checks them in
-  Node: the module's memory maximum at run time, the wrapper's results for the
+  Node: the module's memory maximum at run time, how a worker's answers map
+  (a Firefox InternalError a trap too), a worker started and terminated for
+  each call, PDF bytes over the input limit refused as the module refuses
+  them and a view's bytes copied alone, the wrapper's results for the
   PDF import records, each PDF of fixtures/pdf-bombs answered within 5
   seconds by each of the four functions as bombs.json says with the next call
   importing as before, the time limit and cancelling. It waits on workers in
@@ -69,6 +72,108 @@ try {
     memory.grow(maximum - pages);
     check(memory.buffer.byteLength === pdf.PDF_MEMORY_BYTES, "the PDF module's memory does not reach its maximum");
     report.push(`PDF module memory: at most ${maximum} pages, ${maximum / 16} MiB at run time`);
+  }
+
+  // The answer a worker gives for each outcome of a call (pdf_call.js).
+  {
+    const { runPdfCall } = await import("./pkg/web/pdf_call.js");
+    const answer = (thrown) =>
+      runPdfCall(
+        {
+          initSync() {},
+          normalizePdf() {
+            throw thrown;
+          },
+        },
+        { module: undefined, call: "normalizePdf", args: [] },
+      ).answer;
+    const error = wire("pdf.invalid");
+    check(same(answer(error), { kind: "error", error }), "a wire error passes");
+    check(same(answer(new WebAssembly.RuntimeError("unreachable")), { kind: "trap", memory: true }), "abort");
+    check(same(answer(new WebAssembly.RuntimeError("memory access out of bounds")), { kind: "trap", memory: false }), "another trap");
+    check(same(answer(new RangeError("Maximum call stack size exceeded")), { kind: "trap", memory: false }), "stack");
+    const recursion = new Error("too much recursion");
+    recursion.name = "InternalError";
+    check(same(answer(recursion), { kind: "trap", memory: false }), "Firefox's stack overflow");
+    check(answer(new TypeError("not a Uint8Array")).kind === "thrown", "a TypeError is thrown");
+    // A worker that takes no listener: the call rejects at once, its worker terminated.
+    let deafTerminated = 0;
+    const deaf = pdf.createPdfImporter({ module, startWorker: () => ({ postMessage() {}, terminate: () => deafTerminated++ }) });
+    const unheard = await outcome(deaf.normalizePdf(new Uint8Array(1), 72, true));
+    check(unheard.error instanceof TypeError && deafTerminated === 1, `a worker without listeners: ${unheard.error}`);
+    report.push("PDF worker answers: wire errors, traps and failures map as documented");
+  }
+
+  // Each call starts a worker of its own, which the wrapper terminates.
+  {
+    let started = 0;
+    let terminated = 0;
+    const counted = pdf.createPdfImporter({
+      module,
+      startWorker: () => {
+        started++;
+        const worker = new Worker(new URL("./pkg/web/pdf_worker.js", import.meta.url), { type: "module" });
+        const terminate = worker.terminate.bind(worker);
+        worker.terminate = () => {
+          terminated++;
+          terminate();
+        };
+        return worker;
+      },
+    });
+    check((await counted.normalizePdf(await fetchBytes("../../fixtures/pdf-import/vector-a4.pdf"), 72, true)).length === 1, "a counted call");
+    const refused = await outcome(counted.normalizePdf(await fetchBytes("../../fixtures/pdf-bombs/jpeg-65535.pdf"), 300, true));
+    check(refused.error?.code === "pdf.too_large", "a counted refusal");
+    check(started === 2 && terminated === 2, `workers: ${started} started, ${terminated} terminated`);
+    report.push("PDF workers: one started for each call, and terminated");
+  }
+
+  // PDF bytes over the input limit reject at once as the module rejects
+  // them, without a worker; the worker gets the caller's bytes alone.
+  {
+    let started = 0;
+    const unstarted = pdf.createPdfImporter({
+      module,
+      startWorker: () => {
+        started++;
+        throw new Error("no worker");
+      },
+    });
+    const over = new Uint8Array(pdf.PDF_INPUT_BYTES + 1);
+    const rawError = (call) => {
+      try {
+        call();
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    };
+    const pairs = [
+      [() => raw.normalizePdf(over, 72, true), () => unstarted.normalizePdf(over, 72, true)],
+      [() => raw.extractLaPostePdf("L24A", over, 203), () => unstarted.extractLaPostePdf("L24A", over, 203)],
+      [() => raw.importPdf(over, "{}"), () => unstarted.importPdf(over, "{}")],
+      [() => raw.importLaPoste(over, '{"format":"L24A"}'), () => unstarted.importLaPoste(over, '{"format":"L24A"}')],
+    ];
+    for (const [rawCall, call] of pairs) {
+      const expected = rawError(rawCall);
+      check(expected?.code === "request.too_large", `the module refuses ${over.length} bytes: ${JSON.stringify(expected)}`);
+      check(same((await outcome(call())).error, expected), "the wrapper refuses them as the module does");
+    }
+    check(started === 0, "a call over the input limit starts no worker");
+    await outcome(unstarted.normalizePdf(over.subarray(1), 72, true));
+    check(started === 1, "a call at the input limit starts a worker");
+    const echoSource =
+      'self.onmessage = ({data: {call, args}}) => self.postMessage({kind: "value", value: args[call === "extractLaPostePdf" ? 1 : 0].buffer.byteLength});';
+    const echoUrl = URL.createObjectURL(new Blob([echoSource], { type: "text/javascript" }));
+    const echo = pdf.createPdfImporter({ module, startWorker: () => new Worker(echoUrl) });
+    const whole = new Uint8Array(64 * 1024 * 1024);
+    whole[100] = 7;
+    const view = whole.subarray(100, 110);
+    check((await echo.normalizePdf(view, 72, true)) === 10, "the worker gets the view's 10 bytes alone");
+    check((await echo.extractLaPostePdf("L24A", view, 203)) === 10, "the worker gets the view's bytes alone");
+    check(whole.byteLength === 64 * 1024 * 1024 && view.length === 10 && view[0] === 7, "the caller's bytes stay as they are");
+    URL.revokeObjectURL(echoUrl);
+    report.push(`PDF input: over ${pdf.PDF_INPUT_BYTES} bytes refused as the module refuses them, a view copied alone`);
   }
 
   // The wrapper gives the raw module's results.
