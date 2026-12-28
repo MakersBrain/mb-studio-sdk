@@ -1274,7 +1274,10 @@ fn rect(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, 
 /// centre. Its outline is the band `t` dots wide about the (w - t) by (h - t) ellipse, which
 /// runs half the outline's width inside the box: the dots whose centre is within t / 2 of it,
 /// as an SVG stroke of that ellipse covers them and mb-studio's canvas draws it
-/// (`insetOutline`). An outline that meets itself (2t >= min(w, h)) fills the shape.
+/// (`insetOutline`). An outline that meets itself (2t >= min(w, h)) leaves no hole: every
+/// point inside the centre line is within t / 2 of it, so the band covers the box's whole
+/// ellipse and reaches past it where the stroke does. An outline as wide as the box's shorter
+/// side or wider (t >= min(w, h)), which has no centre line, fills the shape.
 #[allow(clippy::too_many_arguments)]
 fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i32, ink: Ink) {
     let rx = w as i64;
@@ -1282,7 +1285,8 @@ fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i3
     let cx = 2 * x as i64 + w as i64 - 1;
     let cy = 2 * y as i64 + h as i64 - 1;
     let t = i64::from(t.max(1));
-    let band = (!fill && 2 * t < rx.min(ry)).then(|| OutlineBand::new(rx - t, ry - t, t));
+    let band = (!fill && t < rx.min(ry)).then(|| OutlineBand::new(rx - t, ry - t, t));
+    let meets = 2 * t >= rx.min(ry);
     let inner_x = rx - 2 * t;
     let inner_y = ry - 2 * t;
     for yy in y..y + h {
@@ -1294,12 +1298,14 @@ fn ellipse(c: &mut GrayRaster, x: i32, y: i32, w: i32, h: i32, fill: bool, t: i3
                 // The ring between the box's ellipse and the one inset by t is all in the band:
                 // each of its points lies on the ellipse whose semi-axes are both s longer than
                 // the centre line's, for some s of at most t / 2 dots either way, and so within
-                // |s| of the centre line's point at the same parameter. Only the dots outside
-                // the ring are measured.
+                // |s| of the centre line's point at the same parameter. When the outline meets
+                // itself the ring is the box's whole ellipse. Only the dots outside the ring
+                // are measured.
                 Some(band) => {
                     (outer
-                        && dx * dx * inner_y * inner_y + dy * dy * inner_x * inner_x
-                            >= inner_x * inner_x * inner_y * inner_y)
+                        && (meets
+                            || dx * dx * inner_y * inner_y + dy * dy * inner_x * inner_x
+                                >= inner_x * inner_x * inner_y * inner_y))
                         || band.contains(dx.abs(), dy.abs())
                 }
                 None => outer,
@@ -1328,7 +1334,7 @@ struct OutlineBand {
 }
 impl OutlineBand {
     /// The band `radius` wide either side of the ellipse with semi-axes `a` (across) and `b`
-    /// (down), each above `radius`.
+    /// (down), each above zero.
     fn new(a: i64, b: i64, radius: i64) -> Self {
         let (major, minor) = (a.max(b), a.min(b));
         let (long, short, half) = (major as f64, minor as f64, radius as f64);

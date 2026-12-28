@@ -125,10 +125,13 @@ fn whole_ellipse(w: i64, h: i64) -> Dots {
 /// near the band's edges measured again from the nearest point, found by a
 /// golden-section search between the stamped points either side. A dot
 /// exactly t / 2 away, which rounding could put either side, is in it, as
-/// the renderer, deciding those on the axes in integers, has it. An outline
-/// that meets itself is the whole ellipse.
+/// the renderer, deciding those on the major axis in integers, has it. For
+/// an outline that meets itself (2t >= min(w, h)) the discs cover the
+/// inside of the centre line too, as the stroke does. An outline as wide as
+/// the box's shorter side or wider has no centre line: the renderer fills
+/// the ellipse.
 fn band(w: i64, h: i64, t: i64) -> Dots {
-    if 2 * t >= w.min(h) {
+    if t >= w.min(h) {
         return whole_ellipse(w, h);
     }
     let (a, b, r) = ((w - t) as f64 / 2.0, (h - t) as f64 / 2.0, t as f64 / 2.0);
@@ -256,20 +259,84 @@ fn a_dot_exactly_half_the_outline_away_prints() {
 }
 
 #[test]
-fn an_outline_that_meets_itself_fills_the_ellipse() {
+fn an_outline_that_meets_itself_prints_its_stroke() {
     for dpi in DPIS {
         // 6 by 4 mm: at 203 dpi 48 by 32 dots, so a 2 mm outline (16 dots)
-        // just meets itself; 1.9 mm (15 dots) leaves a hole.
-        for outline_um in [2_000, 2_500, 4_000] {
+        // just meets itself, and 2.5 mm (20 dots) more so: the stroke covers
+        // the whole ellipse and reaches a little past it at the shoulders.
+        // 1.9 mm (15 dots) leaves a hole.
+        for outline_um in [2_000, 2_500] {
             let case = (6_000, 4_000, outline_um);
             let (dots, w, h) = outline(dpi, case);
-            assert!(2 * outline_dots(case, dpi) >= w.min(h));
+            let t = outline_dots(case, dpi);
+            assert!(2 * t >= w.min(h) && t < w.min(h), "{case:?} at {dpi} dpi");
+            assert_eq!(dots, band(w, h, t), "{case:?} at {dpi} dpi");
             let (filled, ..) = shape(dpi, "ellipse", case, r#","fill":true"#);
-            assert_eq!(dots, filled, "{case:?} at {dpi} dpi");
-            assert_close(&dots, &whole_ellipse(w, h), &format!("{case:?}"));
+            assert!(filled.is_subset(&dots), "{case:?} at {dpi} dpi");
+            assert!(dots.len() > filled.len(), "{case:?} at {dpi} dpi");
         }
+        // 4 mm is as wide as the box's shorter side or wider: there is no
+        // centre line, and the outline fills the ellipse.
+        let case = (6_000, 4_000, 4_000);
+        let (dots, w, h) = outline(dpi, case);
+        assert!(outline_dots(case, dpi) >= w.min(h));
+        let (filled, ..) = shape(dpi, "ellipse", case, r#","fill":true"#);
+        assert_eq!(dots, filled, "{case:?} at {dpi} dpi");
+        assert_close(&dots, &whole_ellipse(w, h), &format!("{case:?}"));
         let (holed, w, h) = outline(dpi, (6_000, 4_000, 1_900));
         assert!(!holed.contains(&(w / 2, h / 2)), "at {dpi} dpi");
+    }
+}
+
+#[test]
+fn a_thicker_outline_never_prints_fewer_dots() {
+    // Where the outline first meets itself: a 40 by 4 mm ellipse with a
+    // 2 mm outline against 1.9 mm, and a 15 by 2 mm one with a 1 mm outline
+    // against 0.9 mm, at 300 dpi; and 6 by 4 mm with a 2 mm outline at 203
+    // dpi. Painting only the box's ellipse there printed 17,452, 3,348 and
+    // 1,208 dots, fewer than the thinner outline.
+    for (case, thinner, expected) in [
+        ((40_000, 4_000, 2_000), 1_900, 19_372),
+        ((15_000, 2_000, 1_000), 900, 3_676),
+    ] {
+        let (dots, w, h) = outline(300, case);
+        let t = outline_dots(case, 300);
+        assert!(2 * t >= w.min(h), "{case:?}");
+        assert_eq!(dots.len(), expected, "{case:?}");
+        assert_eq!(dots, band(w, h, t), "{case:?}");
+        let (holed, ..) = outline(300, (case.0, case.1, thinner));
+        assert!(
+            holed.len() < dots.len(),
+            "{case:?}: {} dots at {thinner} µm",
+            holed.len()
+        );
+    }
+    let (dots, ..) = outline(203, (6_000, 4_000, 2_000));
+    assert_eq!(dots.len(), 1_224);
+    // At 203 dpi, every width of outline from one dot to one short of the
+    // box's shorter side prints at least as many dots as the one a dot
+    // thinner.
+    let micrometres = |dots: i64| (dots * 25_400 + 101) / 203;
+    for (w, h) in [
+        (48, 32),
+        (320, 32),
+        (120, 16),
+        (40, 40),
+        (24, 8),
+        (60, 10),
+        (33, 120),
+    ] {
+        let mut fewest = 0;
+        for t in 1..w.min(h) {
+            let (dots, ..) = outline(203, (micrometres(w), micrometres(h), micrometres(t)));
+            assert!(
+                dots.len() >= fewest,
+                "{w} by {h} dots: t = {t} prints {}, t = {} printed {fewest}",
+                dots.len(),
+                t - 1
+            );
+            fewest = dots.len();
+        }
     }
 }
 
