@@ -416,6 +416,20 @@ These changes make the first release, 0.1.0.
   dimensions, so a PDF that inflates to gigabytes can exhaust the module's
   memory, as it could before ("Open for E2 and E4"); that needs a story of
   its own.
+- CI's `rust-tests` job installs Ghostscript, poppler's tools and qpdf
+  (the Ubuntu packages `ghostscript`, `poppler-utils` and `qpdf`) before
+  `cargo test`, for the PDF tests of E4 (story E4-47).
+  `mb-studio-render`'s `tests/pdf_support` finds them on `PATH`, runs them,
+  and reads Ghostscript's `tiffsep` plates, under their spot names decoded,
+  and poppler's grey render; both fail on a file the tool repairs or reads
+  only in part. `tests/pdf_tools.rs` runs each tool on a page written by
+  hand, whose spot colour overprints a black band in one place and knocks
+  it out in another, and on damaged variants of it. A test that cannot find a tool skips and names the command that
+  provides it, `nix shell nixpkgs#ghostscript nixpkgs#poppler-utils
+  nixpkgs#qpdf -c cargo test --workspace --all-features --locked`; the job
+  sets `MB_STUDIO_REQUIRE_PDF_TOOLS` (any value except empty or `0` counts),
+  under which it fails instead. The
+  crates and the package do not change.
 - `mb-studio-render` builds the scene of one page of a v6 document (story
   E4-04), the one drawing of the page that the backends of E4 are to draw:
   `scene::build_page(document, page, profile, options)`, with `model`,
