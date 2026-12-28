@@ -111,6 +111,12 @@ build_module "$lib"
 # legitimate PDFs measured peak at 217 MiB, under half of it.
 build_module mb_studio_pdf --no-default-features --features import-pdf \
   -- -C link-arg=--max-memory=536870912
+# The PDF module's wrapper (story E3-51), which runs each call in a worker of
+# its own: its browser files beside the web bindings, its Node files beside
+# the Node bindings.
+cp "$crate/js/pdf.js" "$crate/js/pdf.d.ts" "$crate/js/pdf_host.js" "$crate/js/pdf_call.js" \
+  "$crate/js/pdf_worker.js" "$crate/pkg/web/"
+cp "$crate/js/pdf.mjs" "$crate/js/pdf_worker.mjs" "$crate/pkg/node/"
 python3 "$sdk_root/scripts/stamp_wasm_bindings.py" "$crate/pkg" "$crate_name"
 cp "$sdk_root/LICENSE" "$crate/LICENSE"
 (cd "$crate" && npm run build:types && npm run check:types)
