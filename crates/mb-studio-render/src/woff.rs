@@ -72,12 +72,15 @@ fn woff2(bytes: &[u8]) -> Option<u64> {
             _ => [0; 4],
         };
         let orig_length = reader.base128()?;
-        // As wuff reads it (`is_transformed`): `glyf` and `loca` are
-        // transformed unless their version is 3, other tables unless it is
-        // 0, and a transformed table gives the length of its stream.
+        // As wuff reads it (`is_transformed`), and Google's reference
+        // decoder: `glyf` and `loca` are transformed in version 0 alone
+        // (3 is their null transform, and 1 and 2, reserved, are read as it
+        // too), other tables in any version but 0; a transformed table gives
+        // the length of its stream. Read otherwise, the rest of the
+        // directory is read out of step with wuff's.
         let version = flags >> 6;
         let transformed = if matches!(&tag, b"glyf" | b"loca") {
-            version != 3
+            version == 0
         } else {
             version != 0
         };
@@ -253,6 +256,17 @@ mod tests {
         assert_eq!(
             declared_sfnt_size(&woff2(&[0, 1, 0, 0], 2, 0, &entries)),
             Some(12 + 32 + 1000 + 16)
+        );
+        // Nor are `glyf` and `loca` of version 1, as wuff reads them: the
+        // directory of the review's file whose `head` unwraps to 120 MiB,
+        // which a check that read a stream length after them missed.
+        let entries = [
+            0x4a, 0x10, 0x4b, 0x10, 0x01, 0xbc, 0x85, 0x83, 0x09, 0x3f, 0x00, 0x10, 0x41, 0x41,
+            0x10,
+        ];
+        assert_eq!(
+            declared_sfnt_size(&woff2(&[0, 1, 0, 0], 4, 1000, &entries)),
+            Some(12 + 4 * 16 + 16 + 16 + 125_911_436 + 16)
         );
         // An arbitrary tag, then `hmtx` (index 3) in version 1, transformed,
         // whose stream is longer than its table.

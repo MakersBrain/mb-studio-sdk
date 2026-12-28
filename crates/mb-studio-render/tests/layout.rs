@@ -13,8 +13,8 @@
 //! `UPDATE_LAYOUT=1 cargo test -p mb-studio-render --features text-layout
 //! --test layout` rewrites `fixtures/layout/s2/lines.json` and `diff.json`.
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mb_studio_render::layout::{
     Align, ClusterFlags, FontSources, Hyphen, LayoutErrorCode, LayoutRequest, LineEnd,
@@ -977,25 +977,36 @@ fn woff_and_woff2_faces_lay_out_as_their_truetype_face() {
     assert_eq!(strip(lay_out(&mut TextEngine::new(), &request)), laid[0]);
 }
 
-/// The smallest block the allocator counts as huge: four times what a face
-/// may unwrap to, and far more than any layout of this file allocates.
-const HUGE: usize = 64 << 20;
+/// The smallest block the allocator counts as large: more than half of what
+/// a face may unwrap to, and far more than a layout of this file allocates
+/// otherwise.
+const LARGE: usize = 32 << 20;
 
-/// How many huge blocks the test binary has allocated.
-static HUGE_BLOCKS: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    /// How many large blocks this thread has allocated.
+    static LARGE_BLOCKS: Cell<usize> = const { Cell::new(0) };
+}
 
-/// Counts the huge blocks, so that the WOFF test sees whether wuff reserved
-/// what a file claims. Other tests may run meanwhile, but none allocates a
-/// huge block.
+/// How many large blocks this thread has allocated. Each test runs on a
+/// thread of its own, so a test counts its own blocks alone, whatever the
+/// others allocate meanwhile.
+fn large_blocks() -> usize {
+    LARGE_BLOCKS.with(Cell::get)
+}
+
+/// Counts each thread's large blocks, so that the WOFF and collection tests
+/// see whether the engine reserved what a file claims.
 struct Counting;
 
-// SAFETY: every call is passed on to `System` unchanged; the counter is an
-// atomic and allocates nothing. `alloc_zeroed` and `realloc` keep their
-// default bodies, which go through `alloc` and `dealloc`.
+// SAFETY: every call is passed on to `System` unchanged. The counter is a
+// thread-local `Cell` with a constant initialiser and no destructor, which
+// allocates and registers nothing, and `try_with` skips it while the thread
+// is torn down. `alloc_zeroed` and `realloc` keep their default bodies,
+// which go through `alloc` and `dealloc`.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if layout.size() >= HUGE {
-            HUGE_BLOCKS.fetch_add(1, Ordering::SeqCst);
+        if layout.size() >= LARGE {
+            let _ = LARGE_BLOCKS.try_with(|count| count.set(count.get() + 1));
         }
         // SAFETY: the caller's contract for `alloc`, passed on.
         unsafe { System.alloc(layout) }
@@ -1083,7 +1094,7 @@ fn zeros_zlib(copies: usize) -> Vec<u8> {
 /// The E4-09 review's WOFF bombs: wuff sizes its buffers by a file's
 /// headers, so the engine reads them first and refuses a face that claims
 /// more than `MAX_RESOURCE_BYTES` without decompressing it, and keeps
-/// refusing it.
+/// refusing it, without reserving a large block.
 #[test]
 fn woff_faces_that_claim_too_much_are_refused_before_they_unwrap() {
     // 76 bytes that claim a table of 3.75 GiB.
@@ -1114,7 +1125,7 @@ fn woff_faces_that_claim_too_much_are_refused_before_they_unwrap() {
         fonts.fonts.push(font(id, json!({ "resource": sha256 })));
     }
     let mut engine = TextEngine::new();
-    let huge = HUGE_BLOCKS.load(Ordering::SeqCst);
+    let large = large_blocks();
     for (index, id) in ["claims", "bomb", "woff2"].into_iter().enumerate() {
         let story = story(json!({ "font": id }), "abc", Value::Null, Value::Null);
         for _ in 0..2 {
@@ -1128,10 +1139,102 @@ fn woff_faces_that_claim_too_much_are_refused_before_they_unwrap() {
             );
         }
     }
-    assert_eq!(HUGE_BLOCKS.load(Ordering::SeqCst), huge);
+    assert_eq!(large_blocks(), large);
     // The engine still lays out its other faces.
     let fine = story(json!({}), "abc", Value::Null, Value::Null);
     lay_out(&mut engine, &fonts.request(&fine, 10_000.0));
+}
+
+/// A font collection of one face whose `records` table records all name
+/// one table of `table` zero bytes: the face they make is `records` times
+/// that table, and no font.
+fn collection_sharing_one_table(records: u16, table: usize) -> Vec<u8> {
+    let tables_at = 16 + 12 + 16 * u32::from(records);
+    let mut file = Vec::new();
+    file.extend_from_slice(b"ttcf");
+    for field in [0x0001_0000_u32, 1, 16, 0x0001_0000] {
+        file.extend_from_slice(&field.to_be_bytes());
+    }
+    file.extend_from_slice(&records.to_be_bytes());
+    file.extend_from_slice(&[0; 6]);
+    for tag in 1..=u32::from(records) {
+        for field in [tag, 0, tables_at, table as u32] {
+            file.extend_from_slice(&field.to_be_bytes());
+        }
+    }
+    file.resize(file.len() + table, 0);
+    file
+}
+
+/// The fonts `f0`, the Book face, and `collection`, the face of `bytes`.
+fn with_collection(bytes: Vec<u8>) -> Fonts {
+    let mut fonts = Fonts::new(&[("f0", "dejavu-sans-400.ttf")]);
+    let sha256 = sha256_hex(&bytes);
+    fonts
+        .store
+        .put(&sha256, "font/collection", bytes)
+        .expect("stored");
+    fonts
+        .fonts
+        .push(font("collection", json!({ "resource": sha256 })));
+    fonts
+}
+
+/// A collection's first face must fit where an unwrapped face does, however
+/// often its records name one table: 82 KB whose 4,096 records name one
+/// 16 KiB table make a face of 64 MiB, refused before it is cut out.
+#[test]
+fn a_collection_whose_records_repeat_a_table_is_held_to_the_cap() {
+    let fonts = with_collection(collection_sharing_one_table(4096, 16 << 10));
+    let story = story(
+        json!({ "font": "collection" }),
+        "abc",
+        Value::Null,
+        Value::Null,
+    );
+    let large = large_blocks();
+    let error = TextEngine::new()
+        .lay_out(&fonts.request(&story, 10_000.0))
+        .expect_err("refused");
+    assert_eq!(
+        (error.code, error.font),
+        (LayoutErrorCode::FontTooLarge, Some(1))
+    );
+    assert_eq!(large_blocks(), large);
+}
+
+/// A face refused for its own bytes stays refused: a later layout gets the
+/// same error without the face being read again. 64 KB whose 3,000 records
+/// name one 16 KiB table make a face of 47 MiB, under the limit, which is
+/// cut out of its collection once, a large block, and is no font.
+#[test]
+fn a_face_refused_for_its_bytes_is_not_read_again() {
+    let fonts = with_collection(collection_sharing_one_table(3000, 16 << 10));
+    let story = story(
+        json!({ "font": "collection" }),
+        "abc",
+        Value::Null,
+        Value::Null,
+    );
+    let mut engine = TextEngine::new();
+    let mut counts = Vec::new();
+    for _ in 0..3 {
+        let large = large_blocks();
+        let error = engine
+            .lay_out(&fonts.request(&story, 10_000.0))
+            .expect_err("refused");
+        assert_eq!(
+            (error.code, error.font),
+            (LayoutErrorCode::FontUnreadable, Some(1))
+        );
+        counts.push(large_blocks() - large);
+    }
+    assert!(counts[0] > 0, "{counts:?}");
+    assert_eq!(&counts[1..], [0, 0]);
+    // A new engine reads it again.
+    let large = large_blocks();
+    let _ = TextEngine::new().lay_out(&fonts.request(&story, 10_000.0));
+    assert!(large_blocks() > large);
 }
 
 /// A collection lays out as its first face alone (v5 draws the first face):
