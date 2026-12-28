@@ -439,4 +439,5 @@ These changes make the first release, 0.1.0.
   goldens and the five valid documents, which `tests/scene.rs` and
   `tests/scene_corpus.rs` compare and `UPDATE_SCENES=1` writes. No
   backend draws a scene yet, so no output, record or golden changes, and
-  the WebAssembly module does not change.
+  the WebAssembly engine does not call the scene: the Studio module keeps
+  its raw size and the PDF module its bytes.
