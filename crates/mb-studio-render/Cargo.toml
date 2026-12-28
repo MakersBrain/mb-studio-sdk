@@ -155,6 +155,10 @@ name = "v5_core"
 required-features = ["v5"]
 
 [[test]]
+name = "v5_ellipse"
+required-features = ["v5"]
+
+[[test]]
 name = "v5_laposte"
 required-features = ["v5"]
 

@@ -6,6 +6,7 @@
 //! drawings of E3-02 among them. `tools/convert-v5/tests/projection.rs`
 //! holds the projection to the whole corpus.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -842,6 +843,84 @@ fn a_drawing_is_written_as_the_editor_writes_it() {
             "opacity=\"0.5\"/></svg>"
         )
     );
+}
+
+/// The black dots of a projected page, as column and row.
+fn dots(document: &Document) -> BTreeSet<(i64, i64)> {
+    let raster = render::render(document, render::options_for_document(document)).unwrap();
+    let mut dots = BTreeSet::new();
+    for y in 0..raster.height {
+        for x in 0..raster.width {
+            if raster.pixels[(y * raster.width + x) as usize] == 1 {
+                dots.insert((i64::from(x), i64::from(y)));
+            }
+        }
+    }
+    dots
+}
+
+/// A native ellipse's outline (v5 `ellipse`) prints where the drawing of
+/// the same ellipse does, which strokes it inset by half the outline's
+/// width (`thermalSvgResource`), as mb-studio's canvas shows it
+/// (`insetOutline`). A fill of white to white sends the ellipse through the
+/// drawing without adding a dot. resvg draws the drawing at 96 pixels per
+/// inch, about two dots at 203 dpi, before it is scaled to the box, so the
+/// two agree within a few dots rather than dot for dot.
+#[test]
+fn a_native_ellipse_outline_prints_where_its_drawing_does() {
+    let white = json!({"type": "linear", "stops": [
+        {"offset": 0, "color": "#FFFFFF"}, {"offset": 1000, "color": "#FFFFFF"}
+    ]});
+    let cases = [
+        (15_000, 9_000, 600),
+        (15_000, 9_000, 200),
+        (10_000, 10_000, 300),
+        (30_000, 16_000, 1_000),
+        (5_000, 15_000, 400),
+        (6_000, 4_000, 2_000),
+    ];
+    let bounds = |dots: &BTreeSet<(i64, i64)>| {
+        let xs = dots.iter().map(|dot| dot.0);
+        let ys = dots.iter().map(|dot| dot.1);
+        [xs.clone().min(), ys.clone().min(), xs.max(), ys.max()].map(Option::unwrap)
+    };
+    // The farthest a dot of `from` lies from every dot of `to`, in dots
+    // across or down, whichever is more.
+    let farthest = |from: &BTreeSet<(i64, i64)>, to: &BTreeSet<(i64, i64)>| {
+        from.iter()
+            .map(|&(x, y)| {
+                to.iter()
+                    .map(|&(u, v)| (x - u).abs().max((y - v).abs()))
+                    .min()
+                    .unwrap()
+            })
+            .max()
+            .unwrap()
+    };
+    for (width, height, outline) in cases {
+        let native = json!({"id": "e", "type": "ellipse",
+            "transform": {"x": 2000, "y": 2000, "width": width, "height": height},
+            "stroke": {"paint": solid(), "width": outline}});
+        let mut drawn = native.clone();
+        drawn["fill"] = white.clone();
+        let native = project(&document(json!([native]), |_| {})).unwrap();
+        let drawn = project(&document(json!([drawn]), |_| {})).unwrap();
+        assert!(matches!(native.elements[0], Element::Ellipse { .. }));
+        assert!(matches!(drawn.elements[0], Element::Svg { .. }));
+        let (native, drawn) = (dots(&native), dots(&drawn));
+        let case = format!(
+            "{width} by {height} µm, outline {outline} µm: {} dots native, {} drawn",
+            native.len(),
+            drawn.len()
+        );
+        let ratio = drawn.len() as f64 / native.len() as f64;
+        assert!((0.7..=1.3).contains(&ratio), "{case}");
+        for (native, drawn) in bounds(&native).into_iter().zip(bounds(&drawn)) {
+            assert!((native - drawn).abs() <= 1, "{case}");
+        }
+        assert!(farthest(&native, &drawn) <= 3, "{case}");
+        assert!(farthest(&drawn, &native) <= 3, "{case}");
+    }
 }
 
 /// Two elements with the same drawing share its one resource.
