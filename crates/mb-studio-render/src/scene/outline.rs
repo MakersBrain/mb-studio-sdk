@@ -38,6 +38,11 @@ impl Shape {
     /// - **A line**: from its start to its end, open.
     /// - **A polygon**: its corners in order, closed.
     /// - **A path**: its commands.
+    /// - **The modules of a code** (story E4-08), which are only filled: for
+    ///   each row, top first, each run of dark cells, left first, as a
+    ///   rectangle from its top-left corner, clockwise, closed. Runs that
+    ///   meet share their edges exactly, so the nonzero fill covers the dark
+    ///   cells with no seam between them.
     ///
     /// The fill and the outline share the path, as the canvas's SVG drawing
     /// does: under a translucent outline, the fill shows inside the path and
@@ -88,6 +93,11 @@ impl Shape {
                 None => Vec::new(),
             },
             Geometry::Path { commands, .. } => commands.clone(),
+            Geometry::Modules {
+                columns,
+                rows,
+                dark,
+            } => modules(columns, rows, dark),
         }
     }
 
@@ -181,12 +191,78 @@ fn ellipse(inner: Rect) -> Vec<PathCommand> {
     ]
 }
 
+/// The dark cells of a code's modules as rectangles, one for each run of
+/// dark cells in a row. A row or a column past the edges given is left out.
+fn modules(columns: &[f64], rows: &[f64], dark: &[String]) -> Vec<PathCommand> {
+    let at = |x: f64, y: f64| Point { x, y };
+    let mut path = Vec::new();
+    for (row, cells) in dark.iter().enumerate() {
+        let (Some(&top), Some(&bottom)) = (rows.get(row), rows.get(row + 1)) else {
+            break;
+        };
+        let cells = cells.as_bytes();
+        let mut column = 0;
+        while column < cells.len() {
+            if cells[column] != b'1' {
+                column += 1;
+                continue;
+            }
+            let start = column;
+            while column < cells.len() && cells[column] == b'1' {
+                column += 1;
+            }
+            let (Some(&left), Some(&right)) = (columns.get(start), columns.get(column)) else {
+                break;
+            };
+            path.extend([
+                PathCommand::MoveTo(at(left, top)),
+                PathCommand::LineTo(at(right, top)),
+                PathCommand::LineTo(at(right, bottom)),
+                PathCommand::LineTo(at(left, bottom)),
+                PathCommand::Close,
+            ]);
+        }
+    }
+    path
+}
+
 #[cfg(test)]
 mod tests {
-    use super::KAPPA;
+    use super::{KAPPA, modules};
+    use crate::scene::{PathCommand, Point};
 
     #[test]
     fn kappa_is_four_thirds_of_root_two_less_one() {
         assert!((KAPPA - 4.0 / 3.0 * (2f64.sqrt() - 1.0)).abs() < 1e-15);
+    }
+
+    #[test]
+    fn the_modules_are_a_rectangle_for_each_run_of_dark_cells() {
+        let path = modules(
+            &[0.0, 10.0, 20.0, 30.0],
+            &[0.0, 10.0, 20.0],
+            &["110".to_owned(), "101".to_owned()],
+        );
+        let rectangle = |left: f64, top: f64, right: f64, bottom: f64| {
+            [
+                PathCommand::MoveTo(Point { x: left, y: top }),
+                PathCommand::LineTo(Point { x: right, y: top }),
+                PathCommand::LineTo(Point {
+                    x: right,
+                    y: bottom,
+                }),
+                PathCommand::LineTo(Point { x: left, y: bottom }),
+                PathCommand::Close,
+            ]
+        };
+        let expected: Vec<PathCommand> = [
+            rectangle(0.0, 0.0, 20.0, 10.0),
+            rectangle(0.0, 10.0, 10.0, 20.0),
+            rectangle(20.0, 10.0, 30.0, 20.0),
+        ]
+        .concat();
+        assert_eq!(path, expected);
+        // Edges past those given leave the rest out.
+        assert_eq!(modules(&[0.0, 10.0], &[0.0, 10.0], &["11".to_owned()]), []);
     }
 }

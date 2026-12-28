@@ -5,19 +5,20 @@
 use std::collections::HashMap;
 
 use crate::model::generated::{
-    Bounds, ColorRef, Dither as DocumentDither, Element, ElementFillRule, ElementFit,
-    ElementOverflow, ImageCrop, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
-    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
-    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
-    Transform as DocumentTransform,
+    Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
+    ElementFit, ElementOverflow, ElementSymbology, ImageCrop, OutputProfile, Page, PageTrimShape,
+    Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand, PathGenerator,
+    RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin,
+    StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
 };
 
+use super::code::{self, Ink, Placed, Refusal};
 use super::error::{SceneError, SceneErrorCode};
 use super::shapes::{self, Corners, fraction};
 use super::types::{
-    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Image, Item, Join, PageScene,
-    Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop,
-    Stroke, Transform, Trim,
+    Cap, Clip, Colour, Crop, Dither, ErrorCorrection, FillRule, Fit, Geometry, Group, Image, Item,
+    Join, PageScene, Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot,
+    SpotRole, Stop, Stroke, Symbology, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
 
@@ -80,7 +81,7 @@ pub(super) fn build(
         None => Trim::Rectangle { corner_radius: 0.0 },
     };
     let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
-    let mut builder = Builder::new(document, page, page_index, partial);
+    let mut builder = Builder::new(document, page, page_index, dpi, partial);
     let background = page
         .background
         .as_ref()
@@ -330,6 +331,8 @@ struct Builder<'d> {
     document: &'d StudioDocument,
     page: &'d Page,
     page_index: usize,
+    /// The scene's dpi, on whose dots barcodes and QR codes are laid out.
+    dpi: Option<u16>,
     /// For each element of the page, by index, the element that encloses it:
     /// the group that lists its id among its children, the first one when two
     /// do, which `validate` refuses (rule 3), or the first element of that
@@ -360,7 +363,13 @@ struct Builder<'d> {
 }
 
 impl<'d> Builder<'d> {
-    fn new(document: &'d StudioDocument, page: &'d Page, page_index: usize, partial: bool) -> Self {
+    fn new(
+        document: &'d StudioDocument,
+        page: &'d Page,
+        page_index: usize,
+        dpi: Option<u16>,
+        partial: bool,
+    ) -> Self {
         let mut parents = HashMap::new();
         let mut first = HashMap::new();
         for (index, element) in page.elements.iter().enumerate() {
@@ -393,6 +402,7 @@ impl<'d> Builder<'d> {
             document,
             page,
             page_index,
+            dpi,
             up,
             visits: vec![Visit::New; page.elements.len()],
             zones,
@@ -408,9 +418,9 @@ impl<'d> Builder<'d> {
 
     fn error(&self, code: SceneErrorCode, element: Option<usize>) -> SceneError {
         SceneError {
-            code,
             page: Some(self.page_index),
             element,
+            ..SceneError::new(code)
         }
     }
 
@@ -648,6 +658,7 @@ impl<'d> Builder<'d> {
                 }
             },
             clip: None,
+            code: None,
             items: Vec::new(),
         };
         let at = Some(index);
@@ -775,8 +786,64 @@ impl<'d> Builder<'d> {
                 })]
             }
             Element::Svg { .. } => self.pending(index, SceneErrorCode::SvgPending)?,
-            Element::Barcode { .. } | Element::QrCode { .. } => {
-                self.pending(index, SceneErrorCode::CodePending)?
+            Element::Barcode {
+                data,
+                symbology,
+                human_readable,
+                color,
+                ..
+            } => {
+                let placed = placed(origin, transform, bounds, millidegrees);
+                let ink = self.code_ink(color.as_ref(), alpha, at)?;
+                let symbology = match symbology {
+                    ElementSymbology::Code128 => Symbology::Code128,
+                    ElementSymbology::Ean13 => Symbology::Ean13,
+                    ElementSymbology::UpcA => Symbology::UpcA,
+                    ElementSymbology::Code39 => Symbology::Code39,
+                };
+                let group = code::barcode(
+                    &placed,
+                    self.dpi,
+                    symbology,
+                    data.as_str(),
+                    *human_readable,
+                    &ink,
+                )
+                .map_err(|refusal| self.refusal(refusal, at))?;
+                vec![Item::Group(group)]
+            }
+            Element::QrCode {
+                data,
+                error_correction,
+                fit_to_box,
+                quiet_zone,
+                color,
+                ..
+            } => {
+                let placed = placed(origin, transform, bounds, millidegrees);
+                let ink = self.code_ink(color.as_ref(), alpha, at)?;
+                let error_correction = match error_correction {
+                    ElementErrorCorrection::L => ErrorCorrection::L,
+                    ElementErrorCorrection::M => ErrorCorrection::M,
+                    ElementErrorCorrection::Q => ErrorCorrection::Q,
+                    ElementErrorCorrection::H => ErrorCorrection::H,
+                };
+                // The schema's 0 to 16 modules.
+                let quiet_zone = u8::try_from(*quiet_zone)
+                    .ok()
+                    .filter(|modules| *modules <= 16)
+                    .ok_or(out_of_range)?;
+                let group = code::qr(
+                    &placed,
+                    self.dpi,
+                    data.as_str(),
+                    error_correction,
+                    quiet_zone,
+                    *fit_to_box,
+                    &ink,
+                )
+                .map_err(|refusal| self.refusal(refusal, at))?;
+                vec![Item::Group(group)]
             }
             Element::Text { path: Some(_), .. } => {
                 self.pending(index, SceneErrorCode::TextPathPending)?
@@ -793,6 +860,39 @@ impl<'d> Builder<'d> {
             Element::Group { .. } => Vec::new(),
         };
         Ok(group)
+    }
+
+    /// The colour and alpha of a barcode's or a QR code's items: its colour,
+    /// black when it has none, as v5 draws it.
+    fn code_ink(
+        &self,
+        colour: Option<&ColorRef>,
+        alpha: u16,
+        at: Option<usize>,
+    ) -> Result<Ink, SceneError> {
+        Ok(Ink {
+            colour: match colour {
+                Some(colour) => self.colour(colour, at)?,
+                None => Colour {
+                    rgba: [0, 0, 0, 255],
+                    spot: None,
+                },
+            },
+            alpha,
+        })
+    }
+
+    /// The error of a code that could not be drawn.
+    fn refusal(&self, refusal: Refusal, at: Option<usize>) -> SceneError {
+        match refusal {
+            Refusal::OutOfRange => self.error(SceneErrorCode::OutOfRange, at),
+            Refusal::Barcode => self.error(SceneErrorCode::Barcode, at),
+            Refusal::Qr => self.error(SceneErrorCode::Qr, at),
+            Refusal::QrTooSmall(dots) => SceneError {
+                dots: Some(u32::try_from(dots).unwrap_or(u32::MAX)),
+                ..self.error(SceneErrorCode::QrTooSmall, at)
+            },
+        }
     }
 
     /// An element the scene does not draw yet: listed once, with its group
@@ -1033,6 +1133,24 @@ fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathC
         .collect()
 }
 
+/// An element's box as the code module reads it: in whole micrometres from
+/// the page's corner, and as the scene holds it.
+fn placed(
+    origin: [i64; 2],
+    transform: &DocumentTransform,
+    bounds: Rect,
+    millidegrees: i64,
+) -> Placed {
+    Placed {
+        x: i128::from(origin[0]) + i128::from(transform.x.0),
+        y: i128::from(origin[1]) + i128::from(transform.y.0),
+        width: transform.width.0.get(),
+        height: transform.height.0.get(),
+        bounds,
+        turned: millidegrees != 0,
+    }
+}
+
 /// A length or a coordinate as the scene holds it, rounded to whole
 /// nanometres, so that the scene's JSON form reads back exactly (see the
 /// module documentation, "Types"). `None` past [`MAX_COORDINATE`], and for a
@@ -1199,7 +1317,7 @@ mod tests {
     /// the page of [`chained`] follows, and the alphas of its rectangles.
     fn build_chained(groups: usize, leaves: usize, cycle: usize) -> (usize, Vec<u16>) {
         let document = chained(groups, leaves, cycle);
-        let mut builder = Builder::new(&document, &document.pages[0], 0, false);
+        let mut builder = Builder::new(&document, &document.pages[0], 0, None, false);
         let alphas = builder
             .items()
             .unwrap()
