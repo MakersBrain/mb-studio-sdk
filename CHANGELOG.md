@@ -701,14 +701,20 @@ These changes make the first release, 0.1.0.
   layout. Paragraphs keep their own `align` and `lineHeight`; without a line
   height, lines are one size apart, as v4 laid them out. Lines break with
   `overflow-wrap: anywhere`, two or more soft hyphens in a row count as one,
-  and a character the run's face lacks draws its `.notdef`. Each engine
-  keeps a bounded cache of paragraph layouts, so a keystroke lays out one
-  paragraph. Errors are typed (`resource.missing`, `layout.*`) but not yet
-  in `fixtures/engine-errors.json`, since no export lays text out. Spike
+  and a character the run's face lacks draws its `.notdef`, with no
+  fallback to another font or to another face of a collection, which lays
+  out as its first face, as v5 draws it. The document's own `dataBase64`
+  must have its resource's hash. A WOFF or WOFF2 file whose headers claim
+  more than 50 MiB is refused before wuff decompresses it, by a check of
+  the headers in the crate's `woff` module, which v5's unwrapping can share.
+  Each engine keeps a bounded cache of paragraph layouts, so a keystroke
+  lays out one paragraph. Errors are typed (`resource.missing`,
+  `resource.hash_mismatch`, `layout.*`) but not yet in
+  `fixtures/engine-errors.json`, since no export lays text out. Spike
   S2's 200 frames keep S2's lines and widths bit for bit
   (`fixtures/layout/`), and the crate archive leaves the module, its test
   and its fixtures out. The WebAssembly engine does not call the module, and
   the Studio module carries none of it, but its code generation shifts: it
-  is 3,452,765 bytes raw and 974,829 brotli, from 3,452,078 and 974,606
-  (`npm run build` with the build stamp `unknown`, before and after). The
-  PDF module keeps its bytes.
+  is 3,452,598 bytes raw and 974,966 brotli, from 3,452,021 and 974,901 on
+  main (`npm run build` with the build stamp `unknown`, before and after).
+  The PDF module keeps its bytes.
