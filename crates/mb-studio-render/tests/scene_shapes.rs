@@ -476,6 +476,61 @@ fn what_draws_nothing_is_left_out() {
     assert!(past.outline().is_empty());
 }
 
+/// A rectangle or an ellipse whose outline is exactly as wide as its box, a
+/// 3 mm outline in a 3 mm box, or as wide as its box is high, keeps its fill
+/// and its outline in the scene but has no outline path, so a backend draws
+/// nothing for it: its inset box has no width or no height, and the canvas
+/// draws no SVG `rect` or `ellipse` of no size, its solid fill included. A
+/// micrometre narrower, the outline path is the 1 µm box in the middle.
+/// (v5's own rectangle fills such a box with the outline's colour, which the
+/// dots backend keeps, story E4-17; the canvas still paints a gradient or a
+/// pattern fill there as a CSS background, which story E4-06 decides.)
+#[test]
+fn an_outline_as_wide_as_its_box_leaves_nothing_to_draw() {
+    let shape_of = |id: &str, kind: &str, width: u64, height: u64, outline: u64| {
+        json!({
+            "id": id,
+            "type": kind,
+            "transform": {"x": 1000, "y": 1000, "width": width, "height": height},
+            "fill": {"type": "solid", "color": "#FF0000"},
+            "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": outline}
+        })
+    };
+    let document = page_of(&[
+        shape_of("square", "rectangle", 3_000, 3_000, 3_000),
+        shape_of("circle", "ellipse", 3_000, 3_000, 3_000),
+        shape_of("wide", "rectangle", 10_000, 3_000, 3_000),
+        shape_of("narrower", "rectangle", 3_000, 3_000, 2_999),
+    ]);
+    let scene = build_page(
+        &document,
+        "p",
+        &document.outputs[0],
+        &SceneOptions::default(),
+    )
+    .unwrap();
+    for id in ["square", "circle", "wide"] {
+        let shape = shape(&document, &scene, id);
+        assert!(shape.fill.is_some(), "{id}");
+        assert_eq!(
+            shape.stroke.as_ref().map(|stroke| stroke.width),
+            Some(3_000.0),
+            "{id}"
+        );
+        assert!(shape.outline().is_empty(), "{id}");
+    }
+    assert_eq!(
+        shape(&document, &scene, "narrower").outline(),
+        [
+            PathCommand::MoveTo(at(2_499.5, 2_499.5)),
+            PathCommand::LineTo(at(2_500.5, 2_499.5)),
+            PathCommand::LineTo(at(2_500.5, 2_500.5)),
+            PathCommand::LineTo(at(2_499.5, 2_500.5)),
+            PathCommand::Close,
+        ]
+    );
+}
+
 /// A path's outline is its commands, and it fills with its own rule; every
 /// other kind fills nonzero.
 #[test]
