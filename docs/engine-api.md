@@ -73,7 +73,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.materialize` | worker | `materialize(document: &[u8], request_json: &str) -> Result<String, JsValue>` (story E3-04) | `template::materialize` (story E3-03), for each record |
 | `Engine.planZoneBatch` | worker | `plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = planZoneBatchV6` while the v5 `planZoneBatch` stays (story E3-04) | `template::plan_zone_batch` (story E3-04), the plan of `mb_studio_render::v5::materialize::plan_zone_batch` |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = materializeZoneBatchV6` while the v5 `materializeZoneBatch` stays (story E3-04) | `template::materialize_zone_batch` (story E3-04), each copy filled by `template::materialize` |
-| `Engine.projectForPrint` | worker; deleted by C2 | `project_for_print(document: &[u8], profile: &str, request_json: &str) -> Result<String, JsValue>`, `js_name = projectForPrint` (story E3-06; see "The print form until C2") | `template::materialize` for each record, `project::project_page` with `thermal` off, then `v5::Document::resolve_resources` and `embed_stored_resources` |
+| `Engine.projectForPrint` | worker; deleted by C2 | `project_for_print(document: &[u8], profile: &str, request_json: &str) -> Result<String, JsValue>`, `js_name = projectForPrint` (story E3-06; see "The print form until C2") | `template::materialize` for each record, `project::project_page` with `thermal` off, then `v5::Document::resolve_resources`, each stored resource's base64 written straight into the result |
 | `Engine.planSheet` | worker | `plan_sheet(request_json: &str) -> Result<String, JsValue>` | `impose::plan` (`mb_studio_render::v5::sheet::plan`) |
 | `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module | none; see below |
 | `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
@@ -262,9 +262,12 @@ which stays in mb-studio).
   with `request.too_many_documents`.
 - **Resources.** Every resource of a document carries its `dataBase64`:
   those whose bytes are in the store are written from it as canonical
-  base64, since neither service holds the store. A resource neither the
-  document nor the store holds rejects with `resource.missing`, as for
-  `renderPage`.
+  base64, since neither service holds the store, once every document is
+  within the limits. The result is written once, into a buffer of its
+  length: each document straight into it, and each stored resource's base64
+  straight from the store's bytes, so that a job takes about its own size in
+  memory. A resource neither the document nor the store holds rejects with
+  `resource.missing`, as for `renderPage`.
 - **Copies.** Each document carries its record's copies; the result does not
   repeat documents for them. Both services take one `copies` for every
   document of a job (`{"document", "copies"}` or `{"documents": [...],

@@ -323,7 +323,9 @@ These changes make the first release, 0.1.0.
   (`tools/convert-v5/tests/projection.rs`, which takes `mb-studio-wasm` as a
   dev-dependency); `docs/engine-api.md` describes it ("The print form until
   C2"), `fixtures/engine-errors.json` lists 50 codes and two cases of the
-  new one, and `fixtures/engine-v6.json` three calls of it.
+  new one, and `fixtures/engine-v6.json` three calls of it. The result is
+  written once, into a buffer of its length, each stored resource's base64
+  straight from the store's bytes.
   `mb_studio_render::v5::Document::embed_stored_resources` writes a
   document's stored resources into it as canonical base64. Nothing else
   changes, and thermal output does not. When mb-studio re-pins past this

@@ -10,12 +10,15 @@
 //!   together.
 //! - Each record of the request gives one document for each page the
 //!   profile prints, with the record's copies, in the records' order.
+//! - The result is each entry as `Document` writes it, the base64 of each
+//!   stored resource written in place, whatever its padding.
 //! - What the request cannot name is refused with the codes of the other v6
 //!   functions.
 //!
 //! `tools/convert-v5/tests/projection.rs` holds the print form of each
 //! converted golden to what the editor sends the agent today. Each test
 //! thread has its own store, so the tests do not share resources.
+use image::ImageEncoder;
 use mb_studio_render::model::StudioDocument;
 use mb_studio_render::project::{ProjectOptions, project_page};
 use mb_studio_render::store::sha256_hex;
@@ -219,6 +222,110 @@ fn the_limits_hold_to_the_byte() {
     // The first document over the request limit stops the job.
     let error = request(2 + lengths[0] - 1, largest).unwrap_err();
     assert_eq!(error.details().bytes, Some((2 + lengths[0]) as u32));
+}
+
+/// An entry of the result as `Document` writes it, with the members after it.
+#[derive(serde::Serialize)]
+struct Written {
+    document: Document,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    copies: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record: Option<u64>,
+    page: String,
+}
+
+/// PNGs of noise, of 1 by 1 pixel and up, until their lengths leave each
+/// remainder by 3, so that their base64 ends with each padding.
+fn pngs_of_each_padding() -> Vec<Vec<u8>> {
+    let mut pngs: Vec<Vec<u8>> = Vec::new();
+    let mut state = 0x2545_f491u32;
+    for side in 1u32.. {
+        let pixels: Vec<u8> = (0..side * side * 3)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                state as u8
+            })
+            .collect();
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&pixels, side, side, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        if pngs.iter().all(|other| other.len() % 3 != png.len() % 3) {
+            pngs.push(png);
+        }
+        if pngs.len() == 3 {
+            return pngs;
+        }
+    }
+    unreachable!()
+}
+
+/// The result is each entry as `Document` writes it once its stored
+/// resources are written in: read back and written again, it is the same
+/// text, for a job of two records with copies and for a page of three
+/// stored images whose base64 ends with each padding.
+#[test]
+fn the_result_is_each_entry_as_document_writes_it() {
+    let rewritten = |text: &str| {
+        let job: Vec<Value> = serde_json::from_str(text).unwrap();
+        let written: Vec<Written> = job
+            .into_iter()
+            .map(|entry| Written {
+                document: Document::from_json(&entry["document"].to_string()).unwrap(),
+                copies: entry.get("copies").cloned(),
+                record: entry.get("record").and_then(Value::as_u64),
+                page: entry["page"].as_str().unwrap().to_owned(),
+            })
+            .collect();
+        serde_json::to_string(&written).unwrap()
+    };
+    let template = bytes(&template_golden());
+    let request = json!({"records": {"indices": [1, 0]}}).to_string();
+    let text = project_for_print_json(&template, "thermal", &request).unwrap();
+    assert_eq!(rewritten(&text), text);
+    assert!(text.contains(r#""copies":2,"record":1,"page":"page-1"}]"#));
+
+    let pngs = pngs_of_each_padding();
+    let mut document: Value =
+        serde_json::from_slice(&image_page(&sha256_hex(&pngs[0]), pngs[0].len())).unwrap();
+    let mut elements = Vec::new();
+    let mut resources = Vec::new();
+    for (index, png) in pngs.iter().enumerate() {
+        let sha256 = sha256_hex(png);
+        mb_studio_wasm::put_resource(&sha256, "image/png", png.clone()).unwrap();
+        elements.push(json!({
+            "fit": "cover", "id": format!("image-{index}"), "resource": sha256, "type": "image",
+            "transform": {"height": 8000, "width": 8000, "x": 2000 + 12000 * index, "y": 2000},
+        }));
+        resources
+            .push(json!({"byteLength": png.len(), "mediaType": "image/png", "sha256": sha256}));
+    }
+    document["pages"][0]["elements"] = Value::Array(elements);
+    document["resources"] = Value::Array(resources);
+    let text = project_for_print_json(&bytes(&document), "thermal", "{}").unwrap();
+    assert_eq!(rewritten(&text), text);
+    let job: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let printed = Document::from_json(&job[0]["document"].to_string()).unwrap();
+    let mut decoded: Vec<Vec<u8>> = printed
+        .resources
+        .iter()
+        .map(|resource| resource.decoded_bytes().unwrap())
+        .collect();
+    decoded.sort();
+    let mut expected = pngs.clone();
+    expected.sort();
+    assert_eq!(decoded, expected);
+    for padding in ["=", "=="] {
+        assert!(
+            printed
+                .resources
+                .iter()
+                .any(|resource| resource.data_base64.ends_with(padding))
+        );
+    }
 }
 
 /// The template golden projected for the agent, filled with `record`.

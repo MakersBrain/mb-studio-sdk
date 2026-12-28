@@ -12,13 +12,23 @@
 //! a service accepts: the caller gives the service's limits, and a job over
 //! them is refused with `print.too_large` before any document is written,
 //! so that nothing is sent.
+//!
+//! The result is written once, into a buffer of its exact length: each
+//! document straight into it, and each stored resource's base64 straight
+//! from the store's bytes, without a copy of the base64 or of a document's
+//! JSON on the way.
 
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
 use std::io;
 
+use base64::Engine as _;
 use mb_studio_render::model::StudioDocument;
 use mb_studio_render::template as templates;
 use mb_studio_render::v5::Document;
+use mb_studio_render::v5::document::{CoordinateSystem, Element, Field, Media, Resource};
 use mb_studio_render::v5::limits::{ProcessingLimits, WireLimits};
+use serde_json::Value;
 
 use crate::v6::{
     CopiesWire, RecordSelectionWire, limits, parse, projected, selected_records, template_failure,
@@ -83,14 +93,149 @@ fn default_document_bytes() -> u64 {
 /// One document of the job as `projectForPrint` returns it: the v5
 /// document, the record's copies when the document has a `quantityField`,
 /// the record's index in the request when it names records, and the page.
-#[derive(Debug, serde::Serialize)]
+#[derive(serde::Serialize)]
 struct PrintDocumentWire<'a> {
-    document: &'a Document,
+    document: DocumentView<'a>,
     #[serde(skip_serializing_if = "Option::is_none")]
     copies: Option<CopiesWire>,
     #[serde(skip_serializing_if = "Option::is_none")]
     record: Option<usize>,
     page: &'a str,
+}
+
+/// The members of an entry after its document, for its length.
+#[derive(serde::Serialize)]
+struct EntryRestWire<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    copies: Option<CopiesWire>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record: Option<usize>,
+    page: &'a str,
+}
+
+/// A v5 document as `Document` serialises, member for member, but for the
+/// data of a stored resource, which it marks (see [`Data`]). It is built by
+/// destructuring, so that a member added to `Document` or `Resource` fails
+/// to compile here; `fixtures/engine-v6.json` pins the bytes.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DocumentView<'a> {
+    version: u8,
+    name: &'a str,
+    media: &'a Media,
+    coordinate_system: &'a CoordinateSystem,
+    elements: &'a [Element],
+    resources: Vec<ResourceView<'a>>,
+    fields: &'a [Field],
+    extensions: &'a BTreeMap<String, Value>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResourceView<'a> {
+    id: &'a str,
+    media_type: &'a str,
+    sha256: &'a str,
+    data_base64: Data<'a>,
+}
+
+/// A resource's `dataBase64`: its own text, or, for the resource at an
+/// index whose bytes the store holds, `""`, after noting where the opening
+/// quote goes, for [`write_entry`] to write the base64 between the quotes.
+enum Data<'a> {
+    Inline(&'a str),
+    Stored(usize, &'a Marks),
+}
+
+/// The output's length as the serialiser writes it, and where each stored
+/// resource's data goes: the opening quote of its `""`, and its index.
+#[derive(Default)]
+struct Marks {
+    written: Cell<usize>,
+    at: RefCell<Vec<(usize, usize)>>,
+}
+
+impl serde::Serialize for Data<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Inline(text) => serializer.serialize_str(text),
+            Self::Stored(index, marks) => {
+                // serde_json has written the member's name and colon, so the
+                // opening quote goes at the output's length.
+                marks.at.borrow_mut().push((marks.written.get(), *index));
+                serializer.serialize_str("")
+            }
+        }
+    }
+}
+
+impl<'a> DocumentView<'a> {
+    fn of(document: &'a Document, marks: &'a Marks) -> Self {
+        let Document {
+            version,
+            name,
+            media,
+            coordinate_system,
+            elements,
+            resources,
+            fields,
+            extensions,
+        } = document;
+        Self {
+            version: *version,
+            name,
+            media,
+            coordinate_system,
+            elements,
+            resources: resources
+                .iter()
+                .enumerate()
+                .map(|(index, resource)| {
+                    let Resource {
+                        id,
+                        media_type,
+                        sha256,
+                        data_base64,
+                        stored,
+                    } = resource;
+                    ResourceView {
+                        id,
+                        media_type,
+                        sha256,
+                        data_base64: match stored {
+                            Some(_) => Data::Stored(index, marks),
+                            None => Data::Inline(data_base64),
+                        },
+                    }
+                })
+                .collect(),
+            fields,
+            extensions,
+        }
+    }
+}
+
+/// The output as the serialiser writes it, keeping its length where the
+/// marks read it.
+struct Sink<'a> {
+    output: &'a mut Vec<u8>,
+    marks: &'a Marks,
+}
+
+impl io::Write for Sink<'_> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.output.extend_from_slice(bytes);
+        self.marks.written.set(self.output.len());
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+fn unwritable(error: impl ToString) -> StudioError {
+    StudioError::new(ErrorCode::MaterializeLimitExceeded, error.to_string())
 }
 
 /// Counts the bytes written to it, so that a document's JSON is measured
@@ -113,10 +258,55 @@ impl io::Write for Counter {
 /// their base64, which JSON writes without escapes.
 fn written_len(document: &Document) -> Result<usize, StudioError> {
     let mut counter = Counter(0);
-    serde_json::to_writer(&mut counter, document).map_err(|error| {
-        StudioError::new(ErrorCode::MaterializeLimitExceeded, error.to_string())
-    })?;
+    serde_json::to_writer(&mut counter, document).map_err(unwritable)?;
     Ok(counter.0.saturating_add(document.stored_encoded_len()))
+}
+
+/// Writes one entry at the end of `output`: its JSON with the stored data
+/// left empty, straight into `output`, then the base64 of each stored
+/// resource, from the store's bytes, between its quotes, moving only the
+/// entry's JSON after the first of them.
+fn write_entry(output: &mut Vec<u8>, entry: &Projected, page: &str) -> Result<(), StudioError> {
+    let marks = Marks::default();
+    marks.written.set(output.len());
+    let wire = PrintDocumentWire {
+        document: DocumentView::of(&entry.document, &marks),
+        copies: entry.copies,
+        record: entry.record,
+        page,
+    };
+    serde_json::to_writer(
+        Sink {
+            output: &mut *output,
+            marks: &marks,
+        },
+        &wire,
+    )
+    .map_err(unwritable)?;
+    drop(wire);
+    let at = marks.at.into_inner();
+    let Some(&(first, _)) = at.first() else {
+        return Ok(());
+    };
+    let tail = output.split_off(first + 1);
+    let mut from = 0;
+    for (quote, index) in at {
+        let to = quote - first;
+        output.extend_from_slice(&tail[from..to]);
+        from = to;
+        let Some(bytes) = entry.document.resources[index].stored.as_deref() else {
+            continue;
+        };
+        let start = output.len();
+        let length = base64::encoded_len(bytes.len(), true)
+            .ok_or_else(|| unwritable("base64 length overflows"))?;
+        output.resize(start + length, 0);
+        base64::engine::general_purpose::STANDARD
+            .encode_slice(bytes, &mut output[start..])
+            .map_err(unwritable)?;
+    }
+    output.extend_from_slice(&tail[from..]);
+    Ok(())
 }
 
 /// A job over `limit`: its `bytes` against `limit_bytes`, with the
@@ -207,34 +397,40 @@ impl Job<'_> {
     }
 
     /// The job's documents as `projectForPrint` returns them, every stored
-    /// resource written into its document, within the output limit.
+    /// resource written into its document, within the output limit, in one
+    /// buffer of the result's length.
     fn into_json(self) -> Result<String, StudioError> {
-        let ceiling = self.processing.max_output_bytes;
-        let mut output = String::from("[");
-        for (index, mut entry) in self.documents.into_iter().enumerate() {
-            entry.document.embed_stored_resources();
-            let json = serde_json::to_string(&PrintDocumentWire {
-                document: &entry.document,
+        // `total` holds the brackets, the commas between entries and each
+        // document. Each entry adds `{"document":`, a comma, and its other
+        // members, which `EntryRestWire` writes after an opening brace.
+        let mut length = self.total;
+        for entry in &self.documents {
+            let mut rest = Counter(0);
+            let wire = EntryRestWire {
                 copies: entry.copies,
                 record: entry.record,
                 page: &self.pages[entry.page],
-            })
-            .map_err(|error| {
-                StudioError::new(ErrorCode::MaterializeLimitExceeded, error.to_string())
-            })?;
-            if output.len().saturating_add(json.len()).saturating_add(2) > ceiling {
-                return Err(StudioError::new(
-                    ErrorCode::MaterializeLimitExceeded,
-                    "encoded output exceeds processing limit",
-                ));
-            }
-            if index > 0 {
-                output.push(',');
-            }
-            output.push_str(&json);
+            };
+            serde_json::to_writer(&mut rest, &wire).map_err(unwritable)?;
+            length = length.saturating_add(rest.0).saturating_add(12);
         }
-        output.push(']');
-        Ok(output)
+        if length > self.processing.max_output_bytes {
+            return Err(StudioError::new(
+                ErrorCode::MaterializeLimitExceeded,
+                "encoded output exceeds processing limit",
+            ));
+        }
+        let mut output = Vec::with_capacity(length);
+        output.push(b'[');
+        for (index, entry) in self.documents.iter().enumerate() {
+            if index > 0 {
+                output.push(b',');
+            }
+            write_entry(&mut output, entry, &self.pages[entry.page])?;
+        }
+        output.push(b']');
+        debug_assert_eq!(output.len(), length);
+        String::from_utf8(output).map_err(unwritable)
     }
 }
 
@@ -273,7 +469,8 @@ impl Job<'_> {
 /// its resources read from the store and validated within
 /// [`limits`](crate::v6_limits). The sizes count each resource's base64 as
 /// the document will carry it; only once every document is within the
-/// limits is the data written, as canonical base64.
+/// limits is the data written, as canonical base64, straight from the
+/// store's bytes into the result.
 ///
 /// # Errors
 ///
