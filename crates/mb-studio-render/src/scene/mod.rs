@@ -112,11 +112,19 @@
 //! integers, in the document's own units. Colours are 8-bit sRGB with
 //! straight alpha (decision W4).
 //!
-//! The coordinates the builder computes rather than copies, such as a
-//! path's points, are rounded to whole nanometres (thousandths of a
-//! micrometre), so that every coordinate of a scene is written in at most
-//! three decimals and [`PageScene::from_json`] reads back exactly the scene
-//! [`PageScene::to_json`] wrote.
+//! Every length and coordinate of a scene is a whole number of nanometres
+//! (thousandths of a micrometre), none further from 0 than
+//! [`MAX_COORDINATE`], 10^12 µm, a thousand kilometres. Those the builder
+//! copies from the document, such as a box, a page's size and bleed, a
+//! radius or an outline's width, are whole micrometres; those it computes,
+//! such as a path's points, a rotation's centre or a line's ends, are
+//! rounded to whole nanometres. So each is written in at most fifteen
+//! significant digits and three decimals, and [`PageScene::from_json`] reads
+//! back exactly the scene [`PageScene::to_json`] wrote, whatever the
+//! document, validated or not. A page with a value past the bound is refused
+//! with [`SceneErrorCode::OutOfRange`]. In a valid document only a path can
+//! reach it: the schema bounds every length to 10^8 µm, but not a path's
+//! coordinates, fractions of its box that may lie any distance outside it.
 //!
 //! The JSON form is what serde derives from these types, in field order,
 //! with field names in camel case, each tagged enum tagged by `type`, `kind`
@@ -145,6 +153,14 @@ use crate::store::ResourceStore;
 /// [`SceneErrorCode::Limit`].
 pub const MAX_PLACEMENTS: usize = 10_000;
 
+/// The furthest from 0, in micrometres, that a length or a coordinate of a
+/// scene may be: 10^12, a thousand kilometres (see "Types" in the module
+/// documentation). It is far past any page, whose lengths the schema bounds
+/// to 10^8, and small enough that a whole number of nanometres within it has
+/// at most fifteen significant digits, which serde_json reads back exactly.
+/// Past it the page is refused with [`SceneErrorCode::OutOfRange`].
+pub const MAX_COORDINATE: f64 = 1e12;
+
 /// How [`build_page`] builds a scene.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SceneOptions<'a> {
@@ -164,9 +180,11 @@ pub struct SceneOptions<'a> {
 ///
 /// A [`SceneError`] when the page is not in the document, the profile's
 /// printable bounds are not inside the page, a reference names nothing, a
-/// value is outside what a valid document holds, the page has more than
-/// [`MAX_PLACEMENTS`] placements, or an element is one the scene does not
-/// draw yet (the codes of [`SceneErrorCode::is_pending`]).
+/// length or a coordinate of the scene would be further from 0 than
+/// [`MAX_COORDINATE`] or another value is outside what a valid document
+/// holds, the page has more than [`MAX_PLACEMENTS`] placements, or an
+/// element is one the scene does not draw yet (the codes of
+/// [`SceneErrorCode::is_pending`]).
 pub fn build_page(
     document: &StudioDocument,
     page: &str,

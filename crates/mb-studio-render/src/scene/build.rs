@@ -18,7 +18,7 @@ use super::types::{
     Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop,
     Stroke, Transform, Trim,
 };
-use super::{MAX_PLACEMENTS, SceneOptions};
+use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
 
 /// The dashes of a `dashed` outline, in micrometres: 3 mm on, 2 mm off, as
 /// the canvas (`element-style.ts`, `strokeDashArray`) and the projection's
@@ -26,13 +26,6 @@ use super::{MAX_PLACEMENTS, SceneOptions};
 const DASHED: [f64; 2] = [3_000.0, 2_000.0];
 /// The dashes of a `dotted` outline: 0.6 mm on, 1.4 mm off.
 const DOTTED: [f64; 2] = [600.0, 1_400.0];
-
-/// The most a coordinate the builder computes may be from the origin, in
-/// micrometres: 10^12, a thousand kilometres, far past any page (the schema
-/// bounds lengths to 10^8) and small enough that a whole number of
-/// nanometres below it has at most 15 digits, which serde_json reads back
-/// exactly.
-const MAX_COORDINATE: f64 = 1e12;
 
 /// The scene of the page whose id is `page`, through `profile`, and what it
 /// does not draw yet: with `partial`, each element the scene does not draw
@@ -58,15 +51,28 @@ pub(super) fn build(
     if !printable_bounds_fit(profile, page) {
         return Err(at_page(SceneErrorCode::PrintableBounds));
     }
+    let out_of_range = at_page(SceneErrorCode::OutOfRange);
     let dpi = match profile.dpi {
         Some(dpi) => Some(
             u16::try_from(dpi)
                 .ok()
                 .filter(|dpi| *dpi > 0)
-                .ok_or(at_page(SceneErrorCode::OutOfRange))?,
+                .ok_or(out_of_range)?,
         ),
         None => options.dpi.filter(|dpi| *dpi > 0),
     };
+    let size = Size {
+        width: micrometres(page.size.width.0.get()).ok_or(out_of_range)?,
+        height: micrometres(page.size.height.0.get()).ok_or(out_of_range)?,
+    };
+    let trim = match &page.trim {
+        Some(trim) if trim.shape == PageTrimShape::Round => Trim::Round,
+        Some(trim) => Trim::Rectangle {
+            corner_radius: micrometres(trim.corner_radius.0.max(0)).ok_or(out_of_range)?,
+        },
+        None => Trim::Rectangle { corner_radius: 0.0 },
+    };
+    let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
     let mut builder = Builder::new(document, page, page_index, partial);
     let background = page
         .background
@@ -75,18 +81,9 @@ pub(super) fn build(
         .transpose()?;
     let items = builder.items()?;
     let scene = PageScene {
-        size: Size {
-            width: length_u(page.size.width.0.get()),
-            height: length_u(page.size.height.0.get()),
-        },
-        trim: match &page.trim {
-            Some(trim) if trim.shape == PageTrimShape::Round => Trim::Round,
-            Some(trim) => Trim::Rectangle {
-                corner_radius: length(trim.corner_radius.0.max(0)),
-            },
-            None => Trim::Rectangle { corner_radius: 0.0 },
-        },
-        bleed: length(page.bleed.0.max(0)),
+        size,
+        trim,
+        bleed,
         dpi,
         background,
         items,
@@ -118,17 +115,13 @@ fn inside(bounds: &Bounds, width: u64, height: u64) -> bool {
     right.is_some_and(|right| right <= width) && bottom.is_some_and(|bottom| bottom <= height)
 }
 
-/// Micrometres as the scene holds them. The schema bounds every length to
-/// plus or minus 10^8 µm, far inside the integers an `f64` holds exactly.
+/// Whole micrometres of the document as the scene holds them, which an
+/// `f64` holds exactly within [`MAX_COORDINATE`]: `None` past it (see
+/// [`coordinate`]). The schema bounds every length to plus or minus 10^8 µm,
+/// so only a document it refuses can be past it.
 #[allow(clippy::cast_precision_loss)]
-fn length(micrometres: i64) -> f64 {
-    micrometres as f64
-}
-
-/// [`length`] of an unsigned length.
-#[allow(clippy::cast_precision_loss)]
-fn length_u(micrometres: u64) -> f64 {
-    micrometres as f64
+fn micrometres(value: impl Into<i128>) -> Option<f64> {
+    coordinate(value.into() as f64)
 }
 
 /// A permille value of the document as the scene holds it, within 0 to
@@ -299,7 +292,7 @@ struct Builder<'d> {
     /// For each zone, once an element in it needs them, the origins it is
     /// drawn from: its own, then those of every zone whose chain of
     /// `cloneOf` leads to it, in the page's order of zones.
-    origins: Vec<Option<Vec<Point>>>,
+    origins: Vec<Option<Vec<[i64; 2]>>>,
     /// The element groups the scene holds so far, at most
     /// [`MAX_PLACEMENTS`].
     placed: usize,
@@ -422,7 +415,7 @@ impl<'d> Builder<'d> {
         index: usize,
         own: &Common<'d>,
         ancestors: &[Common<'d>],
-    ) -> Result<Vec<Point>, SceneError> {
+    ) -> Result<Vec<[i64; 2]>, SceneError> {
         let zone = std::iter::once(own)
             .chain(ancestors)
             .find_map(|item| item.constraints.and_then(|c| c.zone.as_ref()));
@@ -441,7 +434,7 @@ impl<'d> Builder<'d> {
         }
         self.placed += count;
         Ok(match source {
-            None => vec![Point { x: 0.0, y: 0.0 }],
+            None => vec![[0, 0]],
             Some(source) => self.zone_origins(source).to_vec(),
         })
     }
@@ -450,7 +443,7 @@ impl<'d> Builder<'d> {
     /// per zone: every zone the reversed `cloneOf` links reach from it, each
     /// once, so that a loop of clones, which `validate` refuses (rule 3),
     /// ends.
-    fn zone_origins(&mut self, source: usize) -> &[Point] {
+    fn zone_origins(&mut self, source: usize) -> &[[i64; 2]] {
         let zones = &self.page.zones;
         let cloned_by = &self.cloned_by;
         self.origins[source].get_or_insert_with(|| {
@@ -470,10 +463,7 @@ impl<'d> Builder<'d> {
             clones.sort_unstable();
             std::iter::once(source)
                 .chain(clones)
-                .map(|zone| Point {
-                    x: length(zones[zone].bounds.x.0),
-                    y: length(zones[zone].bounds.y.0),
-                })
+                .map(|zone| [zones[zone].bounds.x.0, zones[zone].bounds.y.0])
                 .collect()
         })
     }
@@ -485,25 +475,34 @@ impl<'d> Builder<'d> {
         index: usize,
         element: &'d Element,
         own: &Common<'d>,
-        origin: Point,
+        origin: [i64; 2],
         alpha: u16,
         locked: bool,
     ) -> Result<Group, SceneError> {
+        let out_of_range = self.error(SceneErrorCode::OutOfRange, Some(index));
         let transform = own.transform;
         let bounds = Rect {
-            x: origin.x + length(transform.x.0),
-            y: origin.y + length(transform.y.0),
-            width: length_u(transform.width.0.get()),
-            height: length_u(transform.height.0.get()),
+            x: micrometres(i128::from(origin[0]) + i128::from(transform.x.0))
+                .ok_or(out_of_range)?,
+            y: micrometres(i128::from(origin[1]) + i128::from(transform.y.0))
+                .ok_or(out_of_range)?,
+            width: micrometres(transform.width.0.get()).ok_or(out_of_range)?,
+            height: micrometres(transform.height.0.get()).ok_or(out_of_range)?,
         };
         let millidegrees = transform.rotation.0.rem_euclid(360_000);
         let mut group = Group {
             element: Some(index),
             locked,
-            transform: (millidegrees != 0).then(|| Transform::Rotate {
-                millidegrees,
-                centre: bounds.centre(),
-            }),
+            transform: match millidegrees {
+                0 => None,
+                _ => {
+                    let centre = bounds.centre();
+                    Some(Transform::Rotate {
+                        millidegrees,
+                        centre: point(centre.x, centre.y).ok_or(out_of_range)?,
+                    })
+                }
+            },
             clip: None,
             items: Vec::new(),
         };
@@ -516,7 +515,7 @@ impl<'d> Builder<'d> {
                 ..
             } => {
                 let geometry = Geometry::Rect {
-                    radius: length(corner_radius.0.max(0)),
+                    radius: micrometres(corner_radius.0.max(0)).ok_or(out_of_range)?,
                 };
                 vec![self.shape(bounds, geometry, fill.as_ref(), stroke.as_ref(), alpha, at)?]
             }
@@ -546,14 +545,8 @@ impl<'d> Builder<'d> {
             Element::Line { stroke, .. } => {
                 let middle = bounds.y + bounds.height / 2.0;
                 let geometry = Geometry::Line {
-                    from: Point {
-                        x: bounds.x,
-                        y: middle,
-                    },
-                    to: Point {
-                        x: bounds.x + bounds.width,
-                        y: middle,
-                    },
+                    from: point(bounds.x, middle).ok_or(out_of_range)?,
+                    to: point(bounds.x + bounds.width, middle).ok_or(out_of_range)?,
                 };
                 vec![self.shape(bounds, geometry, None, Some(stroke), alpha, at)?]
             }
@@ -718,7 +711,8 @@ impl<'d> Builder<'d> {
     fn stroke(&self, stroke: &DocumentStroke, at: Option<usize>) -> Result<Stroke, SceneError> {
         Ok(Stroke {
             paint: self.paint(&stroke.paint, at)?,
-            width: length(stroke.width.0.max(0)),
+            width: micrometres(stroke.width.0.max(0))
+                .ok_or(self.error(SceneErrorCode::OutOfRange, at))?,
             dash: match stroke.dash {
                 StrokeDash::Solid => Vec::new(),
                 StrokeDash::Dashed => DASHED.to_vec(),
@@ -831,37 +825,40 @@ impl<'d> Builder<'d> {
 /// element's box (W5), x of its width and y of its height. `None` when a
 /// point lies more than [`MAX_COORDINATE`] from the origin.
 fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathCommand>> {
-    let point = |x: f64, y: f64| {
-        Some(Point {
-            x: coordinate(bounds.x + x * bounds.width)?,
-            y: coordinate(bounds.y + y * bounds.height)?,
-        })
-    };
+    let at = |x: f64, y: f64| point(bounds.x + x * bounds.width, bounds.y + y * bounds.height);
     commands
         .iter()
         .map(|command| {
             Some(match command {
-                DocumentCommand::M { values: [x, y] } => PathCommand::MoveTo(point(*x, *y)?),
-                DocumentCommand::L { values: [x, y] } => PathCommand::LineTo(point(*x, *y)?),
+                DocumentCommand::M { values: [x, y] } => PathCommand::MoveTo(at(*x, *y)?),
+                DocumentCommand::L { values: [x, y] } => PathCommand::LineTo(at(*x, *y)?),
                 DocumentCommand::Q {
                     values: [x1, y1, x, y],
-                } => PathCommand::QuadTo(point(*x1, *y1)?, point(*x, *y)?),
+                } => PathCommand::QuadTo(at(*x1, *y1)?, at(*x, *y)?),
                 DocumentCommand::C {
                     values: [x1, y1, x2, y2, x, y],
-                } => PathCommand::CubicTo(point(*x1, *y1)?, point(*x2, *y2)?, point(*x, *y)?),
+                } => PathCommand::CubicTo(at(*x1, *y1)?, at(*x2, *y2)?, at(*x, *y)?),
                 DocumentCommand::Z { .. } => PathCommand::Close,
             })
         })
         .collect()
 }
 
-/// A coordinate the builder computes, rounded to whole nanometres, so that
-/// the scene's JSON form reads back exactly (see the module documentation,
-/// "Types"). `None` past [`MAX_COORDINATE`], and for a value that is not a
-/// number.
+/// A length or a coordinate as the scene holds it, rounded to whole
+/// nanometres, so that the scene's JSON form reads back exactly (see the
+/// module documentation, "Types"). `None` past [`MAX_COORDINATE`], and for a
+/// value that is not a number.
 fn coordinate(micrometres: f64) -> Option<f64> {
     let rounded = (micrometres * 1000.0).round() / 1000.0;
     (rounded.abs() <= MAX_COORDINATE).then_some(rounded)
+}
+
+/// The point at `x`, `y` as the scene holds it (see [`coordinate`]).
+fn point(x: f64, y: f64) -> Option<Point> {
+    Some(Point {
+        x: coordinate(x)?,
+        y: coordinate(y)?,
+    })
 }
 
 /// A path's subpaths, as the editor's `pathSubpaths` splits them

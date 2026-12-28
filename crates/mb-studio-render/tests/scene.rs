@@ -12,10 +12,10 @@ use std::path::Path;
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
-    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Item, Join, MAX_PLACEMENTS,
-    PageScene, Paint, PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode,
-    SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page,
-    build_page_by_id, build_page_partial, build_page_partial_by_id,
+    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Item, Join, MAX_COORDINATE,
+    MAX_PLACEMENTS, PageScene, Paint, PathCommand, Point, RasterHint, Rect, SceneError,
+    SceneErrorCode, SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim,
+    build_page, build_page_by_id, build_page_partial, build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
@@ -996,10 +996,13 @@ fn a_page_holds_at_most_ten_thousand_placements() {
 }
 
 /// A path's points are rounded to whole nanometres, so the scene's JSON
-/// form reads back exactly; a point a thousand kilometres away is refused.
+/// form reads back exactly; a point more than a thousand kilometres away is
+/// refused, though the document is valid: the schema bounds no path
+/// coordinate, which is a fraction of its box.
 #[test]
 fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
-    let path = |values: Value| {
+    assert_eq!(MAX_COORDINATE, 1e12);
+    let path = |width: u64, values: Value| {
         validated(json!({
             "format": "makersbrain.studio",
             "version": 6,
@@ -1010,7 +1013,7 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
             "pages": [{"id": "p", "size": {"width": 30000, "height": 30000}, "elements": [{
                 "id": "curve",
                 "type": "path",
-                "transform": {"x": 1000, "y": 2000, "width": 7000, "height": 3000},
+                "transform": {"x": 1000, "y": 2000, "width": width, "height": 3000},
                 "commands": [{"kind": "M", "values": [0, 0]}, {"kind": "L", "values": values}],
                 "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 100}
             }]}],
@@ -1020,7 +1023,7 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
             "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
         }))
     };
-    let document = path(json!([1.0 / 3.0, 0.123_456_789]));
+    let document = path(7000, json!([1.0 / 3.0, 0.123_456_789]));
     let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
     let Item::Shape(Shape {
         geometry: Geometry::Path { commands, .. },
@@ -1037,14 +1040,193 @@ fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
         })
     );
     assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
-    let document = path(json!([2e8, 0]));
+    let refused = SceneError {
+        code: SceneErrorCode::OutOfRange,
+        page: Some(0),
+        element: Some(0),
+    };
+    let document = path(7000, json!([2e8, 0]));
     let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error, refused);
+    assert_eq!(error.code.as_str(), "scene.out_of_range");
+    assert!(!error.code.is_pending());
+    // A box 10^8 µm wide: 1000 + 9,999.99999 of its widths is 10^12 µm,
+    // a thousand kilometres, and one nanometre more is past it.
+    let document = path(100_000_000, json!([9_999.999_99, 0]));
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let Item::Shape(Shape {
+        geometry: Geometry::Path { commands, .. },
+        ..
+    }) = &groups(&scene)[0].items[0]
+    else {
+        panic!("{scene:?}");
+    };
     assert_eq!(
-        error,
-        SceneError {
-            code: SceneErrorCode::OutOfRange,
-            page: Some(0),
-            element: Some(0),
+        commands[1],
+        PathCommand::LineTo(Point {
+            x: MAX_COORDINATE,
+            y: 2000.0
+        })
+    );
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+    let document = path(100_000_000, json!([9_999.999_990_000_01, 0]));
+    let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error, refused);
+}
+
+/// A page of a document read without `validate`, which bounds every length
+/// to 10^8 µm: `width` wide, with `bleed` and a trim of `radius`, a zone
+/// whose origin is 1,000 µm short of 10^12, and `element`.
+fn far_page(width: i64, bleed: i64, radius: i64, element: &Value) -> StudioDocument {
+    serde_json::from_value(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "far",
+        "title": "Far",
+        "createdAt": "2026-12-28T10:00:00Z",
+        "modifiedAt": "2026-12-28T10:00:00Z",
+        "pages": [{
+            "id": "p",
+            "size": {"width": width, "height": 1000},
+            "bleed": bleed,
+            "trim": {"shape": "rectangle", "cornerRadius": radius},
+            "zones": [{"id": "far", "bounds": {"x": 999_999_999_000_i64, "y": 0, "width": 10, "height": 10}}],
+            "elements": [element]
+        }],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+    .unwrap()
+}
+
+/// Every length and coordinate the scene holds, those it copies from the
+/// document as those it computes, is held to [`MAX_COORDINATE`], so that the
+/// scene's JSON form reads back exactly whatever the document: at the bound
+/// a page builds, and a micrometre past it is refused, on the page or on its
+/// element. A valid document never comes near it but through a path.
+#[test]
+fn every_length_and_coordinate_is_held_to_a_thousand_kilometres() {
+    const MAX: i64 = 1_000_000_000_000;
+    // In the far zone: `x` past its origin, `width` wide, turned by
+    // `rotation` about its centre, with `radius` corners and a `stroke`
+    // wide outline.
+    let rectangle = |x: i64, width: i64, rotation: i64, radius: i64, stroke: i64| {
+        json!({
+            "id": "r",
+            "type": "rectangle",
+            "transform": {"x": x, "y": 0, "width": width, "height": 2, "rotation": rotation},
+            "constraints": {"zone": "far"},
+            "cornerRadius": radius,
+            "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": stroke}
+        })
+    };
+    let line = |width: i64| {
+        json!({
+            "id": "l",
+            "type": "line",
+            "transform": {"x": 999, "y": 0, "width": width, "height": 2},
+            "constraints": {"zone": "far"},
+            "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 100}
+        })
+    };
+    let options = SceneOptions::default();
+    // The page's width, bleed and trim radius, the rectangle's corner radius
+    // and outline at 10^12 µm; its left edge 1 µm short, so the centre of the
+    // box it turns about is at 10^12 µm.
+    let document = far_page(MAX, MAX, MAX, &rectangle(999, 2, 90_000, MAX, MAX));
+    let scene = build_page_by_id(&document, "p", "o", &options).unwrap();
+    assert_eq!(scene.size.width, MAX_COORDINATE);
+    assert_eq!(scene.bleed, MAX_COORDINATE);
+    assert_eq!(
+        scene.trim,
+        Trim::Rectangle {
+            corner_radius: MAX_COORDINATE
         }
     );
+    let group = groups(&scene)[0];
+    assert_eq!(
+        group.transform,
+        Some(Transform::Rotate {
+            millidegrees: 90_000,
+            centre: Point {
+                x: MAX_COORDINATE,
+                y: 1.0
+            }
+        })
+    );
+    let Item::Shape(shape) = &group.items[0] else {
+        panic!("{group:?}");
+    };
+    assert_eq!(shape.bounds.x, MAX_COORDINATE - 1.0);
+    assert_eq!(
+        shape.geometry,
+        Geometry::Rect {
+            radius: MAX_COORDINATE
+        }
+    );
+    assert_eq!(shape.stroke.as_ref().unwrap().width, MAX_COORDINATE);
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+    // A line whose end is at 10^12 µm.
+    let scene = build_page_by_id(&far_page(1000, 0, 0, &line(1)), "p", "o", &options).unwrap();
+    let Item::Shape(Shape {
+        geometry: Geometry::Line { to, .. },
+        ..
+    }) = &groups(&scene)[0].items[0]
+    else {
+        panic!("{scene:?}");
+    };
+    assert_eq!(to.x, MAX_COORDINATE);
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+
+    let on_page = SceneError {
+        code: SceneErrorCode::OutOfRange,
+        page: Some(0),
+        element: None,
+    };
+    let on_element = SceneError {
+        element: Some(0),
+        ..on_page
+    };
+    let plain = rectangle(0, 2, 0, 0, 100);
+    for (case, document, error) in [
+        ("page width", far_page(MAX + 1, 0, 0, &plain), on_page),
+        ("bleed", far_page(1000, MAX + 1, 0, &plain), on_page),
+        ("trim radius", far_page(1000, 0, MAX + 1, &plain), on_page),
+        (
+            "left edge",
+            far_page(1000, 0, 0, &rectangle(1001, 2, 0, 0, 100)),
+            on_element,
+        ),
+        (
+            "left edge far out",
+            far_page(1000, 0, 0, &rectangle(i64::MAX, 2, 0, 0, 100)),
+            on_element,
+        ),
+        (
+            "box width",
+            far_page(1000, 0, 0, &rectangle(0, MAX + 1, 0, 0, 100)),
+            on_element,
+        ),
+        (
+            "rotation centre",
+            far_page(1000, 0, 0, &rectangle(999, 4, 90_000, 0, 100)),
+            on_element,
+        ),
+        (
+            "corner radius",
+            far_page(1000, 0, 0, &rectangle(0, 2, 0, MAX + 1, 100)),
+            on_element,
+        ),
+        (
+            "outline width",
+            far_page(1000, 0, 0, &rectangle(0, 2, 0, 0, MAX + 1)),
+            on_element,
+        ),
+        ("line end", far_page(1000, 0, 0, &line(3)), on_element),
+    ] {
+        let refused = build_page_by_id(&document, "p", "o", &options).unwrap_err();
+        assert_eq!(refused, error, "{case}");
+    }
 }
