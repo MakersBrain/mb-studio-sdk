@@ -8,8 +8,13 @@
 //! E2-12). `render_mono_page` gives the page a print plans from; the printer
 //! module plans it. This crate depends on no crate of the printer SDK.
 //!
-//! [`validate_json`] is the one v6 function: `Engine.validate` over
-//! `mb_studio_render::model::validate` (story E2-40).
+//! [`validate_json`] is `Engine.validate` over
+//! `mb_studio_render::model::validate` (story E2-40). Story E3-04 adds the
+//! other `Engine` methods on v6 documents, in `v6.rs`: [`render_page`],
+//! [`measure_json`], [`materialize_json`], [`plan_zone_batch_v6_json`] and
+//! [`materialize_zone_batch_v6_json`], over the projection of a v6 page onto
+//! the v5 code and the v6 templates, and [`fields_json`] and
+//! [`resolve_record_json`], which the inline host needs (E3-22).
 //!
 //! Every function that can fail returns a [`StudioError`] (story E2-36): a
 //! code of [`ErrorCode`] with its fixed English message and bounded
@@ -51,6 +56,12 @@ use std::num::NonZeroU16;
 
 mod error;
 pub use error::{ErrorCode, ErrorDetails, StudioError};
+mod v6;
+pub use v6::{
+    RgbaPage, fields_json, layout_version, limits as v6_limits, materialize_json,
+    materialize_zone_batch_v6_json, measure_json, plan_zone_batch_v6_json, render_page,
+    resolve_record_json,
+};
 
 thread_local! {
     /// The module's resource store. A WebAssembly instance runs one thread,
@@ -243,15 +254,19 @@ fn export_error(error: impl ToString) -> StudioError {
     StudioError::new(ErrorCode::RenderTooLarge, error.to_string())
 }
 
-fn template_error(error: template::TemplateError) -> StudioError {
-    let code = match &error {
+/// The `template.*` code of a template that fails.
+fn template_code(error: &template::TemplateError) -> ErrorCode {
+    match error {
         template::TemplateError::Unclosed => ErrorCode::TemplateUnclosed,
         template::TemplateError::Field(_) => ErrorCode::TemplateUnknownField,
         template::TemplateError::Transform(_) => ErrorCode::TemplateUnknownTransform,
         template::TemplateError::Limit => ErrorCode::TemplateTooLarge,
         template::TemplateError::Value(_) => ErrorCode::TemplateInvalidValue,
-    };
-    StudioError::new(code, error.to_string())
+    }
+}
+
+fn template_error(error: template::TemplateError) -> StudioError {
+    StudioError::new(template_code(&error), error.to_string())
 }
 
 /// A materialization that fails, with the element whose template fails or
