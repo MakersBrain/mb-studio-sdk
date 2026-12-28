@@ -41,15 +41,25 @@
 //! Run with `UPDATE_THERMAL_PLANS=1` to rewrite the files after a change
 //! that is meant to change what prints; without it the test compares and
 //! names every case that differs.
-use mb_printer_core::{capabilities, limits::PlanLimits, page, raster::PackedMonoRaster};
+//!
+//! The cases and the planning step are in `tests/support/thermal_plan.rs`,
+//! which `tests/thermal_identity.rs` (story E4-16) shares to replay the
+//! records of the converted goldens through the current print path; the v5
+//! documents are read through `tests/support/corpus.rs`.
+#[path = "support/corpus.rs"]
+mod corpus;
+#[path = "support/thermal_plan.rs"]
+mod plan;
+
+use mb_printer_core::{page, raster::PackedMonoRaster};
 use mb_studio_render::v5::{
     Document,
     limits::{ProcessingLimits, WireLimits},
     render,
 };
+use plan::{BROTHER, CUT_MODES, MODELS, Record, Replay, pretty, print_path_error, printer};
 use serde::Serialize;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
@@ -59,24 +69,8 @@ use std::{
 const UPDATE: &str = "UPDATE_THERMAL_PLANS";
 const DERIVED: &str = "fixtures/thermal-plan/derived";
 
-/// One model for each protocol of `crates/mb-printer-core/data/printers.json`,
-/// with the 300 dpi M02 Pro and both Brother models.
-const MODELS: [&str; 9] = [
-    "p12",
-    "m02-pro",
-    "m03",
-    "m04s-53",
-    "m110",
-    "pm241",
-    "d-series",
-    "ql-1100",
-    "ql-1110nwb",
-];
-const BROTHER: [&str; 2] = ["ql-1100", "ql-1110nwb"];
-const CUT_MODES: [&str; 3] = ["after-each", "after-job", "none"];
-
 fn workspace() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    corpus::workspace()
 }
 
 fn read(path: &Path) -> String {
@@ -93,7 +87,7 @@ struct Source {
 /// render goldens in file order, then the two labels of
 /// `fixtures/thermal-plan`.
 fn sources() -> Vec<Source> {
-    let folder = workspace().join("tools/convert-v5/fixtures/v5");
+    let folder = corpus::v5_inputs();
     let mut names: Vec<String> = fs::read_dir(&folder)
         .unwrap_or_else(|error| panic!("{}: {error}", folder.display()))
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -102,7 +96,7 @@ fn sources() -> Vec<Source> {
     names.sort();
     assert_eq!(names.len(), 18, "the v5 corpus has 18 print documents");
     let mut sources: Vec<Source> = names
-        .into_iter()
+        .iter()
         .map(|name| Source {
             text: read(&folder.join(format!("{name}.thermal-input.json"))),
             id: format!("v5/{name}"),
@@ -129,6 +123,8 @@ fn sources() -> Vec<Source> {
         });
     }
     assert_eq!(sources.len(), 26);
+    let ids: Vec<&str> = sources.iter().map(|source| source.id.as_str()).collect();
+    assert_eq!(ids, plan::source_ids(&names), "the documents of the cases");
     sources.extend(derived(&sources));
     sources
 }
@@ -207,398 +203,6 @@ fn derived(sources: &[Source]) -> Vec<Source> {
     ]
 }
 
-#[derive(Clone, Copy)]
-struct Continuous {
-    cut_mode: &'static str,
-    extra_feed_before_um: i64,
-    extra_feed_after_um: i64,
-    chain_copies: bool,
-}
-
-/// The options text the editor sends (`printer-sdk-adapter.ts`, `plan` and
-/// `planBatch`), with its keys in the same order.
-fn options(
-    copies: u64,
-    density: Option<u8>,
-    streaming: bool,
-    lzo: bool,
-    continuous: Option<Continuous>,
-) -> String {
-    let mut text = format!("{{\"copies\":{copies}");
-    if let Some(density) = density {
-        text += &format!(",\"density\":{density}");
-    }
-    text += &format!(",\"streaming\":{streaming},\"lzo\":{lzo}");
-    if let Some(job) = continuous {
-        text += &format!(
-            ",\"continuous\":{{\"cutMode\":\"{}\",\"extraFeedBeforeUm\":{},\"extraFeedAfterUm\":{},\"chainCopies\":{}}}",
-            job.cut_mode, job.extra_feed_before_um, job.extra_feed_after_um, job.chain_copies
-        );
-    }
-    text + "}"
-}
-
-fn editor_defaults() -> String {
-    options(1, None, false, false, None)
-}
-
-struct Case {
-    name: String,
-    documents: Vec<String>,
-    model: &'static str,
-    batch: bool,
-    options: String,
-}
-
-fn case(
-    variant: &str,
-    documents: &[&str],
-    model: &'static str,
-    batch: bool,
-    options: String,
-) -> Case {
-    Case {
-        name: format!("{variant} {} {model}", documents.join("+")),
-        documents: documents.iter().map(|id| (*id).to_owned()).collect(),
-        model,
-        batch,
-        options,
-    }
-}
-
-fn cases(sources: &[Source]) -> Vec<Case> {
-    let mut cases = Vec::new();
-    // What the editor sends by default on the Bluetooth route: one copy, the
-    // printer's density, and no streaming, which the editor turns on for
-    // every other transport (`streaming = kind !== 'bluetooth'`).
-    for source in sources
-        .iter()
-        .filter(|source| !source.id.starts_with("derived/"))
-    {
-        for model in MODELS {
-            cases.push(case(
-                "defaults",
-                &[&source.id],
-                model,
-                false,
-                editor_defaults(),
-            ));
-        }
-    }
-    // Three copies with a density, on every model.
-    for document in [
-        "v5/example-label",
-        "v5/media-rectangle",
-        "v5/media-continuous-fit",
-        "golden/text",
-        "thermal-plan/tape-12mm",
-    ] {
-        for model in MODELS {
-            cases.push(case(
-                "copies-3-density-8",
-                &[document],
-                model,
-                false,
-                options(3, Some(8), false, false, None),
-            ));
-        }
-    }
-    // Streaming, as the editor sends it on USB, serial and the network: it
-    // drops the per-chunk delay, which is 0 on Brother anyway, so the
-    // other protocols show it. One LZO record, refused today, on the M110.
-    for model in MODELS
-        .into_iter()
-        .filter(|model| *model != "d-series" && !BROTHER.contains(model))
-    {
-        cases.push(case(
-            "streaming",
-            &["thermal-plan/tape-12mm"],
-            model,
-            false,
-            options(1, None, true, false, None),
-        ));
-    }
-    cases.push(case(
-        "lzo",
-        &["thermal-plan/tape-12mm"],
-        "m110",
-        false,
-        options(1, None, false, true, None),
-    ));
-    // The transport switches on Brother.
-    for document in [
-        "v5/example-label",
-        "v5/template",
-        "v5/media-continuous-fixed",
-    ] {
-        for model in BROTHER {
-            for (variant, streaming, lzo) in [
-                ("streaming", true, false),
-                ("lzo", false, true),
-                ("streaming-lzo", true, true),
-            ] {
-                cases.push(case(
-                    variant,
-                    &[document],
-                    model,
-                    false,
-                    options(1, None, streaming, lzo, None),
-                ));
-            }
-        }
-    }
-    // Each continuous cut mode, with copies cut apart or chained, and with
-    // an extra feed.
-    for document in ["v5/media-continuous-fit", "v5/media-continuous-fixed"] {
-        for model in BROTHER {
-            for cut_mode in CUT_MODES {
-                for (suffix, copies, chain_copies, before, after) in [
-                    ("", 2, false, 0, 0),
-                    ("-chained", 2, true, 0, 0),
-                    ("-extra-feed", 1, false, 2_000, 3_000),
-                ] {
-                    cases.push(case(
-                        &format!("{cut_mode}{suffix}"),
-                        &[document],
-                        model,
-                        false,
-                        options(
-                            copies,
-                            None,
-                            false,
-                            false,
-                            Some(Continuous {
-                                cut_mode,
-                                extra_feed_before_um: before,
-                                extra_feed_after_um: after,
-                                chain_copies,
-                            }),
-                        ),
-                    ));
-                }
-            }
-        }
-        cases.push(case(
-            "after-each",
-            &[document],
-            "m03",
-            false,
-            continuous_options(2, "after-each", false),
-        ));
-    }
-    cases.push(case(
-        "after-each",
-        &["v5/example-label"],
-        "ql-1100",
-        false,
-        continuous_options(2, "after-each", false),
-    ));
-    // The Brother batch, which the editor also calls with a single document.
-    for model in BROTHER {
-        for documents in [
-            &["v5/example-label"][..],
-            &["v5/example-label", "v5/atelier-products"][..],
-            &["thermal-plan/dk-near-62x29"][..],
-        ] {
-            cases.push(case(
-                "batch-copies-2",
-                documents,
-                model,
-                true,
-                options(2, None, false, false, None),
-            ));
-        }
-        // media-continuous-fit is 23 mm long, under the Brother minimum of
-        // 25.4 mm, so the continuous batches use media-continuous-fixed, as
-        // one label and as two, and one batch records the short label's
-        // error.
-        cases.push(case(
-            "batch-copies-2-after-each",
-            &["v5/media-continuous-fit"],
-            model,
-            true,
-            continuous_options(2, "after-each", false),
-        ));
-        for documents in [
-            &["v5/media-continuous-fixed"][..],
-            &["v5/media-continuous-fixed", "v5/media-continuous-fixed"][..],
-        ] {
-            cases.push(case(
-                "batch-copies-2",
-                documents,
-                model,
-                true,
-                options(2, None, false, false, None),
-            ));
-            for cut_mode in CUT_MODES {
-                for (suffix, chain) in [("", false), ("-chained", true)] {
-                    cases.push(case(
-                        &format!("batch-copies-2-{cut_mode}{suffix}"),
-                        documents,
-                        model,
-                        true,
-                        continuous_options(2, cut_mode, chain),
-                    ));
-                }
-            }
-        }
-    }
-    // The per-document checks of the batch call: one roll width, DPI and
-    // media mode for the whole job (the width case is below).
-    for documents in [
-        &["v5/example-label", "derived/example-label-300dpi"][..],
-        &[
-            "v5/media-continuous-fixed",
-            "derived/media-continuous-fixed-die-cut",
-        ][..],
-    ] {
-        cases.push(case(
-            "batch-copies-2",
-            documents,
-            "ql-1100",
-            true,
-            options(2, None, false, false, None),
-        ));
-    }
-    // The per-document Brother media fit: die-cut labels of two heights,
-    // continuous labels of mixed lengths on one roll, a continuous width no
-    // DK roll has, a die-cut label no DK label matches, a label the DK fit
-    // scales up, and a label wider than the head.
-    for model in BROTHER {
-        cases.push(case(
-            "batch-copies-2",
-            &["thermal-plan/dk-near-62x29", "derived/dk-near-62x29-100mm"],
-            model,
-            true,
-            options(2, None, false, false, None),
-        ));
-        cases.push(case(
-            "defaults",
-            &["derived/dk-near-62x29-203dpi"],
-            model,
-            false,
-            editor_defaults(),
-        ));
-    }
-    for documents in [
-        &[
-            "v5/media-continuous-fixed",
-            "derived/media-continuous-fixed-60mm",
-        ][..],
-        &[
-            "derived/media-continuous-fixed-45mm-wide",
-            "derived/media-continuous-fixed-45mm-wide",
-        ][..],
-    ] {
-        for model in BROTHER {
-            cases.push(case(
-                "batch-copies-2-after-each",
-                documents,
-                model,
-                true,
-                continuous_options(2, "after-each", false),
-            ));
-        }
-    }
-    for document in [
-        "derived/media-continuous-fixed-60mm",
-        "derived/media-continuous-fixed-45mm-wide",
-        "derived/text-120mm-300dpi",
-    ] {
-        cases.push(case(
-            "defaults",
-            &[document],
-            "ql-1100",
-            false,
-            editor_defaults(),
-        ));
-    }
-    for documents in [
-        &["v5/text", "v5/text"][..],
-        &["derived/text-120mm-300dpi"][..],
-    ] {
-        cases.push(case(
-            "batch-copies-2",
-            documents,
-            "ql-1100",
-            true,
-            options(2, None, false, false, None),
-        ));
-    }
-    let pair = ["v5/example-label", "v5/atelier-products"];
-    cases.push(case(
-        "batch-copies-2",
-        &pair,
-        "m03",
-        true,
-        options(2, None, false, false, None),
-    ));
-    cases.push(case(
-        "batch-copies-2",
-        &["v5/example-label", "v5/colours"],
-        "ql-1100",
-        true,
-        options(2, None, false, false, None),
-    ));
-    cases.push(case(
-        "batch-copies-200",
-        &pair,
-        "ql-1100",
-        true,
-        options(200, None, false, false, None),
-    ));
-    cases
-}
-
-fn continuous_options(copies: u64, cut_mode: &'static str, chain_copies: bool) -> String {
-    options(
-        copies,
-        None,
-        false,
-        false,
-        Some(Continuous {
-            cut_mode,
-            extra_feed_before_um: 0,
-            extra_feed_after_um: 0,
-            chain_copies,
-        }),
-    )
-}
-
-fn sha256(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
-
-fn printer(model: &str) -> capabilities::PrinterDefinition {
-    capabilities::by_id(model).unwrap_or_else(|| panic!("unknown model {model}"))
-}
-
-/// The largest plan JSON the printer module returns (`PLAN_OUTPUT_BYTES` in
-/// `mb-printer-wasm`), the document output cap.
-const PLAN_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
-
-/// The printer-side limits of the printer module's exports: the defaults,
-/// with the plan's owned bytes capped at a quarter of the output cap, since
-/// JSON can write each byte as four.
-fn plan_limits() -> PlanLimits {
-    let mut limits = PlanLimits::default();
-    limits.max_plan_bytes = limits.max_plan_bytes.min(PLAN_OUTPUT_BYTES / 4);
-    limits
-}
-
-/// The text of a page error, as the printer module gives it: the head
-/// fitting's as the renderer gave it before the split, the others as they
-/// are.
-fn print_path_error(error: page::PageError) -> String {
-    match error {
-        page::PageError::InvalidPage | page::PageError::TooLarge => "canvas is too large".into(),
-        page::PageError::MediaDependentHeadWidth => {
-            format!("unsupported resource element: {error}")
-        }
-        error => error.to_string(),
-    }
-}
-
 /// A document rendered and dithered with its own setting, packed eight dots
 /// to a byte, most significant bit first, with its dpi and media: the page
 /// the Studio module's `render_mono_page` returns, as the printer side
@@ -647,116 +251,20 @@ fn render_page(text: &str) -> Result<page::Page, String> {
     mono_page(&document)
 }
 
-/// The printer module's `plan_json`: the encoded input limit of the options,
-/// the model, the options, then `page::plan_pages`, as plan JSON within the
-/// output cap.
-fn plan_pages(model: &str, pages: &[page::Page], options: &str) -> Result<String, String> {
-    if options.len() > WireLimits::default().max_input_bytes {
-        return Err("request exceeds encoded input limit".into());
-    }
-    let printer = capabilities::by_id(model).ok_or_else(|| format!("unknown model: {model}"))?;
-    let job = page::JobOptions::from_json(options).map_err(|error| error.to_string())?;
-    let plan = page::plan_pages(&printer, pages, &job, &plan_limits()).map_err(print_path_error)?;
-    let text = serde_json::to_string(&plan).map_err(|error| error.to_string())?;
-    if text.len() > PLAN_OUTPUT_BYTES {
-        return Err("encoded output exceeds processing limit".into());
-    }
-    Ok(text)
-}
-
-/// A result as the records keep it: the value, or the error text in its
-/// place.
-#[derive(Clone, Serialize)]
-#[serde(untagged)]
-enum Outcome<T> {
-    Done(T),
-    Failed { error: String },
-}
-
-impl<T> Outcome<T> {
-    fn failed(error: impl ToString) -> Self {
-        Self::Failed {
-            error: error.to_string(),
-        }
-    }
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Head {
-    width_bytes: u16,
-    height: u32,
-    sha256: String,
-}
-
-#[derive(Clone, Serialize)]
-struct PlanText {
-    length: usize,
-    sha256: String,
-}
-
-#[derive(Serialize)]
-struct Record {
-    name: String,
-    call: &'static str,
-    documents: Vec<String>,
-    model: &'static str,
-    options: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    head: Option<Outcome<Head>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    heads: Option<Vec<Outcome<Head>>>,
-    plan: Outcome<PlanText>,
-}
-
-/// The raster a document's plan is made from: its page fitted to the head.
-fn head(text: &str, model: &str) -> Outcome<Head> {
-    let document = match Document::from_json(text) {
-        Ok(document) => document,
-        Err(error) => return Outcome::failed(error),
-    };
-    let fitted = mono_page(&document).and_then(|page| {
-        page::fit_to_head(
-            &page.raster.unpack(),
-            &printer(model),
-            &page.media,
-            &plan_limits(),
-        )
-        .map_err(print_path_error)
-    });
-    match fitted {
-        Ok(raster) => Outcome::Done(Head {
-            width_bytes: raster.width_bytes,
-            height: raster.height,
-            sha256: sha256(&raster.data),
-        }),
-        Err(error) => Outcome::failed(error),
-    }
-}
-
-fn plan(result: Result<String, String>) -> Outcome<PlanText> {
-    match result {
-        Ok(text) => Outcome::Done(PlanText {
-            length: text.len(),
-            sha256: sha256(text.as_bytes()),
-        }),
-        Err(error) => Outcome::failed(error),
-    }
-}
-
-struct Run<'a> {
+/// The v5 documents by id, drawn with this crate's v5 renderer: the plan's
+/// page as the Studio module's `render_mono_page` gives it, and the head
+/// raster's from the document as it reads, unvalidated.
+struct V5Pages<'a> {
     sources: BTreeMap<&'a str, &'a Source>,
-    heads: BTreeMap<(String, &'static str), Outcome<Head>>,
 }
 
-impl<'a> Run<'a> {
+impl<'a> V5Pages<'a> {
     fn new(sources: &'a [Source]) -> Self {
         Self {
             sources: sources
                 .iter()
                 .map(|source| (source.id.as_str(), source))
                 .collect(),
-            heads: BTreeMap::new(),
         }
     }
 
@@ -767,52 +275,17 @@ impl<'a> Run<'a> {
             .unwrap_or_else(|| panic!("no document {id}"))
             .text
     }
-
-    fn head(&mut self, id: &str, model: &'static str) -> Outcome<Head> {
-        let text = self.text(id);
-        self.heads
-            .entry((id.to_owned(), model))
-            .or_insert_with(|| head(text, model))
-            .clone()
-    }
-
-    /// The case printed in two steps: each document rendered to its page,
-    /// then the pages planned with the case's options, `"batch": true`
-    /// added for the batch call.
-    fn print(&self, case: &Case) -> Result<String, String> {
-        let pages = case
-            .documents
-            .iter()
-            .map(|id| render_page(self.text(id)))
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut options: Value = serde_json::from_str(&case.options).unwrap();
-        if case.batch {
-            options["batch"] = true.into();
-        }
-        plan_pages(case.model, &pages, &options.to_string())
-    }
-
-    fn record(&mut self, case: &Case) -> Record {
-        let mut heads: Vec<Outcome<Head>> = case
-            .documents
-            .iter()
-            .map(|id| self.head(id, case.model))
-            .collect();
-        Record {
-            name: case.name.clone(),
-            call: if case.batch { "batch" } else { "single" },
-            documents: case.documents.clone(),
-            model: case.model,
-            options: case.options.clone(),
-            head: (!case.batch).then(|| heads.remove(0)),
-            heads: case.batch.then_some(heads),
-            plan: plan(self.print(case)),
-        }
-    }
 }
 
-fn pretty(value: &impl Serialize) -> String {
-    serde_json::to_string_pretty(value).unwrap() + "\n"
+impl plan::Draw for V5Pages<'_> {
+    fn page(&mut self, id: &str) -> Result<page::Page, String> {
+        render_page(self.text(id))
+    }
+
+    fn head_page(&mut self, id: &str) -> Result<page::Page, String> {
+        let document = Document::from_json(self.text(id)).map_err(|error| error.to_string())?;
+        mono_page(&document)
+    }
 }
 
 /// A document's media as the coverage checks read it.
@@ -831,8 +304,9 @@ struct Recorded {
 
 fn record_all() -> Recorded {
     let sources = sources();
-    let cases = cases(&sources);
-    let mut run = Run::new(&sources);
+    let ids: Vec<String> = sources.iter().map(|source| source.id.clone()).collect();
+    let cases = plan::cases(&ids);
+    let mut run = Replay::new(V5Pages::new(&sources));
     let records: Vec<Record> = cases.iter().map(|case| run.record(case)).collect();
     let derived = sources
         .iter()

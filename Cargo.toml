@@ -23,6 +23,23 @@ thiserror = "2"
 sha2 = "0.10"
 tracing = "0.1"
 
+# The MakersBrain forks (decision 8 of the E4 stories). `cargo package` drops
+# [patch], so the crate archive cannot build the features that need a fork,
+# `text-layout` and `pdf`: there each is a compile error that names its fork
+# (crates/mb-studio-render/build.rs). When the last fork goes, drop
+# .cargo/config.toml's MB_STUDIO_FORKS_WORKSPACE and test the crate archive
+# with --all-features again (.github/workflows/ci.yml and release.yml).
+#
+# krilla from the MakersBrain fork (story E4-02; spike S4): branch
+# makersbrain/overprint, which is krilla 0.8.2 plus one commit that adds
+# `Surface::push_overprint(fill, stroke)`, ended with `pop`, so that a spot
+# colour such as a cut line, white ink or varnish leaves the inks under it on
+# their plates (mb-studio-render's tests/separations.rs). The fork's krilla
+# takes no other crate from its workspace. Return to crates.io when a krilla
+# release can set overprint: bump the version in
+# crates/mb-studio-render/Cargo.toml and drop this patch. If upstream has not
+# taken the change by the end of E4, the fork stays and is reviewed at E6b.
+#
 # parley from the MakersBrain fork (story E4-01; plan 9, decided 2026-12-28):
 # branch makersbrain/soft-hyphen-first-opportunity, which is the head of
 # linebender/parley#999 (a soft hyphen at a line end draws a hyphen and counts
@@ -31,12 +48,9 @@ tracing = "0.1"
 # `parley` is patched: the fork's parley takes fontique, parlance,
 # parley_engine, parley_data and parley_emoji from its own workspace by path.
 # Return to crates.io when a parley release carries #999 and the fix: bump the
-# version in crates/mb-studio-render/Cargo.toml, drop this patch and
-# .cargo/config.toml's MB_STUDIO_FORKS_WORKSPACE, and test the crate archive with
-# --all-features again (.github/workflows/ci.yml and release.yml).
-# `cargo package` drops [patch], so the archive cannot build `text-layout`
-# (crates/mb-studio-render/build.rs).
+# version in crates/mb-studio-render/Cargo.toml and drop this patch.
 [patch.crates-io]
+krilla = { git = "https://github.com/MakersBrain/krilla", rev = "cff03cf408d9c4997906ed38386faed07ebf9a92" }
 parley = { git = "https://github.com/MakersBrain/parley", rev = "29fd529c2a32b1a7af5052aa7cf28c822a4256b5" }
 
 # The WebAssembly package, as scripts/build_wasm_packages.sh builds it: spike
