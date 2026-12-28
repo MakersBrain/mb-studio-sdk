@@ -173,7 +173,8 @@ pub(super) fn line_box(transform: v5::Transform, width: i64, drawn: bool) -> v5:
 /// 0.2646 mm, as a faint hairline, which a box that thin loses: such an
 /// outline's drawing declares 8 times its size, or the smallest whole number
 /// of times above that which makes the outline wider than a pixel, and
-/// prints every row of its box. A wider outline's keeps its size, 1.
+/// prints whole rows where the renderer places its box, as it places a
+/// solid line of that width. A wider outline's keeps its size, 1.
 pub(super) fn line_scale(width: i64) -> i64 {
     if width <= 0 || width * 96 > 25_400 {
         1
@@ -718,6 +719,16 @@ fn shape_path_data(vertices: Vertices, width: f64, height: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// mb-studio's `drawingScale` at the same widths: 8 times from 0.034 mm
+    /// to 0.264 mm, more below, and the drawing's own size once the outline
+    /// is wider than a 96 dpi pixel, 0.2646 mm, or has no width.
+    #[test]
+    fn a_thin_outline_declares_its_drawing_8_times_its_size() {
+        let widths = [0, 30, 33, 34, 100, 264, 265, 300];
+        let scales: Vec<i64> = widths.iter().map(|&width| line_scale(width)).collect();
+        assert_eq!(scales, [1, 9, 9, 8, 8, 8, 1, 1]);
+    }
 
     #[test]
     fn stop_opacities_are_the_shortest_decimal_of_the_alpha() {

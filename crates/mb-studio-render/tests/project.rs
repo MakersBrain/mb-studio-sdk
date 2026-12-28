@@ -870,8 +870,9 @@ fn a_line_is_written_across_the_middle_of_its_box() {
 /// A drawn line whose box has no height and whose outline is no wider than
 /// a 96 dpi pixel, 0.2646 mm, declares its drawing 8 times its size
 /// (`drawingScale`), so that resvg draws the outline whole rather than as a
-/// hairline, which a box as tall as the outline loses: it prints every row
-/// of its box, each whole. A wider outline's drawing keeps its size.
+/// hairline, which a box as tall as the outline loses: it prints whole rows
+/// where the renderer places its box. A wider outline's drawing keeps its
+/// size.
 #[test]
 fn a_thin_drawn_line_prints_the_rows_of_its_box() {
     let line = |width: i64, extra: Value| {
@@ -937,6 +938,36 @@ fn a_thin_drawn_line_prints_the_rows_of_its_box() {
             .filter(|&(_, dots)| dots > 0)
             .collect();
         assert_eq!(inked, expected, "{width}");
+    }
+}
+
+/// A drawn line whose box has a height keeps its drawing at its box's size,
+/// however thin its outline: only a box `line_box` made as tall as the
+/// outline is declared larger, so the drawing of a file written before
+/// story E3-52 prints as it did.
+#[test]
+fn a_drawn_line_in_a_box_with_a_height_is_never_scaled() {
+    for (height, extra) in [
+        (3, json!({"dash": "dashed"})),
+        (100, json!({"dash": "dashed"})),
+        (1000, json!({"cap": "round"})),
+        (6000, json!({"dash": "dotted"})),
+    ] {
+        let mut stroke = stroke(extra);
+        stroke["width"] = json!(100);
+        let projected = project(&with_shape(json!({"type": "line", "stroke": stroke,
+            "transform": {"x": 10000, "y": 4000, "width": 8000, "height": height}})))
+        .unwrap();
+        let Element::Svg { common, resource } = &projected.elements[1] else {
+            panic!("a drawing");
+        };
+        assert_eq!(common.transform.height, height, "{height}");
+        let svg = svg_text(&projected, resource);
+        let mm = f64::from(u32::try_from(height).unwrap()) / 1000.0;
+        assert!(
+            svg.contains(&format!("width=\"8mm\" height=\"{mm}mm\"")),
+            "{height}: {svg}"
+        );
     }
 }
 
