@@ -112,6 +112,8 @@ pub mod project;
 pub mod scene;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
+#[cfg(feature = "v5")]
+mod svg_options;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod template;
 #[cfg(feature = "v5")]
