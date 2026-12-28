@@ -13,5 +13,13 @@
     "height": 200,
     "sha256": "a0e469818f4b0a66b5a6897cf582a1e55f940fc44cd72d8b1bd0075bb41620a8",
     "width": 527
+  },
+  "v6": {
+    "black": 28193,
+    "dither": "Auto",
+    "height": 200,
+    "reason": "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the bottom-right one; v6 holds the line as that diagonal, in a box of no height about the same centre, as the editor reads it, and draws it turned. stroke-line, in a 60 by 1 mm box, is 60.008 mm long at 0.955 degrees: the same place, other dots.",
+    "sha256": "c5374b8d6f2944764b35a2b18a82edb11db71cb2754e47f7f20ffc6a9d5baef5",
+    "width": 527
   }
 }

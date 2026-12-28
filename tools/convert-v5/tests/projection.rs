@@ -7,12 +7,14 @@
 //! thermal profile in the form the editor prints, and rendered as the records
 //! were made.
 //!
-//! Every golden prints its record's `editor` raster, but the two whose
+//! Every golden prints its record's `editor` raster, but the five whose
 //! record has a `v6` raster, which they print instead: `image-crop-small`,
 //! and `images`, the editor's dots with its two crops of a 1,200-pixel image
-//! read in permille (E1 question 4). The seven whose record lists editor
-//! drawings print them as the SVG drawings the editor sends to print
-//! (story E3-02).
+//! read in permille (E1 question 4), and `colours`, `elements` and
+//! `media-continuous-fit`, whose line the SDK drew along its box's diagonal,
+//! which v6 holds as that diagonal in a box of no height (story E3-52). The
+//! seven whose record lists editor drawings print them as the SVG drawings
+//! the editor sends to print (story E3-02).
 mod support;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,7 +24,7 @@ use base64::Engine as _;
 use mb_studio_render::project::{ProjectErrorCode, ProjectOptions};
 use mb_studio_render::store::ResourceStore;
 use mb_studio_render::v5::Document;
-use mb_studio_render::v5::document::{Bounds, Common, Element};
+use mb_studio_render::v5::document::{Bounds, Common, Element, Transform};
 use serde_json::{Value, json};
 
 use support::{corpus, fixtures, golden, project_golden, raster_record};
@@ -136,18 +138,27 @@ fn the_corpus_splits_as_the_story_lists_it() {
 }
 
 /// The goldens whose record has a `v6` raster, which they print in place of
-/// their `editor` raster on purpose (E1 question 4).
-const V6_RECORDS: [&str; 2] = ["image-crop-small", "images"];
+/// their `editor` raster on purpose: crops read in permille (E1 question 4),
+/// and lines whose box has a height (story E3-52).
+const V6_RECORDS: [&str; 5] = [
+    "colours",
+    "elements",
+    "image-crop-small",
+    "images",
+    "media-continuous-fit",
+];
 
 /// A record's `v6` raster without its reason, which must start with the
-/// decision it follows.
+/// decision or story it follows.
 fn v6_raster(name: &str) -> Value {
     let mut v6 = record(name)["v6"].clone();
     let reason = v6.as_object_mut().unwrap().remove("reason").unwrap();
-    assert!(
-        reason.as_str().unwrap().starts_with("E1 question 4: "),
-        "{name}"
-    );
+    let decision = if name.starts_with("image") {
+        "E1 question 4: "
+    } else {
+        "E3-52: "
+    };
+    assert!(reason.as_str().unwrap().starts_with(decision), "{name}");
     v6
 }
 
@@ -327,16 +338,17 @@ fn a_document_without_its_data_prints_the_same_from_the_store() {
 }
 
 /// Story E3-02: the goldens whose record lists editor drawings print their
-/// record's `editor` raster too.
+/// record's raster too: `editor`, or `v6` for `elements` (story E3-52).
 #[test]
 fn each_golden_with_an_editor_drawing_prints_its_record_raster() {
     for name in WITH_DRAWINGS {
+        let expected = if V6_RECORDS.contains(&name) {
+            v6_raster(name)
+        } else {
+            record(name)["editor"].clone()
+        };
         let document = projected(name, &thermal());
-        assert_eq!(
-            raster_record(name, &document),
-            record(name)["editor"],
-            "{name}"
-        );
+        assert_eq!(raster_record(name, &document), expected, "{name}");
     }
 }
 
@@ -548,6 +560,56 @@ fn read_as_drawn(element: &Element, keys: &BTreeMap<&str, String>) -> Value {
     value
 }
 
+/// Story E3-52: gives each line of `input` that the SDK drew along its box's
+/// diagonal, a box with a height, the box of the same line of `projected`,
+/// after checking that it is that diagonal: a box of no height (1 or 2 µm)
+/// about the same centre, the diagonal's length to a micrometre, turned by
+/// the box's rotation and the diagonal's angle to a millidegree. The editor
+/// reads the line so, and sends it so to print once it is edited;
+/// `tests/pages.rs` holds the converter's arithmetic to the editor's.
+fn as_read(name: &str, projected: &Document, input: &mut Document) {
+    let boxes: BTreeMap<String, Transform> = projected
+        .elements
+        .iter()
+        .map(|element| {
+            (
+                element_id(element).to_owned(),
+                common(element).transform.clone(),
+            )
+        })
+        .collect();
+    for element in &mut input.elements {
+        let Element::Line { common, .. } = element else {
+            continue;
+        };
+        let file = &common.transform;
+        if file.height <= 2 {
+            continue;
+        }
+        let read = &boxes[&common.id];
+        let (w, h) = (file.width as f64, file.height as f64);
+        let degrees = h.atan2(w).to_degrees() + f64::from(file.rotation_millidegrees) / 1000.0;
+        assert!(read.height <= 2, "{name}: {}", common.id);
+        assert_eq!(
+            (2 * read.x + read.width, 2 * read.y + read.height),
+            (2 * file.x + file.width, 2 * file.y + file.height),
+            "{name}: {}",
+            common.id
+        );
+        assert!(
+            (read.width as f64 - w.hypot(h)).abs() <= 1.0,
+            "{name}: {}",
+            common.id
+        );
+        assert!(
+            (f64::from(read.rotation_millidegrees) / 1000.0 - degrees).abs() <= 0.001,
+            "{name}: {}",
+            common.id
+        );
+        common.transform = read.clone();
+    }
+}
+
 /// Gives the projected elements the ids the editor sent: the converter
 /// replaces a v5 id that does not match the v6 pattern with `v5-` and a
 /// hash, and keeps the order in which the elements paint.
@@ -636,7 +698,9 @@ fn keys(document: &Document) -> BTreeMap<&str, String> {
 /// The media's orientation, which the renderer never reads and v6 does not
 /// hold, is the one field that may differ, and does for `example-label` and
 /// `product-label`, 30 by 20 mm and saved as portrait. Crops are held to
-/// the rasters above.
+/// the rasters above, and so is the box of a line the SDK drew along its
+/// box's diagonal, which v6 holds as that diagonal (story E3-52, see
+/// [`as_read`]).
 #[test]
 fn the_projection_writes_what_the_editor_sends_to_print() {
     for name in corpus() {
@@ -669,6 +733,7 @@ fn assert_drawn_as(name: &str, mut projected: Document, mut input: Document) {
     }
 
     rename(&mut projected, &input);
+    as_read(name, &projected, &mut input);
     assert_eq!(paint_order(&projected), paint_order(&input), "{name}");
     let (ours, theirs) = (keys(&projected), keys(&input));
     let by_id: BTreeMap<&str, &Element> = input
@@ -817,9 +882,11 @@ fn print_form(document: &[u8], profile: &str) -> String {
 /// hashes. Both print the record's `saved` raster, but for the two known
 /// files that the editor opens with the `auto` dither
 /// ([`OPENED_WITH_AUTO_DITHER`]), whose form prints the `editor` raster, and
-/// for the two goldens whose record has a `v6` raster (E1 question 4), which
-/// the projection prints. A document whose data is in the store gives the
-/// same text.
+/// for the five goldens whose record has a `v6` raster ([`V6_RECORDS`]):
+/// the projection prints the crops of two as v6 reads them, and the line of
+/// three as v6 reads it, the form the editor sends with that line read so
+/// (see [`as_read`]). A document whose data is in the store gives the same
+/// text.
 #[test]
 fn the_print_form_writes_what_the_editor_sends_the_agent() {
     for name in corpus() {
@@ -868,12 +935,19 @@ fn the_print_form_writes_what_the_editor_sends_the_agent() {
 
         let input = Document::from_json(&reference.to_string()).unwrap();
         let record = record(&name);
-        let expected = if V6_RECORDS.contains(&name.as_str()) {
+        // A line the SDK drew along its box's diagonal prints as v6 reads
+        // it, the input's own form with the line so (story E3-52).
+        let mut read = input.clone();
+        as_read(&name, &printed, &mut read);
+        let expected = if name.starts_with("image") && V6_RECORDS.contains(&name.as_str()) {
             v6_raster(&name)
         } else {
-            raster_record(&name, &input)
+            raster_record(&name, &read)
         };
         assert_eq!(raster_record(&name, &printed), expected, "{name}");
+        if V6_RECORDS.contains(&name.as_str()) {
+            assert_ne!(expected, raster_record(&name, &input), "{name}");
+        }
         let form = if OPENED_WITH_AUTO_DITHER.contains(&name.as_str()) {
             "editor"
         } else {
@@ -903,5 +977,68 @@ fn the_print_form_writes_what_the_editor_sends_the_agent() {
         }
         let stored = serde_json::to_vec(&value).unwrap();
         assert_eq!(print_form(&stored, profile), text, "{name}");
+    }
+}
+
+/// Story E3-52: files mb-studio saved after moving a thin drawn line a
+/// millimetre right, `fixtures/edited-lines`: the editor state holds the
+/// line with no height, `{3, 7.999, 12, 0.002}` mm, and the file draws it in
+/// a box as tall as its outline about the line, 0.1 to 0.3 mm, declaring a
+/// drawing no wider than a 96 dpi pixel 8 times its size. The converter
+/// reads the line as the editor does (`drawnLineBox`), in the box of no
+/// height through the middle of its drawing's box, which the projection
+/// draws in that box again (`line_box`, `line_scale`). So the converted file
+/// prints what the editor printed, dot for dot, at 203 dpi: the rows of
+/// each outline, whole.
+#[test]
+fn a_thin_drawn_line_the_editor_saved_prints_the_same_in_v6() {
+    let options = convert_v5::Options {
+        converted_at: Some("2026-12-21T12:00:00Z".parse().unwrap()),
+        ..convert_v5::Options::default()
+    };
+    let rows = |document: &Document| {
+        let raster = mb_studio_render::v5::render::render(
+            document,
+            mb_studio_render::v5::render::options_for_document(document),
+        )
+        .unwrap();
+        let width = raster.width as usize;
+        let inked: Vec<(usize, usize)> = raster
+            .pixels
+            .chunks(width)
+            .enumerate()
+            .map(|(row, pixels)| (row, pixels.iter().filter(|&&pixel| pixel == 1).count()))
+            .filter(|&(_, dots)| dots > 0)
+            .collect();
+        (raster.pixels, inked)
+    };
+    for (name, expected) in [
+        ("w100-dashed", vec![(64, 62)]),
+        ("w150-round", vec![(64, 96)]),
+        ("w200-dotted", vec![(63, 30), (64, 27)]),
+        ("w300-dashed", vec![(63, 65), (64, 61)]),
+    ] {
+        let path = fixtures("edited-lines").join(format!("{name}.mbs.json"));
+        let text = fs::read_to_string(&path).unwrap();
+        let conversion = convert_v5::convert(text.as_bytes(), &options)
+            .unwrap_or_else(|refusal| panic!("{name}: {refusal}"));
+        let bytes = conversion.document_json();
+        let value: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            value["pages"][0]["elements"][0]["transform"],
+            json!({"x": 3000, "y": 7999, "width": 12000, "height": 2, "rotation": 0}),
+            "{name}"
+        );
+        let document = mb_studio_render::model::validate(
+            bytes,
+            mb_studio_render::model::Container::Flat,
+            &mb_studio_render::model::DocumentLimits::default(),
+        )
+        .unwrap_or_else(|errors| panic!("{name}: {errors:?}"));
+        let projected = project_golden(&document, &thermal()).unwrap();
+        let (printed, inked) = rows(&projected);
+        let (editor, _) = rows(&Document::from_json(&text).unwrap());
+        assert!(printed == editor, "{name} prints other dots in v6");
+        assert_eq!(inked, expected, "{name}");
     }
 }

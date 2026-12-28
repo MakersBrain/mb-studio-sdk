@@ -29,23 +29,31 @@
           {
             "type": "group",
             "element": 1,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 1245,
+              "centre": {
+                "x": 25000.0,
+                "y": 20500.0
+              }
+            },
             "items": [
               {
                 "type": "shape",
                 "bounds": {
-                  "x": 2000.0,
-                  "y": 20000.0,
-                  "width": 46000.0,
-                  "height": 1000.0
+                  "x": 1995.0,
+                  "y": 20499.0,
+                  "width": 46010.0,
+                  "height": 2.0
                 },
                 "geometry": {
                   "kind": "line",
                   "from": {
-                    "x": 2000.0,
+                    "x": 1995.0,
                     "y": 20500.0
                   },
                   "to": {
-                    "x": 48000.0,
+                    "x": 48005.0,
                     "y": 20500.0
                   }
                 },

@@ -1,0 +1,107 @@
+{
+  "version": 5,
+  "name": "conv",
+  "media": {
+    "width": 50000,
+    "height": 30000,
+    "unit": "micrometre",
+    "dpi": 203,
+    "orientation": "landscape",
+    "printableBounds": {
+      "x": 0,
+      "y": 0,
+      "width": 50000,
+      "height": 30000
+    },
+    "shape": "rectangle",
+    "continuous": false,
+    "zones": []
+  },
+  "coordinateSystem": {
+    "unit": "micrometre",
+    "origin": "top-left",
+    "rounding": "half-away-from-zero"
+  },
+  "elements": [
+    {
+      "id": "line",
+      "transform": {
+        "x": 3000,
+        "y": 7925,
+        "width": 12000,
+        "height": 150,
+        "rotationMillidegrees": 0
+      },
+      "zOrder": 0,
+      "visible": true,
+      "locked": false,
+      "groupId": null,
+      "constraints": null,
+      "type": "svg",
+      "resource": "thermal-svg-line"
+    }
+  ],
+  "resources": [
+    {
+      "id": "thermal-svg-line",
+      "mediaType": "image/svg+xml",
+      "sha256": "26ed8e9f6d9715af805d991e33ae3c86bcdb51e096d10633b7b00194cb4e93d6",
+      "dataBase64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMiAwLjE1IiB3aWR0aD0iOTZtbSIgaGVpZ2h0PSIxLjJtbSI+PGRlZnM+PC9kZWZzPjxsaW5lIHgxPSIwIiB5MT0iMC4wNzUiIHgyPSIxMiIgeTI9IjAuMDc1IiBmaWxsPSJub25lIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjAuMTUiIHN0cm9rZS1kYXNoYXJyYXk9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgb3BhY2l0eT0iMSIvPjwvc3ZnPg=="
+    }
+  ],
+  "fields": [],
+  "extensions": {
+    "makersbrain.render:dither": {
+      "algorithm": "auto",
+      "threshold": 128
+    },
+    "makersbrain.editor:state": {
+      "id": "conv",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "modifiedAt": "2026-01-01T00:00:00.000Z",
+      "mediaLayout": {
+        "safeArea": {
+          "x": 0,
+          "y": 0,
+          "width": 50,
+          "height": 30
+        },
+        "showCutLine": false
+      },
+      "fonts": [],
+      "resourceNames": {
+        "thermal-svg-line": "Line.svg"
+      },
+      "elements": {
+        "line": {
+          "name": "Line",
+          "visible": true,
+          "locked": false,
+          "paint": {
+            "fillColor": "#000000",
+            "strokeCap": "round"
+          },
+          "fallback": {
+            "id": "line",
+            "name": "Line",
+            "type": "line",
+            "zIndex": 0,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "x": 3,
+              "y": 7.999,
+              "width": 12,
+              "height": 0.002,
+              "rotation": 0
+            },
+            "strokeWidth": 0.15,
+            "strokeCap": "round",
+            "filled": false,
+            "fillColor": "#000000"
+          }
+        }
+      }
+    }
+  }
+}

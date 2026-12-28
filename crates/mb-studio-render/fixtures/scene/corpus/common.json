@@ -68,23 +68,31 @@
             "type": "group",
             "element": 6,
             "locked": true,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 33690,
+              "centre": {
+                "x": 86000.0,
+                "y": 6000.0
+              }
+            },
             "items": [
               {
                 "type": "shape",
                 "bounds": {
-                  "x": 80000.0,
-                  "y": 2000.0,
-                  "width": 12000.0,
-                  "height": 8000.0
+                  "x": 78789.0,
+                  "y": 5999.0,
+                  "width": 14422.0,
+                  "height": 2.0
                 },
                 "geometry": {
                   "kind": "line",
                   "from": {
-                    "x": 80000.0,
+                    "x": 78789.0,
                     "y": 6000.0
                   },
                   "to": {
-                    "x": 92000.0,
+                    "x": 93211.0,
                     "y": 6000.0
                   }
                 },
