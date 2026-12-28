@@ -1,0 +1,1022 @@
+{
+  "format": "makersbrain.studio",
+  "version": 6,
+  "id": "fixture-shape-sampler-solid",
+  "title": "Shape sampler, solid paints",
+  "createdAt": "2026-12-28T12:00:00Z",
+  "modifiedAt": "2026-12-28T12:00:00Z",
+  "pages": [
+    {
+      "id": "shapes",
+      "name": "Shapes",
+      "size": {
+        "width": 205000,
+        "height": 180000
+      },
+      "elements": [
+        {
+          "id": "rect-fill",
+          "type": "rectangle",
+          "name": "Rectangle, fill only",
+          "transform": {
+            "x": 5000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E"
+          }
+        },
+        {
+          "id": "rect-stroke",
+          "type": "rectangle",
+          "name": "Rectangle, 1 mm outline inside the box",
+          "transform": {
+            "x": 30000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "rect-translucent-stroke",
+          "type": "rectangle",
+          "name": "Rectangle, fill under a translucent 2 mm outline",
+          "transform": {
+            "x": 55000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#00000080"
+            },
+            "width": 2000
+          }
+        },
+        {
+          "id": "rect-radius",
+          "type": "rectangle",
+          "name": "Rectangle, 3 mm corners",
+          "transform": {
+            "x": 80000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "cornerRadius": 3000,
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#2E5E4E"
+            },
+            "width": 800
+          }
+        },
+        {
+          "id": "rect-radius-clamped",
+          "type": "rectangle",
+          "name": "Rectangle, 8 mm corners drawn as 5 mm",
+          "transform": {
+            "x": 105000,
+            "y": 5000,
+            "width": 20000,
+            "height": 10000
+          },
+          "cornerRadius": 8000,
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E"
+          }
+        },
+        {
+          "id": "rect-pill-outline",
+          "type": "rectangle",
+          "name": "Pill, 2 mm outline: corners 5 mm across, 4 mm down",
+          "transform": {
+            "x": 130000,
+            "y": 5000,
+            "width": 20000,
+            "height": 10000
+          },
+          "cornerRadius": 5000,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 2000
+          }
+        },
+        {
+          "id": "rect-zero-outline",
+          "type": "rectangle",
+          "name": "Rectangle, outline 0 wide: fill only",
+          "transform": {
+            "x": 155000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 0
+          }
+        },
+        {
+          "id": "rect-outline-past-box",
+          "type": "rectangle",
+          "name": "Rectangle, outline wider than its box: nothing drawn",
+          "transform": {
+            "x": 180000,
+            "y": 5000,
+            "width": 3000,
+            "height": 3000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 4000
+          }
+        },
+        {
+          "id": "ellipse-fill",
+          "type": "ellipse",
+          "name": "Ellipse, fill only",
+          "transform": {
+            "x": 5000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          }
+        },
+        {
+          "id": "ellipse-stroke",
+          "type": "ellipse",
+          "name": "Ellipse, 1 mm outline inside the box",
+          "transform": {
+            "x": 30000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "ellipse-flat",
+          "type": "ellipse",
+          "name": "Flat ellipse, fill and outline",
+          "transform": {
+            "x": 55000,
+            "y": 30000,
+            "width": 20000,
+            "height": 8000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#2E5E4E"
+            },
+            "width": 600
+          }
+        },
+        {
+          "id": "ellipse-translucent",
+          "type": "ellipse",
+          "name": "Circle, translucent fill",
+          "transform": {
+            "x": 80000,
+            "y": 30000,
+            "width": 15000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E80"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "ellipse-opacity",
+          "type": "ellipse",
+          "name": "Ellipse at half opacity: the outline does not darken the fill",
+          "transform": {
+            "x": 105000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "opacity": 500,
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 2000
+          }
+        },
+        {
+          "id": "ellipse-rotated",
+          "type": "ellipse",
+          "name": "Ellipse turned 30 degrees",
+          "transform": {
+            "x": 130000,
+            "y": 30000,
+            "width": 20000,
+            "height": 10000,
+            "rotation": 30000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800
+          }
+        },
+        {
+          "id": "triangle-mitre",
+          "type": "triangle",
+          "name": "Triangle, mitred outline centred on its edges",
+          "transform": {
+            "x": 5000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800
+          }
+        },
+        {
+          "id": "triangle-narrow",
+          "type": "triangle",
+          "name": "Narrow triangle: its apex past the miter limit is bevelled",
+          "transform": {
+            "x": 30000,
+            "y": 55000,
+            "width": 6000,
+            "height": 20000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "triangle-round-join",
+          "type": "triangle",
+          "name": "Triangle, round joins",
+          "transform": {
+            "x": 55000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1500,
+            "join": "round"
+          }
+        },
+        {
+          "id": "triangle-bevel-translucent",
+          "type": "triangle",
+          "name": "Triangle, translucent fill, bevelled joins",
+          "transform": {
+            "x": 80000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E80"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1500,
+            "join": "bevel"
+          }
+        },
+        {
+          "id": "triangle-rotated",
+          "type": "triangle",
+          "name": "Triangle turned 180 degrees",
+          "transform": {
+            "x": 105000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000,
+            "rotation": 180000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          }
+        },
+        {
+          "id": "polygon-hexagon",
+          "type": "polygon",
+          "name": "Hexagon",
+          "transform": {
+            "x": 5000,
+            "y": 80000,
+            "width": 20000,
+            "height": 20000
+          },
+          "sides": 6,
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800
+          }
+        },
+        {
+          "id": "polygon-rounded",
+          "type": "polygon",
+          "name": "Pentagon, rounded corners",
+          "transform": {
+            "x": 30000,
+            "y": 80000,
+            "width": 20000,
+            "height": 20000
+          },
+          "sides": 5,
+          "rounded": 300,
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800,
+            "join": "round"
+          }
+        },
+        {
+          "id": "polygon-random",
+          "type": "polygon",
+          "name": "Heptagon, corners varied by seed 7",
+          "transform": {
+            "x": 55000,
+            "y": 80000,
+            "width": 20000,
+            "height": 20000
+          },
+          "sides": 7,
+          "randomAmount": 200,
+          "randomSeed": 7,
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E"
+          }
+        },
+        {
+          "id": "polygon-sides-past-24",
+          "type": "polygon",
+          "name": "40 sides, drawn as 24",
+          "transform": {
+            "x": 80000,
+            "y": 80000,
+            "width": 20000,
+            "height": 20000
+          },
+          "sides": 40,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 600
+          }
+        },
+        {
+          "id": "polygon-wide",
+          "type": "polygon",
+          "name": "Hexagon in a wide box",
+          "transform": {
+            "x": 105000,
+            "y": 80000,
+            "width": 20000,
+            "height": 12000
+          },
+          "sides": 6,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "star-five",
+          "type": "star",
+          "name": "Five-pointed star",
+          "transform": {
+            "x": 5000,
+            "y": 105000,
+            "width": 20000,
+            "height": 20000
+          },
+          "points": 5,
+          "innerRadius": 500,
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 600
+          }
+        },
+        {
+          "id": "star-eight-round",
+          "type": "star",
+          "name": "Eight points, inner radius 0.3, round joins",
+          "transform": {
+            "x": 30000,
+            "y": 105000,
+            "width": 20000,
+            "height": 20000
+          },
+          "points": 8,
+          "innerRadius": 300,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "join": "round"
+          }
+        },
+        {
+          "id": "star-rounded",
+          "type": "star",
+          "name": "Six points, rounded",
+          "transform": {
+            "x": 55000,
+            "y": 105000,
+            "width": 20000,
+            "height": 20000
+          },
+          "points": 6,
+          "innerRadius": 500,
+          "rounded": 200,
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E"
+          }
+        },
+        {
+          "id": "star-sharp",
+          "type": "star",
+          "name": "Sharp star: its points past the miter limit are bevelled",
+          "transform": {
+            "x": 80000,
+            "y": 105000,
+            "width": 20000,
+            "height": 20000
+          },
+          "points": 5,
+          "innerRadius": 100,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800
+          }
+        },
+        {
+          "id": "star-random",
+          "type": "star",
+          "name": "Seven points varied by seed 42",
+          "transform": {
+            "x": 105000,
+            "y": 105000,
+            "width": 20000,
+            "height": 20000
+          },
+          "points": 7,
+          "innerRadius": 500,
+          "randomAmount": 300,
+          "randomSeed": 42,
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 600
+          }
+        },
+        {
+          "id": "line-flat",
+          "type": "line",
+          "name": "Line, box of no height",
+          "transform": {
+            "x": 5000,
+            "y": 136000,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "line-round-cap",
+          "type": "line",
+          "name": "Line, round caps",
+          "transform": {
+            "x": 30000,
+            "y": 136000,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 2000,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "line-square-cap",
+          "type": "line",
+          "name": "Line, square caps",
+          "transform": {
+            "x": 55000,
+            "y": 136000,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 2000,
+            "cap": "square"
+          }
+        },
+        {
+          "id": "line-diagonal",
+          "type": "line",
+          "name": "Solid butt line in a 12 mm box: its diagonal",
+          "transform": {
+            "x": 80000,
+            "y": 130000,
+            "width": 12000,
+            "height": 12000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 300
+          }
+        },
+        {
+          "id": "line-dashed-tall",
+          "type": "line",
+          "name": "Dashed line in a 12 mm box: through its middle",
+          "transform": {
+            "x": 105000,
+            "y": 130000,
+            "width": 12000,
+            "height": 12000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 300,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "line-round-tall",
+          "type": "line",
+          "name": "Round-capped line in a 12 mm box: through its middle",
+          "transform": {
+            "x": 130000,
+            "y": 130000,
+            "width": 12000,
+            "height": 12000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "line-rotated",
+          "type": "line",
+          "name": "Line turned 30 degrees",
+          "transform": {
+            "x": 155000,
+            "y": 136000,
+            "width": 20000,
+            "height": 2,
+            "rotation": 30000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "line-zero-width",
+          "type": "line",
+          "name": "Line 0 wide: nothing drawn",
+          "transform": {
+            "x": 180000,
+            "y": 136000,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 0
+          }
+        },
+        {
+          "id": "path-open",
+          "type": "path",
+          "name": "Open curve, round caps",
+          "transform": {
+            "x": 5000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0,
+                0,
+                1,
+                0,
+                1,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "path-evenodd",
+          "type": "path",
+          "name": "Square with a hole, even-odd",
+          "transform": {
+            "x": 30000,
+            "y": 155000,
+            "width": 15000,
+            "height": 15000
+          },
+          "fillRule": "evenodd",
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "Z",
+              "values": []
+            },
+            {
+              "kind": "M",
+              "values": [
+                0.25,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.75,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.75,
+                0.75
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.25,
+                0.75
+              ]
+            },
+            {
+              "kind": "Z",
+              "values": []
+            }
+          ],
+          "fill": {
+            "type": "solid",
+            "color": "#2E5E4E"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 500
+          }
+        },
+        {
+          "id": "path-wide-box",
+          "type": "path",
+          "name": "Zigzag in a wide box: its outline as wide across as down",
+          "transform": {
+            "x": 55000,
+            "y": 155000,
+            "width": 20000,
+            "height": 8000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.25,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.75,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "join": "round"
+          }
+        },
+        {
+          "id": "path-quadratic",
+          "type": "path",
+          "name": "Closed quadratic curves",
+          "transform": {
+            "x": 80000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "Q",
+              "values": [
+                0.5,
+                -0.5,
+                1,
+                0.5
+              ]
+            },
+            {
+              "kind": "Q",
+              "values": [
+                0.5,
+                1.5,
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "Z",
+              "values": []
+            }
+          ],
+          "fill": {
+            "type": "solid",
+            "color": "#B87333"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 500
+          }
+        },
+        {
+          "id": "nothing",
+          "type": "rectangle",
+          "name": "Rectangle with neither fill nor outline: nothing drawn",
+          "transform": {
+            "x": 105000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          }
+        }
+      ]
+    }
+  ],
+  "stories": [],
+  "fonts": [],
+  "resources": [],
+  "outputs": [
+    {
+      "id": "o-pdf",
+      "name": "PDF, sRGB",
+      "kind": "pdf",
+      "colour": {
+        "space": "srgb"
+      }
+    }
+  ],
+  "defaultOutput": "o-pdf"
+}
