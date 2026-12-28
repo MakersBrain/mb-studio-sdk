@@ -81,7 +81,7 @@ fn a_scene_reads_back_from_its_json_form_and_builds_the_same_on_two_runs() {
             let text = page.scene.to_json();
             assert_eq!(text, again.scene.to_json(), "{}", named.name);
             let read = PageScene::from_json(&text).unwrap();
-            assert_eq!(read.to_json(), text, "{} page {}", named.name, page.page);
+            assert_eq!(read, page.scene, "{} page {}", named.name, page.page);
         }
     }
     assert!(fixture_folder("valid").is_dir());
@@ -940,4 +940,58 @@ fn a_page_holds_at_most_ten_thousand_placements() {
     assert!(!error.code.is_pending());
     let error = build_page_partial_by_id(&document, "p", "o", &SceneOptions::default());
     assert_eq!(error.unwrap_err().code, SceneErrorCode::Limit);
+}
+
+/// A path's points are rounded to whole nanometres, so the scene's JSON
+/// form reads back exactly; a point a thousand kilometres away is refused.
+#[test]
+fn path_points_are_whole_nanometres_within_a_thousand_kilometres() {
+    let path = |values: Value| {
+        validated(json!({
+            "format": "makersbrain.studio",
+            "version": 6,
+            "id": "path",
+            "title": "Path",
+            "createdAt": "2026-12-28T10:00:00Z",
+            "modifiedAt": "2026-12-28T10:00:00Z",
+            "pages": [{"id": "p", "size": {"width": 30000, "height": 30000}, "elements": [{
+                "id": "curve",
+                "type": "path",
+                "transform": {"x": 1000, "y": 2000, "width": 7000, "height": 3000},
+                "commands": [{"kind": "M", "values": [0, 0]}, {"kind": "L", "values": values}],
+                "stroke": {"paint": {"type": "solid", "color": "#000000"}, "width": 100}
+            }]}],
+            "stories": [],
+            "fonts": [],
+            "resources": [],
+            "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+        }))
+    };
+    let document = path(json!([1.0 / 3.0, 0.123_456_789]));
+    let scene = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap();
+    let Item::Shape(Shape {
+        geometry: Geometry::Path { commands, .. },
+        ..
+    }) = &groups(&scene)[0].items[0]
+    else {
+        panic!("{scene:?}");
+    };
+    assert_eq!(
+        commands[1],
+        PathCommand::LineTo(Point {
+            x: 3333.333,
+            y: 2370.37
+        })
+    );
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+    let document = path(json!([2e8, 0]));
+    let error = build_page_by_id(&document, "p", "o", &SceneOptions::default()).unwrap_err();
+    assert_eq!(
+        error,
+        SceneError {
+            code: SceneErrorCode::OutOfRange,
+            page: Some(0),
+            element: Some(0),
+        }
+    );
 }

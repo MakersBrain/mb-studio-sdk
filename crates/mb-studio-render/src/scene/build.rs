@@ -27,6 +27,13 @@ const DASHED: [f64; 2] = [3_000.0, 2_000.0];
 /// The dashes of a `dotted` outline: 0.6 mm on, 1.4 mm off.
 const DOTTED: [f64; 2] = [600.0, 1_400.0];
 
+/// The most a coordinate the builder computes may be from the origin, in
+/// micrometres: 10^12, a thousand kilometres, far past any page (the schema
+/// bounds lengths to 10^8) and small enough that a whole number of
+/// nanometres below it has at most 15 digits, which serde_json reads back
+/// exactly.
+const MAX_COORDINATE: f64 = 1e12;
+
 /// The scene of the page whose id is `page`, through `profile`, and what it
 /// does not draw yet: with `partial`, each element the scene does not draw
 /// yet keeps its empty group and is listed; without it, the first such
@@ -668,7 +675,8 @@ impl<'d> Builder<'d> {
         alpha: u16,
         at: Option<usize>,
     ) -> Result<Vec<Item>, SceneError> {
-        let commands = path_commands(commands, bounds);
+        let commands =
+            path_commands(commands, bounds).ok_or(self.error(SceneErrorCode::OutOfRange, at))?;
         let face_fills = match generator {
             Some(PathGenerator::Box3d { face_fills, .. }) if !face_fills.is_empty() => face_fills,
             _ => {
@@ -820,26 +828,40 @@ impl<'d> Builder<'d> {
 }
 
 /// A path's commands in micrometres: its coordinates are fractions of the
-/// element's box (W5), x of its width and y of its height.
-fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Vec<PathCommand> {
-    let point = |x: f64, y: f64| Point {
-        x: bounds.x + x * bounds.width,
-        y: bounds.y + y * bounds.height,
+/// element's box (W5), x of its width and y of its height. `None` when a
+/// point lies more than [`MAX_COORDINATE`] from the origin.
+fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathCommand>> {
+    let point = |x: f64, y: f64| {
+        Some(Point {
+            x: coordinate(bounds.x + x * bounds.width)?,
+            y: coordinate(bounds.y + y * bounds.height)?,
+        })
     };
     commands
         .iter()
-        .map(|command| match command {
-            DocumentCommand::M { values: [x, y] } => PathCommand::MoveTo(point(*x, *y)),
-            DocumentCommand::L { values: [x, y] } => PathCommand::LineTo(point(*x, *y)),
-            DocumentCommand::Q {
-                values: [x1, y1, x, y],
-            } => PathCommand::QuadTo(point(*x1, *y1), point(*x, *y)),
-            DocumentCommand::C {
-                values: [x1, y1, x2, y2, x, y],
-            } => PathCommand::CubicTo(point(*x1, *y1), point(*x2, *y2), point(*x, *y)),
-            DocumentCommand::Z { .. } => PathCommand::Close,
+        .map(|command| {
+            Some(match command {
+                DocumentCommand::M { values: [x, y] } => PathCommand::MoveTo(point(*x, *y)?),
+                DocumentCommand::L { values: [x, y] } => PathCommand::LineTo(point(*x, *y)?),
+                DocumentCommand::Q {
+                    values: [x1, y1, x, y],
+                } => PathCommand::QuadTo(point(*x1, *y1)?, point(*x, *y)?),
+                DocumentCommand::C {
+                    values: [x1, y1, x2, y2, x, y],
+                } => PathCommand::CubicTo(point(*x1, *y1)?, point(*x2, *y2)?, point(*x, *y)?),
+                DocumentCommand::Z { .. } => PathCommand::Close,
+            })
         })
         .collect()
+}
+
+/// A coordinate the builder computes, rounded to whole nanometres, so that
+/// the scene's JSON form reads back exactly (see the module documentation,
+/// "Types"). `None` past [`MAX_COORDINATE`], and for a value that is not a
+/// number.
+fn coordinate(micrometres: f64) -> Option<f64> {
+    let rounded = (micrometres * 1000.0).round() / 1000.0;
+    (rounded.abs() <= MAX_COORDINATE).then_some(rounded)
 }
 
 /// A path's subpaths, as the editor's `pathSubpaths` splits them

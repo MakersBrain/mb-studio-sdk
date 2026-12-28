@@ -8,7 +8,8 @@ use serde::de::{self, Deserializer};
 use serde::ser::{SerializeStruct, Serializer};
 use serde::{Deserialize, Serialize};
 
-/// A point, in micrometres.
+/// A point, in micrometres. The coordinates the builder computes are whole
+/// nanometres (see the module documentation, "Types").
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Point {
     /// Micrometres to the right of the origin.

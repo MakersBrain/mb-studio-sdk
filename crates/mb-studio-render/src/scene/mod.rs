@@ -110,6 +110,12 @@
 //! integers, in the document's own units. Colours are 8-bit sRGB with
 //! straight alpha (decision W4).
 //!
+//! The coordinates the builder computes rather than copies, such as a
+//! path's points, are rounded to whole nanometres (thousandths of a
+//! micrometre), so that every coordinate of a scene is written in at most
+//! three decimals and [`PageScene::from_json`] reads back exactly the scene
+//! [`PageScene::to_json`] wrote.
+//!
 //! The JSON form is what serde derives from these types, in field order,
 //! with field names in camel case, each tagged enum tagged by `type`, `kind`
 //! or `shape`, a value left out where it is `None`, empty or `false`, and a

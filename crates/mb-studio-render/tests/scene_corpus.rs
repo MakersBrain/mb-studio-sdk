@@ -13,10 +13,10 @@ mod scene_support;
 
 use std::path::PathBuf;
 
-use mb_studio_render::scene::{Group, Item, SceneOptions, build_page_partial_by_id};
+use mb_studio_render::scene::{Group, Item, PageScene, SceneOptions, build_page_partial_by_id};
 use serde_json::Value;
 
-use scene_support::{Named, check_set, read_documents};
+use scene_support::{Named, check_set, fixture, read_documents};
 
 /// The folder of the converted goldens.
 fn corpus() -> PathBuf {
@@ -32,6 +32,18 @@ fn goldens() -> Vec<Named> {
 #[test]
 fn every_page_of_the_corpus_builds_its_fixture_scene() {
     check_set("corpus", &goldens());
+}
+
+/// Every corpus scene reads back from its JSON form as the same scene, to
+/// the last bit of every coordinate: the paths of `shapes-drawn` among them.
+#[test]
+fn every_corpus_scene_reads_back_from_its_json_form_exactly() {
+    for named in goldens() {
+        for page in fixture(&named).pages {
+            let read = PageScene::from_json(&page.scene.to_json()).unwrap();
+            assert_eq!(read, page.scene, "{} page {}", named.name, page.page);
+        }
+    }
 }
 
 /// In the `groups` golden, `outer` (800) holds `outer-rect` and `inner`
