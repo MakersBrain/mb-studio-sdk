@@ -688,3 +688,39 @@ These changes make the first release, 0.1.0.
   E3-46's move to `fixtures/v6/corpus/` changes the paths there alone. The
   crate archive leaves the test out with the other tests that need
   mb-printer-core. No record, golden, output or module changes.
+- `mb-studio-render`'s scene draws barcodes and QR codes (story E4-08). A
+  code's element group holds one more group, whose new `code`
+  (`scene::Code`) carries the code's kind and data as the materialized
+  document holds them, a barcode's symbology and human-readable flag and a
+  QR code's error correction, quiet zone and fit, for the SVG backend's
+  markers (story E4-29). It holds the modules, one shape of the new
+  `Geometry::Modules`, a grid of edges and rows of dark cells in the code's
+  colour, and a barcode's human-readable line, `BitmapText` cells of the
+  built-in bitmap face. In a scene with a dpi every edge lies on a whole
+  dot where v5 draws it, from v5's placement of the box: a barcode's
+  whole-dot modules, centred, its bars 10 dots short of the box's bottom
+  and its line set as v5 sets it; an unfitted QR code's whole-dot modules,
+  centred; a fitted QR code's edges snapped as the editor's print drawing
+  snaps them, on the white square v5 pastes that drawing in when the code
+  is upright. Without a dpi a code fills its box, as the SVG export draws
+  it. The bars are v5's encoders and every QR code has the npm package's
+  matrix (decision 3 (a)): both move to a crate-private `codes` module that
+  the v5 renderer, the projection and the scene share, so the `model`
+  feature now takes `barcoders`, `qrcode` and `font8x8`.
+  `scene.code_pending` goes; `scene.barcode`, `scene.qr` and
+  `scene.qr_too_small`, whose new `SceneError::dots` gives the dots the
+  code needs, refuse what cannot be drawn. The scene fixtures of the eight
+  pages with codes change at their codes alone: corpus `atelier-products`,
+  `common`, `elements`, `example-label`, `product-label` and `template`,
+  and valid `label-thermal` and `price-tags-batch`. The new
+  `tests/scene_codes.rs`, and `tests/scene_corpus.rs` for the corpus, draw
+  a scene's codes to dots, as the dots backend is to draw them, over the
+  page v5 prints without them:
+  `atelier-products`' fitted QR code gives its record's bytes, every corpus
+  code gives v5's dots but in the cells where an unfitted code's npm matrix
+  is not the `qrcode` crate's (`common`'s `qr-zone` and `elements`' `qr-l`
+  and `qr-m`, which story E4-22 re-baselines once E4-17 prints the scene),
+  and so does a sweep of symbologies, boxes, colours, opacities and dpis.
+  No backend draws the scene yet, so no output, record or golden changes;
+  the Studio module goes from 3,452,021 bytes raw and 974,901 brotli to
+  3,451,988 and 975,098, and the PDF module keeps its bytes.
