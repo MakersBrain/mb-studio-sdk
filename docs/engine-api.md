@@ -364,8 +364,28 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
   than one page, record or copy; with `request.empty_batch` for no record;
   with `request.too_many_documents` for more than 1,000 records, 100 PDF
   pages or 1,000 sheet labels; with the `sheet.*` codes of the layout and
-  its plan, checked before any label is drawn; then with the errors of the
-  records, the projection, the validation and the v5 export.
+  its plan, checked before any label is drawn; with `request.too_large`
+  where it would copy over 64 MiB of resource data into its pages (below);
+  then with the errors of the records, the projection and the validation,
+  record by record, a page's with `item`, its record's index in the
+  request, as a record that does not fill has it, and with those of the v5
+  export.
+
+  Each record is filled and its pages projected in turn, and the labels of
+  a sheet are borrowed once for all their copies. Each page projected
+  shares the bytes of the document's resources: a resource from the store
+  as every v6 function shares it, and an inline resource too, whose
+  `dataBase64` the export decodes once into a copy of the module's store
+  that every page reads (`ResourceStore::clone_with_ceiling`), where
+  copying its data into each page took some 3 GB for a 2.25 MB image on
+  1,000 labels and stopped the module. Only data that is not the canonical
+  base64 of bytes with the resource's SHA-256 is still copied, which the
+  validation then refuses; the export is refused with `request.too_large`
+  before any record is filled when that data times the pages projected is
+  over 64 MiB. A sheet of 1,000 labels takes about 110 MiB natively with or
+  without such an image (`tests/export_memory.rs`), and some 8 to 14 s in
+  the module, in one synchronous call; a batch PDF stops at 100 pages, so
+  the editor exports a larger batch in parts.
 
   The batch PDF and the sheet PDF of the `template` golden filled with three
   records equal, byte for byte, the PDFs that today's editor gets from
@@ -395,7 +415,11 @@ The sheet layouts and the plan moved from `mb_studio_render::v5::sheet` to
 the version-neutral `mb_studio_render::impose` (E2 question 2), which builds
 with the `model` or `v5` feature; `v5::sheet` re-exports the types and wraps
 the plan under its names and error texts, and still draws the sheets of v5
-documents. `fixtures/engine-outputs.json` records the SHA-256 of what a few
+documents. One v5 result changes: a length whose dots overflow 64 bits,
+which no sheet has (some 7 x 10^18 micrometres at 65,535 dpi), gives
+`sheet.geometry_overflow` from `planSheet` and `buildSheetPdf`, where the
+v5 conversion wrapped it to another number of dots.
+`fixtures/engine-outputs.json` records the SHA-256 of what a few
 calls return natively, for `wasm-node-equivalence.cjs` and
 `browser-equivalence.html` to hold the module to.
 
