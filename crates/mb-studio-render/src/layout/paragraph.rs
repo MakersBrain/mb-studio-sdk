@@ -1,0 +1,399 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! One paragraph laid out with parley, and its lines, clusters and glyphs
+//! read back into [`ParagraphLayout`].
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use parley::{
+    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, LayoutContext, OverflowWrap,
+    PositionedLayoutItem, StyleProperty, TextWrapMode,
+};
+
+use super::fonts::Faces;
+use super::story::{Paragraph, ResolvedRun};
+use super::types::{
+    Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Span,
+    TextOffset, TextRange,
+};
+
+/// What a story's paragraphs share in a layout: the box's width and whether
+/// lines wrap in it, and the scale of the sizes.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Frame {
+    /// Micrometres.
+    pub(super) width: f32,
+    pub(super) wrap: bool,
+    pub(super) scale: f32,
+}
+
+/// UTF-16 offsets of a paragraph's byte offsets.
+enum Utf16 {
+    /// An ASCII text, where they are equal.
+    Ascii,
+    /// The UTF-16 offset of each byte offset (meaningful at character
+    /// boundaries).
+    Table(Vec<u32>),
+}
+
+impl Utf16 {
+    fn new(text: &str) -> Self {
+        if text.is_ascii() {
+            return Self::Ascii;
+        }
+        let mut table = vec![0; text.len() + 1];
+        let mut units = 0;
+        for (byte, character) in text.char_indices() {
+            table[byte..byte + character.len_utf8()].fill(units);
+            units += character.len_utf16() as u32;
+        }
+        table[text.len()] = units;
+        Self::Table(table)
+    }
+
+    fn offset(&self, byte: usize) -> TextOffset {
+        TextOffset {
+            byte: byte as u32,
+            utf16: match self {
+                Self::Ascii => byte as u32,
+                Self::Table(table) => table[byte.min(table.len() - 1)],
+            },
+        }
+    }
+
+    fn range(&self, bytes: Range<usize>) -> TextRange {
+        TextRange {
+            start: self.offset(bytes.start),
+            end: self.offset(bytes.end),
+        }
+    }
+}
+
+/// Lays out `paragraph`, whose runs, resolved, are `runs`, with faces that
+/// `faces` holds and has registered in `fonts`.
+pub(super) fn lay_out(
+    layouts: &mut LayoutContext<u32>,
+    fonts: &mut FontContext,
+    faces: &Faces,
+    paragraph: &Paragraph<'_>,
+    runs: &[ResolvedRun],
+    frame: Frame,
+) -> ParagraphLayout {
+    let text: &str = &paragraph.text;
+    let utf16 = Utf16::new(text);
+    let mut spans: Vec<Span> = runs[paragraph.runs.clone()]
+        .iter()
+        .map(|run| {
+            let within = run.within(&paragraph.range);
+            let size = run.size as f32 * frame.scale;
+            Span {
+                text: utf16.range(
+                    within.start - paragraph.range.start..within.end - paragraph.range.start,
+                ),
+                face: Arc::clone(&run.face),
+                size,
+                letter_spacing: run.letter_spacing as f32,
+                // Read from the shaped runs below; parley's fallback metrics
+                // until then.
+                ascent: size * 0.8,
+                descent: size * 0.2,
+            }
+        })
+        .collect();
+
+    let mut builder = layouts.ranged_builder(fonts, text, 1.0, false);
+    let (overflow_wrap, wrap_mode) = if frame.wrap {
+        (OverflowWrap::Anywhere, TextWrapMode::Wrap)
+    } else {
+        (OverflowWrap::Normal, TextWrapMode::NoWrap)
+    };
+    builder.push_default(StyleProperty::OverflowWrap(overflow_wrap));
+    builder.push_default(StyleProperty::TextWrapMode(wrap_mode));
+    for (index, span) in spans.iter().enumerate() {
+        // Every face was registered before the paragraph was laid out.
+        let Some(face) = faces.get(&span.face) else {
+            continue;
+        };
+        let properties = [
+            StyleProperty::Brush(index as u32),
+            StyleProperty::FontFamily(FontFamily::named(&face.family)),
+            StyleProperty::FontSize(span.size),
+            // The face's own attributes, so that parley takes it as it is.
+            // Italic is not asked of parley: E4-12 slants a run set italic
+            // in a face whose style is normal, as v5 does.
+            StyleProperty::FontWeight(face.weight),
+            StyleProperty::FontStyle(face.style),
+            StyleProperty::FontWidth(face.width),
+            StyleProperty::LetterSpacing(span.letter_spacing),
+        ];
+        for property in properties {
+            if index == 0 {
+                builder.push_default(property);
+            } else if !span.text.bytes().is_empty() {
+                builder.push(property, span.text.bytes());
+            }
+        }
+    }
+    let mut layout = builder.build(text);
+
+    // A justified line's word spacing is its separators' advance less their
+    // advance unjustified, so the lines are broken unjustified first; the
+    // alignment changes no break.
+    let natural = (paragraph.align == Align::Justify).then(|| {
+        layout.set_alignment(Alignment::Left, AlignmentOptions::default());
+        layout.break_all_lines(Some(frame.width));
+        layout
+            .lines()
+            .flat_map(|line| {
+                line.runs()
+                    .flat_map(|run| run.visual_clusters().map(|cluster| cluster.advance()))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<f32>>()
+    });
+    layout.set_alignment(
+        match paragraph.align {
+            Align::Left => Alignment::Left,
+            Align::Center => Alignment::Center,
+            Align::Right => Alignment::Right,
+            Align::Justify => Alignment::Justify,
+        },
+        AlignmentOptions::default(),
+    );
+    // Unwrapped lines are still aligned in the box: they break only at
+    // forced breaks, and one wider than the box starts at its left edge, as
+    // CSS starts an overflowing line.
+    layout.break_all_lines(Some(frame.width));
+
+    let mut out = ParagraphLayout {
+        spans: Vec::new(),
+        lines: Vec::with_capacity(layout.len().max(1)),
+        clusters: Vec::new(),
+        glyphs: Vec::new(),
+        glyph_runs: Vec::new(),
+        align: paragraph.align,
+        height: 0.0,
+    };
+    // The root style is the first span's, whose metrics an empty paragraph
+    // takes.
+    if let (Some(metrics), Some(span)) = (layout.root_span_metrics(), spans.first_mut()) {
+        span.ascent = metrics.ascent;
+        span.descent = metrics.descent;
+    }
+    let mut seen = vec![false; spans.len()];
+    let mut natural_index = 0;
+    let mut top = 0.0f32;
+    for line in layout.lines() {
+        let metrics = line.metrics();
+        let cluster_start = out.clusters.len() as u32;
+        let glyph_start = out.glyphs.len() as u32;
+        let glyph_run_start = out.glyph_runs.len() as u32;
+        let mut x = metrics.offset + metrics.inline_min_coord;
+        let line_x = x;
+        let mut word_spacing = 0.0f32;
+        // The clusters, in visual order, and the cluster of each glyph.
+        let mut owners: Vec<u32> = Vec::new();
+        for run in line.runs() {
+            let run_metrics = run.font_metrics();
+            for cluster in run.visual_clusters() {
+                let span = cluster.style().brush;
+                if let Some(seen) = seen.get_mut(span as usize).filter(|seen| !**seen) {
+                    *seen = true;
+                    spans[span as usize].ascent = run_metrics.ascent;
+                    spans[span as usize].descent = run_metrics.descent;
+                }
+                let index = out.clusters.len() as u32;
+                let first_glyph = glyph_start + owners.len() as u32;
+                let mut missing = false;
+                for glyph in cluster.glyphs() {
+                    missing |= glyph.id == 0;
+                    owners.push(index);
+                }
+                let mut flags = ClusterFlags::default();
+                for (on, flag) in [
+                    (cluster.is_rtl(), ClusterFlags::RTL),
+                    (cluster.is_space_or_nbsp(), ClusterFlags::SPACE),
+                    (cluster.is_word_boundary(), ClusterFlags::WORD_START),
+                    (cluster.is_soft_line_break(), ClusterFlags::SOFT_WRAP),
+                    (
+                        cluster.is_ligature_continuation(),
+                        ClusterFlags::LIGATURE_CONTINUATION,
+                    ),
+                    (missing, ClusterFlags::MISSING),
+                ] {
+                    if on {
+                        flags = flags.union(flag);
+                    }
+                }
+                let advance = cluster.advance();
+                if let Some(natural) = &natural {
+                    if let Some(unjustified) = natural
+                        .get(natural_index)
+                        .filter(|_| flags.contains(ClusterFlags::SPACE))
+                    {
+                        word_spacing = word_spacing.max(advance - unjustified);
+                    }
+                    natural_index += 1;
+                }
+                out.clusters.push(Cluster {
+                    text: utf16.range(cluster.text_range()),
+                    x,
+                    advance,
+                    span,
+                    glyphs: first_glyph..glyph_start + owners.len() as u32,
+                    flags,
+                });
+                x += advance;
+            }
+        }
+        let width = x - line_x - metrics.hanging_advance;
+
+        // The glyphs, placed by parley; each line's glyph runs yield them in
+        // the clusters' visual order.
+        let mut glyph_index = 0usize;
+        for item in line.items() {
+            let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
+                continue;
+            };
+            let first = out.glyphs.len() as u32;
+            let parley_baseline = glyph_run.baseline();
+            for glyph in glyph_run.positioned_glyphs() {
+                let cluster = owners.get(glyph_index).copied().unwrap_or(cluster_start);
+                glyph_index += 1;
+                out.glyphs.push(Glyph {
+                    id: glyph.id,
+                    x: glyph.x,
+                    // Moved to the line's baseline below.
+                    y: glyph.y - parley_baseline,
+                    cluster,
+                });
+            }
+            out.glyph_runs.push(GlyphRun {
+                span: glyph_run.style().brush,
+                glyphs: first..out.glyphs.len() as u32,
+            });
+        }
+        debug_assert_eq!(glyph_index, owners.len());
+
+        let range = line.text_range();
+        let end = match line.break_reason() {
+            BreakReason::None => LineEnd::Paragraph,
+            BreakReason::Explicit => LineEnd::Break,
+            BreakReason::Regular | BreakReason::Emergency => {
+                soft_hyphen_end(text, &range, &out, cluster_start, &spans, faces)
+                    .unwrap_or(LineEnd::Wrap)
+            }
+        };
+        let (height, baseline) = if out.clusters.len() as u32 == cluster_start {
+            vertical_metrics(&spans, [0].into_iter(), paragraph.line_height)
+        } else {
+            vertical_metrics(
+                &spans,
+                out.clusters[cluster_start as usize..]
+                    .iter()
+                    .map(|c| c.span),
+                paragraph.line_height,
+            )
+        };
+        for glyph in &mut out.glyphs[glyph_start as usize..] {
+            glyph.y += top + baseline;
+        }
+        out.lines.push(Line {
+            text: utf16.range(range),
+            clusters: cluster_start..out.clusters.len() as u32,
+            glyph_runs: glyph_run_start..out.glyph_runs.len() as u32,
+            top,
+            height,
+            baseline: top + baseline,
+            x: line_x,
+            width,
+            natural_width: metrics.advance - metrics.hanging_advance,
+            word_spacing,
+            end,
+        });
+        top += height;
+    }
+    if out.lines.is_empty() {
+        // An empty paragraph, if parley gives it no line: one line for the
+        // caret, in the root span's face (the span of the line feed).
+        let (height, baseline) = vertical_metrics(&spans, [0].into_iter(), paragraph.line_height);
+        let x = match paragraph.align {
+            Align::Left | Align::Justify => 0.0,
+            Align::Center => frame.width / 2.0,
+            Align::Right => frame.width,
+        };
+        out.lines.push(Line {
+            text: TextRange::default(),
+            clusters: 0..0,
+            glyph_runs: 0..0,
+            top: 0.0,
+            height,
+            baseline,
+            x,
+            width: 0.0,
+            natural_width: 0.0,
+            word_spacing: 0.0,
+            end: LineEnd::Paragraph,
+        });
+        top = height;
+    }
+    out.height = top;
+    out.spans = spans;
+    out
+}
+
+/// A line that wraps after a soft hyphen: the hyphen the line's last
+/// cluster, the soft hyphen, draws (its face's U+2010, else U+002D, else
+/// none; the fork's breaker gives it as the cluster's glyph).
+fn soft_hyphen_end(
+    text: &str,
+    range: &Range<usize>,
+    out: &ParagraphLayout,
+    cluster_start: u32,
+    spans: &[Span],
+    faces: &Faces,
+) -> Option<LineEnd> {
+    if !text[range.clone()].ends_with('\u{AD}') {
+        return None;
+    }
+    let shy = range.end - '\u{AD}'.len_utf8();
+    let cluster = out.clusters[cluster_start as usize..]
+        .iter()
+        .find(|cluster| cluster.text.bytes().contains(&shy))?;
+    let face = faces.get(&spans.get(cluster.span as usize)?.face)?;
+    let drawn = out
+        .glyphs
+        .get(cluster.glyphs.start as usize..cluster.glyphs.end as usize);
+    let hyphen = match face.hyphen_glyph {
+        Some(glyph) if drawn.is_some_and(|glyphs| glyphs.iter().any(|g| g.id == glyph)) => {
+            face.hyphen
+        }
+        _ => Hyphen::None,
+    };
+    Some(LineEnd::SoftHyphen(hyphen))
+}
+
+/// The height of a line whose clusters are of `used` spans, and its
+/// baseline below its top, as v5 lays out a line (`v5/render/runs.rs`):
+/// with a line height, the largest size times it, with the tallest ascent
+/// plus descent centred in it as CSS centres them (half-leading); without,
+/// the v4 layout, the largest size, with the baseline at its bottom.
+fn vertical_metrics(
+    spans: &[Span],
+    used: impl Iterator<Item = u32>,
+    line_height: Option<i64>,
+) -> (f32, f32) {
+    let (mut size, mut ascent, mut descent) = (0.0f32, 0.0f32, 0.0f32);
+    for span in used.filter_map(|span| spans.get(span as usize)) {
+        size = size.max(span.size);
+        ascent = ascent.max(span.ascent);
+        descent = descent.max(span.descent);
+    }
+    match line_height {
+        Some(permille) => {
+            let height = size * (permille as f32 / 1000.0);
+            (height, (height - ascent - descent) / 2.0 + ascent)
+        }
+        None => (size, size),
+    }
+}

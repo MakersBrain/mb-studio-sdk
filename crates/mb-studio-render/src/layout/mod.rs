@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Text layout with parley (story E4-09): a story's paragraphs broken into
+//! lines in a frame's width, with their clusters and glyphs placed, in
+//! micrometres.
+//!
+//! [`TextEngine::lay_out`] lays out one story in one width. The story is
+//! read after the record's values are in place: its `{{field}}`
+//! expressions are the caller's to fill. Each paragraph (the text between
+//! line feeds) is one parley layout:
+//!
+//! - its runs resolved against the story's defaults: face, size in
+//!   micrometres times the layout's scale (never rounded to dots) and
+//!   letter spacing; colour, italic and underline do not move a glyph and
+//!   are read from the run ([`PlacedParagraph::run`]);
+//! - its own `align` and `lineHeight` over the defaults'; with a line
+//!   height, each line is the largest size times it, with the tallest ascent
+//!   plus descent centred in it as CSS centres them; without one, the v4
+//!   layout: lines one size apart, the first baseline one size below the top;
+//! - wrapping lines at break opportunities and, for a word wider than the
+//!   box, anywhere (`overflow-wrap: anywhere`), or, unwrapped, only at
+//!   forced breaks; a line that wraps at a soft hyphen draws its face's
+//!   U+2010, else its U+002D, else nothing, and two or more soft hyphens in
+//!   a row count as one.
+//!
+//! The faces are the document's font resources (TrueType, OpenType, WOFF
+//! and WOFF2), read from the resource store or the document's own
+//! resources ([`FontSources`]), each registered once in a font collection
+//! that discovers no system font. A character its run's face lacks draws
+//! that face's `.notdef` and is marked [`ClusterFlags::MISSING`]: there is
+//! no fallback across fonts (decision 10). The bitmap face is story
+//! E4-11's. Latin, Greek and Cyrillic are the scripts 1.0 supports;
+//! parley's `complex-scripts` breaking stays off, and right-to-left text is
+//! laid out but not tested (decision 11).
+//!
+//! The engine keeps each paragraph's layout in a bounded cache under a key
+//! of all that changes it (text, spans, settings, width, wrap, scale and
+//! faces), so a keystroke lays out the one paragraph it changes.
+
+mod cache;
+mod error;
+mod fonts;
+mod paragraph;
+mod story;
+mod types;
+
+use std::sync::Arc;
+
+use parley::fontique::{Collection, CollectionOptions, SourceCache};
+use parley::{FontContext, LayoutContext};
+
+pub use cache::{MAX_CACHED_BYTES, MAX_CACHED_PARAGRAPHS};
+pub use error::{LayoutError, LayoutErrorCode};
+pub use fonts::FontSources;
+pub use types::{
+    Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Piece,
+    PlacedParagraph, Span, StoryLayout, TextOffset, TextRange,
+};
+
+use crate::model::{Font, Story};
+use cache::{Cache, Key, SpanKey};
+use fonts::Faces;
+use paragraph::Frame;
+
+/// What to lay out: a story, its fonts and where their bytes are, and the
+/// frame's width.
+#[derive(Debug, Clone, Copy)]
+pub struct LayoutRequest<'a> {
+    /// The story, with the record's values in place.
+    pub story: &'a Story,
+    /// The document's fonts, which the story's runs name by id.
+    pub fonts: &'a [Font],
+    /// Where the bytes of the fonts' resources are.
+    pub sources: FontSources<'a>,
+    /// The width lines are laid out in, in micrometres: the frame's, less
+    /// its inset.
+    pub width: f32,
+    /// Whether lines wrap in the width; unwrapped, they break only at line
+    /// separators, and are still aligned in the width.
+    pub wrap: bool,
+    /// What the run's sizes are multiplied by (a shrink-to-fit frame's
+    /// fitted scale, story E4-10); 1 otherwise. Letter spacing is not
+    /// scaled.
+    pub scale: f32,
+}
+
+/// How many paragraphs an engine has laid out, and how many layouts its
+/// cache served, since it was made.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LayoutCounters {
+    /// Paragraphs laid out.
+    pub layouts: u64,
+    /// Paragraphs served from the cache.
+    pub hits: u64,
+}
+
+/// A text layout engine: the faces it has met, parley's contexts, and the
+/// paragraph cache. Each module instance holds its own (S3).
+pub struct TextEngine {
+    fonts: FontContext,
+    layouts: LayoutContext<u32>,
+    faces: Faces,
+    cache: Cache,
+    counters: LayoutCounters,
+}
+
+impl std::fmt::Debug for TextEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TextEngine")
+            .field("faces", &self.faces)
+            .field("cached", &self.cache.len())
+            .field("counters", &self.counters)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Default for TextEngine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TextEngine {
+    /// An engine that holds no face and has laid nothing out.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            fonts: FontContext {
+                // No system font: only the documents' faces.
+                collection: Collection::new(CollectionOptions {
+                    shared: false,
+                    system_fonts: false,
+                }),
+                source_cache: SourceCache::default(),
+            },
+            layouts: LayoutContext::new(),
+            faces: Faces::default(),
+            cache: Cache::default(),
+            counters: LayoutCounters::default(),
+        }
+    }
+
+    /// Lays out `request`'s story, paragraph by paragraph, from the cache
+    /// where it holds a paragraph's layout.
+    ///
+    /// # Errors
+    ///
+    /// A [`LayoutError`] when the width or scale is out of range, the
+    /// story's runs do not join to its text, a run names a font that is not
+    /// among the fonts or is the bitmap face, or a face's bytes are missing
+    /// or unreadable. A layout either lays out the whole story or nothing.
+    pub fn lay_out(&mut self, request: &LayoutRequest<'_>) -> Result<StoryLayout, LayoutError> {
+        if !(request.width.is_finite() && request.width >= 0.0)
+            || !(request.scale.is_finite() && request.scale > 0.0)
+        {
+            return Err(LayoutError::new(LayoutErrorCode::OutOfRange));
+        }
+        let runs = story::resolve_runs(request.story, request.fonts)?;
+        let has_runs = !request.story.runs.is_empty();
+        for (index, run) in runs.iter().enumerate() {
+            self.faces
+                .load(&mut self.fonts, &run.face, &request.sources)
+                .map_err(|code| LayoutError {
+                    code,
+                    font: Some(run.font),
+                    run: has_runs.then_some(index),
+                })?;
+        }
+        let frame = Frame {
+            width: request.width,
+            wrap: request.wrap,
+            scale: request.scale,
+        };
+        let mut layout = StoryLayout {
+            paragraphs: Vec::new(),
+            height: 0.0,
+            layouts: 0,
+        };
+        for paragraph in story::paragraphs(request.story, &runs) {
+            let key = Key {
+                text: paragraph.text.as_ref().into(),
+                spans: runs[paragraph.runs.clone()]
+                    .iter()
+                    .map(|run| SpanKey {
+                        len: run.within(&paragraph.range).len() as u32,
+                        face: Arc::clone(&run.face),
+                        size: run.size,
+                        letter_spacing: run.letter_spacing,
+                    })
+                    .collect(),
+                align: paragraph.align,
+                line_height: paragraph.line_height,
+                width: frame.width.to_bits(),
+                scale: frame.scale.to_bits(),
+                wrap: frame.wrap,
+            };
+            let laid = match self.cache.get(&key) {
+                Some(laid) => {
+                    self.counters.hits += 1;
+                    laid
+                }
+                None => {
+                    let laid = Arc::new(paragraph::lay_out(
+                        &mut self.layouts,
+                        &mut self.fonts,
+                        &self.faces,
+                        &paragraph,
+                        &runs,
+                        frame,
+                    ));
+                    self.counters.layouts += 1;
+                    layout.layouts += 1;
+                    self.cache.insert(key, Arc::clone(&laid));
+                    laid
+                }
+            };
+            let top = layout.height;
+            layout.height += laid.height;
+            layout.paragraphs.push(PlacedParagraph {
+                start: paragraph.start,
+                top,
+                first_run: has_runs.then_some(paragraph.runs.start),
+                layout: laid,
+            });
+        }
+        Ok(layout)
+    }
+
+    /// How many paragraphs the engine has laid out, and how many its cache
+    /// served.
+    #[must_use]
+    pub fn counters(&self) -> LayoutCounters {
+        self.counters
+    }
+
+    /// How many paragraph layouts the cache holds.
+    #[must_use]
+    pub fn cached(&self) -> usize {
+        self.cache.len()
+    }
+
+    /// About how many bytes the cached layouts take, within
+    /// [`MAX_CACHED_BYTES`].
+    #[must_use]
+    pub fn cached_bytes(&self) -> usize {
+        self.cache.bytes()
+    }
+
+    /// Drops every cached layout; the faces stay.
+    pub fn clear_cache(&mut self) {
+        self.cache.clear();
+    }
+}
