@@ -234,3 +234,32 @@ These changes make the first release, 0.1.0.
   `scripts/generate_template_v6_fixture.ts` writes the file again from an
   mb-studio checkout with Bun, or checks it with `--check`. The package, the
   v5 functions and their results do not change.
+- `@makersbrain/studio-sdk` reads v6 documents (story E3-04). It exports
+  the `Engine` methods `renderPage`, `measure`, `materialize`,
+  `planZoneBatchV6` and `materializeZoneBatchV6`, over the projection and
+  `mb_studio_render::template`, and `fields` and `resolveRecord`, which the
+  editor's inline host needs for the canvas; each takes the document's
+  JSON bytes, `docs/engine-api.md` describes them ("The v6 functions") and
+  the package types declare `RgbaPage`. `renderPage` draws each converted
+  golden as its thermal record, as opaque black and white RGBA pixels with
+  the page's media; `materialize` returns each record's copies from the
+  document's `quantityField` beside its document; the zone batch plans
+  equal the v5 `planZoneBatch`'s; `resolveRecord` has a lenient mode, in
+  which a failing derived column holds its error's text
+  (`template::resolve_record_lenient`). The v6 functions call the v5 code
+  with resource byte limits of 50 MiB, the store's, instead of 8 MiB, so a
+  20 MB JPEG renders; an image over 25 megapixels is still refused with
+  `render.resource`. The zone batch functions keep the suffix `V6` while
+  the v5 `planZoneBatch` and `materializeZoneBatch`, which the editor's v5
+  adapter calls, stay. `mb_studio_render::template` gains
+  `plan_zone_batch` and `materialize_zone_batch` for v6 pages. The case of
+  `render.qr_too_small` in `fixtures/engine-errors.json` is now
+  `renderPage`'s, so the feature `projection` of the harness goes, and each
+  new export has a case; `fixtures/engine-v6.json` records the rasters and
+  results that `tests/engine_v6.rs`, the Node run and the Chromium run hold
+  the module to. A wire error carries `details.dots` when it has them.
+  `image`, already in the tree, becomes a dev-dependency of
+  `mb-studio-wasm`, for the test's JPEG. The v5 functions and their results
+  do not change. When mb-studio re-pins past this change, the `Engine`
+  gains `fields` and `resolveRecord`, and its `materialize` returns each
+  record's `copies` with its document.
