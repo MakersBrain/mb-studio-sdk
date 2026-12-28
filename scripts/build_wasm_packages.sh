@@ -16,6 +16,10 @@ case "$crate_name" in
 esac
 crate="$sdk_root/crates/$crate_name"
 lib=$(printf '%s' "$crate_name" | tr - _)
+# The module sizes of this build (story E4-03): first remove an earlier
+# build's, so a build that stops before the end leaves none to check.
+sizes="$sdk_root/target/wasm-sizes.json"
+rm -f "$sizes"
 tool="$sdk_root/.tools/wasm-bindgen/bin/wasm-bindgen"
 if [ ! -x "$tool" ]; then
   cargo install wasm-bindgen-cli --version 0.2.127 --locked --root "$sdk_root/.tools/wasm-bindgen"
@@ -83,9 +87,8 @@ fi
 # alone (spike S3). Each module is a build of its own, with its own features,
 # into the same target file, so each is bound before the next is built.
 wasm="$sdk_root/target/wasm32-unknown-unknown/wasm-release/$lib.wasm"
-# A fresh pkg/ and no sizes file, so that nothing of an earlier build stays.
-sizes="$sdk_root/target/wasm-sizes.json"
-rm -rf "$crate/pkg" "$sizes"
+# A fresh pkg/, so that nothing of an earlier build stays.
+rm -rf "$crate/pkg"
 # build_module <output name> [<cargo feature arguments>...]
 build_module() {
   name=$1
@@ -114,9 +117,10 @@ cp "$sdk_root/LICENSE" "$crate/LICENSE"
 cp "$sdk_root/schema/mb-label-v4.schema.json" "$crate/dist/mb-label-v4.schema.json"
 cp "$sdk_root/schema/mb-label-v5.schema.json" "$crate/dist/mb-label-v5.schema.json"
 # Brotli at quality 11 with a 16 MiB window, as `brotli -q 11` compresses.
-# The sizes also go to target/wasm-sizes.json, keyed by each module's path
-# from the repository, which scripts/check_wasm_size.py holds to
-# scripts/wasm-size-ceilings.json (story E4-03).
+# Every module of pkg/web is measured, and the sizes also go to
+# target/wasm-sizes.json, keyed by each module's path from the repository,
+# which scripts/check_wasm_size.py holds to scripts/wasm-size-ceilings.json
+# (story E4-03), so a module without a ceiling fails it.
 # shellcheck disable=SC2016
 node -e '
 const fs = require("node:fs");
@@ -134,4 +138,4 @@ for (const file of files) {
   sizes[path.relative(root, file)] = {raw: bytes.length, brotli};
 }
 fs.writeFileSync(sizesFile, JSON.stringify(sizes, null, 2) + "\n");
-' "$sizes" "$sdk_root" "$crate/pkg/web/${lib}_bg.wasm" "$crate/pkg/web/mb_studio_pdf_bg.wasm"
+' "$sizes" "$sdk_root" "$crate"/pkg/web/*.wasm
