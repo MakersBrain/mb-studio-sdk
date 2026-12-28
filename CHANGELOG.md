@@ -801,16 +801,22 @@ These changes make the first release, 0.1.0.
   (`scene::MAX_SVG_NESTING`), past which `scene.limit`; bytes in neither
   the store nor `dataBase64` give `scene.resource_missing`, and
   `scene.svg_pending` goes. Every new length and coordinate is a whole
-  number of nanometres within `scene::MAX_COORDINATE`. The `scene` module
-  needs `v5` beside `model` now, as `project` does. The scenes of the pages
+  number of nanometres within `scene::MAX_COORDINATE`; a placed SVG's
+  points, which usvg computes in `f32` with the platform's `atan2`, `sin`
+  and `cos`, may lie 1 nm apart in a wasm32 and a native scene. The
+  `scene` module needs `v5` beside `model` now, as `project` does, and so
+  does the `codes` module of story E4-08: `model` no longer takes
+  `barcoders`, `qrcode` and `font8x8`, which the scene takes from `v5`, so
+  a model-only build compiles none of them. The scenes of the pages
   with images or placed SVGs change in `fixtures/scene/` (`common`,
   `elements`, `image-crop-small`, `images`, `media-continuous-fixed`,
   `media-rectangle`, `product-label` and `resources` of the corpus,
   `label-thermal` and `shape-sampler-sheets` of the valid documents). No
   backend draws the scene yet, so no thermal record, golden or output
   changes, and the WebAssembly engine does not call the scene: the Studio
-  module is 3,453,189 bytes raw and 974,742 brotli, from 3,452,784 and
-  974,800 on main (`npm run build` from git archives, each stamped with its
-  commit), the few hundred bytes from v5's external-reference check, which
-  moves into a function the scene shares (`v5::resources::refers_outside`),
-  and the PDF module keeps its bytes.
+  module grows 406 bytes raw, 3,453,156 from 3,452,750 on main, from v5's
+  external-reference check, which moves into a function the scene shares
+  (`v5::resources::refers_outside`), and the PDF module keeps its bytes
+  (`npm run build` from git archives, each stamped with its own commit,
+  which alone moves the brotli size by some 600 bytes: 975,878 from
+  975,737).
