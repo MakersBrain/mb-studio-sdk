@@ -13,7 +13,7 @@ mod scene_support;
 
 use std::path::PathBuf;
 
-use mb_studio_render::scene::{Group, Item, SceneOptions, build_page_partial};
+use mb_studio_render::scene::{Group, Item, SceneOptions, build_page_partial_by_id};
 use serde_json::Value;
 
 use scene_support::{Named, check_set, read_documents};
@@ -47,7 +47,7 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
         .unwrap();
     let document = &named.document;
     let (scene, pending) =
-        build_page_partial(document, "page-1", "thermal", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(document, "page-1", "thermal", &SceneOptions::default()).unwrap();
     let page = &document.pages[0];
     let id = |group: &Group| {
         let index = group.element.unwrap();

@@ -8,7 +8,7 @@
 //! else the first) when that profile outputs the page, else through the
 //! first profile that does, without a record, as a design prints when it is
 //! given none (rule 8 of `schema/studio-v6.md`), and with
-//! `scene::build_page_partial`, so that each element the scene does not draw
+//! `scene::build_page_partial_by_id`, so that each element the scene does not draw
 //! yet is listed under `pending` with its empty group in place. Fixture files
 //! that no document of the set gives fail the test.
 
@@ -18,7 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
-use mb_studio_render::scene::{PageScene, SceneOptions, build_page_partial};
+use mb_studio_render::scene::{PageScene, SceneOptions, build_page_partial_by_id};
 use serde::Serialize;
 
 /// A document of a set: its name, which names its fixture, and the document.
@@ -106,7 +106,7 @@ pub fn fixture(named: &Named) -> Fixture {
         .iter()
         .map(|page| {
             let profile = profile_for(document, page.id.as_str());
-            let (scene, pending) = build_page_partial(
+            let (scene, pending) = build_page_partial_by_id(
                 document,
                 page.id.as_str(),
                 profile,

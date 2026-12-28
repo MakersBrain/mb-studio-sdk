@@ -6,8 +6,9 @@
 //! scenes instead of pixels.
 //!
 //! [`build_page`] builds the [`PageScene`] of the page whose id it is given,
-//! through the output profile whose id it is given, from a document that
-//! [`validate`](crate::model::validate) accepted, after
+//! through the output profile it is given, which need not be one of the
+//! document's (story E4-19 draws through a profile the export changed), from
+//! a document that [`validate`](crate::model::validate) accepted, after
 //! [`template::materialize`](crate::template::materialize) has filled it
 //! with a record when there is one (a document printed without a record
 //! prints its expressions as written, rule 8 of `schema/studio-v6.md`). On
@@ -124,7 +125,7 @@ pub use types::{
     Rect, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim,
 };
 
-use crate::model::StudioDocument;
+use crate::model::{OutputProfile, StudioDocument};
 use crate::store::ResourceStore;
 
 /// How [`build_page`] builds a scene.
@@ -139,8 +140,8 @@ pub struct SceneOptions<'a> {
     pub store: Option<&'a ResourceStore>,
 }
 
-/// The scene of the page whose id is `page`, drawn through the output
-/// profile whose id is `profile` (see the module documentation).
+/// The scene of the page whose id is `page`, drawn through `profile`, which
+/// need not be one of the document's (see the module documentation).
 ///
 /// # Errors
 ///
@@ -152,10 +153,31 @@ pub struct SceneOptions<'a> {
 pub fn build_page(
     document: &StudioDocument,
     page: &str,
-    profile: &str,
+    profile: &OutputProfile,
     options: &SceneOptions<'_>,
 ) -> Result<PageScene, SceneError> {
     build::build(document, page, profile, options, false).map(|(scene, _)| scene)
+}
+
+/// [`build_page`] through the document's output profile whose id is
+/// `profile`.
+///
+/// # Errors
+///
+/// The errors of [`build_page`], and [`SceneErrorCode::UnknownProfile`]
+/// when no profile of the document has that id.
+pub fn build_page_by_id(
+    document: &StudioDocument,
+    page: &str,
+    profile: &str,
+    options: &SceneOptions<'_>,
+) -> Result<PageScene, SceneError> {
+    build_page(
+        document,
+        page,
+        find_profile(document, page, profile)?,
+        options,
+    )
 }
 
 /// The scene [`build_page`] builds, except that an element the scene does
@@ -169,8 +191,53 @@ pub fn build_page(
 pub fn build_page_partial(
     document: &StudioDocument,
     page: &str,
-    profile: &str,
+    profile: &OutputProfile,
     options: &SceneOptions<'_>,
 ) -> Result<(PageScene, Vec<SceneError>), SceneError> {
     build::build(document, page, profile, options, true)
+}
+
+/// [`build_page_partial`] through the document's output profile whose id is
+/// `profile`.
+///
+/// # Errors
+///
+/// The errors of [`build_page_partial`], and
+/// [`SceneErrorCode::UnknownProfile`] when no profile of the document has
+/// that id.
+pub fn build_page_partial_by_id(
+    document: &StudioDocument,
+    page: &str,
+    profile: &str,
+    options: &SceneOptions<'_>,
+) -> Result<(PageScene, Vec<SceneError>), SceneError> {
+    build_page_partial(
+        document,
+        page,
+        find_profile(document, page, profile)?,
+        options,
+    )
+}
+
+/// The document's profile whose id is `profile`, once the page is found, so
+/// that the errors come in the order [`build_page`] gives them: an unknown
+/// page first, then an unknown profile, on that page.
+fn find_profile<'d>(
+    document: &'d StudioDocument,
+    page: &str,
+    profile: &str,
+) -> Result<&'d OutputProfile, SceneError> {
+    let page = document
+        .pages
+        .iter()
+        .position(|candidate| candidate.id.as_str() == page)
+        .ok_or(SceneError::new(SceneErrorCode::UnknownPage))?;
+    document
+        .outputs
+        .iter()
+        .find(|candidate| candidate.id.as_str() == profile)
+        .ok_or(SceneError {
+            page: Some(page),
+            ..SceneError::new(SceneErrorCode::UnknownProfile)
+        })
 }

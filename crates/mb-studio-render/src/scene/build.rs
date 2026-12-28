@@ -27,14 +27,14 @@ const DASHED: [f64; 2] = [3_000.0, 2_000.0];
 /// The dashes of a `dotted` outline: 0.6 mm on, 1.4 mm off.
 const DOTTED: [f64; 2] = [600.0, 1_400.0];
 
-/// The scene of the page whose id is `page`, through the profile whose id
-/// is `profile`, and what it does not draw yet: with `partial`, each element
-/// the scene does not draw yet keeps its empty group and is listed; without
-/// it, the first such element refuses the page.
+/// The scene of the page whose id is `page`, through `profile`, and what it
+/// does not draw yet: with `partial`, each element the scene does not draw
+/// yet keeps its empty group and is listed; without it, the first such
+/// element refuses the page.
 pub(super) fn build(
     document: &StudioDocument,
     page: &str,
-    profile: &str,
+    profile: &OutputProfile,
     options: &SceneOptions<'_>,
     partial: bool,
 ) -> Result<(PageScene, Vec<SceneError>), SceneError> {
@@ -48,11 +48,6 @@ pub(super) fn build(
         page: Some(page_index),
         ..SceneError::new(code)
     };
-    let profile = document
-        .outputs
-        .iter()
-        .find(|candidate| candidate.id.as_str() == profile)
-        .ok_or(at_page(SceneErrorCode::UnknownProfile))?;
     if !printable_bounds_fit(profile, page) {
         return Err(at_page(SceneErrorCode::PrintableBounds));
     }

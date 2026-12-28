@@ -13,7 +13,8 @@ use std::fmt;
 pub enum SceneErrorCode {
     /// No page of the document has the id the call gives.
     UnknownPage,
-    /// No output profile of the document has the id the call gives.
+    /// No output profile of the document has the id the call gives
+    /// ([`build_page_by_id`](super::build_page_by_id)).
     UnknownProfile,
     /// The profile's `media.printableBounds` do not lie inside the page,
     /// which rule 11 of `schema/studio-v6.md` requires of every page the

@@ -14,7 +14,8 @@ use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validat
 use mb_studio_render::scene::{
     Cap, Clip, Colour, Crop, Dither, Fit, Geometry, Group, Item, Join, PageScene, Paint,
     PathCommand, Point, RasterHint, Rect, SceneError, SceneErrorCode, SceneOptions, Shape, Size,
-    Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page, build_page_partial,
+    Spot, SpotRole, Stop, Stroke, Transform, Trim, build_page, build_page_by_id,
+    build_page_partial, build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
@@ -276,7 +277,7 @@ fn a_colour_with_alpha_and_a_gradient_background_reach_the_scene_unchanged() {
     value["pages"][0]["elements"][0]["fill"] = json!({"type": "solid", "color": "#11223344"});
     let document = validated(value);
     let (scene, _) =
-        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     assert_eq!(
         scene.background,
         Some(Paint::Linear {
@@ -340,7 +341,7 @@ fn the_scene_builds_a_page_the_projection_refuses() {
     let refused = project_page(&document, "p1", "o-m110", &ProjectOptions::default()).unwrap_err();
     assert_eq!(refused.code, ProjectErrorCode::Unsupported);
     let (scene, _) =
-        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     assert!(matches!(scene.background, Some(Paint::Radial { .. })));
 }
 
@@ -349,7 +350,7 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     let document = validated(read_value("label-thermal.json"));
     // The title is element 2, a text frame; the QR code and the barcode
     // follow it.
-    let error = build_page(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
+    let error = build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
     assert_eq!(
         error,
         SceneError {
@@ -365,7 +366,7 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
         "scene.text_pending: The scene does not draw text yet. (page 0, element 2)"
     );
     let (scene, pending) =
-        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     let codes: Vec<_> = pending
         .iter()
         .map(|error| (error.element.unwrap(), error.code))
@@ -391,10 +392,11 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
         .unwrap()
         .retain(|element| element["type"] != "triangle");
     let document = validated(value);
-    let error = build_page(&document, "front", "o-front-pdf", &SceneOptions::default());
+    let error = build_page_by_id(&document, "front", "o-front-pdf", &SceneOptions::default());
     assert_eq!(error.unwrap_err().code, SceneErrorCode::SvgPending);
     let (_, pending) =
-        build_page_partial(&document, "front", "o-front-pdf", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "front", "o-front-pdf", &SceneOptions::default())
+            .unwrap();
     let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
     assert_eq!(
         codes,
@@ -403,7 +405,8 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     let mut value = read_value("sticker-print-and-cut.json");
     value["pages"][0]["elements"][1]["path"] = json!({"element": "flourish"});
     let document = validated(value);
-    let error = build_page(&document, "sticker", "o-pdf", &SceneOptions::default()).unwrap_err();
+    let error =
+        build_page_by_id(&document, "sticker", "o-pdf", &SceneOptions::default()).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::TextPathPending);
     assert_eq!(error.element, Some(1));
 }
@@ -461,8 +464,8 @@ fn two_sizes() -> StudioDocument {
 fn every_page_is_held_to_its_profile_printable_bounds_zone_batch_pages_included() {
     let document = two_sizes();
     let options = SceneOptions::default();
-    assert!(build_page(&document, "large", "large-only", &options).is_ok());
-    let error = build_page(&document, "small", "large-only", &options).unwrap_err();
+    assert!(build_page_by_id(&document, "large", "large-only", &options).is_ok());
+    let error = build_page_by_id(&document, "small", "large-only", &options).unwrap_err();
     assert_eq!(
         error,
         SceneError {
@@ -486,7 +489,7 @@ fn every_page_is_held_to_its_profile_printable_bounds_zone_batch_pages_included(
     for page in &batch {
         assert_eq!(page.outputs.len(), 1);
         let page_id = page.pages[0].id.as_str();
-        let error = build_page(page, page_id, "large-only", &options).unwrap_err();
+        let error = build_page_by_id(page, page_id, "large-only", &options).unwrap_err();
         assert_eq!(error.code, SceneErrorCode::PrintableBounds);
     }
     // Without printable bounds the same batch pages build: two marks on the
@@ -502,7 +505,7 @@ fn every_page_is_held_to_its_profile_printable_bounds_zone_batch_pages_included(
     )
     .unwrap();
     let page_id = batch[0].pages[0].id.as_str();
-    let scene = build_page(&batch[0], page_id, "large-only", &options).unwrap();
+    let scene = build_page_by_id(&batch[0], page_id, "large-only", &options).unwrap();
     let lefts: Vec<f64> = groups(&scene)
         .iter()
         .map(|group| match &group.items[0] {
@@ -517,10 +520,10 @@ fn every_page_is_held_to_its_profile_printable_bounds_zone_batch_pages_included(
 fn unknown_pages_and_profiles_are_refused() {
     let document = validated(read_value("label-thermal.json"));
     let options = SceneOptions::default();
-    let error = build_page(&document, "nope", "o-m110", &options).unwrap_err();
+    let error = build_page_by_id(&document, "nope", "o-m110", &options).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::UnknownPage);
     assert_eq!(error.page, None);
-    let error = build_page(&document, "p1", "nope", &options).unwrap_err();
+    let error = build_page_by_id(&document, "p1", "nope", &options).unwrap_err();
     assert_eq!(error.code, SceneErrorCode::UnknownProfile);
     assert_eq!(error.page, Some(0));
 }
@@ -595,7 +598,7 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
         "resources": [],
         "outputs": [{"id": "pdf", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}]
     }));
-    let scene = build_page(
+    let scene = build_page_by_id(
         &document,
         "page",
         "pdf",
@@ -748,7 +751,7 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
 fn an_image_keeps_its_resource_fit_crop_and_hint() {
     let document = validated(read_value("label-thermal.json"));
     let (scene, _) =
-        build_page_partial(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     assert_eq!(scene.dpi, Some(203));
     assert_eq!(
         groups(&scene)[1].items,
@@ -779,7 +782,7 @@ fn an_image_keeps_its_resource_fit_crop_and_hint() {
     let mut value = read_value("label-thermal.json");
     value["pages"][0]["elements"][1]["resource"] = json!("00".repeat(32));
     let document: StudioDocument = serde_json::from_value(value).unwrap();
-    let error = build_page_partial(&document, "p1", "o-m110", &SceneOptions::default());
+    let error = build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default());
     assert_eq!(
         error.unwrap_err(),
         SceneError {
@@ -809,4 +812,36 @@ fn colours_read_and_write_their_hex_text() {
         assert_eq!(Colour::from_hex(text), None, "{text}");
     }
     assert!(serde_json::from_str::<Colour>("\"#12345\"").is_err());
+}
+
+/// Story E4-19 draws through a profile the export changed, which is not
+/// the document's: the scene takes the profile itself.
+#[test]
+fn a_page_is_drawn_through_the_profile_it_is_given() {
+    let document = validated(read_value("label-thermal.json"));
+    let mut profile = document.outputs[0].clone();
+    let mut changed: Value = serde_json::to_value(&profile).unwrap();
+    changed["id"] = json!("export-copy");
+    changed["dpi"] = json!(300);
+    profile = serde_json::from_value(changed.clone()).unwrap();
+    let options = SceneOptions::default();
+    let (scene, pending) = build_page_partial(&document, "p1", &profile, &options).unwrap();
+    assert_eq!(scene.dpi, Some(300));
+    assert_eq!(pending.len(), 3);
+    let error = build_page(&document, "p1", &profile, &options).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::TextPending);
+    // Its printable bounds are held to the page too.
+    changed["media"]["printableBounds"] = json!({"x": 0, "y": 0, "width": 50001, "height": 30000});
+    let profile = serde_json::from_value(changed).unwrap();
+    let error = build_page_partial(&document, "p1", &profile, &options).unwrap_err();
+    assert_eq!(
+        error,
+        SceneError {
+            code: SceneErrorCode::PrintableBounds,
+            page: Some(0),
+            element: None,
+        }
+    );
+    let error = build_page(&document, "nope", &profile, &options).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::UnknownPage);
 }
