@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Story E4-04 on the corpus: every page of the 18 converted goldens builds
 //! the scene that `fixtures/scene/corpus/` holds, and in the `groups` golden
-//! each child's alpha is its own opacity times its groups'.
+//! each child's alpha is its own opacity times its groups'. Story E4-08 on
+//! it: every QR code the goldens draw has the npm package's matrix, and
+//! every code prints the dots v5 prints, but for the cells where an unfitted
+//! QR code's npm matrix is not the `qrcode` crate's.
 //!
 //! The goldens are read from `tools/convert-v5/fixtures/expected/`, through
 //! `tests/support/corpus.rs`, as every test of this crate reads them, so that
@@ -17,6 +20,7 @@ mod scene_support;
 use mb_studio_render::scene::{Group, Item, PageScene, SceneOptions, build_page_partial_by_id};
 use serde_json::Value;
 
+use scene_support::codes::{matrix_hash, qr_codes};
 use scene_support::{Named, check_set, fixture, read_documents};
 
 fn goldens() -> Vec<Named> {
@@ -130,4 +134,206 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
         }
     }
     no_group_opacity(&serde_json::from_str(&scene.to_json()).unwrap());
+}
+
+/// Every QR code the goldens draw has the npm package's matrix for its data
+/// and level (`fixtures/qr/npm-qrcode.json`, `documents`): the five goldens
+/// with a QR code on show, the `groups` golden's being inside a hidden
+/// group.
+#[test]
+fn every_corpus_qr_code_has_the_npm_matrix() {
+    let npm: Value = serde_json::from_str(include_str!("../fixtures/qr/npm-qrcode.json")).unwrap();
+    let cases = npm["documents"].as_array().unwrap();
+    let mut drawn = Vec::new();
+    for named in goldens() {
+        for page in fixture(&named).pages {
+            for (data, level, rows) in qr_codes(&page.scene) {
+                let case = cases
+                    .iter()
+                    .find(|case| case["data"] == data.as_str() && case["errorCorrection"] == level)
+                    .unwrap_or_else(|| panic!("{}: {data} {level}", named.name));
+                assert_eq!(rows.len() as u64, case["size"].as_u64().unwrap());
+                assert!(rows.iter().all(|row| row.len() == rows.len()));
+                assert_eq!(
+                    matrix_hash(&rows),
+                    case["modules"].as_str().unwrap(),
+                    "{}: {data}",
+                    named.name
+                );
+                drawn.push(format!("{} {data} {level}", named.name));
+            }
+        }
+    }
+    assert_eq!(
+        drawn,
+        [
+            "atelier-products {{reference}} M",
+            "common common M",
+            "elements https://makersbrain.com/l L",
+            "elements https://makersbrain.com/m M",
+            "elements https://makersbrain.com/q Q",
+            "elements https://makersbrain.com/h H",
+            "example-label {{qr}} M",
+            "product-label {{qr}} M",
+            "template {{name}} M",
+        ]
+    );
+}
+
+#[cfg(feature = "v5")]
+mod against_v5 {
+    //! The goldens' codes, drawn to dots from their scenes, against the dots
+    //! v5 prints for them.
+
+    use mb_studio_render::scene::{Code, Geometry, Item, PageScene, Shape};
+    use qrcode::{EcLevel, QrCode};
+
+    use super::goldens;
+    use crate::scene_support::codes::against_v5::{compare, differences};
+    use crate::scene_support::profile_for;
+
+    /// The `qrcode` crate's matrix for the data at the level, which v5
+    /// draws for an unfitted QR code, row by row.
+    fn crate_matrix(data: &str, level: &str) -> Vec<String> {
+        let level = match level {
+            "L" => EcLevel::L,
+            "M" => EcLevel::M,
+            "Q" => EcLevel::Q,
+            _ => EcLevel::H,
+        };
+        let code = QrCode::with_error_correction_level(data.as_bytes(), level).unwrap();
+        let size = code.width();
+        (0..size)
+            .map(|y| {
+                (0..size)
+                    .map(|x| match code[(x, y)] {
+                        qrcode::Color::Dark => '1',
+                        qrcode::Color::Light => '0',
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The scene with each unfitted QR code's npm matrix replaced by the
+    /// `qrcode` crate's, which has its size in every corpus code; and the
+    /// codes whose matrix changed.
+    fn with_crate_matrices(scene: &PageScene) -> (PageScene, Vec<String>) {
+        let mut scene = scene.clone();
+        let mut changed = Vec::new();
+        for item in &mut scene.items {
+            let Item::Group(element) = item else { continue };
+            for item in &mut element.items {
+                let Item::Group(group) = item else { continue };
+                let Some(Code::Qr {
+                    data,
+                    error_correction,
+                    fit_to_box: false,
+                    ..
+                }) = &group.code
+                else {
+                    continue;
+                };
+                let level = format!("{error_correction:?}");
+                let matrix = crate_matrix(data, &level);
+                let name = format!("{data} {level}");
+                for item in &mut group.items {
+                    if let Item::Shape(Shape {
+                        geometry: Geometry::Modules { dark, .. },
+                        ..
+                    }) = item
+                    {
+                        assert_eq!(dark.len(), matrix.len(), "{name}");
+                        if *dark != matrix {
+                            changed.push(name.clone());
+                            *dark = matrix.clone();
+                        }
+                    }
+                }
+            }
+        }
+        (scene, changed)
+    }
+
+    /// Every golden with a code on show: its codes, drawn from its scene
+    /// over the page v5 prints without them, give the page v5 prints with
+    /// them, once each unfitted QR code takes the `qrcode` crate's matrix.
+    /// So the barcodes and the fitted QR codes print v5's dots, and the
+    /// unfitted QR codes too but in the cells where the two matrices differ:
+    /// those of `common`'s `qr-zone` and `elements`' `qr-l` and `qr-m`
+    /// alone. Their dots change, as decision 3 (a) takes, and story E4-22
+    /// writes their records again.
+    #[test]
+    fn every_corpus_code_prints_v5_s_dots_but_where_the_npm_matrix_differs() {
+        let mut checked = Vec::new();
+        let mut changed = Vec::new();
+        let mut dots_changed = Vec::new();
+        for named in goldens() {
+            let document = &named.document;
+            for page in &document.pages {
+                let page = page.id.as_str();
+                let profile = profile_for(document, page);
+                let (npm_dots, scene, full) = differences(document, page, profile);
+                let (v5_matrices, differ) = with_crate_matrices(&scene);
+                let has_codes = scene.items.iter().any(|item| {
+                    matches!(item, Item::Group(element) if element.items.iter().any(
+                        |item| matches!(item, Item::Group(group) if group.code.is_some())
+                    ))
+                });
+                if !has_codes {
+                    continue;
+                }
+                let dots = compare(document, page, profile, &v5_matrices, &full);
+                assert!(
+                    dots.is_empty(),
+                    "{} {page}: {} dots differ, first {:?}",
+                    named.name,
+                    dots.len(),
+                    &dots[..dots.len().min(5)]
+                );
+                checked.push(named.name.clone());
+                // The codes as the scene draws them, with the npm matrix.
+                assert_eq!(
+                    npm_dots.is_empty(),
+                    differ.is_empty(),
+                    "{} {page}: {} dots",
+                    named.name,
+                    npm_dots.len()
+                );
+                if !npm_dots.is_empty() {
+                    dots_changed.push((named.name.clone(), npm_dots.len()));
+                }
+                changed.extend(
+                    differ
+                        .into_iter()
+                        .map(|code| format!("{} {code}", named.name)),
+                );
+            }
+        }
+        assert_eq!(
+            checked,
+            [
+                "atelier-products",
+                "common",
+                "elements",
+                "example-label",
+                "product-label",
+                "template"
+            ]
+        );
+        assert_eq!(
+            changed,
+            [
+                "common common M",
+                "elements https://makersbrain.com/l L",
+                "elements https://makersbrain.com/m M"
+            ]
+        );
+        // The grey dots that change, before the page is dithered.
+        let dots_changed: Vec<(&str, usize)> = dots_changed
+            .iter()
+            .map(|(name, dots)| (name.as_str(), *dots))
+            .collect();
+        assert_eq!(dots_changed, [("common", 480), ("elements", 1628)]);
+    }
 }

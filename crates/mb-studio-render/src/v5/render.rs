@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use crate::codes::barcode as barcode_codes;
 use crate::v5::document::{
     BarcodeSymbology, Bounds, Common, Document, Element, FontStyle, HorizontalAlign, TextOverflow,
     VerticalAlign,
@@ -1905,17 +1906,15 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
         human_readable,
         ink,
     } = layout;
-    let bits = match s {
-        BarcodeSymbology::Code39 => code39(data)?,
-        BarcodeSymbology::Ean13 => ean(data, 13)?,
-        BarcodeSymbology::UpcA => ean(data, 12)?,
-        BarcodeSymbology::Code128 => barcoders::sym::code128::Code128::new(format!("Ɓ{data}"))
-            .map_err(|e| RenderError::Barcode(e.to_string()))?
-            .encode()
-            .into_iter()
-            .map(|x| x != 0)
-            .collect(),
+    // The encoders the scene shares (story E4-08).
+    let symbology = match s {
+        BarcodeSymbology::Code39 => barcode_codes::Symbology::Code39,
+        BarcodeSymbology::Ean13 => barcode_codes::Symbology::Ean13,
+        BarcodeSymbology::UpcA => barcode_codes::Symbology::UpcA,
+        BarcodeSymbology::Code128 => barcode_codes::Symbology::Code128,
     };
+    let bits =
+        barcode_codes::modules(symbology, data).map_err(|error| RenderError::Barcode(error.0))?;
     let module = (w / bits.len() as i32).max(1);
     let total = module * bits.len() as i32;
     let start = x + (w - total) / 2;
@@ -1956,82 +1955,6 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
         )?
     }
     Ok(())
-}
-fn code39(data: &str) -> Result<Vec<bool>, RenderError> {
-    const CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*";
-    const PAT: [u16; 44] = [
-        0x034, 0x121, 0x061, 0x160, 0x031, 0x130, 0x070, 0x025, 0x124, 0x064, 0x109, 0x049, 0x148,
-        0x019, 0x118, 0x058, 0x00d, 0x10c, 0x04c, 0x01c, 0x103, 0x043, 0x142, 0x013, 0x112, 0x052,
-        0x007, 0x106, 0x046, 0x016, 0x181, 0x0c1, 0x1c0, 0x091, 0x190, 0x0d0, 0x085, 0x184, 0x0c4,
-        0x094, 0x0a8, 0x0a2, 0x08a, 0x02a,
-    ];
-    let full = format!("*{}*", data.to_ascii_uppercase());
-    let mut out = Vec::new();
-    for (ch_i, ch) in full.chars().enumerate() {
-        let idx = CHARS
-            .find(ch)
-            .ok_or_else(|| RenderError::Barcode(format!("unsupported Code 39 character {ch}")))?;
-        let p = PAT[idx];
-        for i in 0..9 {
-            let wide = p & (1 << (8 - i)) != 0;
-            let black = i % 2 == 0;
-            out.extend(std::iter::repeat_n(black, if wide { 3 } else { 1 }))
-        }
-        if ch_i + 1 < full.len() {
-            out.push(false)
-        }
-    }
-    Ok(out)
-}
-fn ean(data: &str, len: usize) -> Result<Vec<bool>, RenderError> {
-    if data.len() != len || !data.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(RenderError::Barcode(format!("expected {len} digits")));
-    }
-    let digits: Vec<_> = data.bytes().map(|b| (b - b'0') as usize).collect();
-    let check: usize = digits[..len - 1]
-        .iter()
-        .rev()
-        .enumerate()
-        .map(|(i, d)| d * if i % 2 == 0 { 3 } else { 1 })
-        .sum();
-    if (10 - check % 10) % 10 != digits[len - 1] {
-        return Err(RenderError::Barcode("check digit mismatch".into()));
-    }
-    const L: [&str; 10] = [
-        "0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011",
-        "0110111", "0001011",
-    ];
-    const G: [&str; 10] = [
-        "0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001",
-        "0001001", "0010111",
-    ];
-    const R: [&str; 10] = [
-        "1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100",
-        "1001000", "1110100",
-    ];
-    const PAR: [&str; 10] = [
-        "LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL",
-        "LGGLGL",
-    ];
-    let (first, left, right) = if len == 13 {
-        (digits[0], &digits[1..7], &digits[7..])
-    } else {
-        (0, &digits[..6], &digits[6..])
-    };
-    let mut s = "101".to_string();
-    for (i, &d) in left.iter().enumerate() {
-        s.push_str(if len == 13 && PAR[first].as_bytes()[i] == b'G' {
-            G[d]
-        } else {
-            L[d]
-        })
-    }
-    s.push_str("01010");
-    for &d in right {
-        s.push_str(R[d])
-    }
-    s.push_str("101");
-    Ok(s.bytes().map(|b| b == b'1').collect())
 }
 #[allow(clippy::too_many_arguments)]
 fn qr(

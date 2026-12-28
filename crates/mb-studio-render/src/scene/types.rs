@@ -64,8 +64,8 @@ pub struct PageScene {
     pub bleed: f64,
     /// The resolution, in dots per inch, of the output the scene was built
     /// for: the profile's `dpi`, or the call's for a profile without one.
-    /// The items that keep to whole dots (a fitted QR code, story E4-08; the
-    /// bitmap face, story E4-11) were placed on this grid. `None` for a
+    /// The items that keep to whole dots (barcodes and QR codes, story E4-08;
+    /// the bitmap face, story E4-11) were placed on this grid. `None` for a
     /// vector output that has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dpi: Option<u16>,
@@ -183,8 +183,95 @@ pub struct Group {
     /// nothing but the bleed box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<Clip>,
+    /// The barcode or QR code the items draw, for a group inside a barcode's
+    /// or a QR code's element group (story E4-08): its kind and data, which
+    /// the SVG backend writes as its `data-mb` markers (story E4-29), and
+    /// which tell the dots backend to draw the items solid (see [`Code`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<Code>,
     /// The items, bottom first.
     pub items: Vec<Item>,
+}
+
+/// A barcode or a QR code, as its group carries it (story E4-08): what the
+/// element says, with its template expressions filled, as the document the
+/// scene was built from holds it.
+///
+/// Its group holds a [`Shape`] whose geometry is the code's
+/// [`Modules`](Geometry::Modules) and whose fill is the code's colour, and,
+/// for a barcode with its human-readable line, a [`BitmapText`] of that
+/// line in the built-in bitmap face, as v5 draws it. A fitted QR code in a
+/// scene with a [`dpi`](PageScene::dpi) may have a white square under its
+/// modules, and may have no modules (see "Codes" in the module
+/// documentation).
+///
+/// The dots backend draws every item of a code's group solid, never
+/// dithered, as v5 draws codes (`v5/render.rs`, `Ink::machine_readable`)
+/// and the editor's fitted code (`engine/thermal-qr.ts`, `solidInk`): a
+/// colour whose grey, v5's Rec. 709 luma `(2126 r + 7152 g + 722 b) /
+/// 10,000` rounded down, is below 128 prints black, and any other white.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+#[non_exhaustive]
+pub enum Code {
+    /// A barcode.
+    #[serde(rename_all = "camelCase")]
+    Barcode {
+        /// Its type.
+        symbology: Symbology,
+        /// Its data, which its bars encode.
+        data: String,
+        /// Whether its data is written under its bars.
+        #[serde(default, skip_serializing_if = "is_false")]
+        human_readable: bool,
+    },
+    /// A QR code.
+    #[serde(rename = "qr", rename_all = "camelCase")]
+    Qr {
+        /// Its data, which its modules encode.
+        data: String,
+        /// Its error correction level.
+        error_correction: ErrorCorrection,
+        /// The light modules around it, as the element writes them, from 0
+        /// to 16.
+        quiet_zone: u8,
+        /// Whether its modules fill the shorter side of its box, each edge
+        /// on the dot nearest its share of it at the scene's
+        /// [`dpi`](PageScene::dpi), rather than being whole dots each (see
+        /// "Codes" in the module documentation).
+        #[serde(default, skip_serializing_if = "is_false")]
+        fit_to_box: bool,
+    },
+}
+
+/// A barcode's type, named as the document names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Symbology {
+    /// Code 128.
+    #[serde(rename = "code128")]
+    Code128,
+    /// EAN-13.
+    #[serde(rename = "ean13")]
+    Ean13,
+    /// UPC-A.
+    #[serde(rename = "upc-a")]
+    UpcA,
+    /// Code 39.
+    #[serde(rename = "code39")]
+    Code39,
+}
+
+/// A QR code's error correction level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ErrorCorrection {
+    /// About 7 % of the codewords can be restored.
+    L,
+    /// About 15 %.
+    M,
+    /// About 25 %.
+    Q,
+    /// About 30 %.
+    H,
 }
 
 // serde's `skip_serializing_if` passes a reference.
@@ -309,6 +396,23 @@ pub enum Geometry {
         commands: Vec<PathCommand>,
         /// Which points are inside it.
         fill_rule: FillRule,
+    },
+    /// The modules of a barcode or a QR code (story E4-08): a grid of
+    /// upright cells, each dark or light, where each dark cell is filled.
+    /// Never stroked. In a scene with a [`dpi`](PageScene::dpi) every edge
+    /// lies on a whole dot, so the dots backend fills each dark cell's dots
+    /// exactly, the dots from its left edge's to its right edge's, as v5
+    /// fills a module (`v5/render.rs`, `rect`).
+    Modules {
+        /// The x of each column's left edge, left to right, and then the
+        /// last column's right edge: one more than the columns.
+        columns: Vec<f64>,
+        /// The y of each row's top edge, top to bottom, and then the last
+        /// row's bottom edge: one more than the rows.
+        rows: Vec<f64>,
+        /// Each row, top first, as text: a character for each column, `1`
+        /// for a dark cell and `0` for a light one.
+        dark: Vec<String>,
     },
 }
 
@@ -705,12 +809,14 @@ pub struct Glyph {
 }
 
 /// Characters of the built-in 8x8 bitmap face, laid out in whole dots as v5
-/// lays them out. Story E4-11 fills it, and may add to it.
+/// lays them out. Story E4-11 fills it for text frames, and may add to it;
+/// story E4-08 fills it for a barcode's human-readable line.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BitmapText {
     /// The side of one dot at the scene's [`dpi`](PageScene::dpi), in
-    /// micrometres.
+    /// micrometres. In a scene without one, a barcode's human-readable line
+    /// sets its own dot (see "Codes" in the module documentation).
     pub dot: f64,
     /// The dots each of a cell's 8 by 8 bits covers, across and down.
     pub scale: u32,
