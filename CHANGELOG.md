@@ -480,3 +480,47 @@ These changes make the first release, 0.1.0.
   each refusal 30 s in an unoptimised build and 5 s in a release build. On
   GitHub's runners the debug build had taken 5.5 s for five A4 pages at
   300 dpi, failing pull requests that did not touch the import.
+- The v5 renderer draws an ellipse's outline as the band `strokeWidth` wide
+  about the ellipse that runs half the outline's width inside its box: the
+  dots whose centre is within half the outline's width of that ellipse, as
+  an SVG stroke of it covers them. The outline is as wide as `strokeWidth`
+  all round and its outer edge meets the box at the ends of both axes. An
+  outline at least half as wide as the box's shorter side leaves no hole,
+  and like the stroke it covers the whole ellipse and a little past it at
+  the shoulders, so a thicker outline never prints fewer dots: a 6 by 4 mm
+  ellipse with a 2 mm outline prints 1,224 dots at 203 dpi, the filled
+  ellipse 1,208. One as wide as the shorter side or wider fills the
+  ellipse. Before, the ring test kept the dots within about 4t / (w h) of
+  the edge, in parts of the radius, where a ring t dots wide needs about
+  4t / w, so an ellipse printed almost none of its outline: at 203 dpi a 15
+  by 9 mm ellipse printed 4 dots of a 0.6 mm outline, where it now prints
+  1,464 (a rectangle of the same box 1,820), none of a 0.2 mm one (now
+  592), and a 40 by 25 mm ellipse 28 dots of a 1 mm outline (now 6,428).
+  The outline a filled v5 ellipse adds when it names a `strokeColor`, and so
+  the stroke of a v6 ellipse with a fill, is drawn the same way; a filled
+  ellipse's fill does not change. The native outline now prints where the
+  projection's drawing of the same ellipse (`printsAsSvg`) prints and where
+  mb-studio's canvas shows it (`insetOutline`), within the few dots resvg's
+  96 pixels per inch allow (`tests/project.rs`), and a one- or two-dot
+  outline is a closed ring on flat ellipses too (`tests/v5_ellipse.rs`
+  checks up to 8 to 1). As a stroke's, the band's outer edge reaches under
+  a dot past the ellipse the box inscribes at the shoulders, inside the
+  box, so the outline of a filled ellipse can show a few dots past its
+  fill; and where the centre line turns tighter than half the outline, at
+  the ends of a flat ellipse with a thick outline, the band fills in the
+  inside of the turn, as a stroke does.
+- This deliberately breaks thermal byte identity for outlined ellipses:
+  every label with an unfilled ellipse, or a filled one whose outline
+  prints over its fill, prints other dots than any earlier build. The
+  records of such labels are written again, each with its own switch: the
+  `editor` and `saved` rasters of `common`, `elements`, `groups` and
+  `media-round` in `tools/convert-v5/fixtures/expected/*.thermal.json`
+  (`UPDATE_THERMAL_RECORDS`), the 27 plan records of those four and of
+  `golden/shapes` in `fixtures/thermal-plan/records.json`
+  (`UPDATE_THERMAL_PLANS`), their four pages in `fixtures/engine-v6.json`
+  (`UPDATE_ENGINE_V6`), and the SHA-256 of the `shapes` case of
+  `fixtures/wasm/render-goldens.json` and of its copy in
+  `crates/mb-studio-render/fixtures/wasm/`. The PDF import's input,
+  `fixtures/pdf-import/render-goldens.pdf`, keeps its bytes. No API, error
+  text or document changes, and a filled ellipse without an outline colour
+  prints the same bytes as before.
