@@ -134,3 +134,32 @@ fn a_materialized_record_counts_its_stored_base64_towards_the_output_limit() {
         Err("materialize.limit_exceeded")
     );
 }
+
+/// Embedding a stored resource writes its canonical base64 (story E3-06): the document then
+/// serialises as the same document with its data, longer by the base64 the store stood in for,
+/// and reads no store.
+#[test]
+fn an_embedded_resource_serialises_as_its_data_would() {
+    let (bytes, sha256) = png();
+    let mut store = ResourceStore::new();
+    store.put(&sha256, "image/png", bytes).unwrap();
+    let inline = document(PNG, &sha256);
+    let mut stored = document("", &sha256);
+    let encoded = stored.resolve_resources(&store).unwrap();
+    let before = serde_json::to_vec(&stored).unwrap().len();
+    stored.embed_stored_resources();
+    assert!(stored.resources[0].stored.is_none());
+    assert!(!stored.resources[0].reads_store());
+    assert_eq!(stored.stored_encoded_len(), 0);
+    let written = serde_json::to_vec(&stored).unwrap();
+    assert_eq!(written, serde_json::to_vec(&inline).unwrap());
+    assert_eq!(written.len(), before + encoded);
+    stored.validate().unwrap();
+    // A resource with its data is left as it is.
+    let mut embedded = inline.clone();
+    embedded.embed_stored_resources();
+    assert_eq!(
+        serde_json::to_vec(&embedded).unwrap(),
+        serde_json::to_vec(&inline).unwrap()
+    );
+}

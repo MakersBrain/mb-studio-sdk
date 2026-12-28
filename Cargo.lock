@@ -232,6 +232,7 @@ dependencies = [
  "base64",
  "mb-printer-core",
  "mb-studio-render",
+ "mb-studio-wasm",
  "serde",
  "serde_json",
  "sha2",
@@ -960,6 +961,7 @@ dependencies = [
 name = "mb-studio-wasm"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "image",
  "js-sys",
  "mb-printer-core",

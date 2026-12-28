@@ -73,6 +73,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.materialize` | worker | `materialize(document: &[u8], request_json: &str) -> Result<String, JsValue>` (story E3-04) | `template::materialize` (story E3-03), for each record |
 | `Engine.planZoneBatch` | worker | `plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = planZoneBatchV6` while the v5 `planZoneBatch` stays (story E3-04) | `template::plan_zone_batch` (story E3-04), the plan of `mb_studio_render::v5::materialize::plan_zone_batch` |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = materializeZoneBatchV6` while the v5 `materializeZoneBatch` stays (story E3-04) | `template::materialize_zone_batch` (story E3-04), each copy filled by `template::materialize` |
+| `Engine.projectForPrint` | worker; deleted by C2 | `project_for_print(document: &[u8], profile: &str, request_json: &str) -> Result<String, JsValue>`, `js_name = projectForPrint` (story E3-06; see "The print form until C2") | `template::materialize` for each record, `project::project_page` with `thermal` off, then `v5::Document::resolve_resources`, each stored resource's base64 written straight into the result |
 | `Engine.planSheet` | worker | `plan_sheet_v6(request_json: &str) -> Result<String, JsValue>`, `js_name = planSheetV6` while the v5 `planSheet` stays (story E3-05) | `impose::sheet_definition` of the imposition, then `impose::plan` (story E3-05, lifted from `mb_studio_render::v5::sheet::plan`) |
 | `Engine.planPrint` | worker | none of its own (story E2-45a): the worker composes the Studio module's `materialize_record` and `render_mono_page` with the printer module's `plan`, which it compiles beside the Studio module; on v6 it renders each page with `render_mono_page_v6(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderMonoPageV6`, which returns a `MonoPage` (story E3-05) | none; see below |
 | `Engine.importPdf` | worker, PDF module | `import_pdf(bytes: &[u8], options_json: &str) -> Result<JsValue, JsValue>` | `import::pdf::import` (`mb_studio_render::v5::pdf_import::normalize_with_limits`) |
@@ -247,6 +248,73 @@ and `fixtures/engine-v6.json` the rasters and results that
 `tests/engine_v6.rs` holds the native functions to and that
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` hold the module
 to.
+
+## The print form until C2
+
+The local agent (mb-printer-cli) and the cloud (mb-print-cloud) take whole
+v5 documents over HTTP, and the cloud only version 4, until C2 moves them
+to v6. Story E3-06 exports `projectForPrint` for them, in `src/print.rs` of
+`mb-studio-wasm`; C2 deletes it, its export and `print.too_large`. The
+editor downgrades its result to version 4 itself (`downgradeSdkDocument`,
+which stays in mb-studio).
+
+- **`projectForPrint(document, profile, request)`.** `document` is the v6
+  document's bytes, read as the v6 functions read it; `profile` the id of
+  the output profile the job prints through, which must have a `dpi`
+  (`request.invalid_json` otherwise, as for a profile the document lacks);
+  `request` the JSON `{"records": {"indices": [0, 1]}, "limits":
+  {"requestBytes": 6291456, "documentBytes": 6291456}, "locale": "fr",
+  "currentDate": "2026-12-24"}`, every key optional. It returns `[{"document":
+  ..., "copies": 2, "record": 0, "page": "page-1"}, ...]`: for each record,
+  in the request's order, one v5 document for each page of the profile
+  (every page when it lists none), the page projected with `thermal` off,
+  the form of the editor's `toSdkDocument`, in which a QR code fitted to
+  its box stays a native QR code. `records` are those of `materialize`, and
+  each record fills the document as `materialize` fills it; `record` is its
+  index in the request and `copies` its copies from the document's
+  `quantityField`, a whole number from 0 to 100 or `"invalid"`, absent
+  without a `quantityField`. Without `records` the pages print as written,
+  each `{{...}}` unsubstituted, and the entries have neither `record` nor
+  `copies`. More than 1,000 records, or more than 1,000 documents, reject
+  with `request.too_many_documents`.
+- **Resources.** Every resource of a document carries its `dataBase64`:
+  those whose bytes are in the store are written from it as canonical
+  base64, since neither service holds the store, once every document is
+  within the limits. The result is written once, into a buffer of its
+  length: each document straight into it, and each stored resource's base64
+  straight from the store's bytes, so that a job takes about its own size in
+  memory. A resource neither the document nor the store holds rejects with
+  `resource.missing`, as for `renderPage`.
+- **Copies.** Each document carries its record's copies; the result does not
+  repeat documents for them. Both services take one `copies` for every
+  document of a job (`{"document", "copies"}` or `{"documents": [...],
+  "copies"}`; the cloud takes 1 to 100), so a job of records whose counts
+  differ is several jobs, or a batch whose documents the caller repeats,
+  as mb-studio's `executeBatch` decides today; repeating the documents in
+  the result would repeat their resources' data in it too. A caller that
+  sends a record's document twice in one request passes its index twice.
+- **Limits.** `limits` are in bytes of JSON: `requestBytes` for the
+  documents together, written as one JSON array (`[`, the documents with a
+  comma between two, `]`), and `documentBytes` for each document. Both are
+  6 MiB when left out, mb-printer-cli's default `max_document_bytes`. The
+  agent holds a whole `/v1/jobs` body to that value, inside its 8 MiB
+  request body limit, and the request JSON of a cloud job when it receives
+  it; the cloud itself refuses a request over 8 MiB. So with the defaults a
+  job is at most 6 MiB of request JSON on both routes, and the caller passes
+  a `requestBytes` of at most the agent's value less what its request adds
+  around the documents, on both routes, and calls once for each request it
+  sends. `documentBytes` is the limit of the agent's routes of one document,
+  such as validate, preview and export. Each limit is from 1 byte to 128 MiB
+  (`request.invalid_json` otherwise). Each document's size counts the base64
+  of its stored resources before any is written, and a job over a limit
+  rejects with `print.too_large` before any document is written:
+  `details.limit` is `"document"`, with `details.item`, the document's index
+  in the result, or `"request"` once the documents so far are over it;
+  `details.bytes` is the size of the document, or of the documents up to the
+  first that takes them over; `details.limitBytes` is the limit. The order:
+  record by record and page by page, the record's `template.*` error, the
+  projection's errors, the validation of the projected page, then the two
+  limits.
 
 ## The v6 outputs
 
@@ -677,10 +745,13 @@ bindings as a plain object:
 guard: version 1, no other key, a dotted lower-case code of at most 64
 characters, a message of at most 1,024, and details limited to `item`, `page`
 and `action` (non-negative integers) and `field` (a JSON pointer of at most
-256 characters). `mb_studio_render::model::ModelError`, which E1-05 adds,
-has this shape (`code`, a fixed `message`, `details.page` and
-`details.field`). The page reports a value that fails the guard as an unknown
-error and never shows or logs it as is.
+256 characters), to which `render.qr_too_small` adds `dots` (story E3-02)
+and `print.too_large` adds `limit` (`"request"` or `"document"`), `bytes`
+and `limitBytes` (non-negative integers, story E3-06).
+`mb_studio_render::model::ModelError`, which E1-05 adds, has this shape
+(`code`, a fixed `message`, `details.page` and `details.field`). The page
+reports a value that fails the guard as an unknown error and never shows or
+logs it as is.
 
 Since story E2-36, every export of the Studio module rejects so, and so do
 the PDF module's from story E2-38 on: before it,
@@ -709,7 +780,8 @@ for two codes and that no error holds the marker the requests carry;
 Node and Chromium, the cases of `normalizePdf` and `extractLaPostePdf` in the
 PDF module (story E2-38). The case of `render.qr_too_small`, a refusal of
 the v6 projection, ran natively only until story E3-04 gave it to
-`renderPage`. mb-printer-sdk's
+`renderPage`. `print.too_large` has two cases, one of each limit, which
+`projectForPrint` gives (story E3-06). mb-printer-sdk's
 `fixtures/printer-errors.json` (story E2-37) has the same form for the printer
 module. The codes:
 
@@ -723,6 +795,7 @@ module. The codes:
 | label sheets | `sheet.invalid_dpi`, `sheet.empty_job`, `sheet.empty_layout`, `sheet.invalid_layout_id`, `sheet.invalid_paper`, `sheet.invalid_grid`, `sheet.slot_outside_paper`, `sheet.overlapping_slots`, `sheet.invalid_first_slot`, `sheet.label_size_mismatch` (`details.item`), `sheet.raster_too_large`, `sheet.limit_exceeded`, `sheet.geometry_overflow`, `sheet.invalid_document` and `sheet.render_failed` (`details.item`, the label) |
 | PDF import | `pdf.too_large`, `pdf.encrypted`, `pdf.invalid`, `pdf.empty` |
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
+| print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
 | export (E3-05) | `export.unsupported`: an `exportDocument` to `svg` or `cut`, until E4 and E6b |
 
@@ -761,11 +834,13 @@ until E2-35 gave the module the three resource codes, with these messages:
 | `resource.too_large` | The resource is larger than the label engine stores. |
 
 Story E2-47 added `resource.store_full`, "The label engine has no room for
-more images or fonts.", the fixture's fixed sentence. Story E3-05 added
-`export.unsupported`, "This export format is not available yet.", the last
-of the fixture's codes. The editor shows no
+more images or fonts.", the fixture's fixed sentence. The editor shows no
 text of its own for it: its worker writes a refused resource's data into each
 call that needs it, so the call's outcome does not change.
+
+Story E3-06 added `print.too_large`, index 49 of the fixture's codes, and
+story E3-05 `export.unsupported`, "This export format is not available
+yet.", index 50, the last.
 
 ## Open for E2 and E4
 
@@ -850,11 +925,12 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 29 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 30 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12; `putResource` since story E2-35, `validate` since
 story E2-40, `retainResources` since story E2-47, the seven v6 functions
-since story E3-04, the three v6 output functions since story E3-05), in the
-order of that file, and the `Engine` methods that
+since story E3-04, `projectForPrint` since story E3-06, the three v6 output
+functions since story E3-05), in the order of that file, and the `Engine`
+methods that
 replace it or that it is. `normalizePdf` and
 `extractLaPostePdf` moved to the PDF module (story E2-38, below). Fifteen
 are the Studio functions of the table above,
@@ -867,7 +943,8 @@ may reject with `resource.missing` ("Resource store" above). `putResource`,
 `retainResources` and `validate` are new: the printer module never had a
 store or a v6 validation. So are the seven v6 functions of story E3-04
 ("The v6 functions" above), which are the `Engine` methods themselves, and
-the three of story E3-05 ("The v6 outputs" above).
+`projectForPrint` (story E3-06, "The print form until C2" above), which C2
+deletes, and the three of story E3-05 ("The v6 outputs" above).
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
 takes. `extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
@@ -903,6 +980,7 @@ story E2-18 on.
 | `materializeZoneBatchV6` | `Engine.materializeZoneBatch` (story E3-04) |
 | `fields` | `Engine.fields`, which the inline host calls, and the worker for a page without one (story E3-04) |
 | `resolveRecord` | `Engine.resolveRecord`, as `fields` (story E3-04) |
+| `projectForPrint` | `Engine.projectForPrint` until C2, which deletes both (story E3-06) |
 | `exportDocument` | `Engine.export` (story E3-05) |
 | `planSheetV6` | `Engine.planSheet` (story E3-05) |
 | `renderMonoPageV6` | `Engine.planPrint`, which renders each page with it (story E3-05) |

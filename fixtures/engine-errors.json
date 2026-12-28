@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the two cases of print.too_large (story E3-06), projectForPrint's, have the limit the job is over in details.limit, request or document, its size in details.bytes and the limit in details.limitBytes; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -197,6 +197,10 @@
     {
       "code": "resource.store_full",
       "message": "The label engine has no room for more images or fonts."
+    },
+    {
+      "code": "print.too_large",
+      "message": "This design is too large to print through {service}. Use smaller images, or print from this device."
     },
     {
       "code": "export.unsupported",
@@ -4456,6 +4460,193 @@
         "message": "A template expression names a field that the record does not have.",
         "details": {
           "field": "/data/derived/0/expression"
+        }
+      }
+    },
+    {
+      "name": "a print job whose document is over the document limit",
+      "export": "projectForPrint",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "id": "e2-36-marker",
+                      "stroke": {
+                        "paint": {
+                          "color": "#000000",
+                          "type": "solid"
+                        },
+                        "width": 250
+                      },
+                      "transform": {
+                        "height": 8000,
+                        "width": 8000,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "rectangle"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        "thermal",
+        {
+          "$json": {
+            "limits": {
+              "documentBytes": 100
+            },
+            "records": {
+              "rows": [
+                {
+                  "name": "e2-36-marker"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "print job document of 710 bytes exceeds the limit of 100 bytes",
+      "error": {
+        "version": 1,
+        "code": "print.too_large",
+        "message": "This design is too large to print through {service}. Use smaller images, or print from this device.",
+        "details": {
+          "item": 0,
+          "limit": "document",
+          "bytes": 710,
+          "limitBytes": 100
+        }
+      }
+    },
+    {
+      "name": "a print job over the request limit",
+      "export": "projectForPrint",
+      "args": [
+        {
+          "$utf8": {
+            "$json": {
+              "createdAt": "2026-12-27T10:00:00Z",
+              "fonts": [],
+              "format": "makersbrain.studio",
+              "id": "e2-36-marker",
+              "modifiedAt": "2026-12-27T10:00:00Z",
+              "outputs": [
+                {
+                  "colour": {
+                    "space": "mono"
+                  },
+                  "dpi": 203,
+                  "id": "thermal",
+                  "kind": "thermal",
+                  "media": {
+                    "preset": "40x20"
+                  },
+                  "name": "e2-36-marker",
+                  "printer": {
+                    "model": "m110"
+                  }
+                }
+              ],
+              "pages": [
+                {
+                  "elements": [
+                    {
+                      "id": "e2-36-marker",
+                      "stroke": {
+                        "paint": {
+                          "color": "#000000",
+                          "type": "solid"
+                        },
+                        "width": 250
+                      },
+                      "transform": {
+                        "height": 8000,
+                        "width": 8000,
+                        "x": 1000,
+                        "y": 1000
+                      },
+                      "type": "rectangle"
+                    }
+                  ],
+                  "id": "e2-36-marker",
+                  "size": {
+                    "height": 20000,
+                    "width": 40000
+                  }
+                }
+              ],
+              "resources": [],
+              "stories": [],
+              "title": "e2-36-marker",
+              "version": 6
+            }
+          }
+        },
+        "thermal",
+        {
+          "$json": {
+            "limits": {
+              "requestBytes": 100
+            },
+            "records": {
+              "rows": [
+                {
+                  "name": "e2-36-marker"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "print job request of 712 bytes exceeds the limit of 100 bytes",
+      "error": {
+        "version": 1,
+        "code": "print.too_large",
+        "message": "This design is too large to print through {service}. Use smaller images, or print from this device.",
+        "details": {
+          "limit": "request",
+          "bytes": 712,
+          "limitBytes": 100
         }
       }
     },

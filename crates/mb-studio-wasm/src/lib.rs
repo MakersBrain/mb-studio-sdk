@@ -14,7 +14,9 @@
 //! [`measure_json`], [`materialize_json`], [`plan_zone_batch_v6_json`] and
 //! [`materialize_zone_batch_v6_json`], over the projection of a v6 page onto
 //! the v5 code and the v6 templates, and [`fields_json`] and
-//! [`resolve_record_json`], which the inline host needs (E3-22).
+//! [`resolve_record_json`], which the inline host needs (E3-22). Story E3-06
+//! adds [`project_for_print_json`], in `print.rs`, the v5 documents of a
+//! print job for the local agent and the cloud, which C2 deletes.
 //!
 //! Every function that can fail returns a [`StudioError`] (story E2-36): a
 //! code of [`ErrorCode`] with its fixed English message and bounded
@@ -55,8 +57,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU16;
 
 mod error;
-pub use error::{ErrorCode, ErrorDetails, StudioError};
+pub use error::{ErrorCode, ErrorDetails, PrintLimit, StudioError};
 mod outputs;
+mod print;
+pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print_json};
 mod v6;
 pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{

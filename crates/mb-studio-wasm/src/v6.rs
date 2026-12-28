@@ -219,11 +219,20 @@ struct MeasureResultWire {
 
 /// A record's copies, as `materialize` writes them: a whole number from 0 to
 /// 100, or `"invalid"`.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Serialize)]
 #[serde(untagged)]
-enum CopiesWire {
+pub(crate) enum CopiesWire {
     Count(u8),
     Invalid(&'static str),
+}
+
+impl From<Quantity> for CopiesWire {
+    fn from(quantity: Quantity) -> Self {
+        match quantity {
+            Quantity::Copies(count) => Self::Count(count),
+            Quantity::Invalid => Self::Invalid("invalid"),
+        }
+    }
 }
 
 /// One record's document as `materialize` returns it, with its copies when
@@ -461,13 +470,15 @@ fn is_mono(profile: &OutputProfile) -> bool {
 }
 
 /// The page whose id is `page` projected through the profile whose id is
-/// `profile`, in the form the editor prints (`thermal`), its resources read
-/// from the store and validated within [`limits`].
+/// `profile`, at `dpi` when the profile has none, in the form the editor
+/// prints (`thermal`) or the form of the local agent and the cloud, its
+/// resources read from the store and validated within [`limits`].
 pub(crate) fn projected(
     document: &StudioDocument,
     page: &str,
     profile: &str,
-    dpi: u16,
+    dpi: Option<u16>,
+    thermal: bool,
     limits: &ProcessingLimits,
 ) -> Result<Document, StudioError> {
     let mut projected = STORE
@@ -477,8 +488,8 @@ pub(crate) fn projected(
                 page,
                 profile,
                 &ProjectOptions {
-                    dpi: Some(dpi),
-                    thermal: true,
+                    dpi,
+                    thermal,
                     store: Some(&store.borrow()),
                 },
             )
@@ -627,7 +638,14 @@ pub(crate) fn render_projection(
     {
         profile.dpi = None;
     }
-    projected(&document, page, &options.profile, options.dpi.get(), limits)
+    projected(
+        &document,
+        page,
+        &options.profile,
+        Some(options.dpi.get()),
+        true,
+        limits,
+    )
 }
 
 /// `Engine.measure`: the laid-out bounds of the elements of each page, as
@@ -684,7 +702,14 @@ pub fn measure_json(document: &[u8], options_json: &str) -> Result<String, Studi
     let limits = limits();
     let mut measured = Vec::with_capacity(pages.len());
     for page in pages {
-        let projected = projected(&document, &page, &options.profile, MEASURE_DPI, &limits)?;
+        let projected = projected(
+            &document,
+            &page,
+            &options.profile,
+            Some(MEASURE_DPI),
+            true,
+            &limits,
+        )?;
         let measurement = render::measure_with_limits(&projected, &limits).map_err(render_error)?;
         measured.push(MeasuredPageWire {
             page,
@@ -746,10 +771,7 @@ pub fn materialize_json(document: &[u8], request_json: &str) -> Result<String, S
             .map_err(|error| template_failure(&error, Some(item)))?;
         let entry = MaterializedWire {
             document: &filled.document,
-            copies: filled.quantity.map(|quantity| match quantity {
-                Quantity::Copies(count) => CopiesWire::Count(count),
-                Quantity::Invalid => CopiesWire::Invalid("invalid"),
-            }),
+            copies: filled.quantity.map(CopiesWire::from),
         };
         let json = serde_json::to_string(&entry).map_err(|error| {
             StudioError::new(ErrorCode::MaterializeLimitExceeded, error.to_string())

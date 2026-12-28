@@ -41,7 +41,8 @@ The Studio module (`@makersbrain/studio-sdk`, `/web` and `/node`) exports
 `renderPdf`, `renderBatchPdf`, `planSheet`, `buildSheetPdf`, `renderMonoPage`,
 `buildInfo`, `putResource` and `retainResources`, and the functions of v6
 documents, `renderPage`, `measure`, `materialize`, `planZoneBatchV6`,
-`materializeZoneBatchV6`, `fields` and `resolveRecord`. The PDF
+`materializeZoneBatchV6`, `fields` and `resolveRecord`, and
+`projectForPrint` until C2. The PDF
 module (`@makersbrain/studio-sdk/pdf`, `/pdf/web` and `/pdf/node`) exports
 `normalizePdf` and `extractLaPostePdf`. `docs/engine-api.md` maps each to the
 `Engine` method that replaces it.
@@ -127,6 +128,23 @@ const page = renderPage(bytes, "page-1", JSON.stringify({ dpi: 203, profile: "th
 const [{ document: filled, copies }] = JSON.parse(materialize(bytes, JSON.stringify({ records: { indices: [0] } })));
 ```
 
+`projectForPrint(document, profile, requestJson)` returns the v5 documents
+of a print job for the local agent and the cloud, which take whole
+documents, until C2 moves them to v6 and deletes it (story E3-06):
+`[{"document", "copies", "record", "page"}]`, for each record of
+`requestJson` each page of the output profile `profile`, projected in the
+form of the editor's `toSdkDocument`, with every resource's `dataBase64`
+written from the store. `requestJson` gives the records, as `materialize`
+takes them, and the limits, `{"limits": {"requestBytes": 6291456,
+"documentBytes": 6291456}}` when left out, mb-printer-cli's default
+`max_document_bytes`, which the agent applies to a whole `/v1/jobs` body on
+both routes; a job over them throws `print.too_large` before any document is
+written. `docs/engine-api.md` describes it ("The print form until C2").
+
+```js
+const job = JSON.parse(projectForPrint(bytes, "thermal", JSON.stringify({ records: { indices: [0, 1] } })));
+```
+
 The outputs of a v6 document (story E3-05): `exportDocument(document,
 requestJson)` returns the bytes of a PDF or a PNG of the pages of each
 record (`ExportRequest`, `{"format": "pdf", "profile": "sheet", "records":
@@ -151,8 +169,12 @@ lower-case code such as `render.barcode`, `message` the code's fixed English
 sentence, and `details` holds only indices (`item`, `page`), a JSON pointer
 into the document (`field`, such as `/elements/3`) and, for
 `render.qr_too_small`, the printer `dots` a fitted QR code needs, which its
-message names as `{dots}` (story E3-02). No error holds a value from the
-request, such as a document's name or an element's text (story E2-36).
+message names as `{dots}` (story E3-02), and for `print.too_large` the
+`limit` a print job is over (`"request"` or `"document"`), its size in
+`bytes` and the limit in `limitBytes`; its message names the service as
+`{service}`, for the host to fill in (story E3-06). No error holds a value
+from the request, such as a document's name or an element's text (story
+E2-36).
 `fixtures/engine-errors.json` lists every code with its message and a request
 that triggers it; `docs/engine-api.md` describes them.
 

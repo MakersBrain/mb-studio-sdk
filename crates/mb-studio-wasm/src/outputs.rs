@@ -408,7 +408,8 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, S
                 filled,
                 page,
                 &request.profile,
-                dpi.get(),
+                Some(dpi.get()),
+                true,
                 &limits,
             )?);
         }
