@@ -64,9 +64,10 @@
 //! and errors, and the validation results after a change that is meant to
 //! change them.
 //!
-//! The cases of `normalizePdf` and `extractLaPostePdf` are the PDF module's
-//! (story E2-38), which throws the same wire errors: the harnesses run those
-//! exports in that module (`PDF_EXPORTS`). Built without its feature,
+//! The cases of `normalizePdf` and `extractLaPostePdf`, and of `importPdf`
+//! and `importLaPoste` (story E3-05), are the PDF module's (story E2-38),
+//! which throws the same wire errors: the harnesses run those exports in
+//! that module (`PDF_EXPORTS`). Built without its feature,
 //! `import-pdf`, this test runs the Studio module's cases alone and checks
 //! the PDF cases' recorded errors only; `cargo test --all-features` runs
 //! them all.
@@ -191,7 +192,12 @@ fn number(value: &Value) -> u16 {
 }
 
 /// The exports of the PDF module; every other export is the Studio module's.
-const PDF_EXPORTS: [&str; 2] = ["normalizePdf", "extractLaPostePdf"];
+const PDF_EXPORTS: [&str; 4] = [
+    "normalizePdf",
+    "extractLaPostePdf",
+    "importPdf",
+    "importLaPoste",
+];
 
 /// The export of a case, run through the Rust function it wraps: its error,
 /// or a panic when it succeeds; `None` for an export of the PDF module in a
@@ -233,6 +239,11 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
             mb_studio_wasm::extract_laposte_pdf(&text(0), bytes(&args[1]), number(&args[2]))
                 .map(drop)
         }
+        // Story E3-05.
+        #[cfg(feature = "import-pdf")]
+        "importPdf" => mb_studio_wasm::import_pdf(bytes(&args[0]), &text(1)).map(drop),
+        #[cfg(feature = "import-pdf")]
+        "importLaPoste" => mb_studio_wasm::import_laposte(bytes(&args[0]), &text(1)).map(drop),
         "renderMonoPage" => mb_studio_wasm::render_mono_page(&text(0)).map(drop),
         "validate" => mb_studio_wasm::validate_json(&bytes(&args[0]), &text(1)).map(drop),
         "putResource" => mb_studio_wasm::put_resource(&text(0), &text(1), bytes(&args[2])),
@@ -569,7 +580,9 @@ fn engine_errors_match_the_exports() {
     #[cfg(feature = "import-pdf")]
     assert_eq!(
         pdf.len(),
-        2,
+        // `normalizePdf` and `extractLaPostePdf` of story E2-38, and
+        // `importPdf` and `importLaPoste` of story E3-05.
+        4,
         "every export of the PDF module has a case: {exports:?}"
     );
     #[cfg(not(feature = "import-pdf"))]

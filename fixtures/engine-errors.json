@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the two cases of print.too_large (story E3-06), projectForPrint's, have the limit the job is over in details.limit, request or document, its size in details.bytes and the limit in details.limitBytes; the cases of normalizePdf and extractLaPostePdf are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, and importPdf and importLaPoste, which story E3-05 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the two cases of print.too_large (story E3-06), projectForPrint's, have the limit the job is over in details.limit, request or document, its size in details.bytes and the limit in details.limitBytes; the cases of normalizePdf and extractLaPostePdf, and of importPdf and importLaPoste (story E3-05), are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -3462,6 +3462,326 @@
           }
         },
         36
+      ],
+      "native": true,
+      "text": "no occupied stamps found",
+      "error": {
+        "version": 1,
+        "code": "laposte.no_stamps",
+        "message": "The La Poste PDF holds no stamp."
+      }
+    },
+    {
+      "name": "PDF import bytes over the encoded input limit",
+      "export": "importPdf",
+      "args": [
+        {
+          "$zeros": 16777217
+        },
+        {
+          "$json": {
+            "dpi": 203,
+            "e2-36-marker": true
+          }
+        }
+      ],
+      "native": true,
+      "text": "PDF input exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "PDF import options that do not parse",
+      "export": "importPdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4 e2-36-marker"
+        },
+        {
+          "$json": {
+            "dpi": 0
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid value: integer `0`, expected a nonzero u16 at line 1 column 8",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a PDF import of no page",
+      "export": "importPdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4 e2-36-marker"
+        },
+        {
+          "$json": {
+            "dpi": 72,
+            "pages": []
+          }
+        }
+      ],
+      "native": true,
+      "text": "an import of no page",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a PDF import of a page the PDF does not have",
+      "export": "importPdf",
+      "args": [
+        {
+          "$pdf": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 36,
+              "height": 297000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 297000,
+                "width": 210000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 210000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "dpi": 36,
+            "pages": [
+              1,
+              2
+            ]
+          }
+        }
+      ],
+      "native": true,
+      "text": "the page at index 1 of the options is 0, listed twice or not a page of the PDF",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads.",
+        "details": {
+          "item": 1
+        }
+      }
+    },
+    {
+      "name": "an encrypted PDF import",
+      "export": "importPdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4 /Encrypt e2-36-marker"
+        },
+        {
+          "$json": {
+            "dpi": 72
+          }
+        }
+      ],
+      "native": true,
+      "text": "encrypted/password-protected PDFs are unsupported",
+      "error": {
+        "version": 1,
+        "code": "pdf.encrypted",
+        "message": "Encrypted or password-protected PDFs cannot be imported."
+      }
+    },
+    {
+      "name": "a PDF import of a page larger than a v6 page",
+      "export": "importPdf",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300000 72]>>endobj\ntrailer<</Root 1 0 R>>\n%e2-36-marker\n%%EOF\n"
+        },
+        {
+          "$json": {
+            "dpi": 1
+          }
+        }
+      ],
+      "native": true,
+      "text": "page 1 is larger than a v6 page can be",
+      "error": {
+        "version": 1,
+        "code": "pdf.too_large",
+        "message": "The PDF is larger than the label engine imports.",
+        "details": {
+          "page": 0
+        }
+      }
+    },
+    {
+      "name": "La Poste import options that do not parse",
+      "export": "importLaPoste",
+      "args": [
+        {
+          "$utf8": "%PDF-1.4"
+        },
+        {
+          "$json": {
+            "e2-36-marker": true,
+            "format": "L24A"
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown field `e2-36-marker`, expected one of `format`, `dpi`, `pages` at line 1 column 15",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a La Poste import of an unknown format",
+      "export": "importLaPoste",
+      "args": [
+        {
+          "$utf8": "e2-36-marker"
+        },
+        {
+          "$json": {
+            "format": "e2-36-marker"
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown La Poste format: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "laposte.unknown_format",
+        "message": "The La Poste sheet format is not one the label engine knows."
+      }
+    },
+    {
+      "name": "a La Poste import of a page that is not A4",
+      "export": "importLaPoste",
+      "args": [
+        {
+          "$pdf": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "fill": false,
+                "id": "e2-36-marker",
+                "strokeWidth": 250,
+                "transform": {
+                  "height": 8000,
+                  "width": 8000,
+                  "x": 1000,
+                  "y": 1000
+                },
+                "type": "rectangle",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "dpi": 36,
+            "format": "L24A"
+          }
+        }
+      ],
+      "native": true,
+      "text": "page 1 is not A4: 10000x10000 um",
+      "error": {
+        "version": 1,
+        "code": "laposte.not_a4",
+        "message": "A page of the La Poste PDF is not A4.",
+        "details": {
+          "page": 0
+        }
+      }
+    },
+    {
+      "name": "a La Poste import without a stamp",
+      "export": "importLaPoste",
+      "args": [
+        {
+          "$pdf": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 36,
+              "height": 297000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 297000,
+                "width": 210000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 210000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        },
+        {
+          "$json": {
+            "dpi": 36,
+            "format": "L24A"
+          }
+        }
       ],
       "native": true,
       "text": "no occupied stamps found",
