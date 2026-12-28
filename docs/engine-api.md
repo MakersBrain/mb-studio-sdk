@@ -30,7 +30,7 @@ whose rows name `Engine` methods only.
 | Client | WASM crate, npm package | Runs |
 | --- | --- | --- |
 | `Engine` | `mb-studio-wasm`, `@makersbrain/studio-sdk` (C1, `docs/studio-sdk-names.md`) | inline on the page for `evaluate` and `measureText`; in a worker for everything else |
-| `Engine`, PDF import | the PDF module, a second module of `mb-studio-wasm`, built from its `import-pdf` feature alone (which turns on `mb-studio-render`'s), `@makersbrain/studio-sdk/pdf` (story E2-38) | in the worker only, loaded when the user first imports a PDF |
+| `Engine`, PDF import | the PDF module, a second module of `mb-studio-wasm`, built from its `import-pdf` feature alone (which turns on `mb-studio-render`'s), `@makersbrain/studio-sdk/pdf` (story E2-38) | loaded when the user first imports a PDF, each call in a worker and an instance of its own (story E3-51, "The PDF module's bounds") |
 | `PrinterClient` | `mb-printer-wasm`, `@makersbrain/printer-sdk` | `plan` and `prepare` in the engine worker (story E2-45a); `execute` and the other methods on the page, where `execute` reaches the transports (Web Bluetooth, WebUSB, Web Serial, the local agent) |
 
 The Studio module is one module with two hosts (spike S3 in mb-studio's
@@ -510,8 +510,94 @@ its settings shows as a change of the resources' hashes. The test also feeds lar
 hostile PDFs, each refused with its typed error before it is rendered past
 the limits.
 hayro bounds neither a stream's decompressed size nor an embedded image's
-dimensions, so a small PDF that inflates to gigabytes can still exhaust the
-module's memory, as it can `normalizePdf`'s ("Open for E2 and E4").
+dimensions, so a small PDF can inflate to gigabytes. Story E3-51 bounds the
+module instead: its memory, and each call's worker and time ("The PDF
+module's bounds").
+
+## The PDF module's bounds
+
+Story E3-51 bounds what one PDF can cost the module that reads it, rather
+than what hayro decodes: a bound inside hayro's decoders would miss what is
+not decoding, such as a sampled function's table, an ICC profile, a
+shading or a JBIG2 symbol dictionary, and every PDF that never finishes.
+
+- **Memory.** The PDF module is linked with a memory maximum of 512 MiB
+  (`--max-memory=536870912`, `scripts/build_wasm_packages.sh`). Its memory
+  section declares it, so every instance refuses to grow past it, in Node
+  and in browsers alike; `wasm-node-pdf-bounds.mjs` and `browser-pdf.html`
+  check the section and a `memory.grow` past it. The Studio module has no
+  maximum.
+- **A worker for each call.** `@makersbrain/studio-sdk/pdf` is the
+  package's wrapper of the module (`js/pdf_host.js`): `normalizePdf`,
+  `extractLaPostePdf`, `importPdf` and `importLaPoste` take the module's
+  arguments, then an optional `{signal}`, and return promises. Each call
+  runs in a worker of its own, a module worker in a browser and a worker
+  thread in Node, in an instance of its own, and the wrapper terminates the
+  worker once the call is answered, so a PDF that exhausts the module or
+  never finishes costs one worker, and the next call starts clean. The
+  module is compiled once and posted to each worker. Calls run one at a
+  time for each importer, the others waiting first in, first out, so an
+  importer holds one instance at a time; the four functions share the
+  default importer. `createPdfImporter({module, startWorker, timeMs})`
+  makes one of its own, from a compiled module and a way to start the
+  worker for a host that makes them, such as mb-studio's engine worker,
+  which compiles the module itself and whose bundler must see
+  `new Worker(new URL("@makersbrain/studio-sdk/pdf/worker", import.meta.url), {type: "module"})`.
+  The worker is a script of the package, so a policy of
+  `worker-src 'self'` allows it. `/pdf/web` and `/pdf/node` stay the module
+  itself, synchronous and unbounded, for a host that isolates it under the
+  same bounds and for the tests of its results.
+- **Errors.** A call that runs out of the module's memory rejects with
+  `pdf.too_large` and `details.limit` `"memory"`. It does so in three ways:
+  an allocation that cannot fail aborts the module, a trap the wrapper
+  reads as memory; one whose caller unwraps it panics, as hayro does when
+  its image scaler runs out, and the module's panic hook throws the error;
+  and one whose caller goes on without it ends a call that the module
+  answers with the error, since its result may lack what the allocation was
+  for. The module's allocator notes each allocation that fails
+  (`wasm/alloc_watch.rs`, the crate's only unsafe code, in the PDF module's
+  build alone). A call that has not answered when its time is up rejects
+  with `pdf.too_large` and `details.limit` `"time"`. Any other panic of the
+  module throws `pdf.invalid`, and any other trap is `pdf.invalid`. No code
+  is added. The wrapper's errors are plain wire objects, as the module's
+  are. A worker that cannot start, or that stops without answering, rejects
+  with an `Error`, not a wire error, for the host to report as its own
+  failure. A call whose signal fires rejects at once with the signal's
+  reason, and its worker is terminated.
+- **The time limit**, 32 s (`PDF_TIME_MS`): three times the slowest
+  legitimate import measured, 2.64 s (`importPdf` of every page at 300 dpi
+  of a logo of the review's corpus, in Node on an i7-13700K), at the four
+  times slower CPU that stands in for a mid-range phone in mb-studio's
+  spikes. No PDF of `fixtures/pdf-bombs` reaches it: the memory bound
+  answers each within 0.7 s.
+- **What the bound costs.** Legitimate PDFs peak, in the memory of an
+  instance of their own: at 167 MiB at most for the 396 PDFs of the review
+  of story E3-51 (the first page at 300 dpi, every page at 300 dpi with
+  `importPdf`, and L24A stamps at 203 dpi), 57 MiB for
+  `fixtures/pdf-import`, 87 MiB for the review's stress PDFs, 82 MiB for a
+  600 dpi A4 scan in CCITT Group 4 or in grey JPEG, 208 MiB in colour JPEG,
+  and 217 MiB for a vector page of 400 by 590 mm at 300 dpi, near the
+  33-megapixel limit of a page. The maximum is 2.36 times the largest. A
+  worker takes a call about 30 ms in Node and 6 ms in Chromium on that
+  desktop; the first page of `vector-a4.pdf` at 300 dpi takes 96 ms in a
+  worker and 58 ms in the module directly in Node, 73 and 53 ms in
+  Chromium. Over the bombs, a Node process grew by 508 MiB at most and
+  Chromium's renderer by 493 MiB; a worker alone grows a Node process by
+  9 MiB.
+- **What it refuses.** A 600 dpi A4 scan with a soft mask of the page's
+  size, which ImageMagick writes for an image with an alpha channel, needs
+  531 MiB at 300 dpi in grey and 601 MiB in colour, and is refused with
+  `pdf.too_large`, `"memory"`; the grey one still imports at 203 dpi, in
+  397 MiB. hayro expands an image with a soft mask to RGB and RGBA at its
+  own resolution before it scales it, some 13 bytes a pixel. Rendering a
+  page in parts would not help: the cost is the image's, which hayro
+  decodes whole for any part of a page. hayro scaling the image and its
+  mask apart, as it scales an image without one, would bring them to about
+  210 MiB; that is a change to hayro, left to a story of its own.
+- **Natively**, `mb_studio_render::import::pdf` is unbounded: memory is the
+  process's and time its caller's. A native caller that takes untrusted
+  PDFs runs the import in a child process with a memory limit, such as
+  `RLIMIT_AS` on Linux, and a timeout, and kills it past them.
 
 ## PrinterClient
 
@@ -861,7 +947,9 @@ characters, a message of at most 1,024, and details limited to `item`, `page`
 and `action` (non-negative integers) and `field` (a JSON pointer of at most
 256 characters), to which `render.qr_too_small` adds `dots` (story E3-02)
 and `print.too_large` adds `limit` (`"request"` or `"document"`), `bytes`
-and `limitBytes` (non-negative integers, story E3-06).
+and `limitBytes` (non-negative integers, story E3-06); `pdf.too_large`
+adds `limit` `"memory"` or `"time"` for a PDF that runs out of the PDF
+module's memory or of its time (story E3-51, "The PDF module's bounds").
 `mb_studio_render::model::ModelError`, which E1-05 adds, has this shape
 (`code`, a fixed `message`, `details.page` and `details.field`). The page
 reports a value that fails the guard as an unknown error and never shows or
@@ -979,20 +1067,15 @@ yet.", index 50, the last.
 - **`EvaluationContext`.** `engine.ts` takes it from mb-studio's
   `core/template/evaluate.ts`, the TypeScript evaluator that E3 deletes; the
   type moves before that file goes.
-- **PDF decompression.** The PDF module bounds a PDF's bytes, its pages and
-  the pixels it renders, but hayro bounds neither the bytes a stream
-  inflates to nor the dimensions of an image a page embeds, so a PDF of a
-  few kilobytes that inflates to gigabytes can exhaust the module's memory
-  in `normalizePdf`, `extractLaPostePdf`, `importPdf` and `importLaPoste`
-  alike, which stops the worker (`engine.crashed`) rather than throwing a
-  wire error. The fix is a budget in hayro's decoders, or a scan of the
-  PDF's filters and image dictionaries before it is rendered (story E3-05).
-  In E3-05's review a PDF of 3 to 6 KB made the module trap at about 2 GB,
-  in some 3.5 s, and a JPEG whose SOF header claims 65,535 by 65,535 pixels
-  trapped it after 19 ms, at 48c6ede as after it; the editor's worker
-  restarts. The universal editor plan's X6, a file checked against its
-  limits before anything is inflated beyond them, is not met for PDFs
-  until a story of its own bounds them.
+- **PDF decompression.** Settled by story E3-51: hayro bounds neither the
+  bytes a stream inflates to nor the dimensions of an image a page embeds,
+  so the PDF module's memory is capped at 512 MiB and each call runs in a
+  worker of its own within a time limit, answering `pdf.too_large` with
+  `details.limit` `"memory"` or `"time"` ("The PDF module's bounds"). In
+  E3-05's review a PDF of 3 to 6 KB made the module trap at about 2 GB, in
+  some 3.5 s; each is now refused within 0.7 s. The universal editor plan's
+  X6 holds for PDFs as a bound on what reading one costs, not as a check
+  before anything is inflated.
 
 ## Today's functions
 
@@ -1119,9 +1202,11 @@ story E2-18 on.
 Each of the 4 functions that `crates/mb-studio-wasm/src/wasm/pdf_bindings.rs`
 exports (story E2-38), in the order of that file, and the `Engine` methods
 that replace it or that it is. The PDF module is `mb-studio-wasm` built from its
-`import-pdf` feature without its default `studio` feature, the package export
-`@makersbrain/studio-sdk/pdf` (`pkg/web/mb_studio_pdf.js` and
-`mb_studio_pdf_bg.wasm`, and `pkg/node/mb_studio_pdf.cjs`). It holds the PDF
+`import-pdf` feature without its default `studio` feature, the package exports
+`@makersbrain/studio-sdk/pdf/web` and `/pdf/node` (`pkg/web/mb_studio_pdf.js`
+and `mb_studio_pdf_bg.wasm`, and `pkg/node/mb_studio_pdf.cjs`), which
+`@makersbrain/studio-sdk/pdf` wraps, each call in a worker of its own, since
+story E3-51 ("The PDF module's bounds"). It holds the PDF
 reader, hayro, which the Studio module no longer holds, and exports nothing of
 the Studio module, not even `buildInfo`: the editor's engine worker fetches it
 when the user first imports a PDF or a La Poste sheet. The two functions were
