@@ -1006,3 +1006,29 @@ fn a_text_along_a_path_names_the_copy_of_its_path() {
         Some(Element::Path { .. })
     ));
 }
+
+/// A text whose glyphs hold more pixels than the page is refused with `render.too_large` by
+/// `renderPage` and `measure`, where it stopped the module before (story E3-04 review): the
+/// subtitle of `leaflet-a5`, at sizes the schema allows. The module still answers afterwards.
+#[test]
+fn a_glyph_larger_than_the_page_is_too_large() {
+    let base = json_file("fixtures/v6/valid/leaflet-a5.json");
+    for size in [3_000_000, 10_000_000, 100_000_000] {
+        let mut document = base.clone();
+        document["stories"][1]["defaults"]["size"] = json!(size);
+        let bytes = serde_json::to_vec(&document).unwrap();
+        let error = render(&bytes, "cover", &json!({"dpi": 96, "profile": "o-pdf"})).unwrap_err();
+        assert_eq!(
+            error.code(),
+            ErrorCode::RenderTooLarge,
+            "renderPage, {size}"
+        );
+        let error =
+            mb_studio_wasm::measure_json(&bytes, r#"{"profile": "o-pdf", "pages": ["cover"]}"#)
+                .unwrap_err();
+        assert_eq!(error.code(), ErrorCode::RenderTooLarge, "measure, {size}");
+    }
+    let bytes = serde_json::to_vec(&base).unwrap();
+    render(&bytes, "cover", &json!({"dpi": 96, "profile": "o-pdf"})).unwrap();
+    mb_studio_wasm::measure_json(&bytes, r#"{"profile": "o-pdf", "pages": ["cover"]}"#).unwrap();
+}

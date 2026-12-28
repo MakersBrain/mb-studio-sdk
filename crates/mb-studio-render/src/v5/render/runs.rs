@@ -6,8 +6,8 @@
 //! run. Elements without runs never come here, so their output is unchanged.
 
 use super::{
-    BASIC_FONTS, Ink, RenderError, TextLayout, embedded_advance, micrometres_to_dots, paint,
-    sfnt_bytes, slant, underline_rule,
+    BASIC_FONTS, Ink, RenderError, TextLayout, embedded_advance, glyph_within_canvas,
+    micrometres_to_dots, paint, sfnt_bytes, slant, underline_rule,
 };
 use crate::v5::document::{
     Document, FontStyle, HorizontalAlign, TextOverflow, TextRun, VerticalAlign,
@@ -90,7 +90,7 @@ pub(super) fn draw(
                             &piece.text,
                             pen,
                             baseline,
-                        );
+                        )?;
                         if style.underline {
                             let units = i64::from(shaper.units_per_em().max(1));
                             let (position, thickness) = shaper
@@ -115,7 +115,7 @@ pub(super) fn draw(
                         }
                     }
                     Face::Bitmap => {
-                        draw_bitmap(canvas, painted, clip, &piece.text, pen, baseline);
+                        draw_bitmap(canvas, painted, clip, &piece.text, pen, baseline)?;
                         if style.underline {
                             let scale = (style.size / 8).max(1);
                             underline_rule(canvas, painted, pen, advance, baseline, scale);
@@ -593,7 +593,7 @@ fn draw_embedded(
     text: &str,
     origin: i32,
     baseline: i32,
-) {
+) -> Result<(), RenderError> {
     let mut buffer = rustybuzz::UnicodeBuffer::new();
     buffer.push_str(text);
     let shaped = rustybuzz::shape(shaper, &[], buffer);
@@ -603,7 +603,8 @@ fn draw_embedded(
     let mut pen_units = 0i64;
     let mut pen_spacing = 0i32;
     for (info, position) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
-        let (metrics, bitmap) = raster.rasterize_indexed(info.glyph_id as u16, layout.size as f32);
+        let (metrics, bitmap) =
+            super::glyph_coverage(canvas, raster, info.glyph_id as u16, layout.size)?;
         let gx =
             origin + pen_spacing + scale(pen_units + i64::from(position.x_offset)) + metrics.xmin;
         let gy =
@@ -621,6 +622,7 @@ fn draw_embedded(
         pen_units += i64::from(position.x_advance);
         pen_spacing += layout.spacing;
     }
+    Ok(())
 }
 
 fn draw_bitmap(
@@ -630,13 +632,17 @@ fn draw_bitmap(
     text: &str,
     origin: i32,
     baseline: i32,
-) {
+) -> Result<(), RenderError> {
     let scale = (layout.size / 8).max(1);
     let cell = (8 * scale + layout.spacing).max(1);
     let top = baseline - 8 * scale;
     let mut x = origin;
     for character in text.chars() {
         if let Some(glyph) = BASIC_FONTS.get(character) {
+            if glyph.iter().any(|bits| *bits != 0) {
+                let side = 8 * u64::try_from(scale).unwrap_or(0);
+                glyph_within_canvas(canvas, side, side)?;
+            }
             for (row, bits) in glyph.iter().enumerate() {
                 for column in 0..8 {
                     if bits & (1 << column) == 0 {
@@ -656,4 +662,5 @@ fn draw_bitmap(
         }
         x += cell;
     }
+    Ok(())
 }

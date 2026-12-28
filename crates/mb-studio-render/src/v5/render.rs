@@ -988,7 +988,7 @@ fn draw_at(
                 )?;
                 text_embedded(c, layout, value, &bytes)?
             } else {
-                text(c, layout, value)
+                text(c, layout, value)?
             }
         }
         Element::Barcode {
@@ -1430,9 +1430,33 @@ fn text_embedded(
             &font,
             line,
             top + line_index as i32 * pitch + baseline,
-        );
+        )?;
     }
     Ok(())
+}
+/// [`RenderError::TooLarge`] for a glyph of `width` by `height` dots, more pixels than the
+/// canvas holds. A glyph is drawn dot by dot, and an embedded face's glyph is first rasterised
+/// whole by fontdue, so a glyph many times the size of the page, which a text size within the v6
+/// schema can ask for, would take many times the memory or the time the page is bounded by and
+/// stop the engine (story E3-04 review). A glyph within the page's pixels is drawn as before,
+/// clipped to its box.
+fn glyph_within_canvas(canvas: &GrayRaster, width: u64, height: u64) -> Result<(), RenderError> {
+    if width.saturating_mul(height) > u64::from(canvas.width) * u64::from(canvas.height) {
+        return Err(RenderError::TooLarge);
+    }
+    Ok(())
+}
+/// The metrics and coverage of glyph `glyph` of an embedded face at `size` dots, after
+/// [`glyph_within_canvas`].
+fn glyph_coverage(
+    canvas: &GrayRaster,
+    font: &fontdue::Font,
+    glyph: u16,
+    size: i32,
+) -> Result<(fontdue::Metrics, Vec<u8>), RenderError> {
+    let metrics = font.metrics_indexed(glyph, size as f32);
+    glyph_within_canvas(canvas, metrics.width as u64, metrics.height as u64)?;
+    Ok(font.rasterize_indexed(glyph, size as f32))
 }
 fn embedded_advance(face: &rustybuzz::Face<'_>, text: &str, size: i32, spacing: i32) -> i32 {
     let mut buffer = rustybuzz::UnicodeBuffer::new();
@@ -1496,7 +1520,7 @@ fn draw_embedded_line(
     font: &fontdue::Font,
     text: &str,
     baseline: i32,
-) {
+) -> Result<(), RenderError> {
     let mut buffer = rustybuzz::UnicodeBuffer::new();
     buffer.push_str(text);
     let shaped = rustybuzz::shape(face, &[], buffer);
@@ -1515,7 +1539,7 @@ fn draw_embedded_line(
                 i128::from(face.units_per_em()),
             ) as i32
         };
-        let (metrics, bitmap) = font.rasterize_indexed(info.glyph_id as u16, layout.size as f32);
+        let (metrics, bitmap) = glyph_coverage(canvas, font, info.glyph_id as u16, layout.size)?;
         let gx =
             origin + pen_spacing + scale(pen_units + i64::from(position.x_offset)) + metrics.xmin;
         let gy =
@@ -1564,8 +1588,11 @@ fn draw_embedded_line(
             scale(thickness).max(1),
         );
     }
+    Ok(())
 }
 /// Paints an underline of `thickness` rows from `top`, clipped to the text box like the glyphs.
+/// Only the rows and columns inside the box and the canvas are visited, so a rule many times the
+/// page's size costs no more than the page.
 fn underline_rule(
     c: &mut GrayRaster,
     layout: TextLayout,
@@ -1574,19 +1601,22 @@ fn underline_rule(
     top: i32,
     thickness: i32,
 ) {
-    for py in top..top + thickness {
-        for px in x..x + width {
-            if px >= layout.x
-                && px < layout.x + layout.w
-                && py >= layout.y
-                && (matches!(layout.overflow, TextOverflow::AutoHeight) || py < layout.y + layout.h)
-            {
-                paint(c, px, py, layout.ink, 255)
-            }
+    let left = i64::from(x).max(i64::from(layout.x)).max(0);
+    let right = (i64::from(x) + i64::from(width))
+        .min(i64::from(layout.x) + i64::from(layout.w))
+        .min(i64::from(c.width));
+    let first = i64::from(top).max(i64::from(layout.y)).max(0);
+    let mut end = (i64::from(top) + i64::from(thickness)).min(i64::from(c.height));
+    if !matches!(layout.overflow, TextOverflow::AutoHeight) {
+        end = end.min(i64::from(layout.y) + i64::from(layout.h));
+    }
+    for py in first..end {
+        for px in left..right {
+            paint(c, px as i32, py as i32, layout.ink, 255)
         }
     }
 }
-fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
+fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) -> Result<(), RenderError> {
     let TextLayout {
         x,
         y,
@@ -1650,6 +1680,10 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
                 cx += cell;
                 continue;
             };
+            if g.iter().any(|bits| *bits != 0) {
+                let side = u64::try_from(glyph).unwrap_or(0);
+                glyph_within_canvas(c, side, side)?;
+            }
             for (row, bits) in g.iter().enumerate() {
                 for col in 0..8 {
                     if bits & (1 << col) != 0 {
@@ -1676,6 +1710,7 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) {
         }
         cy += pitch
     }
+    Ok(())
 }
 fn wrap(s: &str, max: usize) -> Vec<String> {
     let mut lines = Vec::new();
@@ -1768,7 +1803,7 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
                 underline: false,
             },
             data,
-        )
+        )?
     }
     Ok(())
 }

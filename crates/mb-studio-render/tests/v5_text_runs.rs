@@ -299,3 +299,51 @@ fn auto_height_grows_with_the_largest_run() {
         assert_eq!(plain, measure(&base), "embedded {embedded}");
     }
 }
+
+/// A glyph with more pixels than the page is refused as too large, in plain
+/// text and in runs, by the render and by the measure: fontdue would allocate and fill its whole
+/// bitmap, which for a glyph many times the page's size stopped the engine (story E3-04 review).
+/// The built-in face's scaled cells, drawn dot by dot, are refused so too, and a glyph within the
+/// page's pixels still draws.
+#[test]
+fn a_glyph_of_more_pixels_than_the_page_is_too_large() {
+    // 3 m and 100 m type: 30,000 and 1,000,000 dots at 254 dpi on a page of 300 x 150 dots.
+    for size in [3_000_000, 100_000_000] {
+        let huge = label(5, true, "AA AA", &format!(r#","fontSize":{size}"#));
+        for document in [huge.clone(), split(&huge, &["AA", " AA"])] {
+            document.validate().unwrap();
+            assert!(
+                matches!(
+                    render::render(&document, Default::default()),
+                    Err(render::RenderError::TooLarge)
+                ),
+                "size {size}, runs {}",
+                runs_of(&mut document.clone()).is_some()
+            );
+            assert!(matches!(
+                render::measure_with_limits(&document, &Default::default()),
+                Err(render::RenderError::TooLarge)
+            ));
+        }
+        // The built-in face's 8 x 8 cells, scaled, are glyphs too.
+        let built_in = label(5, false, "AA AA", &format!(r#","fontSize":{size}"#));
+        for document in [built_in.clone(), split(&built_in, &["AA", " AA"])] {
+            assert!(matches!(
+                render::render(&document, Default::default()),
+                Err(render::RenderError::TooLarge)
+            ));
+        }
+        // Spaces draw nothing, however large, and an underline of them is clipped to its box.
+        let spaces = label(
+            5,
+            false,
+            "     ",
+            &format!(r#","fontSize":{size},"underline":true"#),
+        );
+        print(&spaces);
+        print(&split(&spaces, &["  ", "   "]));
+    }
+    // An em of 140 dots, the page's height: its glyphs are within the page's pixels.
+    let tall = print(&label(5, true, "AA", r#","fontSize":14000"#));
+    assert!(dots(&tall) > 0);
+}

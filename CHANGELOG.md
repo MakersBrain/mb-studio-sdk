@@ -263,3 +263,12 @@ These changes make the first release, 0.1.0.
   do not change. When mb-studio re-pins past this change, the `Engine`
   gains `fields` and `resolveRecord`, and its `materialize` returns each
   record's `copies` with its document.
+- The v5 renderer refuses with `render.too_large` (`RenderError::TooLarge`)
+  a glyph of more pixels than the page, of an embedded face or of the
+  built-in one, which it rasterised or drew whole before clipping it, so
+  that a glyph many times the page's size exhausted the memory or the time
+  and stopped the module (found in the review of story E3-04). Text sizes
+  the v6 schema allows reach it through `renderPage` and `measure`, and the
+  v5 exports that render or measure had the same fault. An underline visits
+  only the rows and columns inside its box. Every record, golden and
+  fixture is unchanged.
