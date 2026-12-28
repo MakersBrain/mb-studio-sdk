@@ -110,21 +110,26 @@ impl PdfTools {
     /// set; panics when one is missing and it is. `test` names the test in the
     /// message.
     pub fn find(test: &str, tools: &[Tool]) -> Option<PdfTools> {
+        // Straight to the standard error: the harness captures what
+        // `eprintln!` writes and shows it only for a failed test, and a
+        // skipped check must show.
         Self::find_with(
             test,
             tools,
             requires(env::var_os(REQUIRE).as_deref()),
             on_path,
+            &mut io::stderr(),
         )
     }
 
-    /// [`PdfTools::find`] with the switch and the lookup given, for the tests of
-    /// the switch itself.
+    /// [`PdfTools::find`] with the switch, the lookup and the writer of the
+    /// skip notice given, for the tests of the switch itself.
     pub fn find_with(
         test: &str,
         tools: &[Tool],
         required: bool,
         found: impl Fn(&str) -> bool,
+        notices: &mut dyn Write,
     ) -> Option<PdfTools> {
         let missing: Vec<&str> = tools
             .iter()
@@ -139,15 +144,13 @@ impl PdfTools {
         if required {
             panic!("{}", failure(test, &missing));
         }
-        // Straight to the standard error: the harness captures what
-        // `eprintln!` writes and shows it only for a failed test, and a
-        // skipped check must show.
-        let _ = writeln!(io::stderr(), "{}", skip_notice(test, &missing));
+        let _ = writeln!(notices, "{}", skip_notice(test, &missing));
         None
     }
 
     /// Runs `tool` with `args` and returns its output, whatever its exit
-    /// status.
+    /// status. Ghostscript always runs with `-dSAFER` first, so a file cannot
+    /// reach outside the files it is given.
     pub fn output<I, S>(&self, tool: Tool, args: I) -> Output
     where
         I: IntoIterator<Item = S>,
@@ -158,7 +161,11 @@ impl PdfTools {
             "ask PdfTools::find for {} before running it",
             tool.program()
         );
-        Command::new(tool.program())
+        let mut command = Command::new(tool.program());
+        if tool == Tool::Gs {
+            command.arg("-dSAFER");
+        }
+        command
             .args(args)
             .output()
             .unwrap_or_else(|error| panic!("cannot run {}: {error}", tool.program()))
@@ -172,18 +179,44 @@ impl PdfTools {
         I: IntoIterator<Item = S>,
         S: AsRef<OsStr>,
     {
+        self.run_checked(tool, args, false)
+    }
+
+    /// [`PdfTools::run`], and panics too when `tool` writes anything to its
+    /// standard error. Ghostscript and pdftoppm report there what they
+    /// repaired or skipped in a damaged file, and still exit with 0.
+    pub fn run_clean<I, S>(&self, tool: Tool, args: I) -> Vec<u8>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
+        self.run_checked(tool, args, true)
+    }
+
+    fn run_checked<I, S>(&self, tool: Tool, args: I, clean: bool) -> Vec<u8>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<OsStr>,
+    {
         let args: Vec<OsString> = args.into_iter().map(|arg| arg.as_ref().into()).collect();
         let output = self.output(tool, &args);
+        let shown = args
+            .iter()
+            .map(|arg| arg.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" ");
         assert!(
             output.status.success(),
-            "{} {} failed ({}):\n{}{}",
+            "{} {shown} failed ({}):\n{}{}",
             tool.program(),
-            args.iter()
-                .map(|arg| arg.to_string_lossy())
-                .collect::<Vec<_>>()
-                .join(" "),
             output.status,
             String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            !clean || output.stderr.is_empty(),
+            "{} {shown} reported errors:\n{}",
+            tool.program(),
             String::from_utf8_lossy(&output.stderr)
         );
         output.stdout
@@ -204,7 +237,19 @@ impl PdfTools {
     /// the page uses, under its separation name. Overprint is on
     /// (`-dOverprint=/enable`), so a colour painted with overprint leaves the
     /// other plates as they were, and one painted without it clears them.
-    /// The plates are written next to `pdf`, in a folder named after it.
+    /// A file Ghostscript would repair or read in part, such as a wrong
+    /// cross-reference table, a wrong stream `/Length`, a truncated file or an
+    /// unknown operator, fails instead ([`PdfTools::run_clean`]). With
+    /// `-dPDFSTOPONERROR`, Ghostscript 10.08 stops on the first three, while
+    /// 10.02, Ubuntu 24.04's, stops only on the truncated file; both report
+    /// what they repaired or skipped on the standard error, which `-q` would
+    /// silence. The plates are written next to `pdf`, in a folder named after
+    /// it.
+    ///
+    /// tiffsep percent-encodes a byte of a separation name that a file name
+    /// cannot hold, `/`, `:`, `%` and every byte past ASCII among them (`Föil`
+    /// is `page(F%C3%B6il).tif`), and drops control bytes; the names are
+    /// decoded back, as UTF-8, so `plate("Föil")` finds that plate.
     pub fn separations(&self, pdf: &Path, page: u32, dpi: u32) -> Separations {
         let folder = PathBuf::from(format!("{}-plates-{page}", pdf.display()));
         let _ = fs::remove_dir_all(&folder);
@@ -213,10 +258,9 @@ impl PdfTools {
         let mut output = OsString::from("-sOutputFile=");
         output.push(folder.join("page.tif"));
         let args: Vec<OsString> = [
-            "-q",
-            "-dSAFER",
             "-dBATCH",
             "-dNOPAUSE",
+            "-dPDFSTOPONERROR",
             "-sDEVICE=tiffsep",
             "-sCompression=none",
             "-dOverprint=/enable",
@@ -231,7 +275,7 @@ impl PdfTools {
             pdf.into(),
         ])
         .collect();
-        self.run(Tool::Gs, &args);
+        self.run_clean(Tool::Gs, &args);
 
         let mut plates = BTreeMap::new();
         for entry in fs::read_dir(&folder).unwrap() {
@@ -242,14 +286,17 @@ impl PdfTools {
                 .strip_prefix("page(")
                 .and_then(|rest| rest.strip_suffix(").tif"))
             {
-                plates.insert(colorant.to_owned(), Plate::read(&path));
+                plates.insert(percent_decoded(colorant), Plate::read(&path));
             }
         }
         Separations { plates }
     }
 
     /// poppler's render of page `page` (from 1) of `pdf` at `dpi`, in grey
-    /// (`pdftoppm -gray`). The file is written next to `pdf`.
+    /// (`pdftoppm -gray`). The file is written next to `pdf`. pdftoppm reports
+    /// what it could not read, an unknown operator for one, on its standard
+    /// error and still exits with 0, so anything there fails the render
+    /// ([`PdfTools::run_clean`]).
     pub fn render_grey(&self, pdf: &Path, page: u32, dpi: u32) -> Grey {
         let root = PathBuf::from(format!("{}-grey-{page}", pdf.display()));
         let args: Vec<OsString> = ["-gray", "-singlefile"]
@@ -266,7 +313,7 @@ impl PdfTools {
                 root.clone().into(),
             ])
             .collect();
-        self.run(Tool::Pdftoppm, &args);
+        self.run_clean(Tool::Pdftoppm, &args);
         let file = PathBuf::from(format!("{}.pgm", root.display()));
         Grey::read_pgm(
             &fs::read(&file)
@@ -299,14 +346,42 @@ pub fn failure(test: &str, missing: &[&str]) -> String {
     )
 }
 
-/// A fresh, empty folder for one test's files.
+/// A fresh, empty folder for one test's files, under the test crate's name so
+/// that two test files may name a test alike.
 pub fn scratch(test: &str) -> PathBuf {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("pdf-tools")
+        .join(env!("CARGO_CRATE_NAME"))
         .join(test);
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
     folder
+}
+
+/// `name` with each `%` and two hexadecimal digits replaced by the byte they
+/// give, read as UTF-8; a byte that is not UTF-8 becomes U+FFFD.
+pub fn percent_decoded(name: &str) -> String {
+    let bytes = name.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = bytes
+            .get(at + 1..at + 3)
+            .and_then(|pair| std::str::from_utf8(pair).ok())
+            .filter(|pair| pair.bytes().all(|digit| digit.is_ascii_hexdigit()))
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        match (bytes[at], hex) {
+            (b'%', Some(byte)) => {
+                decoded.push(byte);
+                at += 3;
+            }
+            (byte, _) => {
+                decoded.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
 }
 
 fn on_path(program: &str) -> bool {
@@ -405,8 +480,10 @@ impl Plate {
             "{}: pixels",
             path.display()
         );
-        // tiffsep writes each plate with 0 as white (photometric 0), so a
-        // byte is the ink itself; invert a plate written with 0 as black.
+        // tiffsep writes each plate as grey with 0 as black (photometric 1,
+        // BlackIsZero; Ghostscript 10.02 and 10.08 do), full ink showing
+        // black, so the ink is 255 less the byte; a plate written with 0 as
+        // white (photometric 0) holds the ink itself.
         match one(262) {
             0 => {}
             1 => ink.iter_mut().for_each(|value| *value = 255 - *value),
