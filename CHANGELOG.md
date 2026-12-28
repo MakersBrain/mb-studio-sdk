@@ -443,5 +443,7 @@ These changes make the first release, 0.1.0.
   with the failure, until a later change raises that ceiling. The PDF
   module's is its size on `main` at `e81de47` plus 10 %, rounded up:
   3,831,030 bytes raw and 1,459,086 brotli, from 3,482,754 and 1,326,441.
-  The Studio module is 3,451,438 bytes raw and 975,047 brotli. The modules,
-  the crates and the package do not change.
+  The Studio module was 3,451,438 bytes raw and 975,047 brotli at the same
+  commit; it records the commit it is built from (`buildInfo`), so its
+  brotli size moves by some tens of bytes from one commit to the next. The
+  modules, the crates and the package do not change.
