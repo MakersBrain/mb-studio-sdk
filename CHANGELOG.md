@@ -773,8 +773,8 @@ These changes make the first release, 0.1.0.
   `label-thermal` and `shape-sampler-sheets` of the valid documents). No
   backend draws the scene yet, so no thermal record, golden or output
   changes, and the WebAssembly engine does not call the scene: the Studio
-  module is 3,452,458 bytes raw and 974,579 brotli, from 3,452,053 and
-  975,484 on main (`npm run build` from git archives, each stamped with its
+  module is 3,453,189 bytes raw and 974,742 brotli, from 3,452,784 and
+  974,800 on main (`npm run build` from git archives, each stamped with its
   commit), the few hundred bytes from v5's external-reference check, which
   moves into a function the scene shares (`v5::resources::refers_outside`),
   and the PDF module keeps its bytes.
