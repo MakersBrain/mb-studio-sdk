@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The page scene (story E4-04 of mb-studio's
+//! `docs/stories/e4-scene-backends.md`; plan 3.2): one drawing of one page,
+//! through one output profile, that every backend draws, so that the raster,
+//! the dots, the PDF and the SVG show the same page, and tests compare
+//! scenes instead of pixels.
+//!
+//! [`build_page`] builds the [`PageScene`] of the page whose id it is given,
+//! through the output profile whose id it is given, from a document that
+//! [`validate`](crate::model::validate) accepted, after
+//! [`template::materialize`](crate::template::materialize) has filled it
+//! with a record when there is one (a document printed without a record
+//! prints its expressions as written, rule 8 of `schema/studio-v6.md`). On
+//! another document it still returns a scene or an error and never panics.
+//!
+//! # How a page becomes a scene
+//!
+//! - **Paint order.** The page's `elements` in array order, bottom first
+//!   (W2). Each element the page draws becomes one [`Group`] whose
+//!   [`element`](Group::element) is its index, holding its items. A v6 group
+//!   draws nothing itself and moves none of its children, which are placed
+//!   on the page in their own place in paint order (the projection writes a
+//!   group at 0, 0, unrotated, as the editor does): it gives them its
+//!   visibility, its locking, its opacity and its zone.
+//! - **Visibility and locking**, through the groups, as the projection reads
+//!   them (`project.rs`, `effective`): a hidden group hides its children,
+//!   which the scene leaves out, and a locked one locks them
+//!   ([`Group::locked`]).
+//! - **Opacity** multiplies down the chain of groups and is applied to each
+//!   item ([`Shape::alpha`] and the other items' `alpha`), as the schema says
+//!   (`schema/studio-v6.md`: "Opacities multiply down the chain of groups")
+//!   and v5 does (`v5/render.rs`, `effective_opacity`): the element's own
+//!   opacity times each group's, innermost first, each product truncated to
+//!   a whole permille as v5 truncates it. A group has no opacity in the
+//!   scene, and no backend composites one in isolation (decision 9).
+//! - **Zones.** An element with a zone, its own or its nearest group's, is
+//!   placed from the zone's origin, and drawn again from the origin of every
+//!   zone whose `cloneOf` leads to that zone, each one more group, as v5
+//!   draws it (`v5/render.rs`, `zone_clones`).
+//! - **Rotation**, in millidegrees, clockwise, about the centre of the
+//!   element's box: its group's [`Transform::Rotate`].
+//! - **Clips.** A text frame whose overflow is `clip` clips its group to its
+//!   box ([`Clip::Rect`]). Everything is clipped to the page's
+//!   [`bleed_box`](PageScene::bleed_box); the dots backend draws the page
+//!   alone, as v5 does.
+//! - **The background**, any paint (the projection takes only a solid one),
+//!   drawn over the bleed box.
+//! - **Printable bounds.** A profile's `media.printableBounds` must lie
+//!   inside the page ([`SceneErrorCode::PrintableBounds`]), for every page
+//!   the scene draws, so for a page of a zone batch too, whose document
+//!   [`materialize_zone_batch`](crate::template::materialize_zone_batch)
+//!   makes without validating it again.
+//! - **Paints** are resolved as the projection resolves them (`project.rs`,
+//!   `colour`): a swatch reference becomes its swatch's colour, and a spot
+//!   swatch's colour keeps the swatch's id, its spot name and role
+//!   ([`Spot`]), its colour being the fallback. A colour keeps its alpha,
+//!   which the projection drops. Gradients and patterns keep their angle,
+//!   stops, tile and scale as the document writes them; an outline's dashes
+//!   are the canvas's, in micrometres ([`Stroke::dash`]).
+//!
+//! # What the scene draws, and what it does not draw yet
+//!
+//! Each kind is an item of its own ([`Item`]): rectangles, ellipses,
+//! triangles, lines and paths are [`Shape`]s that keep their kind as their
+//! [`Geometry`], so that the dots backend draws the kinds v5 draws with v5's
+//! integer rules (story E4-17), and images are [`Image`]s. A rectangle keeps
+//! the corner radius the document writes, a line is the segment across the
+//! middle of its box, and a path's coordinates, fractions of its box (W5),
+//! become micrometres; the faces of a 3D box with face fills are one shape
+//! each. Story E4-05 gives every kind the geometry the canvas draws (the
+//! radius at most half the shorter side, where an outline runs, an older
+//! line whose box has a height, decision 4), and story E4-07 decodes, crops
+//! and fits images.
+//!
+//! What it does not draw yet refuses the page with a code of its own, never
+//! the projection's `project.unsupported`, until the story that draws it
+//! lands: polygons and stars ([`SceneErrorCode::ShapePending`], story
+//! E4-05), placed SVGs ([`SvgPending`](SceneErrorCode::SvgPending), E4-07),
+//! barcodes and QR codes ([`CodePending`](SceneErrorCode::CodePending),
+//! E4-08), text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and
+//! E4-12) and text along a path
+//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
+//! [`build_page_partial`] builds the scene anyway, with each such element's
+//! group in its place and empty, and lists them: the scene fixtures are
+//! built that way until story E4-13, which leaves none.
+//!
+//! # The JSON form and the fixtures
+//!
+//! [`PageScene::to_json`] writes the scene's stable JSON form (see "Types",
+//! below), which `fixtures/scene/` of this crate holds for
+//! every page of the 18 converted goldens of the corpus and the five valid
+//! documents of `fixtures/v6/valid`; `tests/scene.rs` and
+//! `tests/scene_corpus.rs` compare them, and `UPDATE_SCENES=1` writes them
+//! again.
+//!
+//! # Types
+//!
+//! Lengths and coordinates are micrometres as `f64`, from the page's top-left
+//! corner, x to the right and y down. Angles are millidegrees and ratios (an
+//! alpha, a gradient stop's offset, a crop, a pattern's scale) permille, as
+//! integers, in the document's own units. Colours are 8-bit sRGB with
+//! straight alpha (decision W4).
+//!
+//! The JSON form is what serde derives from these types, in field order,
+//! with field names in camel case, each tagged enum tagged by `type`, `kind`
+//! or `shape`, a value left out where it is `None`, empty or `false`, and a
+//! [`Colour`] as its hex text. [`PageScene::from_json`] reads it back.
+
+mod build;
+mod error;
+mod types;
+
+pub use error::{SceneError, SceneErrorCode};
+pub use types::{
+    BitmapCell, BitmapText, Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Glyph,
+    GlyphRun, Group, Image, Item, Join, PageScene, Paint, PathCommand, Pattern, Point, RasterHint,
+    Rect, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim,
+};
+
+use crate::model::StudioDocument;
+use crate::store::ResourceStore;
+
+/// How [`build_page`] builds a scene.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SceneOptions<'a> {
+    /// The resolution, in dots per inch, of a profile without `dpi`: the
+    /// scene's [`dpi`](PageScene::dpi). A profile's own `dpi` wins.
+    pub dpi: Option<u16>,
+    /// The resource store that holds the bytes a document leaves out, as a
+    /// package's `document.json` does. The scene reads no resource bytes yet:
+    /// stories E4-07 (image sizes, placed SVGs) and E4-09 (fonts) read it.
+    pub store: Option<&'a ResourceStore>,
+}
+
+/// The scene of the page whose id is `page`, drawn through the output
+/// profile whose id is `profile` (see the module documentation).
+///
+/// # Errors
+///
+/// A [`SceneError`] when the page or the profile is not in the document,
+/// the profile's printable bounds are not inside the page, a reference names
+/// nothing, a value is outside what a valid document holds, or an element is
+/// one the scene does not draw yet (the codes of
+/// [`SceneErrorCode::is_pending`]).
+pub fn build_page(
+    document: &StudioDocument,
+    page: &str,
+    profile: &str,
+    options: &SceneOptions<'_>,
+) -> Result<PageScene, SceneError> {
+    build::build(document, page, profile, options, false).map(|(scene, _)| scene)
+}
+
+/// The scene [`build_page`] builds, except that an element the scene does
+/// not draw yet keeps its group, empty, in its place, and is listed with its
+/// code instead of refusing the page: once per element, in paint order.
+/// Until story E4-13 leaves nothing undrawn, and this function goes.
+///
+/// # Errors
+///
+/// The errors of [`build_page`] but the pending ones.
+pub fn build_page_partial(
+    document: &StudioDocument,
+    page: &str,
+    profile: &str,
+    options: &SceneOptions<'_>,
+) -> Result<(PageScene, Vec<SceneError>), SceneError> {
+    build::build(document, page, profile, options, true)
+}
