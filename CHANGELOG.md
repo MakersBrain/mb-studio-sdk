@@ -442,6 +442,14 @@ These changes make the first release, 0.1.0.
   size it declares, at 96 dpi, and draws an outline no wider than one such
   pixel (0.2646 mm) as a faint hairline, which so thin a box loses; such a
   line's drawing declares 8 times its size, or more for an outline under
-  0.034 mm, and prints every row of its box, each whole, as mb-studio's
-  writer does (`drawingScale`). No other recorded output changes. When
-  mb-studio re-pins past this change, its tests count these records.
+  0.034 mm, and prints whole rows where the renderer places its box, as for
+  a solid line of that width, as mb-studio's writer does (`drawingScale`).
+  The converter reads a drawn line mb-studio saved with no height in its
+  editor state, whose drawing it put in a box as tall as the outline, as
+  the editor does (`drawnLineBox`): in the box of no height through the
+  middle of the drawing's box, so the projection draws it as the editor
+  printed it, dot for dot (`fixtures/edited-lines`). A drawn line another
+  writer saved in a box of no height with its drawing that size, which v5
+  printed as a hairline or not at all, prints its outline whole in v6; no
+  corpus file has one. No other recorded output changes. When mb-studio
+  re-pins past this change, its tests count these records.
