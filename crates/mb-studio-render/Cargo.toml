@@ -18,8 +18,30 @@ publish = false
 # dithering tests (story E2-12) need mb-printer-core, a dev-dependency that the
 # archive leaves out (see [dev-dependencies]), so the archive leaves those
 # tests out too.
-# Rule: exclude every test that needs mb-printer-core; CI tests the archive.
-exclude = ["/tests/catalogue.rs", "/tests/dither_copies.rs", "/tests/support/", "/tests/thermal_plan.rs", "/tests/v5_render.rs"]
+# The archive leaves out the code and tests of the features that need a
+# MakersBrain fork too, `text-layout` (story E4-01): `cargo package` drops the
+# workspace's [patch.crates-io], so the archive resolves crates.io's parley,
+# which those files do not build against or fail; build.rs turns the feature
+# into a compile error there instead. `src/layout/` is where the layout code
+# goes (story E4-09).
+# The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
+# converted goldens of tools/convert-v5, outside the crate, so the archive
+# leaves it out, and the scenes it holds them to with it.
+# Rule: exclude every test that needs mb-printer-core, every test that reads
+# files outside the crate, and every file that only a fork's feature compiles;
+# CI tests the archive.
+exclude = [
+    "/fixtures/scene/corpus/",
+    "/src/layout/",
+    "/tests/catalogue.rs",
+    "/tests/dither_copies.rs",
+    "/tests/scene_corpus.rs",
+    "/tests/soft_hyphen.rs",
+    "/tests/soft_hyphen/",
+    "/tests/support/",
+    "/tests/thermal_plan.rs",
+    "/tests/v5_render.rs",
+]
 
 [lints]
 workspace = true
@@ -62,6 +84,10 @@ v5 = [
 # The PDF import of v5, `v5::pdf_import`, with hayro, the largest part of
 # the renderer's WebAssembly module.
 import-pdf = ["v5", "dep:hayro"]
+# Text layout with parley (story E4-01; spike S2), from the MakersBrain fork
+# that the workspace's [patch.crates-io] pins. The crate archive cannot build
+# it: there it is a compile error that names the fork (build.rs).
+text-layout = ["dep:parley"]
 # Test builds only: `store::hash_count`, how many resources this thread has
 # hashed, for the tests that check each resource is hashed once (story E2-35).
 hash-count = []
@@ -92,6 +118,10 @@ hayro = { version = "=0.7.1", default-features = false, features = ["embed-cmaps
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"], optional = true }
 json-serde = { version = "1.1.1", optional = true }
 libm = { version = "0.2.16", optional = true }
+# Without parley's default `system` feature (no system font discovery: fonts
+# come from the document) and without `complex-scripts` (decision 11 of the E4
+# stories: Latin, Greek and Cyrillic in 1.0).
+parley = { version = "0.14", optional = true, default-features = false, features = ["std"] }
 png = { version = "0.18", optional = true }
 qrcode = { version = "0.14", default-features = false, optional = true }
 resvg = { version = "0.45", default-features = false, features = ["raster-images"], optional = true }
@@ -227,3 +257,9 @@ required-features = ["v5"]
 [[test]]
 name = "dither_copies"
 required-features = ["v5"]
+
+# The soft hyphen fixes of the parley fork (story E4-01), which crates.io's
+# parley fails; the archive leaves the test out.
+[[test]]
+name = "soft_hyphen"
+required-features = ["text-layout"]

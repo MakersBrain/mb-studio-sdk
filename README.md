@@ -11,7 +11,10 @@ never depend on each other (`docs/studio-sdk-names.md`).
 - `crates/mb-studio-render` holds the v6 Studio document model and, behind its
   `v5` and `import-pdf` features, the v5 document code: documents, templates,
   rendering, exports, sheets, La Poste extraction and PDF import. Its default
-  feature `model` builds the v6 types, validation and limits alone. Its schema
+  feature `model` builds the v6 types, validation and limits alone, and its
+  `text-layout` feature adds parley, which the workspace takes from a
+  MakersBrain fork, so the crate's `.crate` archive cannot build it (see its
+  [README](crates/mb-studio-render/README.md)). Its schema
   is [`schema/studio-v6.schema.json`](schema/studio-v6.schema.json), described
   in [`schema/studio-v6.md`](schema/studio-v6.md), with fixtures in
   [`fixtures/v6/`](fixtures/v6/); the `.mbs` package that carries a v6
@@ -97,6 +100,7 @@ The npm package is built and tested from its folder:
 cd crates/mb-studio-wasm
 npm ci
 npm run build              # scripts/build_wasm_packages.sh mb-studio-wasm
+python3 ../../scripts/check_wasm_size.py
 npm run test:schema
 npm run test:wasm-node
 npm run test:wasm-browser  # headless Chromium; CHROMIUM_BIN names it
@@ -107,6 +111,19 @@ git-ignored `.tools/` when they are missing. With `MB_PRINTER_SDK_NODE` set to
 the Node bindings of a printer package built in mb-printer-sdk,
 `npm run test:wasm-node` also plans every E2-02 document record from the
 pages of this module in that printer module, as the editor prints.
+
+`npm run build` prints the raw and brotli size of every module of `pkg/web`
+and writes them to `target/wasm-sizes.json`. `scripts/check_wasm_size.py`
+reads that file and fails when a module is over a ceiling of
+`scripts/wasm-size-ceilings.json`, or when the build wrote a module that has no
+ceiling; it warns when the Studio module passes 2 MB brotli, spike S3's trigger
+for a small inline module. CI runs it after the build in `npm-wasm-runtime`,
+where a warning shows as an annotation. A change that moves a module records
+its new sizes in its pull request, and one that needs a higher ceiling changes
+the file and says why. Sizes from a local build differ a little from CI's (CI's
+modules are about 490 bytes larger raw), and the Studio module records the
+commit it is built from, so its brotli size moves by up to about 1.5 KB from
+one commit to the next.
 
 `THIRD_PARTY_LICENSES.md` lists every dependency and its licence; regenerate it
 with `scripts/generate_dependency_inventory.py` when a dependency changes.

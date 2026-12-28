@@ -1,0 +1,60 @@
+{
+  "pages": [
+    {
+      "page": "page-1",
+      "profile": "thermal",
+      "pending": [
+        {
+          "element": 1,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 40000.0,
+          "height": 40000.0
+        },
+        "trim": {
+          "shape": "round"
+        },
+        "bleed": 0.0,
+        "dpi": 203,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 1000.0,
+                  "y": 1000.0,
+                  "width": 38000.0,
+                  "height": 38000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 800.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": []
+          }
+        ]
+      }
+    }
+  ]
+}

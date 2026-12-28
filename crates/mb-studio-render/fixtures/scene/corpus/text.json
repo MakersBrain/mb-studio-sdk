@@ -1,0 +1,208 @@
+{
+  "pages": [
+    {
+      "page": "page-1",
+      "profile": "thermal",
+      "pending": [
+        {
+          "element": 0,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 1,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 2,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 3,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 4,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 5,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 6,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 7,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 9,
+          "code": "scene.text_path_pending"
+        },
+        {
+          "element": 11,
+          "code": "scene.text_pending"
+        },
+        {
+          "element": 12,
+          "code": "scene.text_pending"
+        }
+      ],
+      "scene": {
+        "size": {
+          "width": 80000.0,
+          "height": 50000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 0.0,
+        "dpi": 203,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "clip": {
+              "kind": "rect",
+              "x": 54000.0,
+              "y": 2000.0,
+              "width": 24000.0,
+              "height": 6000.0
+            },
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 3,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 4,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 5,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 6,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 7,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 8,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 2000.0,
+                  "y": 40000.0,
+                  "width": 40000.0,
+                  "height": 6000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 2000.0,
+                        "y": 46000.0
+                      }
+                    },
+                    {
+                      "Q": [
+                        {
+                          "x": 22000.0,
+                          "y": 40000.0
+                        },
+                        {
+                          "x": 42000.0,
+                          "y": 46000.0
+                        }
+                      ]
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 400.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 9,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 10,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 46000.0,
+                  "y": 40000.0,
+                  "width": 30000.0,
+                  "height": 6000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 400.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 11,
+            "items": []
+          },
+          {
+            "type": "group",
+            "element": 12,
+            "items": []
+          }
+        ]
+      }
+    }
+  ]
+}

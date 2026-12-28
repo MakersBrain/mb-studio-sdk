@@ -1,0 +1,28 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "Raw and brotli ceilings, in bytes, of the WebAssembly modules the npm package @makersbrain/studio-sdk ships, as scripts/build_wasm_packages.sh builds them (the wasm-release profile, the cdylib alone, then wasm-opt -Oz) and writes their sizes to target/wasm-sizes.json (brotli at quality 11 with a 16 MiB window). scripts/check_wasm_size.py fails a module over either ceiling and warns when it passes warnAbove (story E4-03). Each key is the module's path from the repository root; basis says where a ceiling comes from, and measured is the size it was set from.",
+  "modules": {
+    "crates/mb-studio-wasm/pkg/web/mb_studio_wasm_bg.wasm": {
+      "name": "The Studio module",
+      "raw": 6100000,
+      "brotli": 2000000,
+      "basis": "Story E2-05's ceiling for the Studio module: 6.1 MB raw and 2.0 MB brotli.",
+      "warnAbove": {
+        "brotli": 2000000,
+        "message": "spike S3's trigger for the small inline module. The module that opens a document is over 2 MB brotli, so S3 says to build the inline host's module (templates and parley) as a second module."
+      }
+    },
+    "crates/mb-studio-wasm/pkg/web/mb_studio_pdf_bg.wasm": {
+      "name": "The PDF module",
+      "raw": 3831030,
+      "brotli": 1459086,
+      "basis": "Story E4-03: the PDF module's size on mb-studio-sdk main at e81de47, from a local npm run build with Rust 1.98.0, plus 10 percent, rounded up to a whole byte. CI's build of the same commit gave 3483245 bytes raw and 1325639 brotli.",
+      "measured": {
+        "commit": "e81de47",
+        "build": "local npm run build",
+        "raw": 3482754,
+        "brotli": 1326441
+      }
+    }
+  }
+}

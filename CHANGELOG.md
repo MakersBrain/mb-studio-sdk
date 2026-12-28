@@ -416,43 +416,6 @@ These changes make the first release, 0.1.0.
   dimensions, so a PDF that inflates to gigabytes can exhaust the module's
   memory, as it could before ("Open for E2 and E4"); that needs a story of
   its own.
-- `tools/convert-v5` converts a line the SDK drew itself whose box has a
-  height as the line it printed (story E3-52 of mb-studio's editor
-  stories). The SDK draws a line along its box's diagonal, from the
-  top-left corner to the bottom-right one, while the editor and v6 read a
-  line as the segment across the middle of its box. So such a line is
-  written as that diagonal, in a box of no height (1 or 2 micrometres, so
-  the centre stays exactly) about the same centre, as wide as the diagonal
-  is long and turned by the box's rotation plus the diagonal's angle, with
-  mb-studio's own arithmetic, so the converter and the editor write the
-  same box. Group boxes are fitted to the line so read. Four goldens
-  change, `colours`, `common`, `elements` and `media-continuous-fit`, and
-  three of them print a `v6` raster with the reason, the same place with
-  other dots (27, 22 and 10 dots fewer); `common`'s two such lines print
-  nothing. `fixtures/engine-print.json` now records the plans of the 76
-  records of the five goldens with a `v6` raster, `fixtures/engine-v6.json`
-  the three rasters and one `projectForPrint` call, and
-  `wasm-node-equivalence.cjs` counts 208 and 76 records.
-  `mb_studio_render::project` writes a line as the editor now writes it: a
-  line v5 draws itself in a box of no height about the same centre, so a v6
-  line whose box has a height prints the segment across its middle, not its
-  diagonal; and a drawn line (dashed, dotted, or with a round or square cap)
-  whose box has no height in a box as tall as its stroke, so the stroke
-  prints whole rather than cut to one dot. resvg draws a drawing at the
-  size it declares, at 96 dpi, and draws an outline no wider than one such
-  pixel (0.2646 mm) as a faint hairline, which so thin a box loses; such a
-  line's drawing declares 8 times its size, or more for an outline under
-  0.034 mm, and prints whole rows where the renderer places its box, as for
-  a solid line of that width, as mb-studio's writer does (`drawingScale`).
-  The converter reads a drawn line mb-studio saved with no height in its
-  editor state, whose drawing it put in a box as tall as the outline, as
-  the editor does (`drawnLineBox`): in the box of no height through the
-  middle of the drawing's box, so the projection draws it as the editor
-  printed it, dot for dot (`fixtures/edited-lines`). A drawn line another
-  writer saved in a box of no height with its drawing that size, which v5
-  printed as a hairline or not at all, prints its outline whole in v6; no
-  corpus file has one. No other recorded output changes. When mb-studio
-  re-pins past this change, its tests count these records.
 - CI's `rust-tests` job installs Ghostscript, poppler's tools and qpdf
   (the Ubuntu packages `ghostscript`, `poppler-utils` and `qpdf`) before
   `cargo test`, for the PDF tests of E4 (story E4-47).
@@ -561,3 +524,124 @@ These changes make the first release, 0.1.0.
   `fixtures/pdf-import/render-goldens.pdf`, keeps its bytes. No API, error
   text or document changes, and a filled ellipse without an outline colour
   prints the same bytes as before.
+- CI checks the sizes of the WebAssembly modules (story E4-03).
+  `scripts/build_wasm_packages.sh` measures every module of `pkg/web` and
+  writes the raw and brotli sizes it prints to `target/wasm-sizes.json`
+  (removing an earlier build's first), and `scripts/check_wasm_size.py`, which
+  `npm-wasm-runtime` runs after `npm run build`, holds them to
+  `scripts/wasm-size-ceilings.json`: it fails when a module is over its raw
+  or brotli ceiling, when the build wrote a module that has no ceiling, or
+  when a module that has one was not built, and writes a GitHub `::warning::`
+  when the Studio module passes 2,000,000 bytes brotli, spike S3's trigger
+  for a small inline module. The Studio module's ceiling is story E2-05's
+  6,100,000 bytes raw and 2,000,000 brotli, so today the trigger fires only
+  with the failure, until a later change raises that ceiling. The PDF
+  module's is its size on `main` at `e81de47`, from a local `npm run build`
+  with Rust 1.98.0, plus 10 %, rounded up: 3,831,030 bytes raw and 1,459,086
+  brotli, from 3,482,754 and 1,326,441. The Studio module was 3,451,438
+  bytes raw and 975,047 brotli in the same local build. CI's build of that
+  commit gave 3,451,920 and 975,056 for the Studio module and 3,483,245 and
+  1,325,639 for the PDF module: about 490 bytes more raw, which the paths
+  of the build machine in panic messages likely explain. The Studio module
+  records the commit it is built from (`buildInfo`), so its brotli size
+  moves by up to about 1.5 KB from one commit to the next. A unit test
+  holds CI to running the check after the build. The modules, the crates
+  and the package do not change.
+- `mb-studio-render` has a `text-layout` feature, which adds parley 0.14
+  without its `system` and `complex-scripts` features (story E4-01), and the
+  Studio module's `studio` feature turns it on. The workspace's
+  `[patch.crates-io]` takes `parley` from the MakersBrain fork
+  (`https://github.com/MakersBrain/parley`, branch
+  `makersbrain/soft-hyphen-first-opportunity`, commit `29fd529`), which is
+  linebender/parley#999 plus a fix that keeps a line whose first break
+  opportunity is a soft hyphen in its box; the fork's `fontique`,
+  `parlance`, `parley_engine`, `parley_data` and `parley_emoji` come with
+  it. `tests/soft_hyphen.rs` holds the two fixes on spike S2's narrow-box
+  corpus and fails with crates.io's parley. The `wasm-release` profile
+  builds `parley`, `parley_engine`, `harfrust`, `read-fonts` and
+  `icu_segmenter` at `opt-level = 3`. No code calls parley yet, so the
+  Studio module carries none of it: 3,450,962 bytes raw and 974,588 brotli,
+  from 3,451,406 and 974,800 (`npm run build` from git archives, so with the
+  build stamp `unknown`). The `read-fonts` table also reaches hayro's
+  read-fonts 0.39, which adds about 11 KB raw and 2 KB brotli to the PDF
+  module; with the lock's moves below, the PDF module grows to 3,489,576
+  bytes raw and 1,327,342 brotli, from 3,482,754 and 1,326,441. The fork
+  needs smallvec 1.16 and the icu4x 2.4 crates, so `Cargo.lock` moves
+  smallvec from 1.15.2 to 1.16.7 and the icu4x crates from 2.3 to 2.4. While
+  the fork is patched in, the `.crate` archive, which `cargo package` writes
+  without `[patch]`, has no text layout: CI and the release test it with
+  every feature but `text-layout`, turning the feature on there stops the
+  build with a message that names the fork
+  (`crates/mb-studio-render/build.rs`, `.cargo/config.toml`), and the
+  release notes say so. Cargo reads `.cargo/config.toml` only when it runs
+  inside the checkout, so `scripts/build_wasm_packages.sh` now runs cargo
+  from the SDK's root. The dependency inventory names the repository and
+  commit of every git dependency.
+- `mb-studio-render` builds the scene of one page of a v6 document (story
+  E4-04), the one drawing of the page that the backends of E4 are to draw:
+  `scene::build_page(document, page, profile, options)`, with `model`,
+  takes the output profile itself, which need not be the document's, and
+  `scene::build_page_by_id` takes its id. It returns a `PageScene` in
+  micrometres, its size, trim, bleed, dpi, background and items in paint
+  order, one group per element drawn (two or more for an element that
+  zones clone), each with the element's index: the unit every backend
+  composites, once, at the element's alpha, as v5 and the canvas do.
+  Shapes keep their kind (rectangle, ellipse, triangle, line, path),
+  images their resource, fit, crop in permille and raster hint, and a 3D
+  box its filled faces and then its outline, as the canvas draws it. Paints
+  are resolved as the projection resolves them, but a colour keeps its
+  alpha and a spot swatch's colour its spot name and role, and the
+  background may be any paint. Visibility and locking follow the groups,
+  and opacity multiplies down them into each element's alpha, truncated as
+  v5 truncates it; a v6 group is never composited. A profile's
+  `printableBounds` outside the page is refused for every page, so for a
+  page of a zone batch too, which E3-04 left unchecked, and a page of more
+  than 10,000 placements with `scene.limit`. Computed coordinates are whole
+  nanometres, so a scene's JSON form reads back exactly. What the scene
+  does not draw yet is a typed error of its own (`scene.shape_pending` for
+  polygons and stars, `scene.svg_pending`, `scene.code_pending`,
+  `scene.text_pending` and `scene.text_path_pending`) until the story that
+  draws it, never `project.unsupported`; `scene::build_page_partial` builds
+  the rest. `fixtures/scene/` holds the scene of every page of the 18
+  converted goldens and the five valid documents, which `tests/scene.rs`
+  and `tests/scene_corpus.rs` compare and `UPDATE_SCENES=1` writes. No
+  backend draws a scene yet, so no output, record or golden changes, and
+  the WebAssembly engine does not call the scene: the Studio module keeps
+  its raw size and the PDF module its bytes.
+- `tools/convert-v5` converts a line the SDK drew itself whose box has a
+  height as the line it printed (story E3-52 of mb-studio's editor
+  stories). The SDK draws a line along its box's diagonal, from the
+  top-left corner to the bottom-right one, while the editor and v6 read a
+  line as the segment across the middle of its box. So such a line is
+  written as that diagonal, in a box of no height (1 or 2 micrometres, so
+  the centre stays exactly) about the same centre, as wide as the diagonal
+  is long and turned by the box's rotation plus the diagonal's angle, with
+  mb-studio's own arithmetic, so the converter and the editor write the
+  same box. Group boxes are fitted to the line so read. Four goldens
+  change, `colours`, `common`, `elements` and `media-continuous-fit`, and
+  three of them print a `v6` raster with the reason, the same place with
+  other dots (27, 22 and 10 dots fewer); `common`'s two such lines print
+  nothing. `fixtures/engine-print.json` now records the plans of the 76
+  records of the five goldens with a `v6` raster, `fixtures/engine-v6.json`
+  the three rasters and one `projectForPrint` call, and
+  `wasm-node-equivalence.cjs` counts 208 and 76 records.
+  `mb_studio_render::project` writes a line as the editor now writes it: a
+  line v5 draws itself in a box of no height about the same centre, so a v6
+  line whose box has a height prints the segment across its middle, not its
+  diagonal; and a drawn line (dashed, dotted, or with a round or square cap)
+  whose box has no height in a box as tall as its stroke, so the stroke
+  prints whole rather than cut to one dot. resvg draws a drawing at the
+  size it declares, at 96 dpi, and draws an outline no wider than one such
+  pixel (0.2646 mm) as a faint hairline, which so thin a box loses; such a
+  line's drawing declares 8 times its size, or more for an outline under
+  0.034 mm, and prints whole rows where the renderer places its box, as for
+  a solid line of that width, as mb-studio's writer does (`drawingScale`).
+  The converter reads a drawn line mb-studio saved with no height in its
+  editor state, whose drawing it put in a box as tall as the outline, as
+  the editor does (`drawnLineBox`): in the box of no height through the
+  middle of the drawing's box, so the projection draws it as the editor
+  printed it, dot for dot (`fixtures/edited-lines`). A drawn line another
+  writer saved in a box of no height with its drawing that size, which v5
+  printed as a hairline or not at all, prints its outline whole in v6; no
+  corpus file has one. No other recorded output changes. When mb-studio
+  re-pins past this change, its tests count these records.
