@@ -241,23 +241,31 @@
           {
             "type": "group",
             "element": 7,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 955,
+              "centre": {
+                "x": 32000.0,
+                "y": 12500.0
+              }
+            },
             "items": [
               {
                 "type": "shape",
                 "bounds": {
-                  "x": 2000.0,
-                  "y": 12000.0,
-                  "width": 60000.0,
-                  "height": 1000.0
+                  "x": 1996.0,
+                  "y": 12499.0,
+                  "width": 60008.0,
+                  "height": 2.0
                 },
                 "geometry": {
                   "kind": "line",
                   "from": {
-                    "x": 2000.0,
+                    "x": 1996.0,
                     "y": 12500.0
                   },
                   "to": {
-                    "x": 62000.0,
+                    "x": 62004.0,
                     "y": 12500.0
                   }
                 },

@@ -688,6 +688,50 @@ These changes make the first release, 0.1.0.
   E3-46's move to `fixtures/v6/corpus/` changes the paths there alone. The
   crate archive leaves the test out with the other tests that need
   mb-printer-core. No record, golden, output or module changes.
+- `tools/convert-v5` converts a line the SDK drew itself whose box has a
+  height as the line it printed (story E3-52 of mb-studio's editor stories).
+  The SDK draws a line along its box's diagonal, from the top-left corner to
+  the bottom-right one, while the editor and v6 read a line as the segment
+  across the middle of its box. So such a line is written as that diagonal,
+  in a box of no height (1 or 2 micrometres, so the centre stays exactly)
+  about the same centre, as wide as the diagonal is long and turned by the
+  box's rotation plus the diagonal's angle, with mb-studio's own arithmetic,
+  so the converter and the editor write the same box. Group boxes are fitted
+  to the line so read. Four goldens change, `colours`, `common`, `elements`
+  and `media-continuous-fit`, and three of them print a `v6` raster with the
+  reason, the same place with other dots (27, 22 and 10 dots fewer);
+  `common`'s two such lines print nothing. `fixtures/engine-print.json` now
+  records the plans of the 76 records of the five goldens with a `v6`
+  raster, `fixtures/engine-v6.json` the three rasters and one
+  `projectForPrint` call, and `wasm-node-equivalence.cjs` counts 208 and 76
+  records. `mb_studio_render::project` writes a line as the editor now
+  writes it: a line v5 draws itself in a box of no height about the same
+  centre, so a v6 line whose box has a height prints the segment across its
+  middle, not its diagonal; and a drawn line (dashed, dotted, or with a
+  round or square cap) whose box has no height in a box as tall as its
+  stroke, so the stroke prints whole rather than cut to one dot. resvg draws
+  a drawing at the size it declares, at 96 dpi, and draws an outline no
+  wider than one such pixel (0.2646 mm) as a faint hairline, which so thin a
+  box loses; such a line's drawing declares 8 times its size, or more for an
+  outline under 0.034 mm, and prints whole rows where the renderer places
+  its box, as for a solid line of that width, as mb-studio's writer does
+  (`drawingScale`). The converter reads a drawn line mb-studio saved with no
+  height in its editor state, whose drawing it put in a box as tall as the
+  outline, as the editor does (`drawnLineBox`): in the box of no height
+  through the middle of the drawing's box, so the projection draws it as the
+  editor printed it, dot for dot (`fixtures/edited-lines`). A drawn line
+  another writer saved in a box of no height with its drawing that size,
+  which v5 printed as a hairline or not at all, prints its outline whole in
+  v6; no corpus file has one. The page scenes of the four goldens
+  (`fixtures/scene/corpus`, which `UPDATE_SCENES=1` writes) hold the lines
+  so read: each in its box of no height, turned about its centre. E4-16's
+  `fixtures/engine-scene.json`, written again with `UPDATE_SCENE_RECORDS=1`,
+  holds the three pages that change, `colours`, `elements` and
+  `media-continuous-fit`, and the 42 records that print them; of its 284
+  compared records, 208 are held to `records.json` and the 76 of the five
+  goldens with a `v6` raster to `fixtures/engine-print.json`. No other
+  recorded output changes. When mb-studio re-pins past this change, its
+  tests count these records.
 - `mb-studio-render` lays out text with parley (story E4-09): the `layout`
   module, with `text-layout`, which now also takes `model` and wuff.
   `layout::TextEngine::lay_out` lays out a v6 story in a frame's width, one

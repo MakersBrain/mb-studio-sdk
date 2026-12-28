@@ -29,7 +29,8 @@
 //! document, `fixtures/expected/<name>.mbs.json`, projected onto v5 by
 //! `mb_studio_render::project` (story E3-01) for its thermal profile in the
 //! form the editor prints, and rendered in the same way. `image-crop-small`
-//! and `images` have one ([`V6_CHANGES`]).
+//! and `images` have one, and so do the three whose lines have a box with a
+//! height (story E3-52) that prints ([`V6_CHANGES`]).
 //!
 //! Run with `UPDATE_THERMAL_RECORDS=1` to rewrite the records after the
 //! corpus or the renderer changed on purpose; without it the test compares.
@@ -50,6 +51,20 @@ const UPDATE: &str = "UPDATE_THERMAL_RECORDS";
 /// printed, on purpose, with the reason their record gives (story E3-01).
 const V6_CHANGES: &[(&str, &str)] = &[
     (
+        "colours",
+        "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the \
+         bottom-right one; v6 holds the line as that diagonal, in a box of no height about the \
+         same centre, as the editor reads it, and draws it turned. stroke-line, in a 60 by 1 mm \
+         box, is 60.008 mm long at 0.955 degrees: the same place, other dots.",
+    ),
+    (
+        "elements",
+        "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the \
+         bottom-right one; v6 holds the line as that diagonal, in a box of no height about the \
+         same centre, as the editor reads it, and draws it turned. line, in a 30 by 1 mm box, is \
+         30.016 mm long at 1.909 degrees: the same place, other dots.",
+    ),
+    (
         "image-crop-small",
         "E1 question 4: v6 reads an image's crop in permille of the source image, as the editor shows \
          it, where v5 read the same numbers as source pixels. v5 refused this crop, x 250, y 250, \
@@ -64,6 +79,13 @@ const V6_CHANGES: &[(&str, &str)] = &[
          where v5 showed 200 to 700, and crop-whole-1200, x 0 and width 1000, shows pixels 0 to \
          1200 where v5 showed 0 to 1000. The converter reports both with \
          image.crop_output_changes; the crop of the 1,000 pixel image prints as before.",
+    ),
+    (
+        "media-continuous-fit",
+        "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the \
+         bottom-right one; v6 holds the line as that diagonal, in a box of no height about the \
+         same centre, as the editor reads it, and draws it turned. fit-rule, in a 46 by 1 mm box, \
+         is 46.01 mm long at 1.245 degrees: the same place, other dots.",
     ),
 ];
 

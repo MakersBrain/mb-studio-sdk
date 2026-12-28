@@ -113,11 +113,11 @@
             "width": 500
           },
           "transform": {
-            "height": 1000,
-            "rotation": 0,
-            "width": 30000,
-            "x": 2000,
-            "y": 10000
+            "height": 2,
+            "rotation": 1909,
+            "width": 30016,
+            "x": 1992,
+            "y": 10499
           },
           "type": "line",
           "visible": true

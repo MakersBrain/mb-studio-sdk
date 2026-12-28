@@ -16,7 +16,9 @@
 //!   (`.thermal.json`): the `v6` raster when the record has one, which the
 //!   v6 path prints on purpose and whose `reason` says why, the `editor`
 //!   raster otherwise. Which goldens have one is read from the records, not
-//!   listed here: `images` and `image-crop-small` today (E1 question 4).
+//!   listed here: `images` and `image-crop-small` (E1 question 4), and
+//!   `colours`, `elements` and `media-continuous-fit`, whose lines v6 prints
+//!   about their middle (E3-52), today.
 //! - **Records.** The records of `fixtures/thermal-plan/records.json` whose
 //!   documents are all corpus files (`v5/<name>`) are replayed as
 //!   `tests/thermal_plan.rs` plays them, from the same case list and through

@@ -727,8 +727,9 @@ if (printer) {
   // Story E3-05: the records of the v5 corpus, replayed from the converted
   // goldens, renderMonoPageV6 here and plan there, give the same plans, as
   // natively (tests/engine_print.rs), or the same error texts; images and
-  // image-crop-small print another raster on v6 on purpose (E1 question 4),
-  // and their 18 records give the plans of fixtures/engine-print.json.
+  // image-crop-small (E1 question 4), and colours, elements and
+  // media-continuous-fit (story E3-52), print another raster on v6 on
+  // purpose, and their 76 records give the plans of fixtures/engine-print.json.
   const v6Plans = new Map(readJson("fixtures/engine-print.json").records.map(record => [record.name, record.plan]));
   const goldens = new Map();
   const golden = name => {
@@ -762,7 +763,7 @@ if (printer) {
     if (rendered.some(entry => entry.v6)) v6Replayed += 1;
     else replayed += 1;
   }
-  if (replayed !== 266 || v6Replayed !== 18) throw new Error(`only ${replayed} and ${v6Replayed} records replayed from the converted goldens`);
+  if (replayed !== 208 || v6Replayed !== 76) throw new Error(`only ${replayed} and ${v6Replayed} records replayed from the converted goldens`);
   console.log(`v6 pages planned by the printer module: ${replayed} records, and ${v6Replayed} of the v6 rasters`);
 }
 // One allocation per put (story E2-46): the module keeps the block the glue

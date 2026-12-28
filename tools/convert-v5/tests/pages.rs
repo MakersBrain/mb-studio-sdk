@@ -433,7 +433,9 @@ fn every_transform_is_the_files_own_in_micrometres_and_millidegrees() {
         let document = output(&converted(&input));
         for item in v5["elements"].as_array().unwrap() {
             let id = item["id"].as_str().unwrap();
-            if item["type"] == json!("group") || id == "élément 1" {
+            // A line the SDK drew itself is the line it printed: below.
+            if item["type"] == json!("group") || item["type"] == json!("line") || id == "élément 1"
+            {
                 continue;
             }
             let t = &item["transform"];
@@ -456,6 +458,113 @@ fn every_transform_is_the_files_own_in_micrometres_and_millidegrees() {
     assert_eq!(
         element(&common, "text-aspect")["transform"]["rotation"],
         json!(15000)
+    );
+}
+
+/// E3-52: the SDK drew a line along its box's diagonal, from the top-left
+/// corner to the bottom-right one. Such a line is that diagonal, in a box of
+/// no height about the same centre, as the editor reads it: its width the
+/// diagonal's length, of the width's parity, its height 1 or 2 micrometres
+/// as the box's height is odd or even, and its rotation the box's plus the
+/// diagonal's angle. A box of no height, and a drawn line, which printed the
+/// segment across the middle of its box, keep theirs.
+#[test]
+fn a_line_is_the_diagonal_the_sdk_drew() {
+    let (_, common) = corpus_document("common");
+    // 12 by 8 mm at 44, 2 mm, unrotated, and at 44, 12 mm, turned by 15
+    // degrees: 14.422 mm at 33.69 degrees about the centres (50, 6) and
+    // (50, 16).
+    assert_eq!(
+        element(&common, "line-zone")["transform"],
+        json!({"x": 42789, "y": 5999, "width": 14422, "height": 2, "rotation": 33690})
+    );
+    assert_eq!(
+        element(&common, "line-aspect")["transform"],
+        json!({"x": 42789, "y": 15999, "width": 14422, "height": 2, "rotation": 48690})
+    );
+    let line = |transform: Value| {
+        let input = edited("elements", |value| {
+            v5_element(value, "line")["transform"] = transform
+        });
+        element(&output(&converted(&input)), "line")["transform"].clone()
+    };
+    // An odd height is 1 high, and an odd width keeps an odd length.
+    assert_eq!(
+        line(
+            json!({"x": 2000, "y": 10000, "width": 30001, "height": 2001,
+                    "rotationMillidegrees": 10000})
+        ),
+        json!({"x": 1967, "y": 11000, "width": 30067, "height": 1, "rotation": 13816})
+    );
+    // A box of no height stays.
+    for height in [1, 2] {
+        assert_eq!(
+            line(
+                json!({"x": 2000, "y": 10000, "width": 30000, "height": height,
+                        "rotationMillidegrees": 0})
+            ),
+            json!({"x": 2000, "y": 10000, "width": 30000, "height": height, "rotation": 0})
+        );
+    }
+    // A drawn line keeps its box.
+    let (_, drawn) = corpus_document("shapes-drawn");
+    for id in ["dashed", "dotted", "round-cap", "square-cap"] {
+        assert_eq!(
+            element(&drawn, id)["transform"]["height"],
+            json!(1000),
+            "{id}"
+        );
+    }
+}
+
+/// E3-52: mb-studio saves a drawn line with no height in its editor state
+/// and its drawing in a box as tall as its outline about the line, which it
+/// reads back as the box of no height through the middle of the drawing's
+/// box (`drawnLineBox`): 2 µm high, or 1 µm for an odd height, so the centre
+/// stays. A line whose editor state has a height, as every editor before
+/// E3-52 wrote it, keeps the drawing's box, as does one whose height is not
+/// a number, which no editor writes.
+#[test]
+fn a_drawn_line_is_read_as_the_editor_reads_it() {
+    let file = support::fixtures("edited-lines").join("w100-dashed.mbs.json");
+    let read = |edit: &dyn Fn(&mut Value)| {
+        let mut value: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        edit(&mut value);
+        let document = output(&converted(&serde_json::to_vec(&value).unwrap()));
+        element(&document, "line")["transform"].clone()
+    };
+    let fallback = |value: &mut Value| -> Value {
+        state(value)["elements"]["line"]["fallback"]["transform"].take()
+    };
+    let box_of = |y: i64, height: i64| json!({"x": 3000, "y": y, "width": 12000, "height": height, "rotation": 0});
+    // As saved: the drawing 0.1 mm tall about the line, which has no height.
+    assert_eq!(read(&|_| ()), box_of(7999, 2));
+    // An odd height keeps the centre, 8000.5 µm down, with a box 1 µm high.
+    assert_eq!(
+        read(&|value| v5_element(value, "line")["transform"]["height"] = json!(101)),
+        box_of(8000, 1)
+    );
+    // An editor state with a height, or with one that is not a number, keeps
+    // the drawing's box.
+    for height in [json!(0.1), json!(0.003), json!("0.002")] {
+        assert_eq!(
+            read(&|value| {
+                let mut transform = fallback(value);
+                transform["height"] = height.clone();
+                state(value)["elements"]["line"]["fallback"]["transform"] = transform;
+            }),
+            box_of(7950, 100),
+            "{height}"
+        );
+    }
+    // 0.0024 mm is 2 µm, which has no height.
+    assert_eq!(
+        read(&|value| {
+            let mut transform = fallback(value);
+            transform["height"] = json!(0.0024);
+            state(value)["elements"]["line"]["fallback"]["transform"] = transform;
+        }),
+        box_of(7999, 2)
     );
 }
 
