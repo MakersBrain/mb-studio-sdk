@@ -62,6 +62,8 @@ import { normalizePdf } from "@makersbrain/studio-sdk/pdf";
 const [page] = await normalizePdf(pdfBytes, 203, true, { signal });
 ```
 
+In Node the export is an ES module (`pkg/node/pdf.mjs`): CommonJS code
+loads it with `await import()`, or with `require` from Node 20.19 and 22.12.
 Calls run one at a time. `createPdfImporter({module, startWorker, timeMs})`
 gives an importer of its own, for a host that compiles the module itself or
 whose bundler must see the worker it starts:

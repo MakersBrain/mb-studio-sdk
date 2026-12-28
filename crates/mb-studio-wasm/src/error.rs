@@ -119,10 +119,11 @@ pub enum ErrorCode {
     /// `sheet.render_failed`: a label that does not render; `details.item`
     /// is its index.
     SheetRenderFailed,
-    /// `pdf.too_large`: a PDF over the import limits. The package's
-    /// JavaScript wrapper of the PDF module also throws it for an import
-    /// that ran out of the module's memory, with `details.limit` `"memory"`,
-    /// or out of its time, with `"time"` (story E3-51).
+    /// `pdf.too_large`: a PDF over the import limits. The PDF module and the
+    /// package's JavaScript wrapper of it also throw it for an import that
+    /// ran out of the module's memory, with `details.limit` `"memory"`, and
+    /// the wrapper for one that ran out of its time, with `"time"` (story
+    /// E3-51).
     PdfTooLarge,
     /// `pdf.encrypted`: an encrypted or password-protected PDF.
     PdfEncrypted,
@@ -409,10 +410,11 @@ pub struct ErrorDetails {
 /// The limit an error is over, in `details.limit`: for `print.too_large`, the
 /// limit of the service a print job goes to (story E3-06), written
 /// `"request"` or `"document"`; for `pdf.too_large`, the limit of the
-/// isolated PDF import that an import ran out of (story E3-51), written
-/// `"memory"` or `"time"`. Only the package's JavaScript wrapper of the PDF
-/// module gives those two: the Rust code never does. Story E3-51 renamed it
-/// from `PrintLimit`.
+/// PDF module that an import ran out of (story E3-51), written `"memory"` or
+/// `"time"`. The PDF module's exports give `"memory"` when an allocation
+/// failed during the call; the package's JavaScript wrapper of the module
+/// gives it when the module traps, and gives `"time"`. Native code gives
+/// neither. Story E3-51 renamed it from `PrintLimit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
@@ -421,9 +423,9 @@ pub enum Limit {
     Request,
     /// The bytes of one document.
     Document,
-    /// The memory of the PDF module's WebAssembly instance.
+    /// The memory of the PDF module's WebAssembly instance, 512 MiB.
     Memory,
-    /// The time an import may take.
+    /// The time one call of the PDF module may take, 32 s.
     Time,
 }
 
