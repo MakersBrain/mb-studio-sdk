@@ -23,16 +23,17 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 26 Studio functions, putResource (story E2-35),
-// validate (story E2-40), retainResources (story E2-47) and the seven v6
-// functions of story E3-04 among them, and nothing of the printer side or the
-// PDF import, and the PDF module the PDF import alone (story E2-38).
+// The module exports the 29 Studio functions, putResource (story E2-35),
+// validate (story E2-40), retainResources (story E2-47), the seven v6
+// functions of story E3-04 and the three of story E3-05 among them, and
+// nothing of the printer side or the PDF import, and the PDF module the PDF
+// import alone (story E2-38).
 const studioExports = [
-  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "fields",
-  "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
-  "measureDocument", "planSheet", "planZoneBatch", "planZoneBatchV6", "putResource", "renderBatchPdf",
-  "renderMonoPage", "renderPacked", "renderPage", "renderPdf", "renderPng", "resolveRecord", "retainResources",
-  "validate", "validateDocument",
+  "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "exportDocument",
+  "fields", "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
+  "measureDocument", "planSheet", "planSheetV6", "planZoneBatch", "planZoneBatchV6", "putResource",
+  "renderBatchPdf", "renderMonoPage", "renderMonoPageV6", "renderPacked", "renderPage", "renderPdf", "renderPng",
+  "resolveRecord", "retainResources", "validate", "validateDocument",
 ];
 const exported = Object.keys(wasm).filter(name => typeof wasm[name] === "function").sort();
 if (JSON.stringify(exported) !== JSON.stringify(studioExports)) throw new Error(`Studio exports diverged: ${exported.join(", ")}`);
@@ -482,6 +483,38 @@ for (const test of engineV6.calls) {
   console.log(`v6 functions: ${engineV6.pages.length} pages, ${engineV6.calls.length} calls, ${v6Fixture.fields.length} fields cases, ${v6Fixture.materialize.length} records`);
 }
 
+// The outputs of a v6 document (story E3-05), against
+// fixtures/engine-outputs.json, which crates/mb-studio-wasm/tests/engine_outputs.rs
+// holds to the native code, to today's PDFs and to the v5 exports: each call
+// returns the bytes, or the text, whose SHA-256 the fixture records natively.
+{
+  const engineOutputs = readJson("fixtures/engine-outputs.json");
+  const readForm = value => {
+    if (typeof value === "string") return value;
+    if ("$file" in value) return new Uint8Array(fs.readFileSync(path.join(root, value.$file)));
+    if ("$document" in value) return new TextEncoder().encode(JSON.stringify(engineOutputs.documents[value.$document]));
+    if ("$json" in value) return JSON.stringify(value.$json);
+    throw new Error(`unknown form ${JSON.stringify(value)}`);
+  };
+  for (const test of engineOutputs.calls) {
+    const result = wasm[test.export](...test.args.map(readForm));
+    if (!(typeof result === "string" || result instanceof Uint8Array) || sha256(result) !== test.sha256) throw new Error(`v6 output diverged: ${test.name}`);
+  }
+  // renderMonoPageV6 draws the page renderPage draws, packed eight dots to a
+  // byte, with the same dpi and media.
+  const template = new TextEncoder().encode(JSON.stringify(engineOutputs.documents.template));
+  const options = JSON.stringify({dpi: 203, profile: "thermal", record: 2});
+  const mono = wasm.renderMonoPageV6(template, "page-1", options);
+  const rgba = wasm.renderPage(template, "page-1", options);
+  const stride = Math.ceil(rgba.width / 8);
+  const packed = new Uint8Array(stride * rgba.height);
+  for (let index = 0; index < rgba.width * rgba.height; index += 1) {
+    if (rgba.pixels[index * 4] === 0) packed[Math.floor(index / rgba.width) * stride + Math.floor((index % rgba.width) / 8)] |= 0x80 >> (index % rgba.width % 8);
+  }
+  if (mono.kind !== "mono" || mono.width !== rgba.width || mono.height !== rgba.height || mono.dpi !== rgba.dpi || JSON.stringify(mono.media) !== JSON.stringify(rgba.media) || sha256(mono.pixels) !== sha256(packed)) throw new Error("renderMonoPageV6 diverged from renderPage");
+  console.log(`v6 outputs: ${engineOutputs.calls.length} calls`);
+}
+
 // Across the split, with the printer module: renderMonoPage here, then plan
 // there, gives every record its plan text or error text, or for a document
 // that does not render the code its text stands for.
@@ -509,6 +542,38 @@ if (printer) {
     if (actual.error !== record.plan.error || actual.length !== record.plan.length || actual.sha256 !== record.plan.sha256) throw new Error(`plan of Studio pages diverged: ${record.name}: ${JSON.stringify(actual)}`);
   }
   console.log(`Studio pages planned by the printer module: ${planRecords.length} records, ${planned} plans`);
+  // Story E3-05: the records of the v5 corpus, replayed from the converted
+  // goldens, renderMonoPageV6 here and plan there, give the same plans, as
+  // natively (tests/engine_print.rs), or the same error texts; images and
+  // image-crop-small print another raster on v6 on purpose (E1 question 4).
+  const goldens = new Map();
+  const golden = name => {
+    if (!goldens.has(name)) {
+      const bytes = new Uint8Array(fs.readFileSync(path.join(root, `tools/convert-v5/fixtures/expected/${name}.mbs.json`)));
+      const document = JSON.parse(new TextDecoder().decode(bytes));
+      const thermal = readJson(`tools/convert-v5/fixtures/expected/${name}.thermal.json`);
+      goldens.set(name, thermal.v6 ? undefined : wasm.renderMonoPageV6(bytes, document.pages[0].id, JSON.stringify({dpi: document.outputs[0].dpi, profile: document.outputs[0].id})));
+    }
+    return goldens.get(name);
+  };
+  let replayed = 0;
+  for (const record of planRecords) {
+    if (!record.documents.every(id => id.startsWith("v5/"))) continue;
+    const pagesV6 = record.documents.map(id => golden(id.slice(3)));
+    if (pagesV6.some(page => page === undefined)) continue;
+    const options = record.call === "batch" ? JSON.stringify({...JSON.parse(record.options), batch: true}) : record.options;
+    let actual;
+    try {
+      const text = printer.plan(record.model, pagesV6, options);
+      actual = {length: Buffer.byteLength(text), sha256: sha256(text)};
+    } catch (error) {
+      actual = {error: String(error)};
+    }
+    if (actual.error !== record.plan.error || actual.length !== record.plan.length || actual.sha256 !== record.plan.sha256) throw new Error(`plan of v6 pages diverged: ${record.name}: ${JSON.stringify(actual)}`);
+    replayed += 1;
+  }
+  if (replayed !== 266) throw new Error(`only ${replayed} records replayed from the converted goldens`);
+  console.log(`v6 pages planned by the printer module: ${replayed} records`);
 }
 // One allocation per put (story E2-46): the module keeps the block the glue
 // copies each Uint8Array into, so a fresh instance, made by the web glue, grows

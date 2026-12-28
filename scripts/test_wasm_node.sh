@@ -5,7 +5,9 @@
 #   test_wasm_node.sh mb-studio-wasm
 # MB_PRINTER_SDK_NODE, the Node bindings of a printer package built in
 # mb-printer-sdk, makes the tests also plan every E2-02 record from the
-# Studio pages in that printer module.
+# Studio pages in that printer module, and the records of the v5 corpus from
+# the v6 pages of the converted goldens (story E3-05). The records hold the
+# plans and error texts of the revision that mb-printer-core is pinned to.
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 usage="usage: test_wasm_node.sh mb-studio-wasm"
