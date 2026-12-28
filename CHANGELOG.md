@@ -416,3 +416,39 @@ These changes make the first release, 0.1.0.
   dimensions, so a PDF that inflates to gigabytes can exhaust the module's
   memory, as it could before ("Open for E2 and E4"); that needs a story of
   its own.
+- The v5 renderer draws an ellipse's outline inset in its box, as it draws a
+  rectangle's: the dots, read at their centres, inside the ellipse the box
+  inscribes and outside the ellipse inset by the outline's width on every
+  side, so the outline is `strokeWidth` wide at the ends of both axes, and
+  an outline at least half as wide as the box's shorter side fills the
+  ellipse. Before, the ring test kept the dots within about 4t / (w h) of
+  the edge, in parts of the radius, where a ring t dots wide needs about
+  4t / w, so an ellipse printed almost none of its outline: at 203 dpi a 15
+  by 9 mm ellipse printed 4 dots of a 0.6 mm outline, where it now prints
+  1,416 (a rectangle of the same box 1,820), none of a 0.2 mm one (now
+  580), and a 40 by 25 mm ellipse 28 dots of a 1 mm outline (now 6,324).
+  The outline a filled v5 ellipse adds when it names a `strokeColor`, and so
+  the stroke of a v6 ellipse with a fill, is drawn the same way; a filled
+  ellipse's fill does not change. The native outline now prints where the
+  projection's drawing of the same ellipse (`printsAsSvg`) prints and where
+  mb-studio's canvas shows it (`insetOutline`), within the few dots resvg's
+  96 pixels per inch allow (`tests/project.rs`). It is a little thinner than
+  that drawing's stroke at the shoulders of a flat ellipse, since an inset
+  ellipse is not a parallel curve: at most 4% for a 5 by 3 ellipse, about
+  20% for a 4 by 1 one, and a one-dot outline on an ellipse flatter than 2
+  to 1 can miss a dot there.
+- This deliberately breaks thermal byte identity for outlined ellipses:
+  every label with an unfilled ellipse, or a filled one whose outline
+  prints over its fill, prints other dots than any earlier build. The
+  records of such labels are written again, each with its own switch: the
+  `editor` and `saved` rasters of `common`, `groups` and `media-round` in
+  `tools/convert-v5/fixtures/expected/*.thermal.json`
+  (`UPDATE_THERMAL_RECORDS`), the 24 plan records of those three and of
+  `golden/shapes` in `fixtures/thermal-plan/records.json`
+  (`UPDATE_THERMAL_PLANS`), their three pages in `fixtures/engine-v6.json`
+  (`UPDATE_ENGINE_V6`), and the SHA-256 of the `shapes` case of
+  `fixtures/wasm/render-goldens.json` and of its copy in
+  `crates/mb-studio-render/fixtures/wasm/`. The PDF import's input,
+  `fixtures/pdf-import/render-goldens.pdf`, keeps its bytes. No API, error
+  text or document changes, and a filled ellipse without an outline colour
+  prints the same bytes as before.
