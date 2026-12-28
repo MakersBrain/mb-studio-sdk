@@ -802,7 +802,8 @@ These changes make the first release, 0.1.0.
   of the box the projection writes. The scenes of `common`, `elements`,
   `shapes-drawn`, `leaflet-a5` and `shape-sampler-sheets` change only where
   their polygons and stars are now drawn. No backend draws a scene yet, so
-  no output, record or golden changes. In a local `npm run build`, the
-  Studio module goes from 3,451,988 bytes raw and 975,098 brotli, as E4-08
-  measured it, to 3,453,278 and 976,234, and the PDF module, which builds no
-  scene, keeps its bytes (3,496,034 raw, 1,328,590 brotli).
+  no output, record or golden changes. In a plain `npm run build` of each
+  commit, stamped with it, the Studio module goes from 3,452,750 bytes raw
+  and 975,737 brotli at main (2928e05) to 3,453,142 and 975,505; its brotli
+  size moves by a few hundred bytes with the commit it records. The PDF
+  module, which builds no scene, keeps its 3,496,034 bytes raw.
