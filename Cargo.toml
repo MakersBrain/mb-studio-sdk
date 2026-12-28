@@ -52,7 +52,8 @@ opt-level = "s"
 # Text layout's shaping and line breaking crates are built at opt-level 3, as
 # spike S3 recommends; S3 measured that this adds 40 to 46 KB brotli to the
 # module over opt-level "s" (story E4-01). The tables name crates, not
-# versions, so read-fonts 0.39 of the PDF module's hayro gets opt-level 3 too.
+# versions, so read-fonts 0.39 of the PDF module's hayro gets opt-level 3 too,
+# which adds about 11 KB raw and 2 KB brotli to the PDF module.
 [profile.wasm-release.package.parley]
 opt-level = 3
 

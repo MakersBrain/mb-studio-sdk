@@ -443,15 +443,20 @@ These changes make the first release, 0.1.0.
   corpus and fails with crates.io's parley. The `wasm-release` profile
   builds `parley`, `parley_engine`, `harfrust`, `read-fonts` and
   `icu_segmenter` at `opt-level = 3`. No code calls parley yet, so the
-  Studio module carries none of it (3,493,459 bytes raw and 975,614 brotli,
-  from 3,493,903 and 975,617); the `read-fonts` table also reaches hayro's
-  read-fonts 0.39, so the PDF module grows to 3,531,938 bytes raw and
-  1,329,131 brotli, from 3,525,816 and 1,326,557. The fork needs smallvec
-  1.16 and the icu4x 2.4 crates, so `Cargo.lock` moves smallvec from 1.15.2
-  to 1.16.7 and the icu4x crates from 2.3 to 2.4. While the fork is patched
-  in, the `.crate` archive, which `cargo package` writes without `[patch]`,
-  has no text layout: CI and the release test it with every feature but
-  `text-layout`, turning the feature on there stops the build with a message
-  that names the fork (`crates/mb-studio-render/build.rs`,
-  `.cargo/config.toml`), and the release notes say so. The dependency
-  inventory names the repository and commit of every git dependency.
+  Studio module carries none of it: 3,450,962 bytes raw and 974,588 brotli,
+  from 3,451,406 and 974,800 (`npm run build` from git archives, so with the
+  build stamp `unknown`). The `read-fonts` table also reaches hayro's
+  read-fonts 0.39, which adds about 11 KB raw and 2 KB brotli to the PDF
+  module; with the lock's moves below, the PDF module grows to 3,489,576
+  bytes raw and 1,327,342 brotli, from 3,482,754 and 1,326,441. The fork
+  needs smallvec 1.16 and the icu4x 2.4 crates, so `Cargo.lock` moves
+  smallvec from 1.15.2 to 1.16.7 and the icu4x crates from 2.3 to 2.4. While
+  the fork is patched in, the `.crate` archive, which `cargo package` writes
+  without `[patch]`, has no text layout: CI and the release test it with
+  every feature but `text-layout`, turning the feature on there stops the
+  build with a message that names the fork
+  (`crates/mb-studio-render/build.rs`, `.cargo/config.toml`), and the
+  release notes say so. Cargo reads `.cargo/config.toml` only when it runs
+  inside the checkout, so `scripts/build_wasm_packages.sh` now runs cargo
+  from the SDK's root. The dependency inventory names the repository and
+  commit of every git dependency.
