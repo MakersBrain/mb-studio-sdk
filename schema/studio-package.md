@@ -50,6 +50,13 @@ powers of 1,024; 500 MB is 500,000,000 bytes.
   `7z t` by design: they hold entries whose data is corrupt or does not match
   its CRC-32, which a package reader never inflates or only reports as a
   notice.
+- `crates/mb-studio-render/tests/package_folder.rs` runs the reference
+  reader over every `.mbs` file of a folder that `MB_PACKAGE_FOLDER` names
+  and writes its result for each, one JSON line, to the file
+  `MB_PACKAGE_RESULTS` names, so that a reader or a writer elsewhere can
+  compare its results with the oracle's on packages it builds itself, as
+  mb-studio's differential test and its writer's tests do. The test's
+  comment gives the command and the form of the lines.
 - Seven cases are too large to commit. "Cases built by the test" below gives
   a recipe for each, so a reader's test can build them without a zip writer
   of its own.
