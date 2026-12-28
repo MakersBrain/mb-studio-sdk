@@ -1,7 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Runs the package's browser-equivalence.html in headless Chromium on the
-# module it ships:
+# module it ships, then its browser-pdf.html, the bounds of the PDF module's
+# wrapper (story E3-51), which waits on workers in real time and so runs
+# through run_browser_page.mjs (Node 22) instead of under virtual time:
 #   test_wasm_browser.sh mb-studio-wasm
 set -eu
 sdk_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -25,3 +27,6 @@ case "$output" in
   *'<pre id="result">MB_WASM_BROWSER_PASS</pre>'*) echo "Chromium/WASM shared fixture equivalence passed ($crate_name)" ;;
   *) echo "$output"; exit 1 ;;
 esac
+node "$sdk_root/scripts/run_browser_page.mjs" "$chromium_bin" \
+  "http://127.0.0.1:$port/crates/$crate_name/browser-pdf.html"
+echo "Chromium PDF module bounds passed ($crate_name)"

@@ -119,7 +119,11 @@ pub enum ErrorCode {
     /// `sheet.render_failed`: a label that does not render; `details.item`
     /// is its index.
     SheetRenderFailed,
-    /// `pdf.too_large`: a PDF over the import limits.
+    /// `pdf.too_large`: a PDF over the import limits. The PDF module and the
+    /// package's JavaScript wrapper of it also throw it for an import that
+    /// ran out of the module's memory, with `details.limit` `"memory"`, and
+    /// the wrapper for one that ran out of its time, with `"time"` (story
+    /// E3-51).
     PdfTooLarge,
     /// `pdf.encrypted`: an encrypted or password-protected PDF.
     PdfEncrypted,
@@ -389,9 +393,10 @@ pub struct ErrorDetails {
     /// `render.qr_too_small` (story E3-02).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dots: Option<u32>,
-    /// The limit a print job is over, for `print.too_large` (story E3-06).
+    /// The limit a print job is over, for `print.too_large` (story E3-06), or
+    /// a PDF, for `pdf.too_large` (story E3-51).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<PrintLimit>,
+    pub limit: Option<Limit>,
     /// The bytes of JSON over the limit, for `print.too_large`: those of the
     /// document, or of the documents up to the first that takes the request
     /// over its limit.
@@ -402,24 +407,36 @@ pub struct ErrorDetails {
     pub limit_bytes: Option<u32>,
 }
 
-/// The limit of the service a print job goes to that it is over, for
-/// `print.too_large` (story E3-06): written `"request"` or `"document"`.
+/// The limit an error is over, in `details.limit`: for `print.too_large`, the
+/// limit of the service a print job goes to (story E3-06), written
+/// `"request"` or `"document"`; for `pdf.too_large`, the limit of the
+/// PDF module that an import ran out of (story E3-51), written `"memory"` or
+/// `"time"`. The PDF module's exports give `"memory"` when an allocation
+/// failed during the call; the package's JavaScript wrapper of the module
+/// gives it when the module traps, and gives `"time"`. Native code gives
+/// neither. Story E3-51 renamed it from `PrintLimit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
-pub enum PrintLimit {
+pub enum Limit {
     /// The bytes of one request: the job's documents together.
     Request,
     /// The bytes of one document.
     Document,
+    /// The memory of the PDF module's WebAssembly instance, 512 MiB.
+    Memory,
+    /// The time one call of the PDF module may take, 32 s.
+    Time,
 }
 
-impl PrintLimit {
+impl Limit {
     /// The limit as the wire error writes it.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Request => "request",
             Self::Document => "document",
+            Self::Memory => "memory",
+            Self::Time => "time",
         }
     }
 }

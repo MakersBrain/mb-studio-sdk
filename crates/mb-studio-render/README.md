@@ -47,6 +47,14 @@ printer side as a packed mono page. `import-pdf` adds `v5::pdf_import` and
 hayro. The v5 tests build only with their feature, so run them with
 `cargo test -p mb-studio-render --all-features`.
 
+The PDF import (`import::pdf`) holds a PDF to limits on its bytes, pages and
+rendered pixels, but nothing bounds the memory or the time reading it takes
+natively: hayro bounds neither the bytes a stream inflates to nor the size
+of an image a page embeds (story E3-51). The PDF module of `mb-studio-wasm`
+bounds both in WebAssembly. A native caller that takes untrusted PDFs runs
+the import in a child process with a memory limit, such as `RLIMIT_AS` on
+Linux, and a timeout, and kills it past them.
+
 The `template` module, with `model` or `v5`, holds the template expressions
 every document version shares (story E3-03): the evaluator, which `v5`
 re-exports as `v5::template`, and, with `model`, the v6 functions that
@@ -79,5 +87,13 @@ converted v5 labels of `fixtures/v6/converted/` (`tests/converted.rs`), and
 hold the reference reader of the `.mbs` package contract,
 `schema/studio-package.md` (`tests/package_contract.rs`), whose fixtures
 `examples/write_package_fixtures.rs` writes.
+
+The PDF tests check their files with Ghostscript, poppler's tools and qpdf,
+programs they find on `PATH` through `tests/pdf_support` (story E4-47);
+`tests/pdf_tools.rs` runs each of them on a page written by hand. A test
+without a tool it needs skips, naming the `nix shell` command that provides
+it, and fails instead when `MB_STUDIO_REQUIRE_PDF_TOOLS` is set to any value
+except empty or `0`, as CI sets it; the repository's README gives the command
+("Building and testing").
 
 Licensed under AGPL-3.0-or-later; see `LICENSE` at the repository root.

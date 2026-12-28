@@ -25,7 +25,7 @@ use mb_studio_render::store::sha256_hex;
 use mb_studio_render::template::{self, Options, Quantity};
 use mb_studio_render::v5::Document;
 use mb_studio_wasm::{
-    DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, ErrorCode, PrintLimit, StudioError,
+    DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, ErrorCode, Limit, StudioError,
     project_for_print_json,
 };
 use serde_json::{Value, json};
@@ -133,7 +133,7 @@ fn a_job_with_a_20_mb_image_is_refused_with_print_too_large() {
     assert_eq!(error.code().as_str(), "print.too_large");
     assert_eq!(error.message(), MESSAGE);
     let details = error.details();
-    assert_eq!(details.limit, Some(PrintLimit::Document));
+    assert_eq!(details.limit, Some(Limit::Document));
     assert_eq!(details.limit_bytes, Some(6_291_456));
     assert_eq!(details.item, Some(0));
     let size = details.bytes.unwrap() as usize;
@@ -157,7 +157,7 @@ fn a_job_with_a_20_mb_image_is_refused_with_print_too_large() {
     )
     .unwrap_err();
     assert_eq!(error.code(), ErrorCode::PrintTooLarge);
-    assert_eq!(error.details().limit, Some(PrintLimit::Request));
+    assert_eq!(error.details().limit, Some(Limit::Request));
     assert_eq!(error.details().bytes, Some((size + 2) as u32));
     assert_eq!(error.details().limit_bytes, Some(6_291_456));
     assert_eq!(error.details().item, None);
@@ -210,13 +210,13 @@ fn the_limits_hold_to_the_byte() {
     };
     assert_eq!(request(total, largest).unwrap(), job);
     let error = request(total, largest - 1).unwrap_err();
-    assert_eq!(error.details().limit, Some(PrintLimit::Document));
+    assert_eq!(error.details().limit, Some(Limit::Document));
     assert_eq!(error.details().bytes, Some(largest as u32));
     let first = usize::from(lengths[0] < largest);
     assert_eq!(error.details().item, Some(first as u32));
     let error = request(total - 1, largest).unwrap_err();
     assert_eq!(error.code(), ErrorCode::PrintTooLarge);
-    assert_eq!(error.details().limit, Some(PrintLimit::Request));
+    assert_eq!(error.details().limit, Some(Limit::Request));
     assert_eq!(error.details().bytes, Some(total as u32));
     assert_eq!(error.details().limit_bytes, Some((total - 1) as u32));
     // The first document over the request limit stops the job.

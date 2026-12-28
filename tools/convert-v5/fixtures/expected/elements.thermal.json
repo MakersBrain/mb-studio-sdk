@@ -1,9 +1,9 @@
 {
   "editor": {
-    "black": 64188,
+    "black": 64192,
     "dither": "Threshold(160)",
     "height": 384,
-    "sha256": "df5b4fbc73ce2f78bd91e76cf79000767e5c17c840a9c32c70016e3d9b24d650",
+    "sha256": "640f5721d96b92db686826a80f6114525391ea48fb93ea429ec4d1faec624889",
     "width": 719
   },
   "editorDrawings": [
@@ -34,18 +34,18 @@
     }
   ],
   "saved": {
-    "black": 63685,
+    "black": 63689,
     "dither": "Threshold(160)",
     "height": 384,
-    "sha256": "71ae49995b850cd3fda0f169577e31f7ad9f039100d4276630c5441dd8221fae",
+    "sha256": "ec93c0f0003a18e4302ac6c0d30eaa1eb4ce154bbcc56637e8a2e6aab056e634",
     "width": 719
   },
   "v6": {
-    "black": 64166,
+    "black": 64170,
     "dither": "Threshold(160)",
     "height": 384,
     "reason": "E3-52: the SDK drew a line along the diagonal of its box, from the top-left corner to the bottom-right one; v6 holds the line as that diagonal, in a box of no height about the same centre, as the editor reads it, and draws it turned. line, in a 30 by 1 mm box, is 30.016 mm long at 1.909 degrees: the same place, other dots.",
-    "sha256": "cddebf317f80c1907613d819c6e40c2235582848ffa0625ea11237fe06beff8d",
+    "sha256": "28b5aa2ba3d4b0c9d86b49f9b42de8dfd3e138a887311daebcf0f2245fe48d8d",
     "width": 719
   }
 }

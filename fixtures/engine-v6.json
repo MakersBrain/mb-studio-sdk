@@ -41,9 +41,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 8968,
+        "black": 9423,
         "height": 400,
-        "sha256": "fd61b4b5820534faf7e18140a211da14e6c417097a97002e010017ba825d187c",
+        "sha256": "ca8ec46ff83a3ab9e7dbd5e4c30684818ee950a27637b8dc668b198ae43dd84d",
         "width": 575
       }
     },
@@ -56,9 +56,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 64166,
+        "black": 64170,
         "height": 384,
-        "sha256": "cddebf317f80c1907613d819c6e40c2235582848ffa0625ea11237fe06beff8d",
+        "sha256": "28b5aa2ba3d4b0c9d86b49f9b42de8dfd3e138a887311daebcf0f2245fe48d8d",
         "width": 719
       }
     },
@@ -86,9 +86,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 11640,
+        "black": 12212,
         "height": 320,
-        "sha256": "cb3fa20d62ab3a9ff56a5cc5868fc03792eddfbba4de38ff4e00f7594c09327b",
+        "sha256": "b5bed12773e9fce0d667f629ca977c8aef8ce1ef77a7133503de952caca9b23b",
         "width": 480
       }
     },
@@ -176,9 +176,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 2991,
+        "black": 8591,
         "height": 320,
-        "sha256": "4f47bde04fd5d34989fdfa5ca6b3989c2436c172654495a69ace901d97bdd37d",
+        "sha256": "4637024ec2bbd111215a112111143ac59978583ad791b3de46a209c075c9b4e9",
         "width": 320
       }
     },
