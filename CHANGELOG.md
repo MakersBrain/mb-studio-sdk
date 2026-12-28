@@ -577,3 +577,33 @@ These changes make the first release, 0.1.0.
   inside the checkout, so `scripts/build_wasm_packages.sh` now runs cargo
   from the SDK's root. The dependency inventory names the repository and
   commit of every git dependency.
+- `mb-studio-render` has a `pdf` feature, which adds krilla 0.8.2 without
+  its `simple-text` feature and with `raster-images` (story E4-02), and the
+  Studio module's `studio` feature turns it on. The workspace's
+  `[patch.crates-io]` takes `krilla` from the MakersBrain fork
+  (`https://github.com/MakersBrain/krilla`, branch `makersbrain/overprint`,
+  commit `cff03cf`), which is krilla 0.8.2 plus spike S4's patch:
+  `Surface::push_overprint(fill, stroke)`, ended with `pop`, writes `/op`,
+  `/OP` and `/OPM 1`, so that a spot colour overprints the inks under it.
+  The fork's krilla takes no other crate from its workspace. The fork has no
+  test of its own: `tests/separations.rs` writes a page with krilla, a
+  process band under a spot fill and a spot line that overprint it and a
+  spot fill that knocks it out, and reads back Ghostscript's `tiffsep`
+  plates, which keep the band under the overprinting spots and lose it under
+  the other; it fails without the `push_overprint` call. No code calls
+  krilla yet, so the Studio module carries none of it: 3,452,021 bytes raw
+  and 975,617 brotli, from 3,452,078 and 975,156 (`npm run build` from git
+  archives, so with the build stamp `unknown`). The few hundred bytes come
+  from features krilla turns on in crates the module already has
+  (float-cmp's `num-traits` and `ratio`, smallvec's `const_new` and
+  `write`, memchr's `default`). The PDF module does not change. krilla adds
+  pdf-writer 0.15, subsetter 0.2.6, write-fonts 0.48, xmp-writer 0.3,
+  tiny-skia-path 0.12, gif 0.14, imagesize 0.14 and ryu to `Cargo.lock`;
+  its skrifa 0.42 and read-fonts 0.39 are the versions hayro already uses.
+  Once code calls krilla, the Studio module carries two copies of the font
+  readers: krilla's read-fonts 0.39 and skrifa 0.42, and the parley fork's
+  read-fonts 0.47 (without its `system` feature, parley brings no skrifa).
+  While the fork is patched in, the `.crate` archive, which resolves
+  crates.io's krilla, has no PDF export: CI and the release test it without
+  `pdf`, as without `text-layout`, turning `pdf` on there stops the build
+  with a message that names the fork, and the release notes say so.
