@@ -41,9 +41,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 8968,
+        "black": 9421,
         "height": 400,
-        "sha256": "fd61b4b5820534faf7e18140a211da14e6c417097a97002e010017ba825d187c",
+        "sha256": "1d2216562be9605299c9e34f5d16a54493b3835e1b6f505d392272c5ca9a625a",
         "width": 575
       }
     },
@@ -86,9 +86,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 11640,
+        "black": 12204,
         "height": 320,
-        "sha256": "cb3fa20d62ab3a9ff56a5cc5868fc03792eddfbba4de38ff4e00f7594c09327b",
+        "sha256": "0eca6f0c3a9e2c1737d472377eeb3954ef0d3dd13587f08d0a5dc39a6d6acf65",
         "width": 480
       }
     },
@@ -176,9 +176,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 2991,
+        "black": 8591,
         "height": 320,
-        "sha256": "4f47bde04fd5d34989fdfa5ca6b3989c2436c172654495a69ace901d97bdd37d",
+        "sha256": "4637024ec2bbd111215a112111143ac59978583ad791b3de46a209c075c9b4e9",
         "width": 320
       }
     },
