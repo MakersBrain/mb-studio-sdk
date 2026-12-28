@@ -299,3 +299,33 @@ These changes make the first release, 0.1.0.
   gives `project.resource_missing` and Studio's worker sends the page's
   resources and asks again; it gave `project.image_size` before (found in
   story E3-04's Studio half). An uncropped image was not affected.
+- `@makersbrain/studio-sdk` writes the outputs of a v6 document (story
+  E3-05). `exportDocument(document, requestJson)` is `Engine.export`: a
+  batch PDF with `renderBatchPdf`'s code, the PDF of a `label-sheet`
+  profile's imposition with `buildSheetPdf`'s, or a PNG with `renderPng`'s,
+  of each page of each record projected through the profile, at the
+  profile's `dpi` or 300 (a PNG may name its own); `svg` and `cut` are
+  refused with the new code `export.unsupported`, "This export format is
+  not available yet.", until E4 and E6b. `planSheetV6(requestJson)` is
+  `Engine.planSheet` on a profile's imposition in micrometres, with the
+  plan of the v5 `planSheet`. `renderMonoPageV6(document, page,
+  optionsJson)` draws a page as `renderPage` does, as the `MonoPage` that
+  the printer module's `plan` takes, for the worker's `Engine.planPrint`,
+  whose planning stays in the worker. The batch PDF and the sheet PDF of
+  the `template` golden with three records equal, byte for byte, those
+  today's editor gets for the v5 `template` file
+  (`fixtures/engine-outputs-today.json`, written from an mb-studio checkout
+  by `scripts/generate_outputs_today_fixture.ts`), and the E2-02 plan
+  records of the v5 corpus, replayed from the converted goldens, give the
+  recorded plans (`tests/engine_print.rs`, with `mb-printer-core` as a
+  dev-dependency of `mb-studio-wasm`). The labels of a sheet are projected
+  at the `dpi` of the document's `thermal` profile, so a fitted QR code
+  prints as today's sheet prints it. The sheet layouts and the plan move
+  from `mb_studio_render::v5::sheet` to the version-neutral
+  `mb_studio_render::impose`, which also reads a v6 imposition
+  (`sheet_definition`); `v5::sheet` re-exports them, and
+  `mb_studio_render::model` re-exports `OutputProfileImposition`,
+  `OutputProfileKind`, `Sheet` and `Size`. `docs/engine-api.md` describes
+  them ("The v6 outputs"); `fixtures/engine-outputs.json` records what the
+  Node and Chromium runs hold the module to. The v5 functions and their
+  results do not change.
