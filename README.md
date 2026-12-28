@@ -77,6 +77,23 @@ whether the mb-printer-core revision of `Cargo.lock` is on mb-printer-sdk
 `.github/workflows/ci.yml` runs all of these on every pull request and on
 `main`; its required checks are `rust-and-packages` and `npm-wasm-runtime`.
 
+The PDF tests check the files they write with Ghostscript (`gs`), poppler's
+`pdfinfo`, `pdffonts`, `pdftotext`, `pdftoppm` and `pdfimages`, and `qpdf`,
+which they find on `PATH`. Where they are not installed, run the tests with
+them from nixpkgs, without installing them anywhere permanent:
+
+```sh
+nix shell nixpkgs#ghostscript nixpkgs#poppler-utils nixpkgs#qpdf -c cargo test --workspace --all-features --locked
+```
+
+A PDF test that cannot find a tool skips and writes a line that names this
+command; with `MB_STUDIO_REQUIRE_PDF_TOOLS` set to any value except empty or
+`0` it fails instead. CI's `rust-tests` job installs the Ubuntu packages `ghostscript`,
+`poppler-utils` and `qpdf` and sets the variable, so there a PDF test never
+skips. A test asks for its tools through
+`crates/mb-studio-render/tests/pdf_support`, and `tests/pdf_tools.rs` runs
+each tool on a page written by hand.
+
 The npm package is built and tested from its folder:
 
 ```sh
