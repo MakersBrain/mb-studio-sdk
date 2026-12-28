@@ -455,8 +455,11 @@ crate of the PNG export, and comes with its bytes, a `Uint8Array`, and its
   returns `ImportedStamp[]`: the occupied stamps of the pages, page by page
   in slot order, each with its `sourcePage` and `slot`, both from 1, its
   `size`, 63.5 by 33.9 mm, and its `image`, whose PNG decodes to the grey
-  pixels `extractLaPostePdf` cuts for the stamp. It renders only the pages
-  it is given, and checks the format before it reads the PDF. A stamp has
+  pixels `extractLaPostePdf` cuts for the stamp on the same platform. It
+  renders only the pages it is given, so a page outside them that is not A4
+  does not refuse the import, and checks the format before it reads the
+  PDF. Where today's `inspectLaPoste` drops a listed page the PDF lacks,
+  `importLaPoste` refuses it, as `importPdf` does (below). A stamp has
   no element: the editor makes the slot's document around it, as today.
 
 Both read the PDF within the limits of the old pair: 16 MiB of input
@@ -488,16 +491,22 @@ under its names, with the same error texts, so `normalizePdf` and
 `fixtures/pdf-import/records.json` holds them, raster by raster, in the
 Node and Chromium runs.
 
-`tests/imports.rs` holds the imports natively to the old pair: the L24A
-and L16A cases of the records give the same pages, slots, sizes and raster
-sizes, and PNGs that decode to the pixels `extract_laposte_pdf` cuts, and
-each page of `importPdf` decodes to `normalize_pdf`'s pixels and makes a
-valid v6 document. The pixels are compared, not the PNG bytes or their
-hashes, since today's editor encodes them on an `OffscreenCanvas`, whose
-bytes differ between browsers. hayro draws a few pixels otherwise natively
-than in WebAssembly, so the records' SHA-256s are the module's, and
-`wasm-node-equivalence.cjs` and `browser-equivalence.html` decode the
-module's PNGs and hold their pixels to them. The test also feeds large and
+The stamps of the L24A and L16A cases of the records decode to the pixels
+`extractLaPostePdf` cuts on the same platform, and in Node and Chromium to
+the SHA-256s of `records.json`, which are the pixels the editor's
+`inspectLaPoste` gives today. `tests/imports.rs` checks the first natively:
+the same pages, slots, sizes and raster sizes, and PNGs that decode to the
+pixels `extract_laposte_pdf` cuts; each page of `importPdf` decodes to
+`normalize_pdf`'s pixels and makes a valid v6 document. The pixels are
+compared, not the PNG bytes or their hashes, since today's editor encodes
+them on an `OffscreenCanvas`, whose bytes differ between browsers. hayro
+draws some pixels otherwise natively than in WebAssembly (12 of the 55
+stamps, and 2 of the 9 pages, of the records), so the records' SHA-256s
+are the module's, and `wasm-node-equivalence.cjs` and
+`browser-equivalence.html` decode the module's PNGs and hold their pixels
+to them. The test pins the PNG SHA-256 of one page and one stamp whose
+native pixels are the records', so that a change of the png crate or of
+its settings shows as a change of the resources' hashes. The test also feeds large and
 hostile PDFs, each refused with its typed error before it is rendered past
 the limits.
 hayro bounds neither a stream's decompressed size nor an embedded image's
@@ -973,11 +982,17 @@ yet.", index 50, the last.
 - **PDF decompression.** The PDF module bounds a PDF's bytes, its pages and
   the pixels it renders, but hayro bounds neither the bytes a stream
   inflates to nor the dimensions of an image a page embeds, so a PDF of a
-  few megabytes that inflates to gigabytes can exhaust the module's memory
+  few kilobytes that inflates to gigabytes can exhaust the module's memory
   in `normalizePdf`, `extractLaPostePdf`, `importPdf` and `importLaPoste`
   alike, which stops the worker (`engine.crashed`) rather than throwing a
   wire error. The fix is a budget in hayro's decoders, or a scan of the
   PDF's filters and image dictionaries before it is rendered (story E3-05).
+  In E3-05's review a PDF of 3 to 6 KB made the module trap at about 2 GB,
+  in some 3.5 s, and a JPEG whose SOF header claims 65,535 by 65,535 pixels
+  trapped it after 19 ms, at 48c6ede as after it; the editor's worker
+  restarts. The universal editor plan's X6, a file checked against its
+  limits before anything is inflated beyond them, is not met for PDFs
+  until a story of its own bounds them.
 
 ## Today's functions
 

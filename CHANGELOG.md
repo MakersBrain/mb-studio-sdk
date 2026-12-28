@@ -392,9 +392,12 @@ These changes make the first release, 0.1.0.
   names, each with its page, slot, size and image. Each image is the grey
   pixels of `normalizePdf` or `extractLaPostePdf` as an eight-bit grey PNG
   of the import's dpi, encoded in Rust with the png crate of the PNG
-  export, where the editor encodes them on an `OffscreenCanvas` today; the
-  L24A and L16A records of `fixtures/pdf-import/records.json` decode to the
-  pixels `extractLaPostePdf` gives, natively and in Node and Chromium. Both
+  export, where the editor encodes them on an `OffscreenCanvas` today. The
+  stamps of the L24A and L16A records of `fixtures/pdf-import/records.json`
+  decode to the pixels `extractLaPostePdf` cuts on the same platform, and in
+  Node and Chromium to the SHA-256s of `records.json`, which are the pixels
+  the editor's `inspectLaPoste` gives today; natively hayro draws 12 of the
+  55 stamps with other pixels than the module. Both
   keep the old pair's limits, render only the pages asked for and drop
   each page once encoded; `importPdf` also holds a page to the 25
   megapixels of an image, and refuses a page over 100 m with
@@ -411,4 +414,5 @@ These changes make the first release, 0.1.0.
   `fixtures/engine-errors.json` adds ten cases of the two exports. hayro
   still bounds neither a stream's inflated size nor an embedded image's
   dimensions, so a PDF that inflates to gigabytes can exhaust the module's
-  memory, as it could before ("Open for E2 and E4").
+  memory, as it could before ("Open for E2 and E4"); that needs a story of
+  its own.
