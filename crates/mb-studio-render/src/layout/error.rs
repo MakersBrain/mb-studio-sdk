@@ -33,7 +33,8 @@ pub enum LayoutErrorCode {
     /// A run is in the built-in `bitmap-8x8` face, which only
     /// [`layout_frame`](super::layout_frame) lays out, in whole dots (story
     /// E4-11), and only in a story whose every run is in it: a story that
-    /// mixes it with an outline face is not laid out yet.
+    /// mixes it with an outline face is not laid out yet (story E4-51,
+    /// decision 19 of the E4 stories).
     BitmapPending,
     /// A story in the bitmap face is laid out in a frame without a dpi
     /// ([`FrameContext::dpi`](super::FrameContext::dpi)): the face is laid

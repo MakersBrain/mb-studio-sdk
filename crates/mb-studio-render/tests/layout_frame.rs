@@ -1277,8 +1277,8 @@ fn a_text_frame_is_read_from_its_element() {
 }
 
 /// The layout's errors come through `layout_frame`, with their font and run:
-/// a run in the bitmap face beside an outline face, which story E4-11 does
-/// not lay out (a story all in the bitmap face is `tests/layout_bitmap.rs`'s).
+/// a run in the bitmap face beside an outline face, which story E4-51 lays
+/// out (a story all in the bitmap face is `tests/layout_bitmap.rs`'s).
 #[test]
 fn layout_errors_come_through_the_frame() {
     let mut fonts = Fonts::dejavu();

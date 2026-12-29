@@ -1021,56 +1021,63 @@ These changes make the first release, 0.1.0.
   does not change: the v5 tests, `tests/thermal_plan.rs` and
   `tests/thermal_identity.rs` pass unchanged.
 
-  The scene draws a text frame whose every run is in the face as v5
-  prints it, laid out on the scene's dots in its content box, placed on
-  dots as v5 places a box: its group holds a `BitmapText` per colour,
-  scale and slant in v5's order of grey passes, each colour's Rec. 709
-  luma in the order the runs first use them. `BitmapText` gains `slant`
-  (213 for an italic run), `rules` (its underlines, as `DotRect`s) and
-  `clip` (its content box in dots, `DotClip`, open below for
-  `auto-height`), which it carries whatever its overflow, as v5 clips
-  every text frame, so the group of a `clip` frame in the face has no
-  `Clip::Rect` of its own; its `cells` hold only the cells that light a
-  dot, and `BitmapText::rectangles` gives the lit dots, slanted and
-  clipped, as rectangles of dots for every backend to draw. A story
-  without runs is v5's text without runs; with runs, a paragraph's own
-  alignment and line height apply, which v5 could not hold (the
-  projection refuses them, E3-21), and `justify` sets left. A scene
-  without a dpi refuses such a page with the new `scene.bitmap_no_dpi`,
-  and a story that mixes the face with an outline face stays
-  `scene.text_pending`; the `text` and `resources` goldens have such
-  stories, which story E4-11's fourth task, laying them out with parley,
-  leaves for after E4-12. Every frame in the face of the 14 goldens that
-  have one, drawn from the scene to dots alone on its page and upright,
-  gives the dots v5 prints for it, its opacity included
-  (`tests/scene_corpus.rs`), and so do `label-thermal` and a sampler of 13
-  frames of every setting (`tests/scene_bitmap.rs`, which the crate
-  archive runs). The scenes of those 14 goldens and of `label-thermal`
-  hold the cells where they held `scene.text_pending`, and change nowhere
-  else.
+  The scene draws a text frame whose every run is in the face as v5 prints
+  it, laid out on whole dots in its content box, placed on dots as v5 places
+  a box: its group holds a `BitmapText` per colour, scale and slant in v5's
+  order of grey passes, each colour's Rec. 709 luma in the order the runs
+  first use them. `BitmapText` gains `slant` (213 for an italic run),
+  `rules` (its underlines, as `DotRect`s) and `clip` (its content box in
+  dots, `DotClip`, open below for `auto-height`), which it carries whatever
+  its overflow, as v5 clips every text frame, so the group of a `clip` frame
+  in the face has no `Clip::Rect` of its own; its `cells` hold only the
+  cells that light a dot, and `BitmapText::rectangles` gives the lit dots,
+  slanted and clipped, as rectangles of dots for every backend to draw. A
+  story without runs is v5's text without runs; with runs, a paragraph's own
+  alignment and line height apply, which v5 could not hold (the projection
+  refuses them, E3-21), and `justify` sets left. The dots are the scene's;
+  through a profile without a dpi, such as a `pdf` or `label-sheet` profile,
+  the face is laid out at the dpi the canvas shows it at (decision 20 of the
+  E4 stories): the document's default profile's (`defaultOutput`, or else
+  its first profile), else its first `thermal` profile's, else 300, the dpi
+  every output without its own is drawn at today. The scene then keeps no
+  dpi of its own, so codes are drawn as story E4-08 draws them, each
+  `BitmapText` carries that dpi's `dot`, and `SceneOptions::dpi`, when
+  given, wins; nothing is refused. A story that mixes the face with an
+  outline face stays `scene.text_pending`: the `text` golden's stories
+  `runs` and `runs-shared-face` and the `resources` golden's `shared-face`
+  do, which story E4-51 lays out with parley (decision 19). Every frame in
+  the face of the 14 goldens that have one, drawn from the scene to dots
+  alone on its page and upright, gives the dots v5 prints for it, its
+  opacity included (`tests/scene_corpus.rs`), and so do `label-thermal` and
+  a sampler of 13 frames of every setting (`tests/scene_bitmap.rs`, which
+  the crate archive runs, and which checks each step of the dpi rule and a
+  dpi given through a `pdf` profile). The scenes of those 14 goldens and of
+  `label-thermal` hold the cells where they held `scene.text_pending`, and
+  change nowhere else.
 
   `layout::layout_frame` lays such a story out at the new
-  `FrameContext::dpi` (`layout.bitmap_no_dpi` without one), as v5 and the
-  scene lay it out, in micrometres from whole dots: its paragraphs (a
-  story without runs is one, whose lines break across its line feeds),
-  lines, spans (face `bitmap-8x8`, its size the em its cells are drawn at,
-  its descent 0), one cluster per character (`MISSING` outside ASCII) and
-  no glyphs; its kept lines and vertical alignment; its scale, the kept
-  scale or size over the unshrunk one in permille rounded down
-  (`FrameContext::scale` is checked but not read); and `overflows`. An
-  `auto-height` frame is as tall as the larger of its box and its story
-  plus both insets, as v5 measures it. `TextEngine::lay_out` refuses the
-  face as before, and `layout.bitmap_pending` now means a story that
-  mixes it with an outline face. Each of the 34 frames in the face that the
-  goldens' scenes draw (all but a hidden one, and one set on a path, which
-  story E4-13 draws) lays out the cells its scene draws
-  (`tests/layout_bitmap.rs`). No backend draws a scene yet, so no output,
-  record or golden changes, and `fixtures/rebaseline-e4.json` stays empty.
-  The Studio module, whose v5 text now goes through the shared rules, goes
-  from 3,456,549 bytes raw and 977,108 brotli to 3,459,201 and 979,090; the
-  PDF module keeps its bytes, 3,496,167 raw and 1,328,736 brotli (`npm run
-  build` from git archives of main at 32fe1ef and of this change, with the
-  build stamp `unknown`).
+  `FrameContext::dpi` (`layout.bitmap_no_dpi` without one: the layout has no
+  document to take a dpi from, and `measureText` refuses a built-in font
+  without its request's `dpi` before it, E2-41), as v5 and the scene lay it
+  out, in micrometres from whole dots: its paragraphs (a story without runs
+  is one, whose lines break across its line feeds), lines, spans (face
+  `bitmap-8x8`, its size the em its cells are drawn at, its descent 0), one
+  cluster per character (`MISSING` outside ASCII) and no glyphs; its kept
+  lines and vertical alignment; its scale, the kept scale or size over the
+  unshrunk one in permille rounded down (`FrameContext::scale` is checked
+  but not read); and `overflows`. An `auto-height` frame is as tall as the
+  larger of its box and its story plus both insets, as v5 measures it.
+  `TextEngine::lay_out` refuses the face as before, and
+  `layout.bitmap_pending` now means a story that mixes it with an outline
+  face. Each of the 34 frames in the face that the goldens' scenes draw (all
+  but a hidden one, and one set on a path, which story E4-13 draws) lays out
+  the cells its scene draws (`tests/layout_bitmap.rs`). No backend draws a
+  scene yet, so no output, record or golden changes, and
+  `fixtures/rebaseline-e4.json` stays empty. The Studio module, whose v5
+  text now goes through the shared rules, goes from 3,456,549 bytes raw and
+  977,108 brotli to 3,459,201 and 979,090; the PDF module keeps its bytes,
+  3,496,167 raw and 1,328,736 brotli (`npm run build` from git archives of
+  main at 32fe1ef and of this change, with the build stamp `unknown`).
 
 ### Fixed
 
