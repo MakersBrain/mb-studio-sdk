@@ -42,7 +42,9 @@
 //!
 //! The `layout` module, with the `text-layout` feature, lays out a v6 story's
 //! paragraphs with parley (story E4-09): lines, clusters and glyphs in
-//! micrometres, from the document's font resources, with a paragraph cache.
+//! micrometres, from the document's font resources, with a paragraph cache,
+//! and fits a story in its text frame (story E4-10): the inset, the vertical
+//! alignment and the five overflow modes, shrink-to-fit's search included.
 //! The feature takes parley from the MakersBrain fork that the mb-studio-sdk
 //! workspace patches in (story E4-01). The `pdf` feature adds krilla, from the
 //! MakersBrain fork with its overprint switch (story E4-02), for the PDF

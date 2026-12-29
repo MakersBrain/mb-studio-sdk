@@ -63,7 +63,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue>` (story E2-35; `Vec<u8>` since story E2-46, so the block wasm-bindgen copies the `Uint8Array` into is the block the store keeps) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.retainResources` | both | `retain_resources(keep_json: &str) -> Result<(), JsValue>` (story E2-47; JSON text, as the module's other exports take their requests: the host writes `keep` as a JSON array) | `store::ResourceStore::retain` |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
-| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (new: parley, spike S2), after `template::materialize`'s evaluation of the story where the request gives a record |
+| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`), after `template::materialize`'s evaluation of the story where the request gives a record |
 | `Engine.fields` | inline; worker too | `fields(document: &[u8]) -> Result<String, JsValue>` (story E3-04; see "The v6 functions") | `template::fields` (story E3-03) |
 | `Engine.resolveRecord` | inline; worker too | `resolve_record(document: &[u8], record_json: &str, options_json: &str) -> Result<String, JsValue>`, `js_name = resolveRecord` (story E3-04) | `template::resolve_record`, or `template::resolve_record_lenient` for `"lenient": true` (story E3-04) |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
@@ -238,12 +238,23 @@ are exported as `planZoneBatchV6` and `materializeZoneBatchV6` until the v5
   (U+26A0 then `unknown field: price`), and the columns after it are still
   computed, as the canvas shows them.
 
-The functions reject with existing codes only, as the story's English copy
-asks: a page or profile the document lacks, or a record index it lacks, is
-`request.invalid_json`; a projection the v5 code cannot draw yet (a stroke or
-background other than solid, a text inset, justified text), or a reference
-to nothing, is `document.invalid`; a value outside what v5 holds is
-`render.too_large`. `fixtures/engine-errors.json` has a case of each method,
+The functions rejected with existing codes only when story E3-04 added
+them, as its English copy asked: a page or profile the document lacks, or a
+record index it lacks, is `request.invalid_json`; a reference to nothing is
+`document.invalid`; a value outside what v5 holds is `render.too_large`.
+Since story E3-21, a valid document that the v5 code cannot draw yet has a
+code of its own, `render.unsupported`, "This design is valid, but part of it
+cannot be previewed or printed until a later update draws it.", where it was
+`document.invalid`, whose message reads as if the file were broken: a stroke
+or a page background that is not a solid paint, a text frame with an inset,
+justified text, or a paragraph whose alignment or line height differs from
+its story's defaults. Its `details.field` is the element, such as
+`/pages/0/elements/3`, or the page's `background`, such as
+`/pages/0/background`. Every function that projects a page gives it:
+`renderPage`, `measure`, `exportDocument`, `renderMonoPageV6` and
+`projectForPrint`. It stays until E4 draws all of these; the scene's codes
+for what it does not draw yet (`scene.*_pending`) are E4's to map, and may
+map to it. `fixtures/engine-errors.json` has a case of each method,
 and `fixtures/engine-v6.json` the rasters and results that
 `tests/engine_v6.rs` holds the native functions to and that
 `wasm-node-equivalence.cjs` and `browser-equivalence.html` hold the module
@@ -1014,7 +1025,7 @@ module. The codes:
 | --- | --- |
 | request | `request.too_large`, `request.invalid_json`, `request.empty_batch` (a batch PDF of no label), `request.too_many_documents` (more batch PDF labels, records or sheet labels than one call takes) |
 | document | `document.invalid`, `document.limit_exceeded` |
-| render and export | `render.too_large`, `render.resource`, `render.barcode`, `render.qr`, `render.qr_too_small` (story E3-02: a QR code fitted to its box in fewer printer dots than it has modules; `details.field`, the element, such as `/pages/0/elements/3`, and `details.dots`, the dots it needs, for the `{dots}` of its message), `render.font` |
+| render and export | `render.too_large`, `render.resource`, `render.barcode`, `render.qr`, `render.qr_too_small` (story E3-02: a QR code fitted to its box in fewer printer dots than it has modules; `details.field`, the element, such as `/pages/0/elements/3`, and `details.dots`, the dots it needs, for the `{dots}` of its message), `render.font`, `render.unsupported` (story E3-21: a valid document the v5 code cannot draw yet; `details.field`, the element or the page's `background`) |
 | templates | `template.unclosed`, `template.unknown_field`, `template.unknown_transform`, `template.too_large`, `template.invalid_value` |
 | records and zone batches | `materialize.invalid_document`, `materialize.template` (`details.field`, the element), `materialize.limit_exceeded`, `batch.no_zones`, `batch.duplicate_zone` and `batch.unknown_zone` (`details.item`, the zone selection) |
 | label sheets | `sheet.invalid_dpi`, `sheet.empty_job`, `sheet.empty_layout`, `sheet.invalid_layout_id`, `sheet.invalid_paper`, `sheet.invalid_grid`, `sheet.slot_outside_paper`, `sheet.overlapping_slots`, `sheet.invalid_first_slot`, `sheet.label_size_mismatch` (`details.item`), `sheet.raster_too_large`, `sheet.limit_exceeded`, `sheet.geometry_overflow`, `sheet.invalid_document` and `sheet.render_failed` (`details.item`, the label) |
@@ -1063,9 +1074,12 @@ more images or fonts.", the fixture's fixed sentence. The editor shows no
 text of its own for it: its worker writes a refused resource's data into each
 call that needs it, so the call's outcome does not change.
 
-Story E3-06 added `print.too_large`, index 49 of the fixture's codes, and
+Story E3-06 added `print.too_large`, index 49 of the fixture's codes,
 story E3-05 `export.unsupported`, "This export format is not available
-yet.", index 50, the last.
+yet.", index 50, and story E3-21 `render.unsupported`, index 51, the last.
+The `layout.*` codes of the text layout (story E4-09) are not in the
+fixture yet: story E4-14, whose `measureText` returns them, adds them after
+it.
 
 ## Open for E2 and E4
 

@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! One paragraph laid out with parley, and its lines, clusters and glyphs
 //! read back into [`ParagraphLayout`].
+//!
+//! A layout is two steps: [`build`] shapes the paragraph and breaks it into
+//! lines, and [`read`] reads the lines, clusters and glyphs back. Between
+//! them, [`measure`] gives what a shrink-to-fit search compares to the frame
+//! (story E4-10), the widest line, the height, where the lines' text lies
+//! and their baselines, without reading the rest back: the same values, bit
+//! for bit, as the paragraph's [`Fit::of`] once read.
 
 use std::ops::Range;
 use std::sync::Arc;
 
 use parley::{
-    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, LayoutContext, OverflowWrap,
-    PositionedLayoutItem, StyleProperty, TextWrapMode,
+    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, Layout, LayoutContext,
+    OverflowWrap, PositionedLayoutItem, StyleProperty, TextWrapMode,
 };
 
 use super::fonts::Faces;
@@ -69,6 +76,86 @@ impl Utf16 {
     }
 }
 
+/// What a shrink-to-fit search reads of a paragraph's layout, in
+/// micrometres from the paragraph's top (decision 16 of the E4 stories). A
+/// line's text is its largest size tall, centred in its line box: the line
+/// box itself without a line height.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Fit {
+    /// The largest [`Line::natural_width`] of its lines.
+    pub(super) widest: f32,
+    /// [`ParagraphLayout::height`].
+    pub(super) height: f32,
+    /// The top of its first line's text: half its line box less its largest
+    /// size, 0 without a line height, negative below 1000 permille.
+    pub(super) lead: f32,
+    /// The lowest bottom of a line's text: its top plus half of its line
+    /// box and its largest size.
+    pub(super) text_bottom: f32,
+    /// The lowest [`Line::baseline`] of its lines.
+    pub(super) baseline: f32,
+    /// The lowest [`Line::baseline`] of its lines after the first, 0 with
+    /// one line.
+    pub(super) later_baseline: f32,
+}
+
+impl Fit {
+    /// The fit of a paragraph that is read back.
+    pub(super) fn of(layout: &ParagraphLayout) -> Self {
+        let mut fit = Self::empty(layout.height);
+        for (index, line) in layout.lines.iter().enumerate() {
+            let size = if line.clusters.is_empty() {
+                largest_size(&layout.spans, [0].into_iter())
+            } else {
+                largest_size(
+                    &layout.spans,
+                    layout.clusters[line.clusters.start as usize..line.clusters.end as usize]
+                        .iter()
+                        .map(|cluster| cluster.span),
+                )
+            };
+            fit.add_line(index, line.top, line.height, size, line.baseline);
+            fit.widest = fit.widest.max(line.natural_width);
+        }
+        fit
+    }
+
+    fn empty(height: f32) -> Self {
+        Self {
+            widest: 0.0,
+            height,
+            lead: 0.0,
+            text_bottom: 0.0,
+            baseline: 0.0,
+            later_baseline: 0.0,
+        }
+    }
+
+    /// Takes in the line `index` of the paragraph, whose box is `height`
+    /// tall at `top`, whose largest size is `size`, and whose baseline is
+    /// `baseline`, all from the paragraph's top.
+    fn add_line(&mut self, index: usize, top: f32, height: f32, size: f32, baseline: f32) {
+        if index == 0 {
+            self.lead = (height - size) / 2.0;
+        } else {
+            self.later_baseline = self.later_baseline.max(baseline);
+        }
+        self.text_bottom = self.text_bottom.max(top + (height + size) / 2.0);
+        self.baseline = self.baseline.max(baseline);
+    }
+}
+
+/// A paragraph that parley has shaped and broken into lines, before its
+/// lines, clusters and glyphs are read back.
+pub(super) struct Built {
+    layout: Layout<u32>,
+    /// The spans, with the face's ascent and descent read from the layout.
+    spans: Vec<Span>,
+    /// For a justified paragraph, each cluster's advance before
+    /// justification, in visual order line by line.
+    natural: Option<Vec<f32>>,
+}
+
 /// Lays out `paragraph`, whose runs, resolved, are `runs`, with faces that
 /// `faces` holds and has registered in `fonts`.
 pub(super) fn lay_out(
@@ -79,6 +166,25 @@ pub(super) fn lay_out(
     runs: &[ResolvedRun],
     frame: Frame,
 ) -> ParagraphLayout {
+    read(
+        build(layouts, fonts, faces, paragraph, runs, frame),
+        paragraph,
+        faces,
+        frame,
+    )
+}
+
+/// Shapes `paragraph` and breaks it into lines in `frame`, its runs,
+/// resolved, being `runs`, with faces that `faces` holds and has registered
+/// in `fonts`.
+pub(super) fn build(
+    layouts: &mut LayoutContext<u32>,
+    fonts: &mut FontContext,
+    faces: &Faces,
+    paragraph: &Paragraph<'_>,
+    runs: &[ResolvedRun],
+    frame: Frame,
+) -> Built {
     let text: &str = &paragraph.text;
     let utf16 = Utf16::new(text);
     let mut spans: Vec<Span> = runs[paragraph.runs.clone()]
@@ -165,6 +271,83 @@ pub(super) fn lay_out(
     // CSS starts an overflowing line.
     layout.break_all_lines(Some(frame.width));
 
+    // The root style is the first span's, whose metrics an empty paragraph
+    // takes; each span then takes the metrics of the first run it is seen
+    // in, line by line in visual order.
+    if let (Some(metrics), Some(span)) = (layout.root_span_metrics(), spans.first_mut()) {
+        span.ascent = metrics.ascent;
+        span.descent = metrics.descent;
+    }
+    let mut seen = vec![false; spans.len()];
+    for line in layout.lines() {
+        for run in line.runs() {
+            let run_metrics = run.font_metrics();
+            for cluster in run.visual_clusters() {
+                let span = cluster.style().brush as usize;
+                if let Some(seen) = seen.get_mut(span).filter(|seen| !**seen) {
+                    *seen = true;
+                    spans[span].ascent = run_metrics.ascent;
+                    spans[span].descent = run_metrics.descent;
+                }
+            }
+        }
+    }
+    Built {
+        layout,
+        spans,
+        natural,
+    }
+}
+
+/// The fit of `built` as [`read`] would give it ([`Fit::of`]), without
+/// reading its clusters and glyphs back.
+pub(super) fn measure(built: &Built, paragraph: &Paragraph<'_>) -> Fit {
+    let mut fit = Fit::empty(0.0);
+    let mut top = 0.0f32;
+    let mut lines = 0usize;
+    // The spans of each line's clusters, as `read` takes them.
+    let mut used: Vec<u32> = Vec::new();
+    for line in built.layout.lines() {
+        let metrics = line.metrics();
+        fit.widest = fit.widest.max(metrics.advance - metrics.hanging_advance);
+        used.clear();
+        for run in line.runs() {
+            used.extend(run.visual_clusters().map(|cluster| cluster.style().brush));
+        }
+        let (height, baseline, size) = if used.is_empty() {
+            vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height)
+        } else {
+            vertical_metrics(&built.spans, used.iter().copied(), paragraph.line_height)
+        };
+        fit.add_line(lines, top, height, size, top + baseline);
+        top += height;
+        lines += 1;
+    }
+    if lines == 0 {
+        let (height, baseline, size) =
+            vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height);
+        fit.add_line(0, 0.0, height, size, baseline);
+        top = height;
+    }
+    fit.height = top;
+    fit
+}
+
+/// Reads `built`, the layout of `paragraph` in `frame`, back into its lines,
+/// clusters and glyphs.
+pub(super) fn read(
+    built: Built,
+    paragraph: &Paragraph<'_>,
+    faces: &Faces,
+    frame: Frame,
+) -> ParagraphLayout {
+    let Built {
+        layout,
+        spans,
+        natural,
+    } = built;
+    let text: &str = &paragraph.text;
+    let utf16 = Utf16::new(text);
     let mut out = ParagraphLayout {
         spans: Vec::new(),
         lines: Vec::with_capacity(layout.len().max(1)),
@@ -174,13 +357,6 @@ pub(super) fn lay_out(
         align: paragraph.align,
         height: 0.0,
     };
-    // The root style is the first span's, whose metrics an empty paragraph
-    // takes.
-    if let (Some(metrics), Some(span)) = (layout.root_span_metrics(), spans.first_mut()) {
-        span.ascent = metrics.ascent;
-        span.descent = metrics.descent;
-    }
-    let mut seen = vec![false; spans.len()];
     let mut natural_index = 0;
     let mut top = 0.0f32;
     for line in layout.lines() {
@@ -194,14 +370,8 @@ pub(super) fn lay_out(
         // The clusters, in visual order, and the cluster of each glyph.
         let mut owners: Vec<u32> = Vec::new();
         for run in line.runs() {
-            let run_metrics = run.font_metrics();
             for cluster in run.visual_clusters() {
                 let span = cluster.style().brush;
-                if let Some(seen) = seen.get_mut(span as usize).filter(|seen| !**seen) {
-                    *seen = true;
-                    spans[span as usize].ascent = run_metrics.ascent;
-                    spans[span as usize].descent = run_metrics.descent;
-                }
                 let index = out.clusters.len() as u32;
                 let first_glyph = glyph_start + owners.len() as u32;
                 let mut missing = false;
@@ -284,7 +454,7 @@ pub(super) fn lay_out(
                     .unwrap_or(LineEnd::Wrap)
             }
         };
-        let (height, baseline) = if out.clusters.len() as u32 == cluster_start {
+        let (height, baseline, _) = if out.clusters.len() as u32 == cluster_start {
             vertical_metrics(&spans, [0].into_iter(), paragraph.line_height)
         } else {
             vertical_metrics(
@@ -316,7 +486,8 @@ pub(super) fn lay_out(
     if out.lines.is_empty() {
         // An empty paragraph, if parley gives it no line: one line for the
         // caret, in the root span's face (the span of the line feed).
-        let (height, baseline) = vertical_metrics(&spans, [0].into_iter(), paragraph.line_height);
+        let (height, baseline, _) =
+            vertical_metrics(&spans, [0].into_iter(), paragraph.line_height);
         let x = match paragraph.align {
             Align::Left | Align::Justify => 0.0,
             Align::Center => frame.width / 2.0,
@@ -373,27 +544,198 @@ fn soft_hyphen_end(
     Some(LineEnd::SoftHyphen(hyphen))
 }
 
-/// The height of a line whose clusters are of `used` spans, and its
-/// baseline below its top, as v5 lays out a line (`v5/render/runs.rs`):
-/// with a line height, the largest size times it, with the tallest ascent
-/// plus descent centred in it as CSS centres them (half-leading); without,
-/// the v4 layout, the largest size, with the baseline at its bottom.
+/// The height of a line whose clusters are of `used` spans, its baseline
+/// below its top, and its largest size, as v5 lays out a line
+/// (`v5/render/runs.rs`): with a line height, the largest size times it,
+/// with the tallest ascent plus descent centred in it as CSS centres them
+/// (half-leading); without, the v4 layout, the largest size, with the
+/// baseline at its bottom.
 fn vertical_metrics(
     spans: &[Span],
-    used: impl Iterator<Item = u32>,
+    used: impl Iterator<Item = u32> + Clone,
     line_height: Option<i64>,
-) -> (f32, f32) {
-    let (mut size, mut ascent, mut descent) = (0.0f32, 0.0f32, 0.0f32);
+) -> (f32, f32, f32) {
+    let size = largest_size(spans, used.clone());
+    let (mut ascent, mut descent) = (0.0f32, 0.0f32);
     for span in used.filter_map(|span| spans.get(span as usize)) {
-        size = size.max(span.size);
         ascent = ascent.max(span.ascent);
         descent = descent.max(span.descent);
     }
     match line_height {
         Some(permille) => {
             let height = size * (permille as f32 / 1000.0);
-            (height, (height - ascent - descent) / 2.0 + ascent)
+            (height, (height - ascent - descent) / 2.0 + ascent, size)
         }
-        None => (size, size),
+        None => (size, size, size),
+    }
+}
+
+/// The largest size of the `used` spans.
+fn largest_size(spans: &[Span], used: impl Iterator<Item = u32>) -> f32 {
+    used.filter_map(|span| spans.get(span as usize))
+        .fold(0.0f32, |size, span| size.max(span.size))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::{Fit, Frame, build, measure, read};
+    use crate::layout::{FontSources, LayoutRequest, TextEngine, story};
+    use crate::model::{Font, Story};
+    use crate::store::{ResourceStore, sha256_hex};
+
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/layout");
+
+    /// S2's frame as a v6 story, its `font` 0 and 1 being `f0` and `f1`.
+    fn s2_story(frame: &Value) -> Story {
+        let copy = |from: &Value, keys: &[&str]| {
+            let mut to = json!({});
+            for &key in keys {
+                if let Some(value) = from.get(key) {
+                    to[key] = match value.as_u64() {
+                        Some(index) if key == "font" => json!(format!("f{index}")),
+                        _ => value.clone(),
+                    };
+                }
+            }
+            to
+        };
+        let mut story = json!({
+            "id": "story",
+            "text": frame["text"],
+            "defaults": copy(
+                &frame["defaults"],
+                &["font", "size", "align", "lineHeight", "letterSpacing", "italic", "underline"],
+            ),
+        });
+        let runs: Vec<Value> = frame["runs"]
+            .as_array()
+            .expect("runs")
+            .iter()
+            .map(|run| {
+                let mut out = copy(
+                    run,
+                    &["font", "size", "italic", "underline", "letterSpacing"],
+                );
+                out["text"] = run["text"].clone();
+                out
+            })
+            .collect();
+        if !runs.is_empty() {
+            story["runs"] = json!(runs);
+        }
+        let paragraphs: Vec<Value> = frame["paragraphs"]
+            .as_array()
+            .expect("paragraphs")
+            .iter()
+            .map(|settings| copy(settings, &["align", "lineHeight"]))
+            .collect();
+        if !paragraphs.is_empty() {
+            story["paragraphs"] = json!(paragraphs);
+        }
+        serde_json::from_value(story).expect("a story")
+    }
+
+    /// What a shrink-to-fit search measures of a paragraph is what its layout
+    /// read back gives, bit for bit, wrapped and unwrapped, at two scales, on
+    /// each of S2's 200 frames: the search's scale is the scale whose layout
+    /// the frame then shows.
+    #[test]
+    fn measure_gives_what_the_layout_read_back_gives() {
+        let mut store = ResourceStore::new();
+        let mut fonts: Vec<Font> = Vec::new();
+        for (index, file) in ["dejavu-sans-400.ttf", "dejavu-sans-700.ttf"]
+            .iter()
+            .enumerate()
+        {
+            let bytes = std::fs::read(format!("{FIXTURES}/fonts/{file}")).expect("a face");
+            let sha256 = sha256_hex(&bytes);
+            store
+                .put(&sha256, "font/ttf", bytes)
+                .expect("the store takes the face");
+            fonts.push(
+                serde_json::from_value(json!({
+                    "id": format!("f{index}"), "family": "DejaVu Sans",
+                    "weight": if index == 0 { 400 } else { 700 }, "style": "normal",
+                    "source": { "resource": sha256 },
+                }))
+                .expect("a font"),
+            );
+        }
+        let frames: Vec<Value> = serde_json::from_str(
+            &std::fs::read_to_string(format!("{FIXTURES}/s2/frames-200.json")).expect("S2"),
+        )
+        .expect("JSON");
+        assert_eq!(frames.len(), 200);
+        let mut engine = TextEngine::new();
+        let (mut paragraphs, mut hanging, mut leading, mut several) = (0, 0, 0, 0);
+        for frame in &frames {
+            let story = s2_story(frame);
+            let width = frame["width"].as_f64().expect("width") as f32;
+            for wrap in [true, false] {
+                for scale in [1.0, 0.437] {
+                    let request = LayoutRequest {
+                        story: &story,
+                        fonts: &fonts,
+                        sources: FontSources {
+                            store: Some(&store),
+                            resources: &[],
+                        },
+                        width,
+                        wrap,
+                        scale,
+                    };
+                    let runs = engine.prepare(&request).expect("the story's runs");
+                    let frame_of = Frame { width, wrap, scale };
+                    for paragraph in story::paragraphs(&story, &runs) {
+                        let built = build(
+                            &mut engine.layouts,
+                            &mut engine.fonts,
+                            &engine.faces,
+                            &paragraph,
+                            &runs,
+                            frame_of,
+                        );
+                        hanging += usize::from(
+                            built
+                                .layout
+                                .lines()
+                                .any(|line| line.metrics().hanging_advance > 0.0),
+                        );
+                        let measured = measure(&built, &paragraph);
+                        let read_back = Fit::of(&read(built, &paragraph, &engine.faces, frame_of));
+                        let name = frame["name"].as_str().expect("a name");
+                        let bits = |fit: Fit| {
+                            [
+                                fit.widest,
+                                fit.height,
+                                fit.lead,
+                                fit.text_bottom,
+                                fit.baseline,
+                                fit.later_baseline,
+                            ]
+                            .map(f32::to_bits)
+                        };
+                        assert_eq!(
+                            bits(measured),
+                            bits(read_back),
+                            "{name}, wrap {wrap}, scale {scale}: {measured:?} against {read_back:?}"
+                        );
+                        paragraphs += 1;
+                        leading += usize::from(measured.lead != 0.0);
+                        several += usize::from(measured.later_baseline > 0.0);
+                    }
+                }
+            }
+        }
+        // Wrapped lines that end in spaces, which hang past the box and which
+        // neither counts in the line's width, are among them.
+        assert!(hanging > 100, "{hanging} paragraphs with a hanging line");
+        assert!(paragraphs >= 800, "{paragraphs} paragraphs");
+        // Paragraphs with a line height, whose text lies inside its line box,
+        // and paragraphs of several lines are among them too.
+        assert!(leading > 100, "{leading} paragraphs with a line height");
+        assert!(several > 100, "{several} paragraphs of several lines");
     }
 }
