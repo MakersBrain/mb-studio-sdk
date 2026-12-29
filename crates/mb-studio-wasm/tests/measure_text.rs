@@ -1145,7 +1145,56 @@ fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
             }
         }
     }
-    assert_eq!(tables, 2);
+    assert_eq!(tables, 3);
+}
+
+/// A story in the bitmap face, which story E4-11 lays out on whole dots
+/// outside the text engine, gives its table's clusters beside the JSON as
+/// six numbers each too: one a character of each line, each one cell wide,
+/// tiling the line, its line feed among them, flagged a space in a frame
+/// that wraps, and `layouts` and `cached` 0.
+#[test]
+fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
+    let request = bitmap_table_request();
+    let measured = measure_text(&request.to_string()).unwrap();
+    let metrics: Value = serde_json::from_str(&measured.metrics).unwrap();
+    let table = &metrics["table"];
+    assert!(table.get("clusters").is_none(), "{metrics}");
+    assert_eq!(
+        (&table["layouts"], &table["cached"]),
+        (&json!(0), &json!(0))
+    );
+    let lines = table["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 2, "{metrics}");
+    assert!(lines.iter().all(|line| line["paragraph"] == 0), "{metrics}");
+    let clusters = measured.clusters.unwrap();
+    let (clusters, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+    assert!(rest.is_empty());
+    let text: Vec<u16> = BITMAP_TEXT.encode_utf16().collect();
+    let cell = clusters[0][4];
+    assert!(cell > 0.0);
+    let mut next = 0;
+    for (index, row) in lines.iter().enumerate() {
+        let mut start = row["start"].as_f64().unwrap();
+        let mut x = 0.0;
+        while start < row["end"].as_f64().unwrap() {
+            let [from, to, line, left, advance, flags] = clusters[next];
+            next += 1;
+            assert_eq!((from, to, line), (start, start + 1.0, index as f64));
+            assert_eq!((left, advance), (x, cell), "line {index}");
+            let space = matches!(text[start as usize], 0x20 | 0x0a);
+            assert_eq!(flags as u64 & 2 == 2, space, "line {index} at {start}");
+            start = to;
+            x = f64::from((left + advance) as f32);
+        }
+    }
+    assert_eq!(next, clusters.len());
+    // The line feed is a cluster of the first line.
+    assert!(
+        clusters
+            .iter()
+            .any(|cluster| cluster[..3] == [1.0, 2.0, 0.0])
+    );
 }
 
 /// The faces of `fixtures/engine-text.json`, by the id its requests give
@@ -1171,7 +1220,9 @@ and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is
 ligature across two runs, and the editor's table (table: true) of a justified story of two \
 paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and \
 took from the engine's cache, so the first call lays both out and the second takes both from \
-the cache. A result's lengths are the layout's f32 micrometres, each written as the shortest \
+the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on \
+whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a \
+cluster of its first line. A result's lengths are the layout's f32 micrometres, each written as the shortest \
 decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 \
 stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: \
 true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, \
@@ -1293,7 +1344,31 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
     });
     calls.push(("the editor's table".to_owned(), table.clone()));
     calls.push(("the editor's table again, from the cache".to_owned(), table));
+    calls.push((
+        "the editor's table of a story in the bitmap face".to_owned(),
+        bitmap_table_request(),
+    ));
     calls
+}
+
+/// The story of [`bitmap_table_request`].
+const BITMAP_TEXT: &str = "A\nB CD EF";
+
+/// A request for the editor's table of a story without runs in the bitmap
+/// face, at 203 dpi, in a frame six cells wide that wraps: its first line
+/// holds the line feed, a cluster there (story E4-11), and it wraps at the
+/// space before `EF`.
+fn bitmap_table_request() -> Value {
+    json!({
+        "frame": frame_value("word-wrap", 7_000, 10_000),
+        "story": story_value(BITMAP_TEXT, json!({ "font": "bitmap", "size": 1_000 }), Value::Null),
+        "fonts": [{
+            "id": "bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+            "source": { "builtin": "bitmap-8x8" },
+        }],
+        "dpi": 203,
+        "table": true,
+    })
 }
 
 /// `fixtures/engine-text.json` holds what `measureText` returns natively for

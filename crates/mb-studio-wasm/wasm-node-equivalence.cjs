@@ -355,7 +355,7 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
     } else if (members !== "metrics") throw new Error(`measureText ${test.name}: returned ${members}`);
     if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
   }
-  if (tables !== 2) throw new Error(`measureText: ${tables} calls with the table`);
+  if (tables !== 3) throw new Error(`measureText: ${tables} calls with the table`);
   console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table`);
 }
 // Store-backed variants (story E2-35): each fixture document, read as version 5
