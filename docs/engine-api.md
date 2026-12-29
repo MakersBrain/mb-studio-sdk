@@ -1029,7 +1029,8 @@ copying them into objects (mb-studio's story E4-15). `metrics` is:
   building an object per cluster: the table is asked for on every
   keystroke, and as JSON objects its clusters cost about 1 to 1.8 ms at the
   median at 4x on S2's keystroke frame, 55 KB of JSON, where the array adds
-  about 0.2 ms and 32 KB beside 4 KB of JSON (decision 23).
+  about 0.2 ms and 32 KB beside 4 KB of JSON (decision 23; 0.13 to 0.15 ms
+  in the timings below).
 
   A story in the bitmap face alone is laid out on whole dots at `dpi` by
   v5's rules (story E4-11), not by the text engine, so its `layouts` and
@@ -1130,11 +1131,29 @@ the result read), under the 6 ms of a keystroke, and a search 0.46 ms at
 the median and 1.07 ms at the p95 (1.12 ms with the JSON), the slowest 2.29
 ms, so decision 15's closed-form first probe is not needed. Measured again,
 from the engine's caches, they took 0.71 ms and 0.59 ms at the p95. A
-second set of 10 loads gave 2.56 ms and 1.67 ms. With the editor's table,
-control pieces and story E4-12 merged, on the same machine loaded by other
-builds (a load average of about 20), 10 loads gave 3.43 ms and 2.22 ms at
-the p95, and runs alternating with the earlier build under the same load
-gave the same times. CI does not run it: its times depend on the machine.
+second set of 10 loads gave 2.56 ms and 1.67 ms. With control pieces and
+story E4-12 merged, on the same machine loaded by other builds (a load
+average of about 20), 10 loads of the call without the table gave 3.43 ms
+and 2.22 ms at the p95, and runs alternating with the earlier build under
+the same load gave the same times.
+
+Since decision 23 of the E4 stories, the script also times a keystroke's
+call with the editor's table (`table: true`; `?table=1` on the page): each
+round loads the page without the table and then with it, the order
+swapped every other round. With story E4-11 merged, on the same machine
+at a load average falling from 11 to 3, two sets of 10 rounds gave the
+call with the table, the request written, the clusters taken and the
+result read, 1.95 and 1.94 ms at the median and 2.70 and 2.64 ms at the
+p95, under the 6 ms of a keystroke, against 1.80 and 1.81 ms and 2.46 and
+2.39 ms without it. The medians differ by 0.15 and 0.13 ms, each round's
+by -0.03 to +0.31 ms. Measured again, from the engine's cache, the call
+took 0.28 and 0.37 ms at the median with the table and 0.14 and 0.17 ms
+without it. With the table a keystroke's result is 4,052 characters of
+JSON and a 32,424-byte array, without it 2,440 characters. Three earlier
+sets, at load averages of 6 to 30, gave 5.36, 11.65 and 4.19 ms at the
+p95 with the table, the second while the call without it took 4.92 ms at
+the p95, and medians that differ by 0.25, 0.16 and 0.24 ms. CI does not
+run it: its times depend on the machine.
 
 ## What crosses as bytes
 
