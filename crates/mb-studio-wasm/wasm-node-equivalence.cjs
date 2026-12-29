@@ -323,18 +323,40 @@ if (errorCodes.size !== messages.size) throw new Error(`codes without an error c
 console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCodes.size} codes`);
 // measureText (story E4-14): after the puts of fixtures/engine-text.json,
 // each of its calls returns the result it records natively, its members in
-// any order.
+// any order. It returns {metrics, clusters} (decision 23 of the E4 stories):
+// metrics the JSON, whose table holds no clusters, and, only for a request
+// with table: true, clusters, a Float64Array of six numbers a cluster that
+// equal the cluster objects the fixture lists, the lengths after Math.fround.
 {
   const engineText = readJson("fixtures/engine-text.json");
   const canonical = value => Array.isArray(value)
     ? value.map(canonical)
     : isPlainObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  const CLUSTER_MEMBERS = ["start", "end", "line", "x", "advance", "flags"];
+  let tables = 0;
   for (const put of engineText.puts) wasm.putResource(...readForms(put));
   for (const test of engineText.calls) {
-    const result = JSON.parse(wasm.measureText(JSON.stringify(test.request)));
-    if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(test.result))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
+    const measured = wasm.measureText(JSON.stringify(test.request));
+    const members = isPlainObject(measured) ? Object.keys(measured).sort().join() : typeof measured;
+    const result = JSON.parse(measured.metrics);
+    const expected = structuredClone(test.result);
+    if (test.request.table === true) {
+      tables += 1;
+      if (members !== "clusters,metrics" || !(measured.clusters instanceof Float64Array)) throw new Error(`measureText ${test.name}: returned ${members}`);
+      if ("clusters" in result.table) throw new Error(`measureText ${test.name}: the JSON holds the clusters`);
+      const listed = expected.table.clusters;
+      delete expected.table.clusters;
+      if (listed.length === 0 || measured.clusters.length !== listed.length * CLUSTER_MEMBERS.length) throw new Error(`measureText ${test.name}: ${measured.clusters.length} numbers for ${listed.length} clusters`);
+      listed.forEach((cluster, index) => CLUSTER_MEMBERS.forEach((member, offset) => {
+        const want = member === "x" || member === "advance" ? Math.fround(cluster[member]) : cluster[member];
+        const number = measured.clusters[index * CLUSTER_MEMBERS.length + offset];
+        if (number !== want) throw new Error(`measureText ${test.name}: cluster ${index} ${member} ${number} != ${want}`);
+      }));
+    } else if (members !== "metrics") throw new Error(`measureText ${test.name}: returned ${members}`);
+    if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
   }
-  console.log(`measureText: ${engineText.calls.length} calls`);
+  if (tables !== 2) throw new Error(`measureText: ${tables} calls with the table`);
+  console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table`);
 }
 // Store-backed variants (story E2-35): each fixture document, read as version 5
 // (only a version 5 document reads from the store), with every resource put

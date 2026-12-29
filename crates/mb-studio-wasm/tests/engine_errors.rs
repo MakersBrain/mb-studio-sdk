@@ -287,7 +287,7 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         }
         // Story E4-14.
         #[cfg(feature = "studio")]
-        "measureText" => mb_studio_wasm::measure_text_json(&text(0)).map(drop),
+        "measureText" => mb_studio_wasm::measure_text(&text(0)).map(drop),
         #[cfg(not(feature = "studio"))]
         "measureText" => return None,
         #[cfg(not(feature = "import-pdf"))]

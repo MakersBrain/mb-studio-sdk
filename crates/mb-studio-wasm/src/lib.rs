@@ -76,7 +76,7 @@ pub use imports::{DEFAULT_LAPOSTE_DPI, import_laposte, import_pdf};
 #[cfg(feature = "studio")]
 mod text;
 #[cfg(feature = "studio")]
-pub use text::measure_text_json;
+pub use text::{MeasuredText, TABLE_CLUSTER_STRIDE, measure_text};
 mod v6;
 pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{
@@ -1182,6 +1182,9 @@ mod pdf_bindings;
 #[cfg(all(target_arch = "wasm32", feature = "import-pdf"))]
 #[path = "wasm/pdf_types.rs"]
 mod pdf_types;
+#[cfg(all(target_arch = "wasm32", feature = "studio"))]
+#[path = "wasm/text_types.rs"]
+mod text_types;
 #[cfg(all(
     target_arch = "wasm32",
     any(feature = "studio", feature = "import-pdf")

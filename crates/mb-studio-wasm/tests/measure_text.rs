@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `measureText` (story E4-14), natively: `mb_studio_wasm::measure_text_json`.
+//! `measureText` (story E4-14), natively: `mb_studio_wasm::measure_text`.
 //!
 //! - Each of the 20 text frames of E4-10's frame fixture
 //!   (`crates/mb-studio-render/fixtures/layout/frames/document.json`) gives
@@ -18,7 +18,10 @@
 //!   of its face on the piece that ends there, its last; a justified line
 //!   gives its word spacing.
 //! - The editor's table (`table: true`) gives each kept line and its
-//!   clusters, and the paragraphs laid out and taken from the cache.
+//!   clusters, and the paragraphs laid out and taken from the cache. Its
+//!   clusters come beside the JSON as six numbers each (decision 23 of the
+//!   E4 stories), equal to the objects of `fixtures/engine-text.json`, its
+//!   lengths read as `f32`.
 //! - `retainResources` drops a face with its resource.
 //! - A record fills the story as `materialize` fills it, derived columns
 //!   included, and the result holds the story laid out.
@@ -28,8 +31,9 @@
 //! - `fixtures/engine-text.json` holds what `measureText` returns natively
 //!   for the 20 frames and for the cases above, with the faces to put first,
 //!   for the Node and Chromium runs to compare with the module's, and for
-//!   mb-studio's inline host (story E4-15). Run with `UPDATE_ENGINE_TEXT=1`
-//!   to rewrite it after a change that is meant to change it.
+//!   mb-studio's inline host (story E4-15), each table's clusters listed as
+//!   objects. Run with `UPDATE_ENGINE_TEXT=1` to rewrite it after a change
+//!   that is meant to change it.
 //!
 //! Each test thread has its own store and text engine.
 #![cfg(feature = "studio")]
@@ -38,7 +42,7 @@ use mb_studio_render::layout::{FontSources, FrameContext, TextEngine, TextFrame,
 use mb_studio_render::model::{Container, DocumentLimits, Element, StudioDocument, validate};
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use mb_studio_render::template::{self, Options};
-use mb_studio_wasm::{ErrorCode, StudioError, measure_text_json};
+use mb_studio_wasm::{ErrorCode, StudioError, TABLE_CLUSTER_STRIDE, measure_text};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -75,14 +79,57 @@ fn put_face(id: &str, file: &str) -> Value {
     })
 }
 
+/// The members of a cluster of the editor's table, in the order of its
+/// numbers in `MeasuredText::clusters` (decision 23 of the E4 stories).
+const CLUSTER_MEMBERS: [&str; TABLE_CLUSTER_STRIDE] =
+    ["start", "end", "line", "x", "advance", "flags"];
+
+/// What `measureText` returns for `request`, read as one value: `metrics`,
+/// parsed, its table's clusters, which a request with `table: true` gets
+/// beside the JSON and no other request gets, listed as the objects of
+/// `fixtures/engine-text.json` ([`cluster_object`]). The JSON's table holds
+/// no clusters of its own.
 fn measure(request: &Value) -> Value {
-    let result = measure_text_json(&request.to_string())
+    let measured = measure_text(&request.to_string())
         .unwrap_or_else(|error| panic!("{}: {}", error.code().as_str(), error.text()));
-    serde_json::from_str(&result).unwrap()
+    let mut metrics: Value = serde_json::from_str(&measured.metrics).unwrap();
+    let asked = request.get("table") == Some(&json!(true));
+    assert_eq!(measured.clusters.is_some(), asked, "{request}");
+    if let Some(clusters) = measured.clusters {
+        let table = metrics["table"].as_object_mut().unwrap();
+        assert!(!table.contains_key("clusters"), "the JSON holds clusters");
+        assert_eq!(clusters.len() % TABLE_CLUSTER_STRIDE, 0);
+        let objects = clusters
+            .chunks_exact(TABLE_CLUSTER_STRIDE)
+            .map(cluster_object)
+            .collect();
+        table.insert("clusters".to_owned(), Value::Array(objects));
+    }
+    metrics
+}
+
+/// A cluster's six numbers as the object that lists it: its offsets, line
+/// and flags as integers, and its x and advance, each an `f32` exactly, as
+/// the shortest decimal that reads back as that `f32`, as the JSON writes
+/// lengths.
+fn cluster_object(numbers: &[f64]) -> Value {
+    let mut object = serde_json::Map::new();
+    for (member, &number) in CLUSTER_MEMBERS.iter().zip(numbers) {
+        let value = if matches!(*member, "x" | "advance") {
+            let single = number as f32;
+            assert_eq!(f64::from(single), number, "{member} is not an f32");
+            serde_json::from_str(&serde_json::to_string(&single).unwrap()).unwrap()
+        } else {
+            assert!(number >= 0.0 && number.fract() == 0.0, "{member} {number}");
+            json!(number as u64)
+        };
+        object.insert((*member).to_owned(), value);
+    }
+    Value::Object(object)
 }
 
 fn refusal(request: &Value) -> StudioError {
-    measure_text_json(&request.to_string()).expect_err("the request is refused")
+    measure_text(&request.to_string()).expect_err("the request is refused")
 }
 
 fn field(error: &StudioError) -> Option<&str> {
@@ -972,6 +1019,57 @@ fn the_table_gives_each_kept_line_and_its_clusters() {
     assert!(clipped["lines"].as_array().unwrap().len() < lines.len());
 }
 
+/// Decision 23 of the E4 stories: with `table: true`, `measureText` gives
+/// the table's clusters beside the JSON, six numbers each, equal to the
+/// cluster objects of `fixtures/engine-text.json`, the offsets, lines and
+/// flags exactly and the lengths read as `f32`, as `Math.fround` reads them;
+/// the JSON's table is the fixture's without its clusters. Without the
+/// table, no clusters come.
+#[test]
+fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
+    for (id, file) in FACES {
+        put_face(id, file);
+    }
+    let recorded = json_file(FILE);
+    let mut tables = 0;
+    for call in recorded["calls"].as_array().unwrap() {
+        let name = &call["name"];
+        let measured = measure_text(&call["request"].to_string()).unwrap();
+        let metrics: Value = serde_json::from_str(&measured.metrics).unwrap();
+        let mut expected = call["result"].clone();
+        let Some(Value::Array(objects)) = expected
+            .get_mut("table")
+            .and_then(|table| table.as_object_mut())
+            .and_then(|table| table.remove("clusters"))
+        else {
+            assert_eq!(measured.clusters, None, "{name}");
+            assert_eq!(metrics, expected, "{name}");
+            continue;
+        };
+        tables += 1;
+        assert!(metrics["table"].get("clusters").is_none(), "{name}");
+        assert_eq!(metrics, expected, "{name}");
+        let clusters = measured.clusters.unwrap();
+        assert_eq!(clusters.len(), objects.len() * TABLE_CLUSTER_STRIDE);
+        assert!(!objects.is_empty(), "{name}");
+        for (index, (numbers, object)) in clusters
+            .chunks_exact(TABLE_CLUSTER_STRIDE)
+            .zip(&objects)
+            .enumerate()
+        {
+            for (member, &number) in CLUSTER_MEMBERS.iter().zip(numbers) {
+                let listed = object[*member].as_f64().unwrap();
+                let listed = match *member {
+                    "x" | "advance" => f64::from(listed as f32),
+                    _ => listed,
+                };
+                assert_eq!(number, listed, "{name}: cluster {index} {member}");
+            }
+        }
+    }
+    assert_eq!(tables, 2);
+}
+
 /// The faces of `fixtures/engine-text.json`, by the id its requests give
 /// each, with their files.
 const FACES: [(&str, &str); 4] = [
@@ -987,7 +1085,7 @@ host (story E4-15). puts are putResource's argument triples, {\"$file\": path} t
 file at the path from the repository's root: the DejaVu Sans subsets of \
 crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store \
 first. In calls, each request, the JSON of TextFrameRequest, with the result that \
-measureText returns for it natively, parsed: the 20 text frames of \
+measureText returns for it natively, its metrics parsed: the 20 text frames of \
 crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are \
 the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with \
 U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record \
@@ -996,7 +1094,12 @@ ligature across two runs, and the editor's table (table: true) of a justified st
 paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and \
 took from the engine's cache, so the first call lays both out and the second takes both from \
 the cache. A result's lengths are the layout's f32 micrometres, each written as the shortest \
-decimal that reads back as it. \
+decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 \
+stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: \
+true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, \
+line, x, advance, flags); a result here lists them as objects in its table's clusters, so the \
+offsets, lines and flags equal the array's numbers and Math.fround of each x and advance equals \
+the array's number. \
 crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.";
 
 /// The calls of `fixtures/engine-text.json`: a name and a request.
