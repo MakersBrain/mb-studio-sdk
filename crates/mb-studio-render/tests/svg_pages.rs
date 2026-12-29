@@ -20,6 +20,13 @@
 //!   own opacity is a `<g opacity>`.
 //! - The same scene gives the same bytes, each page's ids are its own, and
 //!   a page whose resources cannot be read is refused.
+//! - Where Inkscape is on `PATH`, it draws the pages as poppler draws the
+//!   PDF backend's (`svg_pages/inkscape.rs`, skipped without it unless
+//!   `MB_STUDIO_REQUIRE_INKSCAPE` is set; CI does not run it). Inkscape 1.4
+//!   does not clip a nested `<svg>` viewport to itself, so each image's
+//!   viewport sits in a group clipped to its box: resvg, librsvg and
+//!   poppler's render of the PDF clip either way, and only a render in
+//!   Inkscape shows the difference (the review of story E4-29).
 //!
 //! The PDF tools come from `PATH` (`tests/pdf_support`). The crate archive,
 //! which cannot build `pdf` nor `text-layout`, leaves this file and
@@ -35,6 +42,8 @@
 mod compare;
 #[path = "support/corpus.rs"]
 mod corpus;
+#[path = "svg_pages/inkscape.rs"]
+mod inkscape;
 #[allow(dead_code)]
 mod pdf_support;
 #[path = "svg_pages/reader.rs"]
@@ -366,6 +375,75 @@ fn every_corpus_page_draws_as_the_pdf_backend_s_page_and_holds_nothing_unsafe() 
         "the corpus's 18 pages, the valid documents' 7 and the sampler's 2"
     );
     assert!(gradients > 0);
+    assert!(
+        failures.is_empty(),
+        "(SVGs and renders in {}): {failures:#?}",
+        folder.display()
+    );
+}
+
+/// A design tool draws the SVGs as poppler draws the PDF backend's pages:
+/// Inkscape, where it is on `PATH` ([`inkscape`]), draws every corpus page
+/// and the hand-written page within [`Comparison`]'s tolerance, the images
+/// among them clipped to their boxes. Inkscape 1.4 does not clip a nested
+/// viewport to itself, which the group clipped to each image's box makes
+/// up for. The sampler's `paints` page is left out: Inkscape 1.4.4 fills
+/// the corner where its dashed square's outline begins and ends, which
+/// poppler and resvg leave empty, as the dash pattern there is a gap.
+#[test]
+fn inkscape_draws_the_pages_as_poppler_draws_the_pdf() {
+    let test = "inkscape_draws_the_pages_as_poppler_draws_the_pdf";
+    let Some(inkscape) = inkscape::Inkscape::find(test) else {
+        return;
+    };
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    let mut failures = Vec::new();
+    let mut compare = |name: &str, scene: &PageScene, svg: &str, pdf: &Path, page: u32| {
+        let (width, height) = pixels(scene);
+        let svg_path = write(&folder, &format!("{name}.svg"), svg.as_bytes());
+        let drawn = inkscape.render(&svg_path, width, height);
+        let poppler = tools.render_rgb_sized(pdf, page, width, height);
+        let comparison = Comparison::of(&poppler, &drawn);
+        if !comparison.within_tolerance() {
+            failures.push(format!("{name}: {comparison:?}"));
+        }
+    };
+    for (index, named) in documents().into_iter().enumerate() {
+        let document = &named.document;
+        let engine = RefCell::new(TextEngine::new());
+        let scenes = scenes(document, &engine);
+        let engine = engine.borrow();
+        let mut sources = SvgSources::new(document);
+        let mut pdf_sources = PdfSources::new(document);
+        if index < 18 {
+            sources.text = Some(&engine);
+            pdf_sources.text = Some(&engine);
+        }
+        let bytes = write_pdf(&scenes, &pdf_sources, &PdfOptions::default()).unwrap();
+        let pdf = write(&folder, &format!("{}.pdf", named.name), &bytes);
+        for (page, scene) in scenes.iter().enumerate() {
+            let name = format!("{}-{page}", named.name);
+            if name == "shape-sampler-1" {
+                continue;
+            }
+            let svg = write_svg(scene, &sources).unwrap();
+            compare(&name, scene, &svg, &pdf, page as u32 + 1);
+        }
+    }
+    let scene = exotic_scene();
+    let document = exotic_document();
+    let svg = write_svg(&scene, &SvgSources::new(&document)).unwrap();
+    let bytes = write_pdf(
+        std::slice::from_ref(&scene),
+        &PdfSources::new(&document),
+        &PdfOptions::default(),
+    )
+    .unwrap();
+    let pdf = write(&folder, "exotic.pdf", &bytes);
+    compare("exotic", &scene, &svg, &pdf, 1);
     assert!(
         failures.is_empty(),
         "(SVGs and renders in {}): {failures:#?}",
