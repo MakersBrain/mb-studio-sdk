@@ -1524,7 +1524,7 @@ These changes make the first release, 0.1.0.
   1,398,936 to 1,460,843 brotli, within story E2-05's ceilings and under
   spike S3's trigger, with no new crate; the PDF module is byte for byte
   the same, 3,496,554 bytes raw and 1,329,039 brotli (`npm run build` from
-  git archives of E4-23's branch at 8f58b53, on main at 50989da, and of
+  git archives of E4-23's 8f58b53, whose tree main has at a577589, and of
   this change, with the build stamp `unknown`).
 
 ### Fixed
