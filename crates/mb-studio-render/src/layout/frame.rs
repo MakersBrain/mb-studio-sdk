@@ -410,7 +410,7 @@ impl FrameLayout {
                     text: line.text.offset_by(paragraph.start),
                     baseline: self.baseline(paragraph, line),
                     width: line.width,
-                    pieces: pieces(paragraph, line, self.bitmap_of(index)),
+                    pieces: pieces(paragraph, line, self.bitmap.as_ref(), index),
                 })
                 .collect(),
             height: self.height,
@@ -418,26 +418,16 @@ impl FrameLayout {
             scale: self.scale,
         }
     }
-
-    /// The dot, the runs and the bits of the clusters of paragraph `index`
-    /// of a story in the bitmap face.
-    fn bitmap_of(&self, index: usize) -> Option<(f64, &[BitmapRun], &[Option<[u8; 8]>])> {
-        let bitmap = self.bitmap.as_ref()?;
-        Some((
-            bitmap.dot,
-            &bitmap.runs,
-            bitmap.cells.get(index).map_or(&[][..], Vec::as_slice),
-        ))
-    }
 }
 
-/// The pieces of `line`, of `paragraph`, as [`TextLine::pieces`] gives them,
-/// each in the bitmap face with what [`BitmapCells`] gives its cells, from
-/// `bitmap`: the dot, the runs and the paragraph's clusters' bits.
+/// The pieces of `line`, of `paragraph`, the story's paragraph `index`, as
+/// [`TextLine::pieces`] gives them, each of a story in the bitmap face with
+/// its cells from `bitmap`.
 fn pieces(
     paragraph: &PlacedParagraph,
     line: &Line,
-    bitmap: Option<(f64, &[BitmapRun], &[Option<[u8; 8]>])>,
+    bitmap: Option<&BitmapCells>,
+    index: usize,
 ) -> Vec<TextPiece> {
     let hyphen = match line.end {
         LineEnd::SoftHyphen(hyphen) => Some(hyphen),
@@ -459,16 +449,16 @@ fn pieces(
                 hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
                 missing: piece.missing,
                 control: piece.control,
-                bitmap: bitmap.and_then(|(dot, runs, bits)| {
-                    let style = runs.get(run.unwrap_or(0))?;
+                bitmap: bitmap.and_then(|bitmap| {
+                    let style = bitmap.runs.get(run.unwrap_or(0))?;
                     let clusters = piece.clusters.start as usize..piece.clusters.end as usize;
                     Some(BitmapPiece {
-                        dot,
+                        dot: bitmap.dot,
                         scale: style.scale,
                         advance: style.advance,
                         slant: style.slant,
                         underline: style.underline,
-                        cells: bits.get(clusters)?.to_vec(),
+                        cells: bitmap.cells.get(index)?.get(clusters)?.to_vec(),
                     })
                 }),
             }
