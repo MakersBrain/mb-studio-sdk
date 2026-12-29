@@ -1,0 +1,616 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! A text frame laid out (story E4-10): its story in the frame's content
+//! box, fitted as its `overflow` says, with the lines it keeps placed by its
+//! `verticalAlign`.
+//!
+//! - **The content box** is the frame's box less `inset` on each side, its
+//!   width and height clamped at 0, so a frame whose inset meets in its
+//!   middle lays its story out at width 0 rather than failing
+//!   (`layout.out_of_range`, which a negative width would give, stays
+//!   unreachable from a document; story E4-14). Lines are laid out in its
+//!   width; x counts from its left edge, y from its top.
+//! - **Wrapping.** `word-wrap` and `auto-height` wrap lines in the content
+//!   box's width; `no-wrap`, `clip` and `shrink-to-fit` lay out one line
+//!   per paragraph, as v5 (`v5/render.rs`, `text_embedded`;
+//!   `v5/render/runs.rs`, `lay_out`) and the canvas (mb-studio's
+//!   `ui/canvas/text-fit.ts`, `textStyle`) do, so that a label set to shrink
+//!   keeps its one line.
+//! - **Kept lines.** Every frame but an `auto-height` one keeps the lines
+//!   whose baseline lies inside the content box, and always the first, and
+//!   is drawn clipped to its box, as v5 keeps and clips them
+//!   (`v5/render.rs`, `lines_with_baseline_inside`; `runs.rs`, `lay_out`)
+//!   and the canvas clips them (`text-fit.ts`, `clipsText`). An
+//!   `auto-height` frame keeps every line and is as tall as its story plus
+//!   both insets.
+//! - **Vertical alignment** places the kept lines in the content box: their
+//!   top at its top, their middle at its middle, or their bottom at its
+//!   bottom, above its top when they are taller than it, as v5 places them.
+//! - **Shrink-to-fit** finds the largest scale, in permille, at most 1000,
+//!   at which every line is as narrow as the content box and the story as
+//!   short as it, by bisection on one scale of every run's size, in at most
+//!   [`MAX_SHRINK_LAYOUTS`] layouts; letter spacing does not scale, as in v5.
+//!   The scale's layouts are measured, not read back, and only the scale
+//!   found is read back; a failing layout stops at its first paragraph that
+//!   does not fit, and the paragraph cache keeps what each layout measured,
+//!   so laying the frame out again lays out nothing. When the story does
+//!   not fit at 1 permille it is laid out there, and drops its lines as
+//!   above. [`FrameContext::scale`] lays a shrink-to-fit frame out at a
+//!   scale the caller gives instead, in one layout: the editor's fallback
+//!   while the user types (mb-studio's E4-40 record).
+//! - **Overflow.** [`FrameLayout::overflows`] is true when a line is
+//!   dropped, when the story is shrunk, or when a frame that clips keeps a
+//!   line wider than its content box, which the clip cuts.
+//!
+//! Lengths are micrometres in `f32`, as the paragraphs' (E4-09), never
+//! rounded to dots: the frame's own lengths, whole micrometres, are
+//! converted as the layout converts sizes, and a scene that draws the frame
+//! rounds what it emits with its own conversions (`scene::build`,
+//! `coordinate` and `point`).
+
+use std::sync::Arc;
+
+use super::cache::{Cached, Key};
+use super::error::{LayoutError, LayoutErrorCode};
+use super::paragraph::{self, Built, Fit, Frame};
+use super::story::{self, Paragraph, ResolvedRun};
+use super::types::{Line, ParagraphLayout, PlacedParagraph, StoryLayout, TextRange};
+use super::{FontSources, LayoutRequest, TextEngine, key, place};
+use crate::model::generated::{ElementOverflow, ElementVerticalAlign};
+use crate::model::{Element, Font, Story};
+
+/// The most layouts a shrink-to-fit search makes: one at 1000 permille, then
+/// a bisection of the 1,000 scales below it in at most ten.
+pub const MAX_SHRINK_LAYOUTS: u32 = 11;
+
+/// How a frame fits its story (`overflow`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Overflow {
+    /// One line per paragraph, kept while its baseline is in the box.
+    NoWrap,
+    /// Lines wrapped in the box's width, kept while their baseline is in
+    /// the box.
+    WordWrap,
+    /// One line per paragraph, kept while its baseline is in the box, as
+    /// `no-wrap`.
+    Clip,
+    /// One line per paragraph, every run's size scaled down until the story
+    /// fits the box.
+    ShrinkToFit,
+    /// Lines wrapped in the box's width, every one kept, the frame as tall
+    /// as its story plus both insets.
+    AutoHeight,
+}
+
+impl Overflow {
+    /// Whether lines wrap in the content box's width.
+    #[must_use]
+    pub const fn wraps(self) -> bool {
+        matches!(self, Self::WordWrap | Self::AutoHeight)
+    }
+
+    /// Whether the frame keeps only the lines whose baseline is in its
+    /// content box, and is drawn clipped to its box: every mode but
+    /// `auto-height`.
+    #[must_use]
+    pub const fn clips(self) -> bool {
+        !matches!(self, Self::AutoHeight)
+    }
+}
+
+/// Where a frame places the lines it keeps (`verticalAlign`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum VerticalAlign {
+    /// Their top at the content box's top.
+    #[default]
+    Top,
+    /// Their middle at the content box's middle.
+    Middle,
+    /// Their bottom at the content box's bottom.
+    Bottom,
+}
+
+/// What the layout reads of a text frame: its box's size, its inset, how it
+/// fits its story and where it places its lines. Lengths are whole
+/// micrometres, as the document holds them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TextFrame {
+    /// The box's width.
+    pub width: u64,
+    /// The box's height. An `auto-height` frame's laid-out height is its
+    /// story's instead ([`FrameLayout::frame_height`]).
+    pub height: u64,
+    /// The space between the box and its content box, on each side.
+    pub inset: u64,
+    /// How the frame fits its story.
+    pub overflow: Overflow,
+    /// Where it places its lines.
+    pub vertical_align: VerticalAlign,
+}
+
+impl TextFrame {
+    /// The frame `element` is, or `None` when it is not a text frame. A
+    /// frame set along a path (story E4-13) gives its box all the same.
+    #[must_use]
+    pub fn of(element: &Element) -> Option<Self> {
+        let Element::Text {
+            transform,
+            inset,
+            overflow,
+            vertical_align,
+            ..
+        } = element
+        else {
+            return None;
+        };
+        Some(Self {
+            width: transform.width.0.get(),
+            height: transform.height.0.get(),
+            inset: u64::try_from(inset.0).unwrap_or(0),
+            overflow: match overflow {
+                ElementOverflow::NoWrap => Overflow::NoWrap,
+                ElementOverflow::WordWrap => Overflow::WordWrap,
+                ElementOverflow::Clip => Overflow::Clip,
+                ElementOverflow::ShrinkToFit => Overflow::ShrinkToFit,
+                ElementOverflow::AutoHeight => Overflow::AutoHeight,
+            },
+            vertical_align: match vertical_align {
+                ElementVerticalAlign::Top => VerticalAlign::Top,
+                ElementVerticalAlign::Middle => VerticalAlign::Middle,
+                ElementVerticalAlign::Bottom => VerticalAlign::Bottom,
+            },
+        })
+    }
+}
+
+/// What lays a frame out: the engine, where the bytes of the fonts'
+/// resources are, and, for the editor's fallback, a fixed scale.
+#[derive(Debug)]
+pub struct FrameContext<'a> {
+    /// The engine, whose faces and paragraph cache the layout uses.
+    pub engine: &'a mut TextEngine,
+    /// Where the bytes of the fonts' resources are.
+    pub sources: FontSources<'a>,
+    /// Lays a `shrink-to-fit` frame out at this scale, in permille from 1 to
+    /// 1000, in one layout, without searching (story E4-10 task 6): the
+    /// editor's fallback, which lays a frame out at its current scale while
+    /// the user types and searches when typing pauses (mb-studio's E4-40
+    /// record). The frame's lines are kept, placed and reported as at a
+    /// scale the search found. A frame of another overflow ignores it.
+    pub scale: Option<u16>,
+}
+
+/// A frame's content box: its box less its inset on each side, in
+/// micrometres from the box's top left corner.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ContentBox {
+    /// Its left edge: the inset.
+    pub x: f32,
+    /// Its top edge: the inset.
+    pub y: f32,
+    /// The width lines are laid out in: the box's less both insets, at
+    /// least 0.
+    pub width: f32,
+    /// Its height: the box's less both insets, at least 0; for an
+    /// `auto-height` frame, its story's.
+    pub height: f32,
+}
+
+/// A text frame laid out ([`layout_frame`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FrameLayout {
+    /// The story laid out in the content box's width, at
+    /// [`scale`](FrameLayout::scale) for a shrink-to-fit frame: every line,
+    /// the dropped ones included, which the editor's fallback may show
+    /// while the user types. Its x count from the content box's left edge,
+    /// and its y from the story's top, which is [`top`](FrameLayout::top)
+    /// below the content box's top.
+    pub story: StoryLayout,
+    /// The content box.
+    pub content: ContentBox,
+    /// The y of the story's top below the content box's top, where the
+    /// frame's vertical alignment places the lines it keeps: negative when
+    /// they are taller than the box and not set at its top.
+    pub top: f32,
+    /// How many of the story's lines the frame keeps, in order
+    /// ([`StoryLayout::lines`]): the first, and each after it whose
+    /// baseline is in the content box, or every line of an `auto-height`
+    /// frame. The others are dropped.
+    pub kept: usize,
+    /// Whether the frame is drawn clipped to its box: every overflow but
+    /// `auto-height`.
+    pub clipped: bool,
+    /// The frame's height as it is drawn: its box's, or for an
+    /// `auto-height` frame its [`height`](FrameLayout::height).
+    pub frame_height: f32,
+    /// The height the story needs at the content box's width, plus both
+    /// insets (`TextMetrics.height`): what an `auto-height` frame's height
+    /// is (E4-38).
+    pub height: f32,
+    /// A shrink-to-fit frame's scale, in permille from 1 to 1000
+    /// (`TextMetrics.scale`); `None` for another overflow.
+    pub scale: Option<u16>,
+    /// Whether the story does not fit the frame (`TextMetrics.overflows`):
+    /// a line is dropped, the story is shrunk, or a frame that clips keeps
+    /// a line wider than its content box.
+    pub overflows: bool,
+    /// How many times the story was laid out: 1, or up to
+    /// [`MAX_SHRINK_LAYOUTS`] for a shrink-to-fit search. The paragraphs
+    /// laid out are the story's [`layouts`](StoryLayout::layouts).
+    pub layouts: u32,
+}
+
+impl FrameLayout {
+    /// The lines the frame keeps, in order, with their paragraph.
+    pub fn lines(&self) -> impl Iterator<Item = (&PlacedParagraph, &Line)> + '_ {
+        self.story.lines().take(self.kept)
+    }
+
+    /// How many lines the frame drops.
+    #[must_use]
+    pub fn dropped(&self) -> usize {
+        self.story.lines().count() - self.kept
+    }
+
+    /// The baseline of `line`, of `paragraph`, in micrometres below the
+    /// content box's top.
+    #[must_use]
+    pub fn baseline(&self, paragraph: &PlacedParagraph, line: &Line) -> f32 {
+        self.top + paragraph.top + line.baseline
+    }
+
+    /// The frame's layout as `TextMetrics` gives it to the editor (mb-studio's
+    /// `engine.ts`; story E4-14 adds each line's pieces).
+    #[must_use]
+    pub fn metrics(&self) -> TextMetrics {
+        TextMetrics {
+            lines: self
+                .lines()
+                .map(|(paragraph, line)| TextLine {
+                    text: line.text.offset_by(paragraph.start),
+                    baseline: self.baseline(paragraph, line),
+                    width: line.width,
+                })
+                .collect(),
+            height: self.height,
+            overflows: self.overflows,
+            scale: self.scale,
+        }
+    }
+}
+
+/// A frame's layout as the editor reads it: mb-studio's `TextMetrics`
+/// (`engine.ts`), which `measureText` returns (story E4-14).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextMetrics {
+    /// The lines the frame keeps, in order.
+    pub lines: Vec<TextLine>,
+    /// [`FrameLayout::height`].
+    pub height: f32,
+    /// [`FrameLayout::overflows`].
+    pub overflows: bool,
+    /// [`FrameLayout::scale`].
+    pub scale: Option<u16>,
+}
+
+/// One line of [`TextMetrics`]: mb-studio's `TextLine`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextLine {
+    /// Its text, in the story's text laid out: `start` and `end` are its
+    /// UTF-16 offsets.
+    pub text: TextRange,
+    /// Its baseline, in micrometres below the content box's top.
+    pub baseline: f32,
+    /// Its width in the box ([`Line::width`]).
+    pub width: f32,
+}
+
+/// Lays out `story`, the story `frame` shows, whose runs name `fonts`, in the
+/// frame (see the module documentation).
+///
+/// # Errors
+///
+/// What [`TextEngine::lay_out`] refuses: a run in the bitmap face, a font
+/// whose bytes are missing or unreadable, and on a story that validation
+/// refuses first, runs that do not join to the text or a font not among
+/// `fonts`. A [`FrameContext::scale`] that is not from 1 to 1000 is
+/// [`LayoutErrorCode::OutOfRange`]; a frame's own lengths never are.
+pub fn layout_frame(
+    frame: &TextFrame,
+    story: &Story,
+    fonts: &[Font],
+    context: &mut FrameContext<'_>,
+) -> Result<FrameLayout, LayoutError> {
+    let inset = i128::from(frame.inset);
+    let inside = |length: u64| (i128::from(length) - 2 * inset).max(0) as f32;
+    let width = inside(frame.width);
+    let request = LayoutRequest {
+        story,
+        fonts,
+        sources: context.sources,
+        width,
+        wrap: frame.overflow.wraps(),
+        scale: 1.0,
+    };
+    let (story, scale, layouts) = match (frame.overflow, context.scale) {
+        (Overflow::ShrinkToFit, Some(permille)) => {
+            if !(1..=1000).contains(&permille) {
+                return Err(LayoutError::new(LayoutErrorCode::OutOfRange));
+            }
+            let request = LayoutRequest {
+                scale: scale_of(permille),
+                ..request
+            };
+            (context.engine.lay_out(&request)?, Some(permille), 1)
+        }
+        (Overflow::ShrinkToFit, None) => {
+            let (story, permille, layouts) =
+                context.engine.shrink(&request, inside(frame.height))?;
+            (story, Some(permille), layouts)
+        }
+        _ => (context.engine.lay_out(&request)?, None, 1),
+    };
+
+    let both_insets = 2.0 * frame.inset as f32;
+    let auto_height = frame.overflow == Overflow::AutoHeight;
+    let content = ContentBox {
+        x: frame.inset as f32,
+        y: frame.inset as f32,
+        width,
+        height: if auto_height {
+            story.height
+        } else {
+            inside(frame.height)
+        },
+    };
+    // The first line, and each after it whose baseline is in the box.
+    let lines = story.lines().count();
+    let kept = if frame.overflow.clips() {
+        1 + story
+            .lines()
+            .skip(1)
+            .take_while(|(paragraph, line)| paragraph.top + line.baseline <= content.height)
+            .count()
+    } else {
+        lines
+    };
+    // The kept lines end where the first dropped one starts.
+    let bottom = story
+        .lines()
+        .nth(kept)
+        .map_or(story.height, |(paragraph, line)| paragraph.top + line.top);
+    let top = match frame.vertical_align {
+        VerticalAlign::Top => 0.0,
+        VerticalAlign::Middle => (content.height - bottom) / 2.0,
+        VerticalAlign::Bottom => content.height - bottom,
+    };
+    let clipped = frame.overflow.clips();
+    let cut = clipped
+        && story
+            .lines()
+            .take(kept)
+            .any(|(_, line)| line.natural_width > content.width);
+    let height = story.height + both_insets;
+    Ok(FrameLayout {
+        content,
+        top,
+        kept,
+        clipped,
+        frame_height: if auto_height {
+            height
+        } else {
+            frame.height as f32
+        },
+        height,
+        overflows: kept < lines || scale.is_some_and(|permille| permille < 1000) || cut,
+        scale,
+        layouts,
+        story,
+    })
+}
+
+/// The scale `permille` stands for, as layouts and the cache take it.
+fn scale_of(permille: u16) -> f32 {
+    f32::from(permille) / 1000.0
+}
+
+/// One paragraph of a [`Probe`].
+enum Part {
+    /// Laid out and read back, from the cache.
+    Laid(Arc<ParagraphLayout>),
+    /// Laid out and measured by this probe, and kept under its key.
+    Built(Box<Built>, Key),
+    /// Measured before, by the search of an earlier layout of the frame,
+    /// whose fit the cache keeps under its key.
+    Measured(Key),
+}
+
+/// The story laid out at one scale of a shrink-to-fit search, paragraph by
+/// paragraph until one does not fit, or to its end.
+struct Probe {
+    permille: u16,
+    parts: Vec<Part>,
+    /// The height of its paragraphs.
+    height: f32,
+    /// Whether every paragraph so far is as narrow as the content box and
+    /// all of them as short as it.
+    fits: bool,
+}
+
+/// What a shrink-to-fit search lays out at each scale it tries: the story's
+/// paragraphs, their runs, and the content box.
+struct Search<'s> {
+    paragraphs: Vec<Paragraph<'s>>,
+    runs: Vec<ResolvedRun>,
+    has_runs: bool,
+    width: f32,
+    height: f32,
+}
+
+impl Search<'_> {
+    fn frame(&self, permille: u16) -> Frame {
+        Frame {
+            width: self.width,
+            wrap: false,
+            scale: scale_of(permille),
+        }
+    }
+}
+
+impl TextEngine {
+    /// Story E4-10 task 3: the largest scale in permille, at most 1000, at
+    /// which `request`'s story, unwrapped, has every line as narrow as the
+    /// request's width and is as short as `height`, found by bisection;
+    /// the story laid out at that scale, or at 1 permille when nothing
+    /// fits, and how many layouts the search made.
+    fn shrink(
+        &mut self,
+        request: &LayoutRequest<'_>,
+        height: f32,
+    ) -> Result<(StoryLayout, u16, u32), LayoutError> {
+        let request = LayoutRequest {
+            wrap: false,
+            ..*request
+        };
+        let runs = self.prepare(&request)?;
+        let search = Search {
+            paragraphs: story::paragraphs(request.story, &runs),
+            has_runs: !request.story.runs.is_empty(),
+            runs,
+            width: request.width,
+            height,
+        };
+        let before = self.counters.layouts;
+        let full = self.probe(&search, 1000);
+        let mut layouts = 1;
+        let probe = if full.fits {
+            full
+        } else {
+            // `lo` fits, or is 0 when no scale tried has; `hi` does not fit.
+            let (mut lo, mut hi) = (0u16, 1000u16);
+            let mut best = None;
+            let mut failed = full;
+            while hi - lo > 1 {
+                let mid = lo + (hi - lo) / 2;
+                let probe = self.probe(&search, mid);
+                layouts += 1;
+                if probe.fits {
+                    lo = mid;
+                    best = Some(probe);
+                } else {
+                    hi = mid;
+                    failed = probe;
+                }
+            }
+            match best {
+                Some(best) => best,
+                None => {
+                    // Nothing fits: the layout at 1 permille, which stopped
+                    // at its first paragraph that does not fit, to its end.
+                    debug_assert_eq!(failed.permille, 1);
+                    self.extend(&search, &mut failed, false);
+                    failed
+                }
+            }
+        };
+        debug_assert!(layouts <= MAX_SHRINK_LAYOUTS);
+        let permille = probe.permille;
+        let mut story = self.finish(&search, probe);
+        story.layouts = (self.counters.layouts - before) as u32;
+        Ok((story, permille, layouts))
+    }
+
+    /// The story of `search` laid out at `permille`, until a paragraph does
+    /// not fit.
+    fn probe(&mut self, search: &Search<'_>, permille: u16) -> Probe {
+        let mut probe = Probe {
+            permille,
+            parts: Vec::with_capacity(search.paragraphs.len()),
+            height: 0.0,
+            fits: true,
+        };
+        self.extend(search, &mut probe, true);
+        probe
+    }
+
+    /// Lays out the paragraphs of `search` that `probe` has not, at its
+    /// scale, and measures them: until one does not fit when `stop`, else
+    /// to the story's end. A paragraph whose layout or fit the cache holds
+    /// is not laid out again; one laid out here leaves its fit there.
+    fn extend(&mut self, search: &Search<'_>, probe: &mut Probe, stop: bool) {
+        let frame = search.frame(probe.permille);
+        for paragraph in &search.paragraphs[probe.parts.len()..] {
+            let key = key(paragraph, &search.runs, frame);
+            let (part, fit) = match self.cache.lookup(&key) {
+                Some(Cached::Layout(laid)) => {
+                    self.counters.hits += 1;
+                    let fit = Fit::of(&laid);
+                    (Part::Laid(laid), fit)
+                }
+                Some(Cached::Fit(fit)) => {
+                    self.counters.hits += 1;
+                    (Part::Measured(key), fit)
+                }
+                None => {
+                    let built = paragraph::build(
+                        &mut self.layouts,
+                        &mut self.fonts,
+                        &self.faces,
+                        paragraph,
+                        &search.runs,
+                        frame,
+                    );
+                    self.counters.layouts += 1;
+                    let fit = paragraph::measure(&built, paragraph);
+                    self.cache.insert_fit(key.clone(), fit);
+                    (Part::Built(Box::new(built), key), fit)
+                }
+            };
+            probe.height += fit.height;
+            if fit.widest > search.width || probe.height > search.height {
+                probe.fits = false;
+            }
+            probe.parts.push(part);
+            if stop && !probe.fits {
+                return;
+            }
+        }
+    }
+
+    /// The story of `probe`, every paragraph of which it laid out, read
+    /// back; the paragraphs it read back join the cache.
+    fn finish(&mut self, search: &Search<'_>, probe: Probe) -> StoryLayout {
+        debug_assert_eq!(probe.parts.len(), search.paragraphs.len());
+        let frame = search.frame(probe.permille);
+        let mut story = StoryLayout {
+            paragraphs: Vec::with_capacity(search.paragraphs.len()),
+            height: 0.0,
+            layouts: 0,
+        };
+        for (paragraph, part) in search.paragraphs.iter().zip(probe.parts) {
+            let laid = match part {
+                Part::Laid(laid) => laid,
+                Part::Built(built, key) => {
+                    let laid = Arc::new(paragraph::read(*built, paragraph, &self.faces, frame));
+                    self.cache.insert(key, Arc::clone(&laid));
+                    laid
+                }
+                Part::Measured(key) => {
+                    let laid = Arc::new(paragraph::lay_out(
+                        &mut self.layouts,
+                        &mut self.fonts,
+                        &self.faces,
+                        paragraph,
+                        &search.runs,
+                        frame,
+                    ));
+                    self.counters.layouts += 1;
+                    self.cache.insert(key, Arc::clone(&laid));
+                    laid
+                }
+            };
+            place(&mut story, paragraph, search.has_runs, laid);
+        }
+        debug_assert_eq!(story.height.to_bits(), probe.height.to_bits());
+        story
+    }
+}

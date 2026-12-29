@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The paragraph cache: each paragraph's layout under a key of all that
-//! changes it, the least recently used dropped first.
+//! changes it, the least recently used dropped first. A shrink-to-fit search
+//! (story E4-10) keeps there what it measured of a paragraph at a scale it
+//! tried, its [`Fit`], until the paragraph's layout at that scale replaces
+//! it.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+use super::paragraph::Fit;
 use super::types::{Align, Cluster, Glyph, GlyphRun, Line, ParagraphLayout, Span};
 
-/// How many paragraphs the cache keeps at most.
+/// How many paragraphs the cache keeps at most, laid out or measured.
 pub const MAX_CACHED_PARAGRAPHS: usize = 4096;
 
 /// About how many bytes of layouts the cache keeps at most. A paragraph
@@ -51,9 +55,19 @@ impl Key {
     }
 }
 
+/// What the cache holds under a key.
+#[derive(Debug, Clone)]
+pub(super) enum Cached {
+    /// The paragraph's layout.
+    Layout(Arc<ParagraphLayout>),
+    /// What a shrink-to-fit search measured of it, which its layout gives
+    /// too ([`Fit::of`]).
+    Fit(Fit),
+}
+
 #[derive(Debug)]
 struct Entry {
-    layout: Arc<ParagraphLayout>,
+    value: Cached,
     /// When it was last used.
     tick: u64,
     bytes: usize,
@@ -70,20 +84,43 @@ pub(super) struct Cache {
 }
 
 impl Cache {
-    /// The layout under `key`, which becomes the most recently used.
+    /// The layout under `key`, which becomes the most recently used; `None`
+    /// when the cache holds no layout under it, a fit alone included.
     pub(super) fn get(&mut self, key: &Key) -> Option<Arc<ParagraphLayout>> {
+        match self.lookup(key)? {
+            Cached::Layout(layout) => Some(layout),
+            Cached::Fit(_) => None,
+        }
+    }
+
+    /// What the cache holds under `key`, which becomes the most recently
+    /// used.
+    pub(super) fn lookup(&mut self, key: &Key) -> Option<Cached> {
         let entry = self.entries.get_mut(key)?;
         let stored = self.order.remove(&entry.tick)?;
         self.tick += 1;
         entry.tick = self.tick;
         self.order.insert(self.tick, stored);
-        Some(Arc::clone(&entry.layout))
+        Some(entry.value.clone())
     }
 
-    /// Keeps `layout` under `key`, dropping the least recently used layouts
-    /// past the bounds.
+    /// Keeps `layout` under `key`, in place of what the cache held under it,
+    /// dropping the least recently used entries past the bounds.
     pub(super) fn insert(&mut self, key: Key, layout: Arc<ParagraphLayout>) {
         let bytes = key.bytes() + layout_bytes(&layout);
+        self.keep(key, Cached::Layout(layout), bytes);
+    }
+
+    /// Keeps `fit` under `key`, unless the cache holds the layout there.
+    pub(super) fn insert_fit(&mut self, key: Key, fit: Fit) {
+        if self.entries.contains_key(&key) {
+            return;
+        }
+        let bytes = key.bytes() + size_of::<Entry>();
+        self.keep(key, Cached::Fit(fit), bytes);
+    }
+
+    fn keep(&mut self, key: Key, value: Cached, bytes: usize) {
         if bytes > MAX_CACHED_BYTES {
             return;
         }
@@ -92,7 +129,7 @@ impl Cache {
         if let Some(old) = self.entries.insert(
             Arc::clone(&key),
             Entry {
-                layout,
+                value,
                 tick: self.tick,
                 bytes,
             },
@@ -112,17 +149,17 @@ impl Cache {
         }
     }
 
-    /// How many layouts it keeps.
+    /// How many layouts and fits it keeps.
     pub(super) fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// About how many bytes its layouts and keys take.
+    /// About how many bytes its layouts, fits and keys take.
     pub(super) fn bytes(&self) -> usize {
         self.bytes
     }
 
-    /// Drops every layout.
+    /// Drops every layout and fit.
     pub(super) fn clear(&mut self) {
         self.entries.clear();
         self.order.clear();
@@ -181,6 +218,22 @@ mod tests {
         assert!(cache.get(&key("0")).is_some());
         assert!(cache.get(&key("1")).is_none());
         assert!(cache.get(&key("new")).is_some());
+    }
+
+    #[test]
+    fn a_fit_never_replaces_a_layout_and_a_layout_replaces_a_fit() {
+        let mut cache = Cache::default();
+        let fit = Fit {
+            widest: 1.0,
+            height: 2.0,
+        };
+        cache.insert_fit(key("measured"), fit);
+        assert!(cache.get(&key("measured")).is_none());
+        assert!(matches!(cache.lookup(&key("measured")), Some(Cached::Fit(held)) if held == fit));
+        cache.insert(key("measured"), layout());
+        cache.insert_fit(key("measured"), fit);
+        assert!(cache.get(&key("measured")).is_some());
+        assert_eq!(cache.len(), 1);
     }
 
     #[test]

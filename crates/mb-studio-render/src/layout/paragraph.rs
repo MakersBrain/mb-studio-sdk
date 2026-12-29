@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! One paragraph laid out with parley, and its lines, clusters and glyphs
 //! read back into [`ParagraphLayout`].
+//!
+//! A layout is two steps: [`build`] shapes the paragraph and breaks it into
+//! lines, and [`read`] reads the lines, clusters and glyphs back. Between
+//! them, [`measure`] gives what a shrink-to-fit search compares to the frame
+//! (story E4-10), the widest line and the height, without reading the rest
+//! back: the same values, bit for bit, as the paragraph's [`Fit::of`] once
+//! read.
 
 use std::ops::Range;
 use std::sync::Arc;
 
 use parley::{
-    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, LayoutContext, OverflowWrap,
-    PositionedLayoutItem, StyleProperty, TextWrapMode,
+    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, Layout, LayoutContext,
+    OverflowWrap, PositionedLayoutItem, StyleProperty, TextWrapMode,
 };
 
 use super::fonts::Faces;
@@ -69,6 +76,41 @@ impl Utf16 {
     }
 }
 
+/// What a shrink-to-fit search reads of a paragraph's layout: its widest
+/// line and its height, in micrometres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Fit {
+    /// The largest [`Line::natural_width`] of its lines.
+    pub(super) widest: f32,
+    /// [`ParagraphLayout::height`].
+    pub(super) height: f32,
+}
+
+impl Fit {
+    /// The fit of a paragraph that is read back.
+    pub(super) fn of(layout: &ParagraphLayout) -> Self {
+        Self {
+            widest: layout
+                .lines
+                .iter()
+                .map(|line| line.natural_width)
+                .fold(0.0, f32::max),
+            height: layout.height,
+        }
+    }
+}
+
+/// A paragraph that parley has shaped and broken into lines, before its
+/// lines, clusters and glyphs are read back.
+pub(super) struct Built {
+    layout: Layout<u32>,
+    /// The spans, with the face's ascent and descent read from the layout.
+    spans: Vec<Span>,
+    /// For a justified paragraph, each cluster's advance before
+    /// justification, in visual order line by line.
+    natural: Option<Vec<f32>>,
+}
+
 /// Lays out `paragraph`, whose runs, resolved, are `runs`, with faces that
 /// `faces` holds and has registered in `fonts`.
 pub(super) fn lay_out(
@@ -79,6 +121,25 @@ pub(super) fn lay_out(
     runs: &[ResolvedRun],
     frame: Frame,
 ) -> ParagraphLayout {
+    read(
+        build(layouts, fonts, faces, paragraph, runs, frame),
+        paragraph,
+        faces,
+        frame,
+    )
+}
+
+/// Shapes `paragraph` and breaks it into lines in `frame`, its runs,
+/// resolved, being `runs`, with faces that `faces` holds and has registered
+/// in `fonts`.
+pub(super) fn build(
+    layouts: &mut LayoutContext<u32>,
+    fonts: &mut FontContext,
+    faces: &Faces,
+    paragraph: &Paragraph<'_>,
+    runs: &[ResolvedRun],
+    frame: Frame,
+) -> Built {
     let text: &str = &paragraph.text;
     let utf16 = Utf16::new(text);
     let mut spans: Vec<Span> = runs[paragraph.runs.clone()]
@@ -165,6 +226,78 @@ pub(super) fn lay_out(
     // CSS starts an overflowing line.
     layout.break_all_lines(Some(frame.width));
 
+    // The root style is the first span's, whose metrics an empty paragraph
+    // takes; each span then takes the metrics of the first run it is seen
+    // in, line by line in visual order.
+    if let (Some(metrics), Some(span)) = (layout.root_span_metrics(), spans.first_mut()) {
+        span.ascent = metrics.ascent;
+        span.descent = metrics.descent;
+    }
+    let mut seen = vec![false; spans.len()];
+    for line in layout.lines() {
+        for run in line.runs() {
+            let run_metrics = run.font_metrics();
+            for cluster in run.visual_clusters() {
+                let span = cluster.style().brush as usize;
+                if let Some(seen) = seen.get_mut(span).filter(|seen| !**seen) {
+                    *seen = true;
+                    spans[span].ascent = run_metrics.ascent;
+                    spans[span].descent = run_metrics.descent;
+                }
+            }
+        }
+    }
+    Built {
+        layout,
+        spans,
+        natural,
+    }
+}
+
+/// The widest line of `built` and its height, as [`read`] would give them
+/// ([`Fit::of`]), without reading its clusters and glyphs back.
+pub(super) fn measure(built: &Built, paragraph: &Paragraph<'_>) -> Fit {
+    let mut widest = 0.0f32;
+    let mut height = 0.0f32;
+    let mut lines = 0usize;
+    // The spans of each line's clusters, as `read` takes them.
+    let mut used: Vec<u32> = Vec::new();
+    for line in built.layout.lines() {
+        let metrics = line.metrics();
+        widest = widest.max(metrics.advance - metrics.hanging_advance);
+        used.clear();
+        for run in line.runs() {
+            used.extend(run.visual_clusters().map(|cluster| cluster.style().brush));
+        }
+        let (line_height, _) = if used.is_empty() {
+            vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height)
+        } else {
+            vertical_metrics(&built.spans, used.iter().copied(), paragraph.line_height)
+        };
+        height += line_height;
+        lines += 1;
+    }
+    if lines == 0 {
+        height = vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height).0;
+    }
+    Fit { widest, height }
+}
+
+/// Reads `built`, the layout of `paragraph` in `frame`, back into its lines,
+/// clusters and glyphs.
+pub(super) fn read(
+    built: Built,
+    paragraph: &Paragraph<'_>,
+    faces: &Faces,
+    frame: Frame,
+) -> ParagraphLayout {
+    let Built {
+        layout,
+        spans,
+        natural,
+    } = built;
+    let text: &str = &paragraph.text;
+    let utf16 = Utf16::new(text);
     let mut out = ParagraphLayout {
         spans: Vec::new(),
         lines: Vec::with_capacity(layout.len().max(1)),
@@ -174,13 +307,6 @@ pub(super) fn lay_out(
         align: paragraph.align,
         height: 0.0,
     };
-    // The root style is the first span's, whose metrics an empty paragraph
-    // takes.
-    if let (Some(metrics), Some(span)) = (layout.root_span_metrics(), spans.first_mut()) {
-        span.ascent = metrics.ascent;
-        span.descent = metrics.descent;
-    }
-    let mut seen = vec![false; spans.len()];
     let mut natural_index = 0;
     let mut top = 0.0f32;
     for line in layout.lines() {
@@ -194,14 +320,8 @@ pub(super) fn lay_out(
         // The clusters, in visual order, and the cluster of each glyph.
         let mut owners: Vec<u32> = Vec::new();
         for run in line.runs() {
-            let run_metrics = run.font_metrics();
             for cluster in run.visual_clusters() {
                 let span = cluster.style().brush;
-                if let Some(seen) = seen.get_mut(span as usize).filter(|seen| !**seen) {
-                    *seen = true;
-                    spans[span as usize].ascent = run_metrics.ascent;
-                    spans[span as usize].descent = run_metrics.descent;
-                }
                 let index = out.clusters.len() as u32;
                 let first_glyph = glyph_start + owners.len() as u32;
                 let mut missing = false;
