@@ -141,7 +141,9 @@ pub enum ErrorCode {
     LaPosteNoStamps,
     /// `resource.missing`: a resource a version 5 document names with an
     /// empty `dataBase64` that the store does not hold; `details.field` is
-    /// the pointer of that data in the request (story E2-35).
+    /// the pointer of that data in the request (story E2-35). For
+    /// `measureText`, a font whose bytes the store does not hold, at
+    /// `/fonts/<i>/source/resource` (story E4-14).
     ResourceMissing,
     /// `resource.hash_mismatch`: `putResource` bytes whose SHA-256 is not
     /// the one given.
@@ -171,11 +173,33 @@ pub enum ErrorCode {
     /// differs from its story's defaults. `details.field` is the element,
     /// such as `/pages/0/elements/3`, or the page's background.
     RenderUnsupported,
+    // Story E4-14: the text layout's own refusals of a valid `measureText`
+    // request, each with `details.field` the source of the font at fault
+    // but `layout.out_of_range`.
+    /// `layout.font_unreadable`: a font whose bytes the store holds but
+    /// which are not a TrueType, OpenType, WOFF or WOFF2 face;
+    /// `details.field` is `/fonts/<i>/source/resource`.
+    LayoutFontUnreadable,
+    /// `layout.font_too_large`: a WOFF or WOFF2 face that unwraps, or says
+    /// it unwraps, to more than the 50 MiB of a resource, or a collection
+    /// whose first face takes more; `details.field` is
+    /// `/fonts/<i>/source/resource`.
+    LayoutFontTooLarge,
+    /// `layout.out_of_range`: a shrink-to-fit frame laid out at a fixed
+    /// `scale` outside 1 to 1000 permille; `details.field` is `/scale`. A
+    /// frame's own lengths never reach it: the layout clamps a content box
+    /// at 0 (story E4-10).
+    LayoutOutOfRange,
+    /// `layout.bitmap_pending`: a story in the built-in bitmap face, which
+    /// the layout does not lay out yet, or, once story E4-11 lays the face
+    /// out, a story that mixes it with an outline face; `details.field` is
+    /// `/fonts/<i>/source/builtin`.
+    LayoutBitmapPending,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 52] = [
+    pub const ALL: [Self; 56] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -230,6 +254,11 @@ impl ErrorCode {
         Self::ExportUnsupported,
         // Story E3-21.
         Self::RenderUnsupported,
+        // Story E4-14.
+        Self::LayoutFontUnreadable,
+        Self::LayoutFontTooLarge,
+        Self::LayoutOutOfRange,
+        Self::LayoutBitmapPending,
     ];
 
     /// The dotted lower-case code.
@@ -289,6 +318,11 @@ impl ErrorCode {
             Self::ExportUnsupported => "export.unsupported",
             // Story E3-21.
             Self::RenderUnsupported => "render.unsupported",
+            // Story E4-14.
+            Self::LayoutFontUnreadable => "layout.font_unreadable",
+            Self::LayoutFontTooLarge => "layout.font_too_large",
+            Self::LayoutOutOfRange => "layout.out_of_range",
+            Self::LayoutBitmapPending => "layout.bitmap_pending",
         }
     }
 
@@ -384,6 +418,17 @@ impl ErrorCode {
             Self::RenderUnsupported => {
                 "This design is valid, but part of it cannot be previewed or printed until a later \
                  update draws it."
+            }
+            // Story E4-14.
+            Self::LayoutFontUnreadable => {
+                "A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font."
+            }
+            Self::LayoutFontTooLarge => {
+                "A font of this text is larger than the label engine accepts."
+            }
+            Self::LayoutOutOfRange => "The text's shrink-to-fit scale is out of range.",
+            Self::LayoutBitmapPending => {
+                "The label engine cannot lay out this text in the bitmap font yet."
             }
         }
     }
@@ -696,6 +741,11 @@ mod tests {
                 ErrorCode::ExportUnsupported => 50,
                 // Story E3-21.
                 ErrorCode::RenderUnsupported => 51,
+                // Story E4-14.
+                ErrorCode::LayoutFontUnreadable => 52,
+                ErrorCode::LayoutFontTooLarge => 53,
+                ErrorCode::LayoutOutOfRange => 54,
+                ErrorCode::LayoutBitmapPending => 55,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

@@ -73,6 +73,10 @@ pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print
 mod imports;
 #[cfg(feature = "import-pdf")]
 pub use imports::{DEFAULT_LAPOSTE_DPI, import_laposte, import_pdf};
+#[cfg(feature = "studio")]
+mod text;
+#[cfg(feature = "studio")]
+pub use text::measure_text_json;
 mod v6;
 pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{
@@ -167,7 +171,9 @@ pub fn put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<()
 /// digits, and drops the others (story E2-47). The editor sends the hashes
 /// its open documents and running jobs use. A hash the store does not hold
 /// changes nothing; a later put of a dropped hash stores it again. Calls run
-/// one at a time, so no running call reads bytes it drops.
+/// one at a time, so no running call reads bytes it drops. The text engine
+/// of `measureText` drops the faces it read from the resources dropped
+/// (story E4-14), and reads a face again once its resource is put back.
 ///
 /// # Errors
 ///
@@ -184,6 +190,8 @@ pub fn retain_resources(keep_json: &str) -> Result<(), StudioError> {
     }
     let keep: HashSet<String> = keep.into_iter().collect();
     STORE.with(|store| store.borrow_mut().retain(&keep));
+    #[cfg(feature = "studio")]
+    text::retain_faces();
     Ok(())
 }
 

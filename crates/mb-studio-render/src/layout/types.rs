@@ -155,20 +155,27 @@ pub struct ParagraphLayout {
 
 impl ParagraphLayout {
     /// The pieces of `line`: its clusters in visual order, grouped while
-    /// they have one span and either all are or none is
-    /// [`MISSING`](ClusterFlags::MISSING) (spike S2's piece mode, which the
-    /// canvas draws one SVG `<text>` per piece in, and E4-14's pieces).
+    /// they have one span, either all are or none is
+    /// [`MISSING`](ClusterFlags::MISSING), and either all are or none is
+    /// [`CONTROL`](ClusterFlags::CONTROL) (spike S2's piece mode, which the
+    /// canvas draws one SVG `<text>` per piece in, and E4-14's pieces). A
+    /// ligature's continuation stays in the piece of the cluster that starts
+    /// the ligature, which holds its glyph, even where it is of the next
+    /// run, so that no piece starts inside a glyph.
     pub fn pieces<'a>(&'a self, line: &'a Line) -> impl Iterator<Item = Piece> + 'a {
         let clusters = &self.clusters[line.clusters.start as usize..line.clusters.end as usize];
         let mut index = 0;
         std::iter::from_fn(move || {
             let first = clusters.get(index)?;
             let missing = first.flags.contains(ClusterFlags::MISSING);
+            let control = first.flags.contains(ClusterFlags::CONTROL);
             let start = index;
             index += 1;
             while let Some(next) = clusters.get(index) {
-                if next.span != first.span || next.flags.contains(ClusterFlags::MISSING) != missing
-                {
+                let apart = next.span != first.span
+                    || next.flags.contains(ClusterFlags::MISSING) != missing
+                    || next.flags.contains(ClusterFlags::CONTROL) != control;
+                if apart && !next.flags.contains(ClusterFlags::LIGATURE_CONTINUATION) {
                     break;
                 }
                 index += 1;
@@ -186,6 +193,7 @@ impl ParagraphLayout {
                 x: first.x,
                 width: last.x + last.advance - first.x,
                 missing,
+                control,
             })
         })
     }
@@ -330,8 +338,14 @@ impl ClusterFlags {
     /// The cluster continues a ligature that a cluster before it starts.
     pub const LIGATURE_CONTINUATION: Self = Self(1 << 4);
     /// The cluster's face has no glyph for it and draws its `.notdef`: there
-    /// is no fallback across fonts in 1.0 (decision 10).
+    /// is no fallback across fonts in 1.0 (decision 10). Never a
+    /// [`CONTROL`](Self::CONTROL) cluster.
     pub const MISSING: Self = Self(1 << 5);
+    /// The cluster's text is control characters only (`char::is_control`),
+    /// such as a tab, a vertical tab or U+0085: the scene draws nothing for
+    /// it (story E4-12), and the canvas draws nothing either (E4-14), though
+    /// the face's `.notdef` keeps its advance.
+    pub const CONTROL: Self = Self(1 << 6);
 
     /// The flags of `self` and `other`.
     #[must_use]
@@ -348,8 +362,8 @@ impl ClusterFlags {
     /// The flags as bits: [`RTL`](Self::RTL) is 1,
     /// [`SPACE`](Self::SPACE) 2, [`WORD_START`](Self::WORD_START) 4,
     /// [`SOFT_WRAP`](Self::SOFT_WRAP) 8,
-    /// [`LIGATURE_CONTINUATION`](Self::LIGATURE_CONTINUATION) 16 and
-    /// [`MISSING`](Self::MISSING) 32.
+    /// [`LIGATURE_CONTINUATION`](Self::LIGATURE_CONTINUATION) 16,
+    /// [`MISSING`](Self::MISSING) 32 and [`CONTROL`](Self::CONTROL) 64.
     #[must_use]
     pub const fn bits(self) -> u8 {
         self.0
@@ -382,7 +396,8 @@ pub struct GlyphRun {
 /// A piece of a line ([`ParagraphLayout::pieces`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Piece {
-    /// The span of its clusters.
+    /// The span of its first cluster: of every cluster but a ligature's
+    /// continuation, which may be of the next span.
     pub span: u32,
     /// Its clusters, in [`ParagraphLayout::clusters`].
     pub clusters: Range<u32>,
@@ -394,4 +409,6 @@ pub struct Piece {
     pub width: f32,
     /// Whether its clusters are [`MISSING`](ClusterFlags::MISSING).
     pub missing: bool,
+    /// Whether its clusters are [`CONTROL`](ClusterFlags::CONTROL).
+    pub control: bool,
 }

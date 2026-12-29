@@ -61,8 +61,8 @@ pub use cache::{MAX_CACHED_BYTES, MAX_CACHED_PARAGRAPHS};
 pub use error::{LayoutError, LayoutErrorCode};
 pub use fonts::FontSources;
 pub use frame::{
-    ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS, Overflow, TextFrame, TextLine,
-    TextMetrics, VerticalAlign, layout_frame,
+    ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS, Overflow, TableCluster, TableLine,
+    TextFrame, TextLine, TextMetrics, TextPiece, TextTable, VerticalAlign, layout_frame,
 };
 pub use types::{
     Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Piece,
@@ -143,14 +143,7 @@ impl TextEngine {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            fonts: FontContext {
-                // No system font: only the documents' faces.
-                collection: Collection::new(CollectionOptions {
-                    shared: false,
-                    system_fonts: false,
-                }),
-                source_cache: SourceCache::default(),
-            },
+            fonts: new_font_context(),
             layouts: LayoutContext::new(),
             faces: Faces::default(),
             cache: Cache::default(),
@@ -264,11 +257,52 @@ impl TextEngine {
         self.faces.get(sha256).map(|face| face.data.as_slice())
     }
 
+    /// Drops each face whose resource `keep` does not keep, with its bytes,
+    /// and forgets each resource it refused that `keep` does not keep; a
+    /// later layout reads a dropped face again from its sources. Returns how
+    /// many faces it dropped.
+    ///
+    /// The engine's faces are copies of their resources' bytes, outside the
+    /// resource store's ceiling, so a module that drops resources from its
+    /// store drops their faces too (story E4-14, after E2-47's
+    /// `retainResources`). The font collection and parley's layout context,
+    /// which may hold a face's data, are made anew with the faces kept; the
+    /// cached layouts stay, as they hold no face's data and a face read again
+    /// from the same bytes lays them out the same.
+    pub fn retain_faces(&mut self, keep: impl Fn(&str) -> bool) -> usize {
+        let dropped = self.faces.retain(&keep);
+        if dropped > 0 {
+            let mut fonts = new_font_context();
+            self.faces.register_again(&mut fonts);
+            self.fonts = fonts;
+            self.layouts = LayoutContext::new();
+        }
+        dropped
+    }
+
+    /// How many faces the engine holds.
+    #[must_use]
+    pub fn faces(&self) -> usize {
+        self.faces.len()
+    }
+
     /// Drops every cached layout, and what searches measured; the faces
     /// stay.
     pub fn clear_cache(&mut self) {
         self.cache.clear();
         self.fits.clear();
+    }
+}
+
+/// A font context whose collection discovers no system font: only the
+/// documents' faces.
+fn new_font_context() -> FontContext {
+    FontContext {
+        collection: Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        }),
+        source_cache: SourceCache::default(),
     }
 }
 

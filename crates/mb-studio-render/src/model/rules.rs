@@ -584,19 +584,13 @@ fn stories(document: &StudioDocument, errors: &mut Errors) {
     }
     for (s, story) in document.stories.iter().enumerate() {
         let text = story.text.as_str();
-        if !story.runs.is_empty() && !runs_join_to(story, text) {
-            errors.push(ModelError::at(
-                ErrorCode::StoryRuns,
-                "A story's runs do not join to its text.",
-                format!("/stories/{s}/runs"),
-            ));
-        }
-        if story.paragraphs.len() > text.matches('\n').count() + 1 {
-            errors.push(ModelError::at(
-                ErrorCode::StoryParagraphs,
-                "A story has more paragraph settings than paragraphs.",
-                format!("/stories/{s}/paragraphs"),
-            ));
+        // Rule 4, then rule 5: one frame per story, then the reserved
+        // `frames`.
+        let (threading, rule_4): (Vec<_>, Vec<_>) = check_story(story)
+            .into_iter()
+            .partition(|error| error.code == ErrorCode::StoryThreading);
+        for error in rule_4 {
+            errors.push(at_story(error, s));
         }
         if frames.get(story.id.as_str()).copied().unwrap_or(0) != 1 {
             errors.push(ModelError::at(
@@ -605,17 +599,53 @@ fn stories(document: &StudioDocument, errors: &mut Errors) {
                 format!("/stories/{s}"),
             ));
         }
-        if !story.frames.is_empty() {
-            errors.push(ModelError::at(
-                ErrorCode::StoryThreading,
-                "Threaded frames are reserved for flow mode.",
-                format!("/stories/{s}/frames"),
-            ));
+        for error in threading {
+            errors.push(at_story(error, s));
         }
         if check_template(text).is_err() {
             errors.push(bad_expression(format!("/stories/{s}/text")));
         }
     }
+}
+
+/// The rules of `validate` on one story alone, as it checks each of a
+/// document's: rule 4, its runs join to its text and it has no more
+/// paragraph settings than paragraphs, and rule 5's reserved `frames`. Each
+/// error's field is a pointer from the story (`/runs`, `/paragraphs`,
+/// `/frames`). The engine's `measureText`, which takes one story without
+/// its document, checks it with them (story E4-14); the rules that need the
+/// document, such as rule 5's one frame per story, are the document's.
+pub fn check_story(story: &super::Story) -> Vec<ModelError> {
+    let text = story.text.as_str();
+    let mut errors = Vec::new();
+    if !story.runs.is_empty() && !runs_join_to(story, text) {
+        errors.push(ModelError::at(
+            ErrorCode::StoryRuns,
+            "A story's runs do not join to its text.",
+            "/runs".to_owned(),
+        ));
+    }
+    if story.paragraphs.len() > text.matches('\n').count() + 1 {
+        errors.push(ModelError::at(
+            ErrorCode::StoryParagraphs,
+            "A story has more paragraph settings than paragraphs.",
+            "/paragraphs".to_owned(),
+        ));
+    }
+    if !story.frames.is_empty() {
+        errors.push(ModelError::at(
+            ErrorCode::StoryThreading,
+            "Threaded frames are reserved for flow mode.",
+            "/frames".to_owned(),
+        ));
+    }
+    errors
+}
+
+/// An error of [`check_story`] at the story `s` of a document.
+fn at_story(error: ModelError, s: usize) -> ModelError {
+    let field = error.details.field.unwrap_or_default();
+    ModelError::at(error.code, error.message, format!("/stories/{s}{field}"))
 }
 
 fn runs_join_to(story: &super::Story, text: &str) -> bool {
@@ -876,5 +906,44 @@ fn geometry_and_outputs(document: &StudioDocument, errors: &mut Errors) {
                 format!("/outputs/{o}/media/preset"),
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_story;
+    use crate::model::{ErrorCode, Story};
+    use serde_json::json;
+
+    /// A story alone breaks rule 4 and rule 5's reserved `frames` as
+    /// `validate` reports them, at pointers from the story.
+    #[test]
+    fn a_story_alone_is_checked_at_its_own_pointers() {
+        let story = |extra: serde_json::Value| -> Story {
+            let mut value =
+                json!({ "id": "s", "defaults": { "font": "f", "size": 4000 }, "text": "Mug\ncup" });
+            for (key, member) in extra.as_object().unwrap() {
+                value[key] = member.clone();
+            }
+            serde_json::from_value(value).unwrap()
+        };
+        assert!(check_story(&story(json!({}))).is_empty());
+        let errors = check_story(&story(json!({
+            "runs": [{ "text": "Mug" }],
+            "paragraphs": [{}, {}, {}],
+            "frames": ["a"],
+        })));
+        let found: Vec<(ErrorCode, Option<&str>)> = errors
+            .iter()
+            .map(|error| (error.code, error.details.field.as_deref()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (ErrorCode::StoryRuns, Some("/runs")),
+                (ErrorCode::StoryParagraphs, Some("/paragraphs")),
+                (ErrorCode::StoryThreading, Some("/frames")),
+            ]
+        );
     }
 }

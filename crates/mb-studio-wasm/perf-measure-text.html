@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<meta charset="utf-8">
+<title>measureText timings</title>
+<pre id="result">running</pre>
+<script type="module">
+// The timings of measureText (story E4-14) in the module the package ships,
+// at the CPU throttling scripts/perf_measure_text.mjs sets: spike S2's
+// keystroke set, each state once, and S2's 45 shrink-to-fit frames, each
+// searched once without a fixed scale (decision 15 of the E4 stories), then
+// each again from the engine's caches. S2's frames become requests as
+// crates/mb-studio-render/tests/layout.rs makes them v6 stories: font 0 and
+// 1 are DejaVu Sans Book and Bold, f0 and f1.
+const out = document.getElementById("result");
+const layout = "../mb-studio-render/fixtures/layout";
+try {
+  const wasm = await import("./pkg/web/mb_studio_wasm.js");
+  await wasm.default();
+  const hex = bytes => [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  const fonts = [];
+  for (const [index, file, weight] of [[0, "dejavu-sans-400.ttf", 400], [1, "dejavu-sans-700.ttf", 700]]) {
+    const bytes = new Uint8Array(await fetch(`${layout}/fonts/${file}`).then(response => response.arrayBuffer()));
+    const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
+    wasm.putResource(sha256, "font/ttf", bytes);
+    fonts.push({id: `f${index}`, family: "DejaVu Sans", weight, style: "normal", source: {resource: sha256}});
+  }
+  const copy = (from, keys) => Object.fromEntries(keys.filter(key => key in from)
+    .map(key => [key, key === "font" ? `f${from[key]}` : from[key]]));
+  const request = (frame, index) => {
+    const story = {id: `story-${index}`, defaults: copy(frame.defaults, ["font", "size", "align", "lineHeight", "letterSpacing", "italic", "underline"]), text: frame.text};
+    const runs = frame.runs.map(run => ({text: run.text, ...copy(run, ["font", "size", "italic", "underline", "letterSpacing"])}));
+    if (runs.length) story.runs = runs;
+    const paragraphs = frame.paragraphs.map(settings => copy(settings, ["align", "lineHeight"]));
+    if (paragraphs.length) story.paragraphs = paragraphs;
+    const named = new Set([story.defaults.font, ...runs.map(run => run.font).filter(Boolean)]);
+    return {
+      frame: {id: `frame-${index}`, type: "text", story: story.id, overflow: frame.overflow ?? "word-wrap",
+        transform: {x: 0, y: 0, width: Math.round(frame.width), height: Math.round(frame.height)}},
+      story,
+      fonts: fonts.filter(font => named.has(font.id)),
+    };
+  };
+  const frames = (await fetch(`${layout}/s2/frames-200.json`).then(response => response.json())).map(request);
+  const keystroke = (await fetch(`${layout}/s2/frames-keystroke.json`).then(response => response.json()))
+    .map(frame => request(frame, "keystroke"));
+  const now = () => performance.now();
+  const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
+  // One call, as the canvas makes it: the call alone, and with the request
+  // written and the result read.
+  const time = body => {
+    const t0 = now();
+    const text = JSON.stringify(body);
+    const t1 = now();
+    const result = wasm.measureText(text);
+    const t2 = now();
+    JSON.parse(result);
+    return [t2 - t1, now() - t0];
+  };
+  const shrink = frames.filter(body => body.frame.overflow === "shrink-to-fit");
+  // S2 laid its 200 frames out first; here the 155 that do not shrink, so
+  // that the 45 that do are searched with nothing cached.
+  const start = now();
+  for (const body of frames.filter(body => body.frame.overflow !== "shrink-to-fit")) wasm.measureText(JSON.stringify(body));
+  const warmUp = now() - start;
+  const timings = {keystroke: [], keystrokeWithJson: [], shrink: [], shrinkWithJson: [], shrinkAgain: [], keystrokeAgain: []};
+  const run = async (bodies, call, withJson) => {
+    for (const body of bodies) {
+      await nextFrame();
+      const [alone, all] = time(body);
+      timings[call].push(alone);
+      if (withJson) timings[withJson].push(all);
+    }
+  };
+  await run(keystroke, "keystroke", "keystrokeWithJson");
+  await run(shrink, "shrink", "shrinkWithJson");
+  await run(shrink, "shrinkAgain");
+  await run(keystroke, "keystrokeAgain");
+  window.measureTextTimings = {crossOriginIsolated, warmUp, timings, shrinkFrames: shrink.map(body => body.frame.id)};
+  out.textContent = "MB_WASM_BROWSER_PASS";
+} catch (error) {
+  out.textContent = `failed: ${error?.stack ?? JSON.stringify(error)}`;
+}
+</script>
