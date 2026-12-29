@@ -53,14 +53,19 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
   documents that pass the schema and break one of the rules below. Each one
   is the marked document with one change, named after the rule it breaks.
 - [fixtures/v6/sampler/shape-sampler.mbs.json](../fixtures/v6/sampler/shape-sampler.mbs.json):
-  every shape kind with solid paints, one per cell of a 25 mm grid and each
-  named after what it shows (story E4-05): rectangles with and without
-  corners and outlines, ellipses, triangles, polygons and stars with each
-  join, rounded and varied corners, lines in boxes of no height and in
-  12 mm boxes, paths, and what draws nothing. The scene's tests hold its
-  scene to `crates/mb-studio-render/fixtures/scene/sampler/`, and the
-  browser test of story E4-37 compares the canvas with the engine's render
-  of it.
+  every shape kind, paint and outline, one per cell of a 25 mm grid and
+  each named after what it shows. Its page `shapes` has every kind with
+  solid paints (story E4-05): rectangles with and without corners and
+  outlines, ellipses, triangles, polygons and stars with each join, rounded
+  and varied corners, lines in boxes of no height and in 12 mm boxes, paths,
+  and what draws nothing. Its page `paints` has gradients, patterns and
+  dashes (story E4-06): linear and radial gradients on every kind, paths'
+  gradients in boxes their geometry does not fill, gradient and pattern
+  outlines, each pattern at sizes from below 0.5 mm to past 20 mm, turned
+  and translucent paints, and dashed and dotted outlines with each cap. The
+  scene's tests hold its scene to
+  `crates/mb-studio-render/fixtures/scene/sampler/`, and the browser test of
+  story E4-37 compares the canvas with the engine's render of it.
 - [fixtures/v6/converted/](../fixtures/v6/converted/): the four known v5
   labels converted by `tools/convert-v5` (story E1-18), each with the
   converter's report and the thermal record of what it printed in v5, which
