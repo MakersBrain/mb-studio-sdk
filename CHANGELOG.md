@@ -1045,10 +1045,10 @@ These changes make the first release, 0.1.0.
   which CI does not run, and `s2/frames-keystroke.json`, S2's keystroke
   set, in `fixtures/layout/`). The Studio module, which now carries the
   text layout (parley, its shaper and its font readers), grows from
-  3,456,549 to 4,797,878 bytes raw and from 977,108 to 1,383,351 brotli,
+  3,456,549 to 4,797,878 bytes raw and from 977,108 to 1,383,374 brotli,
   within its ceilings of 6,100,000 and 2,000,000; the PDF module, whose
-  error codes gain the four, goes from 3,496,167 to 3,496,546 bytes raw
-  and from 1,328,736 to 1,328,140 brotli (`npm run build` of each tree's
+  error codes gain the four, goes from 3,496,167 to 3,496,554 bytes raw
+  and from 1,328,736 to 1,327,540 brotli (`npm run build` of each tree's
   git archive, main at 32fe1ef, build stamp `unknown`).
 
 ### Fixed
