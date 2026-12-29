@@ -1533,12 +1533,13 @@ These changes make the first release, 0.1.0.
   `fixtures/engine-outputs.json` gains three SVG calls for the Node and
   Chromium runs; no golden, scene record or thermal record changes.
   The Studio module, which now reaches `scene::build_page` and
-  `backend::svg`, goes from 4,836,463 to 5,027,142 bytes raw and from
-  1,398,936 to 1,460,843 brotli, within story E2-05's ceilings and under
-  spike S3's trigger, with no new crate; the PDF module is byte for byte
-  the same, 3,496,554 bytes raw and 1,329,039 brotli (`npm run build` from
-  git archives of E4-23's 8f58b53, whose tree main has at a577589, and of
-  this change, with the build stamp `unknown`).
+  `backend::svg`, goes from 4,837,151 to 5,028,588 bytes raw and from
+  1,397,974 to 1,460,590 brotli, within story E2-05's ceilings and under
+  spike S3's trigger, with no new crate; the PDF module keeps its
+  3,497,039 bytes raw and 1,328,623 brotli (CI's `npm run build` of main
+  at a577589 and of this change at 41c5ec6, each stamped with its commit;
+  a local build's brotli size moves by some hundreds of bytes from one
+  build to the next).
 
 ### Fixed
 
