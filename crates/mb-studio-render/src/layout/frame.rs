@@ -83,6 +83,7 @@
 //! rounds what it emits with its own conversions (`scene::build`,
 //! `coordinate` and `point`).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::bitmap::{self, FACE};
@@ -792,7 +793,13 @@ pub fn layout_frame(
     let height = story.height + both_insets;
     let bitmap = match dpi {
         Some(dpi) => {
-            let cells = place_mixed(&mut story, request.story, top, dpi, context.engine);
+            let cells = place_mixed(
+                &mut story,
+                request.story,
+                top,
+                dpi,
+                &mut context.engine.placements,
+            );
             Some(mixed_cells(
                 request.story,
                 fonts,
@@ -822,65 +829,87 @@ pub fn layout_frame(
     })
 }
 
-/// What [`layout_frame`] keeps of a paragraph of a story that mixes the
-/// bitmap face with an outline face (story E4-51) while the engine's cache
-/// holds its layout, so that a frame laid out again from the cache neither
-/// reads its cells again nor copies it to move its lines.
+/// What [`layout_frame`] keeps of the paragraphs of the stories that mix
+/// the bitmap face with an outline face (story E4-51) it laid out last, so
+/// that a frame laid out again from the engine's cache neither reads its
+/// cells again nor copies its paragraphs to move their lines on dots: by
+/// the address of each paragraph's cached layout, for as long as the cache
+/// holds it and the frame is among the last [`KEPT_LAYOUTS`] laid out.
+#[derive(Debug, Default)]
+pub(super) struct Placements {
+    by_layout: HashMap<usize, Placed>,
+    /// How many frames that mix the faces were laid out.
+    layouts: u64,
+}
+
+impl Placements {
+    /// Forgets every paragraph.
+    pub(super) fn clear(&mut self) {
+        self.by_layout.clear();
+    }
+}
+
+/// How many frames that mix the faces [`Placements`] keeps the paragraphs
+/// of: a layout of the frames of a page, each laid out again as the editor
+/// changes one, reads each from what it kept. Each frame's paragraphs are
+/// kept as moved, a copy of their cached layout beyond the cache's bytes.
+const KEPT_LAYOUTS: u64 = 8;
+
+/// One paragraph of [`Placements`].
 #[derive(Debug)]
-pub(super) struct Placed {
-    /// The paragraph's layout as the cache holds it: held, its address
-    /// names it ([`TextEngine::placed`]).
+struct Placed {
+    /// The paragraph's layout as the cache holds it, its address the key.
     source: Arc<ParagraphLayout>,
     /// The bits of its clusters ([`BitmapCells::cells`]).
     cells: Vec<Option<[u8; 8]>>,
-    /// Its layout with its lines on whole dots ([`on_dots`]), for the
-    /// distance of its top below the content box's top, as bits, and the
-    /// dpi it was last placed at.
+    /// Its layout with its lines on whole dots ([`on_dots`]), the source's
+    /// when none moves, for the distance of its top below the content box's
+    /// top, as bits, and the dpi it was last placed at.
     placed: Option<(u32, u16, Arc<ParagraphLayout>)>,
+    /// The count of [`Placements::layouts`] that last read it.
+    used: u64,
 }
 
 /// Moves each line of `story`, laid out from `source`, on whole dots at
 /// `dpi` ([`on_dots`]), the story's top being `top` below the content box's
 /// top, and gives the bits of each paragraph's clusters
-/// ([`BitmapCells::cells`]). What the engine's cache holds of a paragraph is
-/// read once: its cells, and its layout so moved for the place it was last
-/// set at, which [`TextEngine::placed`] keeps.
+/// ([`BitmapCells::cells`]), from what `placements` kept where it can.
 fn place_mixed(
     story: &mut StoryLayout,
     source: &Story,
     top: f32,
     dpi: u16,
-    engine: &mut TextEngine,
+    placements: &mut Placements,
 ) -> Vec<Vec<Option<[u8; 8]>>> {
     let text = source.text.as_str();
+    let layouts = placements.layouts;
     let mut cells = Vec::with_capacity(story.paragraphs.len());
     for paragraph in &mut story.paragraphs {
         let at = top + paragraph.top;
-        let start = paragraph.start.byte as usize;
-        let paragraph_text = text.get(start..).unwrap_or_default();
+        let paragraph_text = text
+            .get(paragraph.start.byte as usize..)
+            .unwrap_or_default();
         // A layout that only this story holds is not cached: moved where it
         // is.
         if Arc::strong_count(&paragraph.layout) == 1 {
             cells.push(cluster_cells(&paragraph.layout, paragraph_text));
-            on_dots(Arc::make_mut(&mut paragraph.layout), at, dpi);
+            if let Some(shifts) = shifts(&paragraph.layout, at, dpi) {
+                on_dots(Arc::make_mut(&mut paragraph.layout), &shifts);
+            }
             continue;
         }
+        // What is kept holds its source: no other layout takes its address.
         let address = Arc::as_ptr(&paragraph.layout) as usize;
-        let kept = engine
-            .placed
-            .get(&address)
-            .is_some_and(|placed| Arc::ptr_eq(&placed.source, &paragraph.layout));
-        if !kept {
-            engine.placed.insert(
-                address,
-                Placed {
-                    source: Arc::clone(&paragraph.layout),
-                    cells: cluster_cells(&paragraph.layout, paragraph_text),
-                    placed: None,
-                },
-            );
-        }
-        let entry = engine.placed.get_mut(&address).expect("just kept");
+        let entry = placements
+            .by_layout
+            .entry(address)
+            .or_insert_with(|| Placed {
+                source: Arc::clone(&paragraph.layout),
+                cells: cluster_cells(&paragraph.layout, paragraph_text),
+                placed: None,
+                used: layouts,
+            });
+        entry.used = layouts;
         cells.push(entry.cells.clone());
         match &entry.placed {
             Some((bits, placed_dpi, layout)) if *bits == at.to_bits() && *placed_dpi == dpi => {
@@ -888,49 +917,57 @@ fn place_mixed(
             }
             _ => {
                 let mut layout = Arc::clone(&entry.source);
-                on_dots(Arc::make_mut(&mut layout), at, dpi);
+                if let Some(shifts) = shifts(&layout, at, dpi) {
+                    on_dots(Arc::make_mut(&mut layout), &shifts);
+                }
                 entry.placed = Some((at.to_bits(), dpi, Arc::clone(&layout)));
                 paragraph.layout = layout;
             }
         }
     }
-    // What the cache has dropped, only this holds.
-    if engine.placed.len() > engine.cache.len() + PLACED_SLACK {
-        engine
-            .placed
-            .retain(|_, placed| Arc::strong_count(&placed.source) > 1);
-    }
+    placements.layouts += 1;
+    placements.by_layout.retain(|_, placed| {
+        layouts - placed.used < KEPT_LAYOUTS && Arc::strong_count(&placed.source) > 1
+    });
     cells
 }
 
-/// How many more paragraphs than the cache holds [`TextEngine::placed`]
-/// may keep before it drops those the cache no longer holds.
-const PLACED_SLACK: usize = 64;
-
-/// Moves the baseline of each line of `layout` with a cluster in the bitmap
-/// face, and the line's glyphs with it, to the nearest dot at `dpi` of the
-/// content box, the paragraph's top being `at` below it (story E4-51): the
+/// How far each line of `layout` moves so that, the paragraph's top being
+/// `at` below the content box's top, its baseline is on the nearest dot at
+/// `dpi` when it holds a cluster in the bitmap face (story E4-51): the
 /// cells' bottom is on whole dots, as their left edges are. A line moves by
-/// less than half a dot.
-fn on_dots(layout: &mut ParagraphLayout, at: f32, dpi: u16) {
+/// less than half a dot. `None` when no line moves.
+fn shifts(layout: &ParagraphLayout, at: f32, dpi: u16) -> Option<Vec<f32>> {
     let bitmap: Vec<bool> = layout
         .spans
         .iter()
         .map(|span| span.face.as_ref() == FACE)
         .collect();
-    for index in 0..layout.lines.len() {
-        let line = &layout.lines[index];
-        let clusters = &layout.clusters[line.clusters.start as usize..line.clusters.end as usize];
-        if !clusters
-            .iter()
-            .any(|cluster| bitmap.get(cluster.span as usize) == Some(&true))
-        {
-            continue;
-        }
-        let exact = at + line.baseline;
-        #[allow(clippy::cast_possible_truncation)]
-        let dots = (f64::from(exact) * f64::from(dpi) / 25_400.0).round() as i64;
-        let shift = mixed::micrometres(dots, dpi) - exact;
+    let shifts: Vec<f32> = layout
+        .lines
+        .iter()
+        .map(|line| {
+            let clusters =
+                &layout.clusters[line.clusters.start as usize..line.clusters.end as usize];
+            if !clusters
+                .iter()
+                .any(|cluster| bitmap.get(cluster.span as usize) == Some(&true))
+            {
+                return 0.0;
+            }
+            let exact = at + line.baseline;
+            #[allow(clippy::cast_possible_truncation)]
+            let dots = (f64::from(exact) * f64::from(dpi) / 25_400.0).round() as i64;
+            mixed::micrometres(dots, dpi) - exact
+        })
+        .collect();
+    shifts.iter().any(|shift| *shift != 0.0).then_some(shifts)
+}
+
+/// Moves each line of `layout` by its `shifts`, its baseline and its
+/// glyphs.
+fn on_dots(layout: &mut ParagraphLayout, shifts: &[f32]) {
+    for (index, shift) in shifts.iter().copied().enumerate() {
         if shift == 0.0 {
             continue;
         }
