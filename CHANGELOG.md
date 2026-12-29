@@ -1670,16 +1670,20 @@ These changes make the first release, 0.1.0.
   (`0x0200`, bitmaps only) is drawn in the PDF as the outlines of its
   glyphs, as E4-23 drew every run, and fonts of 0, 4 (preview and print)
   and 8 (editable) are embedded (spike S4's rule, `embeds_in_pdf`). So is a
-  face krilla cannot read or subset: before the page that first draws a
-  face is drawn, krilla writes the glyphs that page draws in it to a PDF
-  that is dropped, and a face whose `post` table the read-fonts under
-  krilla would panic on, version 2 without a glyph count, is not given to
-  krilla. A glyph only a later page draws is not tried, and should krilla
-  fail to subset the face with it, `finish` fails with `Write`.
+  face krilla cannot read as the layout reads it or cannot subset: before
+  the page that first draws a face is drawn, krilla writes the glyphs that
+  page draws in it to a PDF that is dropped, and a face with malformed
+  `head` values or `post`, `hhea` or `name` tables that the read-fonts
+  under krilla, or subsetter in a debug build, would panic on is not given
+  to krilla. Should krilla refuse a face with a glyph only a later page
+  draws, `write_pdf` writes the document again with that face as outlines;
+  `PdfWriter::finish` fails with `Write`. A glyph past the face's glyphs,
+  which malformed `cmap` values can give, is shown as glyph 0.
   `PdfWriter::finish` and `write_pdf` return a `PdfFile`, the bytes with
   its `PdfNotice`s: `FontOutlined` with the family of each document font
-  whose face is drawn as outlines, once, in the order the pages first draw
-  it.
+  whose face's licence forbids embedding it, and `FontUnembeddable` with
+  the family of each whose face the PDF cannot embed, once, in the order
+  the pages first draw it.
 - `tests/pdf_pages.rs` now also holds every corpus PDF's fonts
   (`pdffonts`: each embedded, a subset, with `ToUnicode`, one for each face
   the glyph runs draw) and each page's text (`pdftotext -raw`, word for
@@ -1696,31 +1700,45 @@ These changes make the first release, 0.1.0.
   the two alike at 300 and 600 dpi, where the first page moved by 0.1 mm or
   its italic run upright is not; holds the same of text at half opacity in
   frames of auto and of fixed height, in a group at half opacity and in a
-  soft mask; reads the `ToUnicode` maps (`qpdf --qdf`) of text with a tab
+  soft mask, two of them ending in a glyph that reaches past 1 em; reads
+  the `ToUnicode` maps (`qpdf --qdf`) of text with a tab
   and with soft hyphens at breaks, in faces with and without U+2010, and
   finds no `/ActualText`; holds `fsType` 0, 4 and 8 embedded, and 2,
   0x0102 and 0x0200 outlines with the notice, all six in one document of
   two pages, which lists three fonts and the three families' notices in
-  first-use order, and two families of one restricted face; and holds two
-  faces krilla cannot read or subset, whose `post` tables are of version 2
-  without a glyph count and without names, drawn as outlines with the
-  notice; and holds a frame that mixes the bitmap face with an outline face
-  to one subset font whose `ToUnicode` map holds the outline text alone. No
-  fixture, scene record or golden changes, and no PDF or font is committed.
+  first-use order, and two families of one restricted face; holds faces
+  krilla cannot read or subset, whose `post` tables are of version 2
+  without a glyph count, without names, or naming all glyphs the page
+  draws but one, and faces with malformed `head` values, drawn as outlines
+  with the unembeddable notice; holds the face that names all glyphs but
+  one, its unnamed glyph drawn only on a second page, drawn as outlines
+  with the notice by `write_pdf`, and refused with `Write` by a `PdfWriter`;
+  and holds a frame that mixes the bitmap face with an outline face to one
+  subset font whose `ToUnicode` map holds the outline text alone. The new
+  `tests/pdf_font_fuzz.rs` changes DejaVu Sans in memory at random from a
+  fixed seed, 3,000 faces in one or two tables each, and exports each in a
+  document of two pages through `write_pdf` and a `PdfWriter`, asserting
+  that none panics; environment variables set more tries, another seed and
+  more faces for longer runs. No fixture, scene record or golden changes,
+  and no PDF or font is committed.
   The PDF module keeps its bytes, 3,496,449 raw and 1,327,908 brotli; the
   Studio module, which reaches no PDF backend yet, goes from 5,063,651 to
-  5,064,660 bytes raw and from 1,473,381 to 1,475,028 brotli, with the
-  notice and the export's new result (`npm run build` from git archives of
+  5,064,799 bytes raw and from 1,473,381 to 1,473,287 brotli, with the
+  notices and the export's new result (`npm run build` from git archives of
   E4-51 at b6a462c and of this change, with the build stamp `unknown`; CI's
   sizes for this change are its pull request's).
 - `exportDocument` returns an `ExportedFile`, `{ bytes, notices }`, where it
   returned the bytes (story E4-24, decision 23): `bytes` the file as a
   `Uint8Array`, and `notices` what the file could not keep as the document
   asks, each a `StudioNotice` in the shape of the wire error, `{ version:
-  1, code, message, details }`. The one code, `export.font_outlined`, "Text
+  1, code, message, details }`. Its codes, `export.font_outlined`, "Text
   in {font} was turned into shapes, because the font does not allow
-  embedding.", has the family in `details.font` (at most 128 code points),
-  a value from the document, which an error's details never hold. In
+  embedding.", and `export.font_unembeddable`, "Text in {font} was turned
+  into shapes, because the font could not be embedded.", for a font whose
+  licence allows embedding but which the file cannot embed, such as one
+  with malformed tables, have the family in `details.font` (at most 128
+  code points), a value from the document, which an error's details never
+  hold. In
   Rust, `export_document` returns `ExportedFile`, and `Notice`,
   `NoticeCode` and `NoticeDetails` are new, with `Notice::from_pdf` for the
   PDF backend's notices. Today's export writes the pages v5 prints, which
