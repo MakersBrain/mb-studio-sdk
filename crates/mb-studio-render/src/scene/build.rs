@@ -10,11 +10,12 @@ use std::collections::HashMap;
 use super::code::{self, Ink, Placed, Refusal};
 use super::error::{SceneError, SceneErrorCode};
 use super::media::Media;
+use super::paint::{self, Layout};
 use super::shapes::{self, Corners, fraction};
 use super::types::{
     Cap, Clip, Colour, DEFAULT_MITER_LIMIT, Dither, ErrorCorrection, FillRule, Geometry, Group,
     Item, Join, PageScene, Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot,
-    SpotRole, Stop, Stroke, Symbology, Transform, Trim,
+    SpotRole, Spread, Stop, Stroke, Symbology, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
 use crate::model::generated::{
@@ -85,10 +86,18 @@ pub(super) fn build(
     };
     let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
     let mut builder = Builder::new(document, page, page_index, dpi, partial, options);
+    // Laid out in the bleed box it is drawn over, as the canvas lays out a
+    // shape's paint in its box (story E4-06).
+    let bleed_box = Rect {
+        x: -bleed,
+        y: -bleed,
+        width: size.width + 2.0 * bleed,
+        height: size.height + 2.0 * bleed,
+    };
     let background = page
         .background
         .as_ref()
-        .map(|paint| builder.paint(paint, None))
+        .map(|paint| builder.paint(paint, Layout::Css(bleed_box), None))
         .transpose()?;
     let items = builder.items()?;
     let (embedded, left_out) = builder.media.finish();
@@ -933,11 +942,9 @@ impl<'d> Builder<'d> {
         self.pending(index, SceneErrorCode::TextPending)
     }
 
-    /// A shape, as one item, or none when it draws nothing: an outline 0
-    /// wide draws nothing and is left out, and a shape with neither a fill
-    /// nor an outline draws nothing (story E4-05, task 4, as E3-11 settled
-    /// it). Its paints are resolved first, so a reference that names nothing
-    /// is refused whether it draws or not.
+    /// A shape of every kind but a path, as one item, its paints laid out
+    /// in its box as the canvas's CSS lays them out (story E4-06), or none
+    /// when it draws nothing (see [`Self::painted`]).
     fn shape(
         &self,
         bounds: Rect,
@@ -947,9 +954,32 @@ impl<'d> Builder<'d> {
         alpha: u16,
         at: Option<usize>,
     ) -> Result<Vec<Item>, SceneError> {
-        let fill = fill.map(|paint| self.paint(paint, at)).transpose()?;
+        let layout = Layout::Css(bounds);
+        self.painted(bounds, geometry, layout, fill, stroke, alpha, at)
+    }
+
+    /// A shape, as one item, its paints laid out as `layout` says, or none
+    /// when it draws nothing: an outline 0 wide draws nothing and is left
+    /// out, and a shape with neither a fill nor an outline draws nothing
+    /// (story E4-05, task 4, as E3-11 settled it). Its paints are resolved
+    /// first, so a reference that names nothing is refused whether it draws
+    /// or not.
+    #[allow(clippy::too_many_arguments)]
+    fn painted(
+        &self,
+        bounds: Rect,
+        geometry: Geometry,
+        layout: Layout,
+        fill: Option<&DocumentPaint>,
+        stroke: Option<&DocumentStroke>,
+        alpha: u16,
+        at: Option<usize>,
+    ) -> Result<Vec<Item>, SceneError> {
+        let fill = fill
+            .map(|paint| self.paint(paint, layout, at))
+            .transpose()?;
         let stroke = stroke
-            .map(|stroke| self.stroke(stroke, at))
+            .map(|stroke| self.stroke(stroke, layout, at))
             .transpose()?
             .filter(|stroke| stroke.width > 0.0);
         if fill.is_none() && stroke.is_none() {
@@ -968,7 +998,9 @@ impl<'d> Builder<'d> {
     /// fills (`faceFills`), as the canvas draws it (`ElementLayer.svelte`):
     /// one shape per face that has a fill, with that fill and no outline,
     /// and then, when it has an outline, the whole path, every face, with
-    /// the outline and no fill. The path's own fill is not drawn.
+    /// the outline and no fill. The path's own fill is not drawn. Its paints
+    /// are laid out in the unit square of the box its geometry spans, as the
+    /// canvas's SVG lays them out (story E4-06, [`paint::path_box`]).
     #[allow(clippy::too_many_arguments)]
     fn path(
         &self,
@@ -987,6 +1019,7 @@ impl<'d> Builder<'d> {
             ElementFillRule::Nonzero => FillRule::Nonzero,
             ElementFillRule::Evenodd => FillRule::Evenodd,
         };
+        let layout = Layout::UnitSquare(paint::path_box(&commands, bounds));
         let face_fills = match generator {
             Some(PathGenerator::Box3d { face_fills, .. }) if !face_fills.is_empty() => face_fills,
             _ => {
@@ -994,7 +1027,7 @@ impl<'d> Builder<'d> {
                     commands,
                     fill_rule,
                 };
-                return self.shape(bounds, geometry, fill, stroke, alpha, at);
+                return self.painted(bounds, geometry, layout, fill, stroke, alpha, at);
             }
         };
         let mut shapes = Vec::new();
@@ -1016,13 +1049,23 @@ impl<'d> Builder<'d> {
             commands,
             fill_rule,
         };
-        shapes.extend(self.shape(bounds, geometry, None, stroke, alpha, at)?);
+        shapes.extend(self.painted(bounds, geometry, layout, None, stroke, alpha, at)?);
         Ok(shapes)
     }
 
-    fn stroke(&self, stroke: &DocumentStroke, at: Option<usize>) -> Result<Stroke, SceneError> {
+    /// An outline, its paint laid out as the fill's is: in the box of the
+    /// shape's fill, as SVG lays out an outline's gradient, and as the
+    /// canvas would lay out a gradient outline, which it draws in the
+    /// gradient's first colour (story E3-11's limit). Its dashes are the
+    /// canvas's, in micrometres, whatever its width (story E4-06).
+    fn stroke(
+        &self,
+        stroke: &DocumentStroke,
+        layout: Layout,
+        at: Option<usize>,
+    ) -> Result<Stroke, SceneError> {
         Ok(Stroke {
-            paint: self.paint(&stroke.paint, at)?,
+            paint: self.paint(&stroke.paint, layout, at)?,
             width: micrometres(stroke.width.0.max(0))
                 .ok_or(self.error(SceneErrorCode::OutOfRange, at))?,
             dash: match stroke.dash {
@@ -1045,50 +1088,80 @@ impl<'d> Builder<'d> {
         })
     }
 
-    /// A paint with its colours resolved; a gradient's angle and stops, and
-    /// a pattern's tile and scale, as the document writes them.
-    fn paint(&self, paint: &DocumentPaint, at: Option<usize>) -> Result<Paint, SceneError> {
+    /// A paint with its colours resolved, and a gradient or a pattern laid
+    /// out on the page as `layout` says, as the canvas lays it out (story
+    /// E4-06): a linear gradient as a [`Paint::Axial`], a radial one as a
+    /// [`Paint::Elliptical`] about the box's centre, and a pattern as the
+    /// [`Tile`](super::types::Tile) its scale gives.
+    fn paint(
+        &self,
+        paint: &DocumentPaint,
+        layout: Layout,
+        at: Option<usize>,
+    ) -> Result<Paint, SceneError> {
+        let out_of_range = self.error(SceneErrorCode::OutOfRange, at);
         Ok(match paint {
             DocumentPaint::Solid { color } => Paint::Solid {
                 colour: self.colour(color, at)?,
             },
-            DocumentPaint::Linear { angle, stops } => Paint::Linear {
-                angle: angle.0,
-                stops: self.stops(stops, at)?,
-            },
+            DocumentPaint::Linear { angle, stops } => {
+                let (start, end) = paint::linear(angle.0, layout).ok_or(out_of_range)?;
+                Paint::Axial {
+                    start,
+                    end,
+                    stops: self.stops(stops, at)?,
+                    spread: Spread::Pad,
+                }
+            }
             // A radial gradient has no angle: the schema keeps it for linear
             // ones only.
-            DocumentPaint::Radial { stops, .. } => Paint::Radial {
-                stops: self.stops(stops, at)?,
-            },
+            DocumentPaint::Radial { stops, .. } => {
+                let (centre, radius_x, radius_y) = paint::radial(layout).ok_or(out_of_range)?;
+                Paint::Elliptical {
+                    centre,
+                    radius_x,
+                    radius_y,
+                    focus: centre,
+                    stops: self.stops(stops, at)?,
+                    spread: Spread::Pad,
+                }
+            }
             DocumentPaint::Pattern {
                 background,
                 foreground,
                 pattern,
                 scale,
-            } => Paint::Pattern {
-                pattern: match pattern {
+            } => {
+                let pattern = match pattern {
                     PaintPattern::Dots => Pattern::Dots,
                     PaintPattern::Diagonal => Pattern::Diagonal,
                     PaintPattern::Grid => Pattern::Grid,
-                },
-                foreground: self.colour(foreground, at)?,
-                background: self.colour(background, at)?,
-                scale: scale.get(),
-            },
+                };
+                Paint::Pattern {
+                    pattern,
+                    foreground: self.colour(foreground, at)?,
+                    background: self.colour(background, at)?,
+                    tile: paint::tile(pattern, scale.get(), layout.rect()).ok_or(out_of_range)?,
+                }
+            }
         })
     }
 
+    /// A gradient's stops in the document's order, each offset at least the
+    /// largest before it, as CSS (CSS Images 3, "color stop fixup") and SVG
+    /// move a stop that lies before an earlier one onto it.
     fn stops(
         &self,
         stops: &[crate::model::generated::GradientStop],
         at: Option<usize>,
     ) -> Result<Vec<Stop>, SceneError> {
+        let mut largest = 0;
         stops
             .iter()
             .map(|stop| {
+                largest = largest.max(permille(stop.offset.0));
                 Ok(Stop {
-                    offset: permille(stop.offset.0),
+                    offset: largest,
                     colour: self.colour(&stop.color, at)?,
                 })
             })

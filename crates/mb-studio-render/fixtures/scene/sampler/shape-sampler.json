@@ -2123,6 +2123,4363 @@
           }
         ]
       }
+    },
+    {
+      "page": "paints",
+      "profile": "o-pdf",
+      "pending": [],
+      "scene": {
+        "size": {
+          "width": 205000.0,
+          "height": 205000.0
+        },
+        "trim": {
+          "shape": "rectangle",
+          "cornerRadius": 0.0
+        },
+        "bleed": 0.0,
+        "items": [
+          {
+            "type": "group",
+            "element": 0,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 15000.0,
+                    "y": 20000.0
+                  },
+                  "end": {
+                    "x": 15000.0,
+                    "y": 5000.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 1,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 30000.0,
+                    "y": 12500.0
+                  },
+                  "end": {
+                    "x": 50000.0,
+                    "y": 12500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 2,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 10000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 57500.0,
+                    "y": 17500.0
+                  },
+                  "end": {
+                    "x": 72500.0,
+                    "y": 2500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 3,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 95747.595,
+                    "y": 2544.873
+                  },
+                  "end": {
+                    "x": 84252.405,
+                    "y": 22455.127
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 500,
+                      "colour": "#f4e9df"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#2e5e4e"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 4,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 105000.0,
+                    "y": 12500.0
+                  },
+                  "end": {
+                    "x": 125000.0,
+                    "y": 12500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#000000"
+                    },
+                    {
+                      "offset": 500,
+                      "colour": "#000000"
+                    },
+                    {
+                      "offset": 500,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#b87333"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 5,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 140000.0,
+                    "y": 20000.0
+                  },
+                  "end": {
+                    "x": 140000.0,
+                    "y": 5000.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#2e5e4e00"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 6,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 30000,
+              "centre": {
+                "x": 165000.0,
+                "y": 12500.0
+              }
+            },
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 155000.0,
+                    "y": 12500.0
+                  },
+                  "end": {
+                    "x": 175000.0,
+                    "y": 12500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 7,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 5000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 3000.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 180000.0,
+                    "y": 12500.0
+                  },
+                  "end": {
+                    "x": 200000.0,
+                    "y": 12500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9df"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 8,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 30000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 15000.0,
+                    "y": 37500.0
+                  },
+                  "radiusX": {
+                    "x": 12500.0,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 12500.0
+                  },
+                  "focus": {
+                    "x": 15000.0,
+                    "y": 37500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 9,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 30000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 40000.0,
+                    "y": 37500.0
+                  },
+                  "radiusX": {
+                    "x": 12500.0,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 12500.0
+                  },
+                  "focus": {
+                    "x": 40000.0,
+                    "y": 37500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9df"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 600.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 10,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 30000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 62500.0,
+                    "y": 37500.0
+                  },
+                  "radiusX": {
+                    "x": 10606.602,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 10606.602
+                  },
+                  "focus": {
+                    "x": 62500.0,
+                    "y": 37500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#b8733300"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 11,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 30000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "triangle"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 80000.0,
+                    "y": 37500.0
+                  },
+                  "end": {
+                    "x": 100000.0,
+                    "y": 37500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 12,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 30000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 112500.0,
+                      "y": 30000.0
+                    },
+                    {
+                      "x": 118995.191,
+                      "y": 33750.0
+                    },
+                    {
+                      "x": 118995.191,
+                      "y": 41250.0
+                    },
+                    {
+                      "x": 112500.0,
+                      "y": 45000.0
+                    },
+                    {
+                      "x": 106004.809,
+                      "y": 41250.0
+                    },
+                    {
+                      "x": 106004.809,
+                      "y": 33750.0
+                    }
+                  ]
+                },
+                "fill": {
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 112500.0,
+                    "y": 37500.0
+                  },
+                  "radiusX": {
+                    "x": 10606.602,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 10606.602
+                  },
+                  "focus": {
+                    "x": 112500.0,
+                    "y": 37500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 500,
+                      "colour": "#f4e9df"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#2e5e4e"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 13,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 30000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 137500.0,
+                      "y": 30000.0
+                    },
+                    {
+                      "x": 139704.195,
+                      "y": 34466.186
+                    },
+                    {
+                      "x": 144632.924,
+                      "y": 35182.373
+                    },
+                    {
+                      "x": 141066.462,
+                      "y": 38658.814
+                    },
+                    {
+                      "x": 141908.389,
+                      "y": 43567.627
+                    },
+                    {
+                      "x": 137500.0,
+                      "y": 41250.0
+                    },
+                    {
+                      "x": 133091.611,
+                      "y": 43567.627
+                    },
+                    {
+                      "x": 133933.538,
+                      "y": 38658.814
+                    },
+                    {
+                      "x": 130367.076,
+                      "y": 35182.373
+                    },
+                    {
+                      "x": 135295.805,
+                      "y": 34466.186
+                    }
+                  ]
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 130000.0,
+                    "y": 45000.0
+                  },
+                  "end": {
+                    "x": 145000.0,
+                    "y": 30000.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9df"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 14,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 30000.0,
+                  "width": 20000.0,
+                  "height": 8000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 165000.0,
+                    "y": 34000.0
+                  },
+                  "radiusX": {
+                    "x": 10770.33,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 10770.33
+                  },
+                  "focus": {
+                    "x": 165000.0,
+                    "y": 34000.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 500,
+                      "colour": "#f4e9df"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#2e5e4e"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 15,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 30000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 181250.0,
+                    "y": 28750.0
+                  },
+                  "end": {
+                    "x": 198750.0,
+                    "y": 46250.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 16,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 5000.0,
+                        "y": 62500.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 10000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 25000.0,
+                        "y": 58000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 21000.0,
+                        "y": 70000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 7000.0,
+                        "y": 68500.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 5000.0,
+                    "y": 55000.0
+                  },
+                  "end": {
+                    "x": 25000.0,
+                    "y": 55000.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 17,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 10000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 30000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 50000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 50000.0,
+                        "y": 65000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 30000.0,
+                        "y": 65000.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 40000.0,
+                    "y": 52928.932
+                  },
+                  "end": {
+                    "x": 45656.854,
+                    "y": 64242.641
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 18,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 55000.0,
+                        "y": 62500.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 60000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 75000.0,
+                        "y": 58000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 71000.0,
+                        "y": 70000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 57000.0,
+                        "y": 68500.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 75000.0,
+                    "y": 55000.0
+                  },
+                  "end": {
+                    "x": 75000.0,
+                    "y": 70000.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9df"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 19,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 80000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 100000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 100000.0,
+                        "y": 70000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 80000.0,
+                        "y": 70000.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 90000.0,
+                    "y": 62500.0
+                  },
+                  "radiusX": {
+                    "x": 10000.0,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 7500.0
+                  },
+                  "focus": {
+                    "x": 90000.0,
+                    "y": 62500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 500,
+                      "colour": "#f4e9df"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#2e5e4e"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 20,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 110000.0,
+                        "y": 58750.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 120000.0,
+                        "y": 58750.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 120000.0,
+                        "y": 66250.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 110000.0,
+                        "y": 66250.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 110000.0,
+                    "y": 58750.0
+                  },
+                  "end": {
+                    "x": 120000.0,
+                    "y": 58750.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#2e5e4e"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#ffffff"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 21,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 130000.0,
+                        "y": 62500.0
+                      }
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 130000.0,
+                          "y": 55000.0
+                        },
+                        {
+                          "x": 150000.0,
+                          "y": 55000.0
+                        },
+                        {
+                          "x": 150000.0,
+                          "y": 62500.0
+                        }
+                      ]
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 150000.0,
+                          "y": 70000.0
+                        },
+                        {
+                          "x": 130000.0,
+                          "y": 70000.0
+                        },
+                        {
+                          "x": 130000.0,
+                          "y": 62500.0
+                        }
+                      ]
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 150000.0,
+                    "y": 56875.0
+                  },
+                  "end": {
+                    "x": 150000.0,
+                    "y": 68125.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9df"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 22,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 155000.0,
+                        "y": 67000.0
+                      }
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 160000.0,
+                          "y": 55000.0
+                        },
+                        {
+                          "x": 165000.0,
+                          "y": 55000.0
+                        },
+                        {
+                          "x": 165000.0,
+                          "y": 62500.0
+                        }
+                      ]
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 165000.0,
+                          "y": 70000.0
+                        },
+                        {
+                          "x": 170000.0,
+                          "y": 70000.0
+                        },
+                        {
+                          "x": 175000.0,
+                          "y": 58000.0
+                        }
+                      ]
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 155000.0,
+                      "y": 57339.262
+                    },
+                    "end": {
+                      "x": 175000.0,
+                      "y": 57339.262
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#2e5e4e"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b87333"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 1500.0,
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 23,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 55000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 180000.0,
+                        "y": 62500.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 185000.0,
+                        "y": 55000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 200000.0,
+                        "y": 58000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 196000.0,
+                        "y": 70000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 182000.0,
+                        "y": 68500.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "diagonal",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 180000.0,
+                      "y": 70000.0
+                    },
+                    "size": 1697.056,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1131.371,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 565.685
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 1697.056
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1131.371,
+                          "y": 1697.056
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 565.685
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 24,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 80000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 5000.0,
+                      "y": 87500.0
+                    },
+                    "end": {
+                      "x": 25000.0,
+                      "y": 87500.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#2e5e4e"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b87333"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 2000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 25,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 80000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#f4e9df"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "elliptical",
+                    "centre": {
+                      "x": 40000.0,
+                      "y": 87500.0
+                    },
+                    "radiusX": {
+                      "x": 12500.0,
+                      "y": 0.0
+                    },
+                    "radiusY": {
+                      "x": 0.0,
+                      "y": 12500.0
+                    },
+                    "focus": {
+                      "x": 40000.0,
+                      "y": 87500.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#b87333"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#2e5e4e"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 2000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 26,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 80000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "triangle"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 65000.0,
+                      "y": 95000.0
+                    },
+                    "end": {
+                      "x": 65000.0,
+                      "y": 80000.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#2e5e4e"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b87333"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 1500.0,
+                  "cap": "butt",
+                  "join": "round"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 27,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 80000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 87500.0,
+                      "y": 80000.0
+                    },
+                    {
+                      "x": 89704.195,
+                      "y": 84466.186
+                    },
+                    {
+                      "x": 94632.924,
+                      "y": 85182.373
+                    },
+                    {
+                      "x": 91066.462,
+                      "y": 88658.814
+                    },
+                    {
+                      "x": 91908.389,
+                      "y": 93567.627
+                    },
+                    {
+                      "x": 87500.0,
+                      "y": 91250.0
+                    },
+                    {
+                      "x": 83091.611,
+                      "y": 93567.627
+                    },
+                    {
+                      "x": 83933.538,
+                      "y": 88658.814
+                    },
+                    {
+                      "x": 80367.076,
+                      "y": 85182.373
+                    },
+                    {
+                      "x": 85295.805,
+                      "y": 84466.186
+                    }
+                  ]
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 80000.0,
+                      "y": 87500.0
+                    },
+                    "end": {
+                      "x": 95000.0,
+                      "y": 87500.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#2e5e4e"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b87333"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 1000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 28,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 87499.0,
+                  "width": 20000.0,
+                  "height": 2.0
+                },
+                "geometry": {
+                  "kind": "line",
+                  "from": {
+                    "x": 105000.0,
+                    "y": 87500.0
+                  },
+                  "to": {
+                    "x": 125000.0,
+                    "y": 87500.0
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 105000.0,
+                      "y": 87500.0
+                    },
+                    "end": {
+                      "x": 125000.0,
+                      "y": 87500.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#2e5e4e"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b87333"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 2000.0,
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 29,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 80000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 130000.0,
+                      "y": 87500.0
+                    },
+                    "end": {
+                      "x": 150000.0,
+                      "y": 87500.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#2e5e4e"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b87333"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 1500.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 30,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 80000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "pattern",
+                    "pattern": "grid",
+                    "foreground": "#000000",
+                    "background": "#f4e9df",
+                    "tile": {
+                      "origin": {
+                        "x": 155000.0,
+                        "y": 95000.0
+                      },
+                      "size": 1000.0,
+                      "marks": [
+                        {
+                          "M": {
+                            "x": 0.0,
+                            "y": 0.0
+                          }
+                        },
+                        {
+                          "L": {
+                            "x": 1000.0,
+                            "y": 0.0
+                          }
+                        },
+                        {
+                          "L": {
+                            "x": 1000.0,
+                            "y": 100.0
+                          }
+                        },
+                        {
+                          "L": {
+                            "x": 0.0,
+                            "y": 100.0
+                          }
+                        },
+                        "Z",
+                        {
+                          "M": {
+                            "x": 900.0,
+                            "y": 100.0
+                          }
+                        },
+                        {
+                          "L": {
+                            "x": 1000.0,
+                            "y": 100.0
+                          }
+                        },
+                        {
+                          "L": {
+                            "x": 1000.0,
+                            "y": 1000.0
+                          }
+                        },
+                        {
+                          "L": {
+                            "x": 900.0,
+                            "y": 1000.0
+                          }
+                        },
+                        "Z"
+                      ]
+                    }
+                  },
+                  "width": 3000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 31,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 80000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "axial",
+                    "start": {
+                      "x": 180000.0,
+                      "y": 87500.0
+                    },
+                    "end": {
+                      "x": 200000.0,
+                      "y": 87500.0
+                    },
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "colour": "#b87333"
+                      },
+                      {
+                        "offset": 1000,
+                        "colour": "#b8733300"
+                      }
+                    ],
+                    "spread": "pad"
+                  },
+                  "width": 2000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 32,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 5000.0,
+                      "y": 105000.0
+                    },
+                    "size": 1000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 764.583,
+                          "y": 500.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 764.583,
+                            "y": 646.125
+                          },
+                          {
+                            "x": 646.125,
+                            "y": 764.583
+                          },
+                          {
+                            "x": 500.0,
+                            "y": 764.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 353.875,
+                            "y": 764.583
+                          },
+                          {
+                            "x": 235.417,
+                            "y": 646.125
+                          },
+                          {
+                            "x": 235.417,
+                            "y": 500.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 235.417,
+                            "y": 353.875
+                          },
+                          {
+                            "x": 353.875,
+                            "y": 235.417
+                          },
+                          {
+                            "x": 500.0,
+                            "y": 235.417
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 646.125,
+                            "y": 235.417
+                          },
+                          {
+                            "x": 764.583,
+                            "y": 353.875
+                          },
+                          {
+                            "x": 764.583,
+                            "y": 500.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 33,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 30000.0,
+                      "y": 105000.0
+                    },
+                    "size": 2000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1264.583,
+                          "y": 1000.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1264.583,
+                            "y": 1146.125
+                          },
+                          {
+                            "x": 1146.125,
+                            "y": 1264.583
+                          },
+                          {
+                            "x": 1000.0,
+                            "y": 1264.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 853.875,
+                            "y": 1264.583
+                          },
+                          {
+                            "x": 735.417,
+                            "y": 1146.125
+                          },
+                          {
+                            "x": 735.417,
+                            "y": 1000.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 735.417,
+                            "y": 853.875
+                          },
+                          {
+                            "x": 853.875,
+                            "y": 735.417
+                          },
+                          {
+                            "x": 1000.0,
+                            "y": 735.417
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1146.125,
+                            "y": 735.417
+                          },
+                          {
+                            "x": 1264.583,
+                            "y": 853.875
+                          },
+                          {
+                            "x": 1264.583,
+                            "y": 1000.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 34,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#b87333",
+                  "background": "#f4e9df",
+                  "tile": {
+                    "origin": {
+                      "x": 55000.0,
+                      "y": 105000.0
+                    },
+                    "size": 5000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 3125.0,
+                          "y": 2500.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 3125.0,
+                            "y": 2845.178
+                          },
+                          {
+                            "x": 2845.178,
+                            "y": 3125.0
+                          },
+                          {
+                            "x": 2500.0,
+                            "y": 3125.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 2154.822,
+                            "y": 3125.0
+                          },
+                          {
+                            "x": 1875.0,
+                            "y": 2845.178
+                          },
+                          {
+                            "x": 1875.0,
+                            "y": 2500.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1875.0,
+                            "y": 2154.822
+                          },
+                          {
+                            "x": 2154.822,
+                            "y": 1875.0
+                          },
+                          {
+                            "x": 2500.0,
+                            "y": 1875.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 2845.178,
+                            "y": 1875.0
+                          },
+                          {
+                            "x": 3125.0,
+                            "y": 2154.822
+                          },
+                          {
+                            "x": 3125.0,
+                            "y": 2500.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 35,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "diagonal",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 80000.0,
+                      "y": 120000.0
+                    },
+                    "size": 848.528,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 565.685,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 848.528,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 848.528,
+                          "y": 282.843
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 848.528,
+                          "y": 848.528
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 565.685,
+                          "y": 848.528
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 282.843
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 36,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 10000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "diagonal",
+                  "foreground": "#b87333",
+                  "background": "#f4e9df",
+                  "tile": {
+                    "origin": {
+                      "x": 105000.0,
+                      "y": 115000.0
+                    },
+                    "size": 2545.584,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1697.056,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2545.584,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2545.584,
+                          "y": 848.528
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2545.584,
+                          "y": 2545.584
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 2545.584
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 848.528
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 37,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "grid",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 130000.0,
+                      "y": 120000.0
+                    },
+                    "size": 2000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 200.0
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 1800.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 2000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1800.0,
+                          "y": 2000.0
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 38,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 14000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "grid",
+                  "foreground": "#b87333",
+                  "background": "#f4e9df",
+                  "tile": {
+                    "origin": {
+                      "x": 155000.0,
+                      "y": 119000.0
+                    },
+                    "size": 3000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 3000.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 3000.0,
+                          "y": 300.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 300.0
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 2700.0,
+                          "y": 300.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 3000.0,
+                          "y": 300.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 3000.0,
+                          "y": 3000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2700.0,
+                          "y": 3000.0
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 39,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 105000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 180000.0,
+                      "y": 105000.0
+                    },
+                    "size": 500.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 514.583,
+                          "y": 250.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 514.583,
+                            "y": 396.125
+                          },
+                          {
+                            "x": 396.125,
+                            "y": 514.583
+                          },
+                          {
+                            "x": 250.0,
+                            "y": 514.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 103.875,
+                            "y": 514.583
+                          },
+                          {
+                            "x": -14.583,
+                            "y": 396.125
+                          },
+                          {
+                            "x": -14.583,
+                            "y": 250.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": -14.583,
+                            "y": 103.875
+                          },
+                          {
+                            "x": 103.875,
+                            "y": -14.583
+                          },
+                          {
+                            "x": 250.0,
+                            "y": -14.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 396.125,
+                            "y": -14.583
+                          },
+                          {
+                            "x": 514.583,
+                            "y": 103.875
+                          },
+                          {
+                            "x": 514.583,
+                            "y": 250.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 40,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 130000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 5000.0,
+                      "y": 130000.0
+                    },
+                    "size": 1500.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1014.583,
+                          "y": 750.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1014.583,
+                            "y": 896.125
+                          },
+                          {
+                            "x": 896.125,
+                            "y": 1014.583
+                          },
+                          {
+                            "x": 750.0,
+                            "y": 1014.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 603.875,
+                            "y": 1014.583
+                          },
+                          {
+                            "x": 485.417,
+                            "y": 896.125
+                          },
+                          {
+                            "x": 485.417,
+                            "y": 750.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 485.417,
+                            "y": 603.875
+                          },
+                          {
+                            "x": 603.875,
+                            "y": 485.417
+                          },
+                          {
+                            "x": 750.0,
+                            "y": 485.417
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 896.125,
+                            "y": 485.417
+                          },
+                          {
+                            "x": 1014.583,
+                            "y": 603.875
+                          },
+                          {
+                            "x": 1014.583,
+                            "y": 750.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 600.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 41,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 130000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "triangle"
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "diagonal",
+                  "foreground": "#b87333",
+                  "background": "#f4e9df",
+                  "tile": {
+                    "origin": {
+                      "x": 30000.0,
+                      "y": 145000.0
+                    },
+                    "size": 1697.056,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1131.371,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 565.685
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 1697.056
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1131.371,
+                          "y": 1697.056
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 565.685
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 42,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 130000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 62500.0,
+                      "y": 130000.0
+                    },
+                    {
+                      "x": 68995.191,
+                      "y": 133750.0
+                    },
+                    {
+                      "x": 68995.191,
+                      "y": 141250.0
+                    },
+                    {
+                      "x": 62500.0,
+                      "y": 145000.0
+                    },
+                    {
+                      "x": 56004.809,
+                      "y": 141250.0
+                    },
+                    {
+                      "x": 56004.809,
+                      "y": 133750.0
+                    }
+                  ]
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "grid",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 55000.0,
+                      "y": 145000.0
+                    },
+                    "size": 2000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 200.0
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 1800.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 2000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1800.0,
+                          "y": 2000.0
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 43,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 130000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 87500.0,
+                      "y": 130000.0
+                    },
+                    {
+                      "x": 89704.195,
+                      "y": 134466.186
+                    },
+                    {
+                      "x": 94632.924,
+                      "y": 135182.373
+                    },
+                    {
+                      "x": 91066.462,
+                      "y": 138658.814
+                    },
+                    {
+                      "x": 91908.389,
+                      "y": 143567.627
+                    },
+                    {
+                      "x": 87500.0,
+                      "y": 141250.0
+                    },
+                    {
+                      "x": 83091.611,
+                      "y": 143567.627
+                    },
+                    {
+                      "x": 83933.538,
+                      "y": 138658.814
+                    },
+                    {
+                      "x": 80367.076,
+                      "y": 135182.373
+                    },
+                    {
+                      "x": 85295.805,
+                      "y": 134466.186
+                    }
+                  ]
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#b87333",
+                  "background": "#f4e9df",
+                  "tile": {
+                    "origin": {
+                      "x": 80000.0,
+                      "y": 130000.0
+                    },
+                    "size": 2000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1264.583,
+                          "y": 1000.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1264.583,
+                            "y": 1146.125
+                          },
+                          {
+                            "x": 1146.125,
+                            "y": 1264.583
+                          },
+                          {
+                            "x": 1000.0,
+                            "y": 1264.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 853.875,
+                            "y": 1264.583
+                          },
+                          {
+                            "x": 735.417,
+                            "y": 1146.125
+                          },
+                          {
+                            "x": 735.417,
+                            "y": 1000.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 735.417,
+                            "y": 853.875
+                          },
+                          {
+                            "x": 853.875,
+                            "y": 735.417
+                          },
+                          {
+                            "x": 1000.0,
+                            "y": 735.417
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1146.125,
+                            "y": 735.417
+                          },
+                          {
+                            "x": 1264.583,
+                            "y": 853.875
+                          },
+                          {
+                            "x": 1264.583,
+                            "y": 1000.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 44,
+            "transform": {
+              "kind": "rotate",
+              "millidegrees": 30000,
+              "centre": {
+                "x": 115000.0,
+                "y": 137500.0
+              }
+            },
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 130000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "diagonal",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 105000.0,
+                      "y": 145000.0
+                    },
+                    "size": 1697.056,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1131.371,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 565.685
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1697.056,
+                          "y": 1697.056
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1131.371,
+                          "y": 1697.056
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 565.685
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 45,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 130000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "grid",
+                  "foreground": "#2e5e4e80",
+                  "background": "#ffffff00",
+                  "tile": {
+                    "origin": {
+                      "x": 130000.0,
+                      "y": 145000.0
+                    },
+                    "size": 2000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 200.0
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 1800.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 200.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 2000.0,
+                          "y": 2000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 1800.0,
+                          "y": 2000.0
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 46,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 130000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "grid",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 155000.0,
+                      "y": 145000.0
+                    },
+                    "size": 20000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 0.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 20000.0,
+                          "y": 0.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 20000.0,
+                          "y": 2000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 0.0,
+                          "y": 2000.0
+                        }
+                      },
+                      "Z",
+                      {
+                        "M": {
+                          "x": 18000.0,
+                          "y": 2000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 20000.0,
+                          "y": 2000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 20000.0,
+                          "y": 20000.0
+                        }
+                      },
+                      {
+                        "L": {
+                          "x": 18000.0,
+                          "y": 20000.0
+                        }
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 47,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 130000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 4000.0
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#b87333",
+                  "background": "#f4e9df",
+                  "tile": {
+                    "origin": {
+                      "x": 180000.0,
+                      "y": 130000.0
+                    },
+                    "size": 3000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1875.0,
+                          "y": 1500.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1875.0,
+                            "y": 1707.107
+                          },
+                          {
+                            "x": 1707.107,
+                            "y": 1875.0
+                          },
+                          {
+                            "x": 1500.0,
+                            "y": 1875.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1292.893,
+                            "y": 1875.0
+                          },
+                          {
+                            "x": 1125.0,
+                            "y": 1707.107
+                          },
+                          {
+                            "x": 1125.0,
+                            "y": 1500.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1125.0,
+                            "y": 1292.893
+                          },
+                          {
+                            "x": 1292.893,
+                            "y": 1125.0
+                          },
+                          {
+                            "x": 1500.0,
+                            "y": 1125.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1707.107,
+                            "y": 1125.0
+                          },
+                          {
+                            "x": 1875.0,
+                            "y": 1292.893
+                          },
+                          {
+                            "x": 1875.0,
+                            "y": 1500.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 48,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 49,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 50,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "solid",
+                  "colour": "#f4e9df"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 51,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 800.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 52,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "triangle"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "round",
+                  "join": "round"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 53,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 155000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 137500.0,
+                      "y": 155000.0
+                    },
+                    {
+                      "x": 139704.195,
+                      "y": 159466.186
+                    },
+                    {
+                      "x": 144632.924,
+                      "y": 160182.373
+                    },
+                    {
+                      "x": 141066.462,
+                      "y": 163658.814
+                    },
+                    {
+                      "x": 141908.389,
+                      "y": 168567.627
+                    },
+                    {
+                      "x": 137500.0,
+                      "y": 166250.0
+                    },
+                    {
+                      "x": 133091.611,
+                      "y": 168567.627
+                    },
+                    {
+                      "x": 133933.538,
+                      "y": 163658.814
+                    },
+                    {
+                      "x": 130367.076,
+                      "y": 160182.373
+                    },
+                    {
+                      "x": 135295.805,
+                      "y": 159466.186
+                    }
+                  ]
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 600.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 54,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 155000.0,
+                        "y": 167000.0
+                      }
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 160000.0,
+                          "y": 155000.0
+                        },
+                        {
+                          "x": 165000.0,
+                          "y": 155000.0
+                        },
+                        {
+                          "x": 165000.0,
+                          "y": 162500.0
+                        }
+                      ]
+                    },
+                    {
+                      "C": [
+                        {
+                          "x": 165000.0,
+                          "y": 170000.0
+                        },
+                        {
+                          "x": 170000.0,
+                          "y": 170000.0
+                        },
+                        {
+                          "x": 175000.0,
+                          "y": 158000.0
+                        }
+                      ]
+                    }
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 800.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 55,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 155000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#2e5e4e"
+                  },
+                  "width": 2500.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 56,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 5000.0,
+                  "y": 187499.0,
+                  "width": 20000.0,
+                  "height": 2.0
+                },
+                "geometry": {
+                  "kind": "line",
+                  "from": {
+                    "x": 5000.0,
+                    "y": 187500.0
+                  },
+                  "to": {
+                    "x": 25000.0,
+                    "y": 187500.0
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 57,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 30000.0,
+                  "y": 187499.0,
+                  "width": 20000.0,
+                  "height": 2.0
+                },
+                "geometry": {
+                  "kind": "line",
+                  "from": {
+                    "x": 30000.0,
+                    "y": 187500.0
+                  },
+                  "to": {
+                    "x": 50000.0,
+                    "y": 187500.0
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 58,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 55000.0,
+                  "y": 187499.0,
+                  "width": 20000.0,
+                  "height": 2.0
+                },
+                "geometry": {
+                  "kind": "line",
+                  "from": {
+                    "x": 55000.0,
+                    "y": 187500.0
+                  },
+                  "to": {
+                    "x": 75000.0,
+                    "y": 187500.0
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "square",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 59,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 80000.0,
+                  "y": 180000.0,
+                  "width": 15000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "polygon",
+                  "points": [
+                    {
+                      "x": 87500.0,
+                      "y": 180000.0
+                    },
+                    {
+                      "x": 93995.191,
+                      "y": 183750.0
+                    },
+                    {
+                      "x": 93995.191,
+                      "y": 191250.0
+                    },
+                    {
+                      "x": 87500.0,
+                      "y": 195000.0
+                    },
+                    {
+                      "x": 81004.809,
+                      "y": 191250.0
+                    },
+                    {
+                      "x": 81004.809,
+                      "y": 183750.0
+                    }
+                  ]
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 60,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 105000.0,
+                  "y": 180000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "path",
+                  "commands": [
+                    {
+                      "M": {
+                        "x": 105000.0,
+                        "y": 180000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 114000.0,
+                        "y": 180000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 114000.0,
+                        "y": 195000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 105000.0,
+                        "y": 195000.0
+                      }
+                    },
+                    "Z",
+                    {
+                      "M": {
+                        "x": 116000.0,
+                        "y": 180000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 125000.0,
+                        "y": 180000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 125000.0,
+                        "y": 195000.0
+                      }
+                    },
+                    {
+                      "L": {
+                        "x": 116000.0,
+                        "y": 195000.0
+                      }
+                    },
+                    "Z"
+                  ],
+                  "fillRule": "nonzero"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 800.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 61,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 130000.0,
+                  "y": 180000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 3000.0
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 62,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 155000.0,
+                  "y": 180000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "rect",
+                  "radius": 0.0
+                },
+                "fill": {
+                  "type": "axial",
+                  "start": {
+                    "x": 155000.0,
+                    "y": 187500.0
+                  },
+                  "end": {
+                    "x": 175000.0,
+                    "y": 187500.0
+                  },
+                  "stops": [
+                    {
+                      "offset": 0,
+                      "colour": "#b87333"
+                    },
+                    {
+                      "offset": 1000,
+                      "colour": "#f4e9df"
+                    }
+                  ],
+                  "spread": "pad"
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    3000.0,
+                    2000.0
+                  ],
+                  "cap": "butt",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          },
+          {
+            "type": "group",
+            "element": 63,
+            "items": [
+              {
+                "type": "shape",
+                "bounds": {
+                  "x": 180000.0,
+                  "y": 180000.0,
+                  "width": 20000.0,
+                  "height": 15000.0
+                },
+                "geometry": {
+                  "kind": "ellipse"
+                },
+                "fill": {
+                  "type": "pattern",
+                  "pattern": "dots",
+                  "foreground": "#2e5e4e",
+                  "background": "#ffffff",
+                  "tile": {
+                    "origin": {
+                      "x": 180000.0,
+                      "y": 180000.0
+                    },
+                    "size": 2000.0,
+                    "marks": [
+                      {
+                        "M": {
+                          "x": 1264.583,
+                          "y": 1000.0
+                        }
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1264.583,
+                            "y": 1146.125
+                          },
+                          {
+                            "x": 1146.125,
+                            "y": 1264.583
+                          },
+                          {
+                            "x": 1000.0,
+                            "y": 1264.583
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 853.875,
+                            "y": 1264.583
+                          },
+                          {
+                            "x": 735.417,
+                            "y": 1146.125
+                          },
+                          {
+                            "x": 735.417,
+                            "y": 1000.0
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 735.417,
+                            "y": 853.875
+                          },
+                          {
+                            "x": 853.875,
+                            "y": 735.417
+                          },
+                          {
+                            "x": 1000.0,
+                            "y": 735.417
+                          }
+                        ]
+                      },
+                      {
+                        "C": [
+                          {
+                            "x": 1146.125,
+                            "y": 735.417
+                          },
+                          {
+                            "x": 1264.583,
+                            "y": 853.875
+                          },
+                          {
+                            "x": 1264.583,
+                            "y": 1000.0
+                          }
+                        ]
+                      },
+                      "Z"
+                    ]
+                  }
+                },
+                "stroke": {
+                  "paint": {
+                    "type": "solid",
+                    "colour": "#000000"
+                  },
+                  "width": 1000.0,
+                  "dash": [
+                    600.0,
+                    1400.0
+                  ],
+                  "cap": "round",
+                  "join": "miter"
+                },
+                "alpha": 1000
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

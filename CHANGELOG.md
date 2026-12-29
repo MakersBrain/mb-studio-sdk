@@ -962,6 +962,45 @@ These changes make the first release, 0.1.0.
   the PDF module, which shares the error codes, from 3,496,034 and
   1,328,364 to 3,496,167 and 1,328,350 (`npm run build` from git archives
   of main at 58d8af2 and of this change, with the build stamp `unknown`).
+- `mb-studio-render`'s scene lays out gradients and patterns as mb-studio's
+  canvas lays them out, and draws its dashes (story E4-06). The builder
+  turns the document's linear gradient into a `Paint::Axial` between two
+  points of the page and its radial gradient into a `Paint::Elliptical`,
+  both padded past their ends, so that no backend needs the element's box or
+  the canvas's rules; `Paint::Linear` and `Paint::Radial` are gone. Every
+  kind but a path reads a gradient as the canvas's CSS background of its
+  box: a `linear-gradient` that points up at 0 and turns clockwise, from the
+  perpendicular through one corner of the box to the one through the
+  opposite corner, and a `radial-gradient(circle)` from the centre to the
+  farthest corner. A path reads it as the canvas's SVG gradient of
+  `objectBoundingBox` units in the box its geometry spans, turned in that
+  box's unit square, and a radial one as the ellipse inscribed in that box,
+  as the projection's drawings print it. The page's background is laid out
+  in its bleed box. A pattern holds a `Tile` in place of its scale: where
+  one tile lies, its side (the scale within 0.5 and 20 mm), and its marks,
+  the foreground of one tile of the canvas's CSS background over the
+  background colour: dots at least a CSS pixel in radius from the box's
+  top-left corner, and diagonal stripes and the grid from its bottom-left
+  corner. An outline's paint is laid out as its fill's, so a gradient or a
+  pattern outline is drawn as such where the canvas draws one colour
+  (E3-11's limit). Colours between two stops are mixed with straight alpha,
+  as SVG and PDF mix them, and a stop that lies before an earlier one is
+  moved onto the largest offset before it, as CSS and SVG move it, so that
+  every gradient's offsets run in order. Dashes stay the canvas's, in
+  micrometres, whatever the width, from the start of each subpath. The shape
+  sampler gains a page, `paints`, with 64 gradient, pattern and dash cases,
+  whose scene `fixtures/scene/sampler/` holds and `tests/scene_paints.rs`
+  holds to the canvas's CSS and SVG rules, written out again from their
+  specifications, at points across each box (`schema/studio-v6.md` describes
+  it). The scenes of `shapes-drawn`, `leaflet-a5`, `shape-sampler-sheets`
+  and `sticker-print-and-cut` change only in their gradients and patterns.
+  No backend draws a scene yet, so no output, record or golden changes. The
+  Studio module keeps its 3,456,190 bytes raw and goes from 976,698 bytes
+  brotli to 977,259; stamped with main's commit, this change's module is
+  977,400 brotli, its serde tables' function indices moved. The PDF module
+  keeps its 3,496,034 bytes raw and 1,328,590 brotli (`npm run build` from
+  git archives of main at f0d45ee and of this change, each stamped with its
+  own commit).
 - The scene draws text frames in outline faces (story E4-12). With the
   `text-layout` feature, a text frame is its story laid out in the frame by
   E4-10's `layout_frame`, from the document's fonts in the resource store or

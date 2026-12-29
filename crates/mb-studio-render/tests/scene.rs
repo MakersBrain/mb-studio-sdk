@@ -14,9 +14,10 @@ use std::path::Path;
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
     Cap, Clip, Colour, DEFAULT_MITER_LIMIT, Dither, FillRule, Fit, Geometry, Group, Item, Join,
-    MAX_COORDINATE, MAX_PLACEMENTS, PageScene, Paint, PathCommand, PixelSize, Point, RasterHint,
-    Rect, SceneError, SceneErrorCode, SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke,
-    Transform, Trim, build_page, build_page_by_id, build_page_partial, build_page_partial_by_id,
+    MAX_COORDINATE, MAX_PLACEMENTS, PageScene, Paint, PathCommand, Pattern, PixelSize, Point,
+    RasterHint, Rect, SceneError, SceneErrorCode, SceneOptions, Shape, Size, Spot, SpotRole,
+    Spread, Stop, Stroke, Tile, Transform, Trim, build_page, build_page_by_id, build_page_partial,
+    build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
@@ -141,8 +142,15 @@ fn the_json_form_is_stable() {
         trim: Trim::Round,
         bleed: 2000.0,
         dpi: Some(203),
-        background: Some(Paint::Linear {
-            angle: 45000,
+        background: Some(Paint::Axial {
+            start: Point {
+                x: -2000.0,
+                y: 32000.0,
+            },
+            end: Point {
+                x: 52000.0,
+                y: -2000.0,
+            },
             stops: vec![
                 Stop {
                     offset: 0,
@@ -153,6 +161,7 @@ fn the_json_form_is_stable() {
                     colour: spot.clone(),
                 },
             ],
+            spread: Spread::Pad,
         }),
         items: vec![
             Item::Group(Group {
@@ -177,7 +186,24 @@ fn the_json_form_is_stable() {
                     },
                     fill: Some(Paint::Solid { colour: spot }),
                     stroke: Some(Stroke {
-                        paint: Paint::Solid { colour: red },
+                        paint: Paint::Pattern {
+                            pattern: Pattern::Grid,
+                            foreground: red,
+                            background: colour("#ffffff"),
+                            tile: Tile {
+                                origin: Point {
+                                    x: 1000.0,
+                                    y: 6000.0,
+                                },
+                                size: 500.0,
+                                marks: vec![
+                                    PathCommand::MoveTo(Point { x: 0.0, y: 0.0 }),
+                                    PathCommand::LineTo(Point { x: 500.0, y: 0.0 }),
+                                    PathCommand::LineTo(Point { x: 500.0, y: 50.0 }),
+                                    PathCommand::Close,
+                                ],
+                            },
+                        },
                         width: 300.0,
                         dash: vec![3000.0, 2000.0],
                         dash_offset: 0.0,
@@ -233,15 +259,17 @@ fn the_json_form_is_stable() {
         "bleed": 2000.0,
         "dpi": 203,
         "background": {
-            "type": "linear",
-            "angle": 45000,
+            "type": "axial",
+            "start": {"x": -2000.0, "y": 32000.0},
+            "end": {"x": 52000.0, "y": -2000.0},
             "stops": [
                 {"offset": 0, "colour": "#ff000080"},
                 {"offset": 1000, "colour": {
                     "rgba": "#ff00ff",
                     "spot": {"swatch": "sw-cut", "name": "CutContour", "role": "cut"}
                 }}
-            ]
+            ],
+            "spread": "pad"
         },
         "items": [
             {
@@ -267,7 +295,22 @@ fn the_json_form_is_stable() {
                         "spot": {"swatch": "sw-cut", "name": "CutContour", "role": "cut"}
                     }},
                     "stroke": {
-                        "paint": {"type": "solid", "colour": "#ff000080"},
+                        "paint": {
+                            "type": "pattern",
+                            "pattern": "grid",
+                            "foreground": "#ff000080",
+                            "background": "#ffffff",
+                            "tile": {
+                                "origin": {"x": 1000.0, "y": 6000.0},
+                                "size": 500.0,
+                                "marks": [
+                                    {"M": {"x": 0.0, "y": 0.0}},
+                                    {"L": {"x": 500.0, "y": 0.0}},
+                                    {"L": {"x": 500.0, "y": 50.0}},
+                                    "Z"
+                                ]
+                            }
+                        },
                         "width": 300.0,
                         "dash": [3000.0, 2000.0],
                         "cap": "round",
@@ -305,6 +348,11 @@ fn the_json_form_is_stable() {
     assert_eq!(PageScene::from_json(&text).unwrap(), scene);
 }
 
+/// A colour keeps its alpha, and a gradient background keeps its stops,
+/// their alphas and spot channels unchanged, laid out in the bleed box as the
+/// canvas lays out a shape's gradient in its box (story E4-06): this page
+/// has no bleed, so from the perpendicular through its bottom-left corner to
+/// the one through its top-right corner, at 30 degrees clockwise from up.
 #[test]
 fn a_colour_with_alpha_and_a_gradient_background_reach_the_scene_unchanged() {
     let mut value = read_value("label-thermal.json");
@@ -327,8 +375,16 @@ fn a_colour_with_alpha_and_a_gradient_background_reach_the_scene_unchanged() {
         build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     assert_eq!(
         scene.background,
-        Some(Paint::Linear {
-            angle: 30000,
+        Some(Paint::Axial {
+            start: Point {
+                x: 12_254.809,
+                y: 37_075.318
+            },
+            end: Point {
+                x: 37_745.191,
+                y: -7_075.318
+            },
+            spread: Spread::Pad,
             stops: vec![
                 Stop {
                     offset: 0,
@@ -389,7 +445,39 @@ fn the_scene_builds_a_page_the_projection_refuses() {
     assert_eq!(refused.code, ProjectErrorCode::Unsupported);
     let (scene, _) =
         build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
-    assert!(matches!(scene.background, Some(Paint::Radial { .. })));
+    // From the page's centre to its farthest corner, a circle (story E4-06).
+    let Some(Paint::Elliptical {
+        centre,
+        radius_x,
+        radius_y,
+        focus,
+        spread: Spread::Pad,
+        ..
+    }) = scene.background
+    else {
+        panic!("{:?}", scene.background);
+    };
+    assert_eq!(
+        centre,
+        Point {
+            x: 25000.0,
+            y: 15000.0
+        }
+    );
+    assert_eq!(focus, centre);
+    assert_eq!(
+        (radius_x, radius_y),
+        (
+            Point {
+                x: 29_154.759,
+                y: 0.0
+            },
+            Point {
+                x: 0.0,
+                y: 29_154.759
+            }
+        )
+    );
 }
 
 #[test]

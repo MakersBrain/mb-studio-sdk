@@ -143,7 +143,23 @@
                   "kind": "triangle"
                 },
                 "fill": {
-                  "type": "radial",
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 45000.0,
+                    "y": 18000.0
+                  },
+                  "radiusX": {
+                    "x": 19849.433,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 19849.433
+                  },
+                  "focus": {
+                    "x": 45000.0,
+                    "y": 18000.0
+                  },
                   "stops": [
                     {
                       "offset": 0,
@@ -153,7 +169,8 @@
                       "offset": 1000,
                       "colour": "#2e5e4ecc"
                     }
-                  ]
+                  ],
+                  "spread": "pad"
                 },
                 "alpha": 1000
               }
