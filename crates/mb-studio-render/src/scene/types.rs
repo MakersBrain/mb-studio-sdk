@@ -347,7 +347,8 @@ pub enum Transform {
 #[serde(tag = "kind", rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum Clip {
-    /// An upright rectangle: a text frame whose overflow is `clip`.
+    /// An upright rectangle: a text frame's box, for every overflow but
+    /// `auto-height` (story E4-12).
     Rect(Rect),
     /// The inside of a path: a shape of a placed SVG's clip path (story
     /// E4-07).
@@ -1015,8 +1016,10 @@ pub enum Dither {
     Atkinson,
 }
 
-/// Glyphs of one outline face, size and colour, placed by the layout.
-/// Story E4-12 fills it, and may add to it.
+/// Glyphs of one outline face, size and colour, placed by the layout: one
+/// glyph run of a line of a text frame (story E4-12; see "Text" in the
+/// module documentation). A backend fills [`GlyphOutlines::run`](super::GlyphOutlines::run),
+/// its glyphs' outlines in its face, slanted, in its colour.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlyphRun {
@@ -1055,7 +1058,10 @@ pub struct Glyph {
     /// The y of its baseline.
     pub y: f64,
     /// The byte offset in [`GlyphRun::text`] of the first character of the
-    /// glyph's cluster.
+    /// glyph's cluster. Clusters rise from glyph to glyph in a left-to-right
+    /// run and fall in a right-to-left one: for `ToUnicode`, a glyph's text
+    /// runs from its cluster to the next greater cluster of the run, else to
+    /// the end of the run's text.
     pub cluster: u32,
 }
 

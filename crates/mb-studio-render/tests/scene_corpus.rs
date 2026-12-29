@@ -123,7 +123,7 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
             ("zone-own", false),
         ]
     );
-    // The texts are drawn by stories E4-11 and E4-12.
+    // The texts, all in the bitmap face, are drawn by story E4-11.
     assert_eq!(pending.len(), 4);
     // No group item has an opacity, in the scene's JSON form either.
     fn no_group_opacity(value: &Value) {

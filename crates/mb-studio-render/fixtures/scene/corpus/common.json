@@ -6,7 +6,7 @@
       "pending": [
         {
           "element": 0,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         }
       ],
       "scene": {
@@ -25,6 +25,13 @@
             "type": "group",
             "element": 0,
             "locked": true,
+            "clip": {
+              "kind": "rect",
+              "x": 2000.0,
+              "y": 2000.0,
+              "width": 12000.0,
+              "height": 8000.0
+            },
             "items": []
           },
           {

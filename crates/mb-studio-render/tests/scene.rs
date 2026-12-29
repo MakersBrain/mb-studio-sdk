@@ -3,7 +3,8 @@
 //! five valid documents of `fixtures/v6/valid` builds the scene that
 //! `fixtures/scene/valid/` holds, and each rule of the module documentation
 //! holds on a small document. `tests/scene_corpus.rs` does the same for the
-//! converted goldens of the corpus.
+//! converted goldens of the corpus, and `tests/scene_text.rs` holds the text
+//! frames that story E4-12 draws.
 #![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
@@ -21,7 +22,11 @@ use mb_studio_render::scene::{
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
 
-use scene_support::{Named, check_set, fixture, fixture_folder, read_documents};
+#[cfg(feature = "text-layout")]
+use scene_support::check_set;
+#[cfg(not(feature = "text-layout"))]
+use scene_support::check_set_but_text;
+use scene_support::{Named, fixture, fixture_folder, read_documents};
 
 fn valid_documents() -> Vec<Named> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/v6/valid");
@@ -56,6 +61,22 @@ fn colour(hex: &str) -> Colour {
     Colour::from_hex(hex).unwrap()
 }
 
+/// The code of the title of `label-thermal.json`, a text frame in the bitmap
+/// face (font 0), whose runs story E4-11 lays out: what the scene does not
+/// draw yet. A build that lays text out (`text-layout`, story E4-12) gives
+/// the layout's `layout.bitmap_pending`, on the title's first run; one that
+/// cannot, the crate archive's, `scene.text_pending`.
+fn title_pending() -> SceneErrorCode {
+    #[cfg(feature = "text-layout")]
+    return SceneErrorCode::Layout(mb_studio_render::layout::LayoutError {
+        code: mb_studio_render::layout::LayoutErrorCode::BitmapPending,
+        font: Some(0),
+        run: Some(0),
+    });
+    #[cfg(not(feature = "text-layout"))]
+    return SceneErrorCode::TextPending;
+}
+
 /// The groups at the top of a scene: one per element drawn.
 fn groups(scene: &PageScene) -> Vec<&Group> {
     scene
@@ -68,9 +89,15 @@ fn groups(scene: &PageScene) -> Vec<&Group> {
         .collect()
 }
 
+/// A build that cannot lay text out, the crate archive's, holds every item
+/// but the text frames' to the fixtures, which a build with `text-layout`
+/// writes (story E4-12).
 #[test]
 fn every_page_of_the_valid_documents_builds_its_fixture_scene() {
+    #[cfg(feature = "text-layout")]
     check_set("valid", &valid_documents());
+    #[cfg(not(feature = "text-layout"))]
+    check_set_but_text("valid", &valid_documents());
 }
 
 #[test]
@@ -456,36 +483,58 @@ fn the_scene_builds_a_page_the_projection_refuses() {
 #[test]
 fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     let document = validated(read_value("label-thermal.json"));
-    // The title is element 2, a text frame; the QR code and the barcode
-    // follow it, and are drawn (story E4-08).
+    // The title is element 2, a text frame in the bitmap face (story E4-11);
+    // the QR code and the barcode follow it, and are drawn (story E4-08).
     let error = build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
     assert_eq!(
         error,
         SceneError {
-            code: SceneErrorCode::TextPending,
+            code: title_pending(),
             page: Some(0),
             element: Some(2),
             dots: None,
         }
     );
-    assert_eq!(error.code.as_str(), "scene.text_pending");
     assert!(error.code.is_pending());
-    assert_eq!(
-        error.to_string(),
-        "scene.text_pending: The scene does not draw text yet. (page 0, element 2)"
-    );
+    #[cfg(feature = "text-layout")]
+    {
+        assert_eq!(error.code.as_str(), "layout.bitmap_pending");
+        assert_eq!(
+            error.to_string(),
+            "layout.bitmap_pending: The layout does not lay out the bitmap face yet. (page 0, \
+             element 2)"
+        );
+    }
+    #[cfg(not(feature = "text-layout"))]
+    {
+        assert_eq!(error.code.as_str(), "scene.text_pending");
+        assert_eq!(
+            error.to_string(),
+            "scene.text_pending: The scene does not draw text yet. (page 0, element 2)"
+        );
+    }
     let (scene, pending) =
         build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     let codes: Vec<_> = pending
         .iter()
         .map(|error| (error.element.unwrap(), error.code))
         .collect();
-    assert_eq!(codes, [(2, SceneErrorCode::TextPending)]);
-    // Each undrawn element keeps its group, empty, in paint order.
+    assert_eq!(codes, [(2, title_pending())]);
+    // Each undrawn element keeps its group, empty, in paint order, and a
+    // text frame that is not `auto-height` its clip.
     let groups = groups(&scene);
     let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
     assert_eq!(elements, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
     assert!(groups[2].items.is_empty());
+    assert_eq!(
+        groups[2].clip,
+        Some(Clip::Rect(Rect {
+            x: 9000.0,
+            y: 3000.0,
+            width: 26000.0,
+            height: 12000.0
+        }))
+    );
     assert!(groups[3..].iter().all(|group| group.items.len() == 1));
 
     // The sampler's front page has a placed SVG and a polygon, which the
@@ -715,7 +764,7 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
         "pdf",
         &SceneOptions {
             dpi: Some(300),
-            store: None,
+            ..SceneOptions::default()
         },
     )
     .unwrap();
@@ -1252,7 +1301,7 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
     // The title; the QR code and the barcode are drawn (story E4-08).
     assert_eq!(pending.len(), 1);
     let error = build_page(&document, "p1", &profile, &options).unwrap_err();
-    assert_eq!(error.code, SceneErrorCode::TextPending);
+    assert_eq!(error.code, title_pending());
     // Its printable bounds are held to the page too.
     changed["media"]["printableBounds"] = json!({"x": 0, "y": 0, "width": 50001, "height": 30000});
     let profile = serde_json::from_value(changed).unwrap();

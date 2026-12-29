@@ -1001,6 +1001,70 @@ These changes make the first release, 0.1.0.
   keeps its 3,496,034 bytes raw and 1,328,590 brotli (`npm run build` from
   git archives of main at f0d45ee and of this change, each stamped with its
   own commit).
+- The scene draws text frames in outline faces (story E4-12). With the
+  `text-layout` feature, a text frame is its story laid out in the frame by
+  E4-10's `layout_frame`, from the document's fonts in the resource store or
+  the document's `dataBase64`, and each line the frame keeps becomes one
+  `GlyphRun` per glyph run of the line: the SHA-256 of its face's resource,
+  its size and its glyphs' ids and origins in micrometres, rounded to whole
+  nanometres, and the text its glyphs' clusters index, the line's text
+  shared out among its runs, for a PDF's `ToUnicode`. A run's colour is its
+  own, else the story's default, resolved from its swatch with the swatch's
+  spot, else black, and every item carries the element's alpha. A run set
+  italic in a document font whose `style` is `normal` is slanted by 213
+  permille, as v5 slants it; a run in a document italic face is drawn as the
+  face is. An underlined run is preceded by its rule, a rectangle `Shape` in
+  its colour from the face's `post` table (a twentieth of the em thick where
+  its thickness is 0 or less, and a tenth and a twentieth of the em without
+  one), across its clusters up to its line's width, so not under the spaces
+  a line ends with where it wraps, at least one dot thick in a scene with a
+  dpi, as v5 draws it. A tab or another control character keeps its text
+  and draws no glyph, where its face would draw its `.notdef`. Every text
+  frame but an `auto-height` one is clipped to its box, as v5 clips text, in
+  builds with `text-layout` and without (before, only `clip` frames were),
+  so a one-line shrink-to-fit frame bound by its height keeps v5's size and
+  its descenders are cut as v5 cuts them (decision 16 of the E4 stories);
+  an `auto-height` frame draws every line, below its box when its story is
+  taller, and turns about the centre of its box as the document gives it,
+  as v5 and the canvas turn it. `SceneOptions::text` lends the scene a
+  `TextEngine` whose faces and paragraph cache serve the next scene too;
+  without one, or with one already borrowed, the scene uses its own.
+  `SceneErrorCode::Layout` carries the layout's error, with its font and
+  run: its code is the layout's (`resource.missing`,
+  `layout.font_unreadable`, ...), and `layout.bitmap_pending`, a story with a
+  run in the bitmap face, is pending until story E4-11 for a story all in
+  the bitmap face, and story E4-51 for one that mixes it with an outline
+  face (decision 19 of the E4 stories). `scene.text_pending`
+  is left to builds without `text-layout`, such as the crate archive's. A
+  story that names no story is `scene.reference`. `scene::GlyphOutlines`
+  draws a glyph run's outlines, placed and slanted, from the face's bytes as
+  the layout read them (`TextEngine::face_data`), with the font model of
+  read-fonts 0.47, the read-fonts the parley fork already brings, now a
+  direct dependency under `text-layout`, so that every backend draws the
+  same curves; no crate joins the tree. The layout registers a face without
+  a `name` table, which fontique passes over, by giving it an empty one: the
+  corpus's demo face, of the `text` and `resources` goldens, has none. Its
+  tables stay where they are, one record further on, and the new table goes
+  last, so the face grows by at most 32 bytes however its records share
+  their tables; a face of 4,095 tables or more, too many for its header to
+  count one more, or whose tables do not lie past their directory, is left
+  as it is and refused as before (`layout.font_unreadable`).
+  `fixtures/scene/frames/` holds the scene of E4-10's frames page, whose
+  lines are the kept lines of its `layouts.json` (`tests/scene_text.rs`);
+  the scenes of the corpus and of `label-thermal`, `leaflet-a5`,
+  `price-tags-batch` and `sticker-print-and-cut` change where their frames
+  are now clipped or drawn, and their bitmap frames now report
+  `layout.bitmap_pending`. The crate archive, which cannot lay text out,
+  holds the valid documents' scenes but their text frames' items to the
+  fixtures. A red run is red in an RGBA render and in a PDF rendered by
+  poppler, both written by test-only writers from the glyph outlines until
+  stories E4-18 and E4-23. No backend draws a scene yet, so no output,
+  record or golden changes. The Studio module, which does not call the
+  scene, goes from 3,456,549 bytes raw and 977,108 brotli to 3,456,594 and
+  978,135, its data laid out in another order, and the PDF module keeps its
+  3,496,167 bytes raw and 1,328,736 brotli (`npm run build` from git
+  archives of main at 32fe1ef and of this change, with the build stamp
+  `unknown`).
 
 ### Fixed
 
