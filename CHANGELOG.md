@@ -915,21 +915,23 @@ These changes make the first release, 0.1.0.
   corner. An outline's paint is laid out as its fill's, so a gradient or a
   pattern outline is drawn as such where the canvas draws one colour
   (E3-11's limit). Colours between two stops are mixed with straight alpha,
-  as SVG and PDF mix them. Dashes stay the canvas's, in micrometres,
-  whatever the width, from the start of each subpath. The shape sampler
-  gains a page, `paints`, with 64 gradient, pattern and dash cases, whose
-  scene `fixtures/scene/sampler/` holds and `tests/scene_paints.rs` holds
-  to the canvas's CSS and SVG rules, written out again from their
-  specifications, at points across each box (`schema/studio-v6.md`
-  describes it). The scenes of `shapes-drawn`, `leaflet-a5`,
-  `shape-sampler-sheets` and `sticker-print-and-cut` change only in their
-  gradients and patterns. No backend draws a scene yet, so no output,
-  record or golden changes. The Studio module keeps its 3,456,190 bytes raw
-  and goes from 976,698 bytes brotli to 977,769; stamped with main's commit,
-  this change's module is 977,400 brotli, its serde tables' function
-  indices moved. The PDF module keeps its 3,496,034 bytes raw and 1,328,590
-  brotli (`npm run build` from git archives of main at f0d45ee and of this
-  change, each stamped with its own commit).
+  as SVG and PDF mix them, and a stop that lies before an earlier one is
+  moved onto the largest offset before it, as CSS and SVG move it, so that
+  every gradient's offsets run in order. Dashes stay the canvas's, in
+  micrometres, whatever the width, from the start of each subpath. The shape
+  sampler gains a page, `paints`, with 64 gradient, pattern and dash cases,
+  whose scene `fixtures/scene/sampler/` holds and `tests/scene_paints.rs`
+  holds to the canvas's CSS and SVG rules, written out again from their
+  specifications, at points across each box (`schema/studio-v6.md` describes
+  it). The scenes of `shapes-drawn`, `leaflet-a5`, `shape-sampler-sheets`
+  and `sticker-print-and-cut` change only in their gradients and patterns.
+  No backend draws a scene yet, so no output, record or golden changes. The
+  Studio module keeps its 3,456,190 bytes raw and goes from 976,698 bytes
+  brotli to 977,769; stamped with main's commit, this change's module is
+  977,400 brotli, its serde tables' function indices moved. The PDF module
+  keeps its 3,496,034 bytes raw and 1,328,590 brotli (`npm run build` from
+  git archives of main at f0d45ee and of this change, each stamped with its
+  own commit).
 
 ### Fixed
 
