@@ -1444,8 +1444,9 @@ fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
 /// A story in the bitmap face, which story E4-11 lays out on whole dots
 /// outside the text engine, gives its table's clusters beside the JSON as
 /// six numbers each too: one a character of each line, each one cell wide,
-/// tiling the line, its line feed among them, flagged a space in a frame
-/// that wraps, and `layouts` and `cached` 0.
+/// tiling the line, a space flagged in a frame that wraps, and `layouts`
+/// and `cached` 0. Its line feed ends a paragraph, as an outline story's
+/// does (decision 21 of the E4 stories), and is no cluster.
 #[test]
 fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
     let request = bitmap_table_request();
@@ -1458,8 +1459,19 @@ fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
         (&json!(0), &json!(0))
     );
     let lines = table["lines"].as_array().unwrap();
-    assert_eq!(lines.len(), 2, "{metrics}");
-    assert!(lines.iter().all(|line| line["paragraph"] == 0), "{metrics}");
+    let spans: Vec<(&Value, &Value, &Value)> = lines
+        .iter()
+        .map(|line| (&line["paragraph"], &line["start"], &line["end"]))
+        .collect();
+    assert_eq!(
+        spans,
+        [
+            (&json!(0), &json!(0), &json!(1)),
+            (&json!(1), &json!(2), &json!(6)),
+            (&json!(1), &json!(7), &json!(9)),
+        ],
+        "{metrics}"
+    );
     let clusters = measured.clusters.unwrap();
     let (clusters, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
     assert!(rest.is_empty());
@@ -1475,19 +1487,15 @@ fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
             next += 1;
             assert_eq!((from, to, line), (start, start + 1.0, index as f64));
             assert_eq!((left, advance), (x, cell), "line {index}");
-            let space = matches!(text[start as usize], 0x20 | 0x0a);
+            let space = text[start as usize] == 0x20;
             assert_eq!(flags as u64 & 2 == 2, space, "line {index} at {start}");
             start = to;
             x = f64::from((left + advance) as f32);
         }
     }
     assert_eq!(next, clusters.len());
-    // The line feed is a cluster of the first line.
-    assert!(
-        clusters
-            .iter()
-            .any(|cluster| cluster[..3] == [1.0, 2.0, 0.0])
-    );
+    // The line feed is no cluster.
+    assert!(clusters.iter().all(|cluster| cluster[0] != 1.0));
 }
 
 /// Decision 19's amendment of E4-14: a piece in the bitmap face carries,
@@ -1788,12 +1796,13 @@ fn bitmap_runs_request() -> Value {
 const BITMAP_TEXT: &str = "A\nB CD EF";
 
 /// A request for the editor's table of a story without runs in the bitmap
-/// face, at 203 dpi, in a frame six cells wide that wraps: its first line
-/// holds the line feed, a cluster there (story E4-11), and it wraps at the
-/// space before `EF`.
+/// face, at 203 dpi, in a frame six cells wide that wraps: its line feed
+/// ends its first paragraph, `A` (decision 21 of the E4 stories), and its
+/// second wraps at the space before `EF`, which is in neither line, as
+/// v5 wraps (story E4-11).
 fn bitmap_table_request() -> Value {
     json!({
-        "frame": frame_value("word-wrap", 7_000, 10_000),
+        "frame": frame_value("word-wrap", 6_000, 10_000),
         "story": story_value(BITMAP_TEXT, json!({ "font": "bitmap", "size": 1_000 }), Value::Null),
         "fonts": [bitmap_font()],
         "dpi": 203,

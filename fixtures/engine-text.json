@@ -4355,7 +4355,7 @@
           "story": "story",
           "transform": {
             "height": 10000,
-            "width": 7000,
+            "width": 6000,
             "x": 0,
             "y": 0
           },
@@ -4372,11 +4372,11 @@
         "table": true
       },
       "result": {
-        "height": 2001.9705,
+        "height": 3002.9556,
         "lines": [
           {
             "baseline": 1000.9852,
-            "end": 6,
+            "end": 1,
             "pieces": [
               {
                 "bitmap": {
@@ -4391,17 +4391,30 @@
                       51,
                       51,
                       0
-                    ],
-                    [
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0,
-                      0
-                    ],
+                    ]
+                  ],
+                  "dot": 125.123,
+                  "scale": 1,
+                  "slant": 0
+                },
+                "end": 1,
+                "start": 0,
+                "width": 1000.9852,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 1000.9852
+          },
+          {
+            "baseline": 2001.9705,
+            "end": 6,
+            "pieces": [
+              {
+                "bitmap": {
+                  "advance": 8,
+                  "cells": [
                     [
                       63,
                       102,
@@ -4448,17 +4461,17 @@
                   "slant": 0
                 },
                 "end": 6,
-                "start": 0,
-                "width": 6005.9116,
+                "start": 2,
+                "width": 4003.941,
                 "wordSpacing": 0.0,
                 "x": 0.0
               }
             ],
-            "start": 0,
-            "width": 6005.911
+            "start": 2,
+            "width": 4003.941
           },
           {
-            "baseline": 2001.9705,
+            "baseline": 3002.9556,
             "end": 9,
             "pieces": [
               {
@@ -4515,49 +4528,41 @@
             },
             {
               "advance": 1000.9852,
-              "end": 2,
-              "flags": 2,
-              "line": 0,
-              "start": 1,
-              "x": 1000.9852
-            },
-            {
-              "advance": 1000.9852,
               "end": 3,
               "flags": 4,
-              "line": 0,
+              "line": 1,
               "start": 2,
-              "x": 2001.9705
+              "x": 0.0
             },
             {
               "advance": 1000.9852,
               "end": 4,
               "flags": 2,
-              "line": 0,
+              "line": 1,
               "start": 3,
-              "x": 3002.9556
+              "x": 1000.9852
             },
             {
               "advance": 1000.9852,
               "end": 5,
               "flags": 4,
-              "line": 0,
+              "line": 1,
               "start": 4,
-              "x": 4003.941
+              "x": 2001.9705
             },
             {
               "advance": 1000.9852,
               "end": 6,
               "flags": 8,
-              "line": 0,
+              "line": 1,
               "start": 5,
-              "x": 5004.9263
+              "x": 3002.9556
             },
             {
               "advance": 1000.9852,
               "end": 8,
               "flags": 4,
-              "line": 1,
+              "line": 2,
               "start": 7,
               "x": 0.0
             },
@@ -4565,7 +4570,7 @@
               "advance": 1000.9852,
               "end": 9,
               "flags": 0,
-              "line": 1,
+              "line": 2,
               "start": 8,
               "x": 1000.9852
             }
@@ -4574,21 +4579,31 @@
           "lines": [
             {
               "baseline": 1000.9852,
-              "end": 6,
+              "end": 1,
               "height": 1000.9852,
               "paragraph": 0,
               "start": 0,
               "top": 0.0,
-              "width": 6005.911,
+              "width": 1000.9852,
               "x": 0.0
             },
             {
               "baseline": 2001.9705,
+              "end": 6,
+              "height": 1000.9852,
+              "paragraph": 1,
+              "start": 2,
+              "top": 1000.9852,
+              "width": 4003.941,
+              "x": 0.0
+            },
+            {
+              "baseline": 3002.9556,
               "end": 9,
               "height": 1000.9852,
-              "paragraph": 0,
+              "paragraph": 1,
               "start": 7,
-              "top": 1000.9852,
+              "top": 2001.9705,
               "width": 2001.9705,
               "x": 0.0
             }
