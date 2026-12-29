@@ -1,0 +1,566 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! `measureText` (story E4-14): one text frame laid out with
+//! `mb_studio_render::layout`, synchronously, for the canvas on the page's
+//! inline host, as `docs/engine-api.md` ("Synchronous calls on the inline
+//! host") defines it after mb-studio's story E2-41.
+//!
+//! The request is the JSON of mb-studio's `TextFrameRequest`: the frame, its
+//! story and the fonts the story names, never the document, which would
+//! take the keystroke's budget to read. Its parts are checked against their
+//! definitions in the v6 schema, the story against the rules `validate`
+//! checks on a story alone, and the references inside the request; the
+//! story is filled with the record, if there is one, as `materialize` fills
+//! it; and the frame is laid out with the module's text engine, whose faces
+//! and paragraph cache outlive the call, so that a keystroke lays out the
+//! one paragraph it changes. The fonts' bytes come from the module's store
+//! (`putResource`), never from the request.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+use mb_studio_render::layout::{
+    self, FontSources, FrameContext, Hyphen, LayoutError, LayoutErrorCode, TextEngine, TextFrame,
+    TextLine, TextMetrics, TextPiece, TextRange,
+};
+use mb_studio_render::model::{self, Element, Font, ModelError, Story};
+use mb_studio_render::template::{self as templates, DerivedColumn, MaterializeError};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+use crate::{
+    ErrorCode, ErrorDetails, STORE, StudioError, default_current_date, default_locale,
+    enforce_json_wire, invalid_json, template_code,
+};
+
+thread_local! {
+    /// The module's text engine: its faces, by the SHA-256 of their
+    /// resource, and its cache of paragraph layouts. A WebAssembly instance
+    /// runs one thread, so it is the instance's engine, as [`STORE`] is its
+    /// store; natively each thread has its own.
+    static ENGINE: RefCell<TextEngine> = RefCell::new(TextEngine::new());
+}
+
+/// The members of a request: `TextFrameRequest`, with the fixed `scale` of
+/// the editor's fallback for a shrink-to-fit frame (story E4-10).
+const MEMBERS: [&str; 10] = [
+    "frame",
+    "story",
+    "fonts",
+    "path",
+    "dpi",
+    "record",
+    "derived",
+    "locale",
+    "currentDate",
+    "scale",
+];
+
+/// The members a request must have.
+const REQUIRED: [&str; 3] = ["frame", "story", "fonts"];
+
+/// Each member of a request that is a part of a v6 document, with the
+/// subschema of `studio-v6.schema.json` it is checked against, in the order
+/// they are checked.
+const PARTS: [(&str, &str); 6] = [
+    ("frame", "/$defs/textFrame"),
+    ("story", "/$defs/story"),
+    ("fonts", "/properties/fonts"),
+    ("path", "/$defs/path"),
+    ("derived", "/$defs/data/properties/derived"),
+    // The dpi of the output profile the canvas shows.
+    ("dpi", "/$defs/outputProfile/properties/dpi"),
+];
+
+/// Where a refusal of the layout is reported: the field of the font or run
+/// it names, or of the request's scale.
+#[derive(Debug, Clone, Copy)]
+enum At {
+    /// The source of the font at fault: `/fonts/<i>/source/resource`, or
+    /// `/fonts/<i>/source/builtin` for the bitmap face.
+    FontSource,
+    /// The font of the run at fault, or of the story's defaults.
+    RunFont,
+    /// The story's runs.
+    Runs,
+    /// The request's `scale`.
+    Scale,
+}
+
+/// How [`measure_text_json`] reports each refusal of the layout: the wire
+/// code and the field. The first five a valid request can reach; the other
+/// three its own checks refuse first, as `validate` refuses such a document
+/// (story E4-09), so they are `document.invalid` should they come. A code
+/// not listed, such as one a later layout adds, is `document.invalid`
+/// without a field.
+const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 8] = [
+    (
+        LayoutErrorCode::ResourceMissing,
+        ErrorCode::ResourceMissing,
+        At::FontSource,
+    ),
+    (
+        LayoutErrorCode::FontUnreadable,
+        ErrorCode::LayoutFontUnreadable,
+        At::FontSource,
+    ),
+    (
+        LayoutErrorCode::FontTooLarge,
+        ErrorCode::LayoutFontTooLarge,
+        At::FontSource,
+    ),
+    (
+        LayoutErrorCode::OutOfRange,
+        ErrorCode::LayoutOutOfRange,
+        At::Scale,
+    ),
+    (
+        LayoutErrorCode::BitmapPending,
+        ErrorCode::LayoutBitmapPending,
+        At::FontSource,
+    ),
+    (
+        LayoutErrorCode::UnknownFont,
+        ErrorCode::DocumentInvalid,
+        At::RunFont,
+    ),
+    (
+        LayoutErrorCode::StoryRuns,
+        ErrorCode::DocumentInvalid,
+        At::Runs,
+    ),
+    (
+        LayoutErrorCode::ResourceHashMismatch,
+        ErrorCode::DocumentInvalid,
+        At::FontSource,
+    ),
+];
+
+/// A derived column of the request's `derived`, the document's
+/// `data.derived`.
+#[derive(Deserialize)]
+struct Derived {
+    name: String,
+    expression: String,
+}
+
+/// What the request gives the templates: the record whose values the canvas
+/// shows, and the locale and date, which default as `evaluate`'s do.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Filling {
+    #[serde(default)]
+    record: Option<BTreeMap<String, String>>,
+    #[serde(default = "default_locale")]
+    locale: String,
+    #[serde(default = "default_current_date")]
+    current_date: String,
+    #[serde(default)]
+    scale: Option<i64>,
+}
+
+/// The result: mb-studio's `TextMetrics`, each line with its pieces, and
+/// the story laid out when the request has a record.
+#[derive(Serialize)]
+struct MetricsWire<'a> {
+    lines: Vec<LineWire>,
+    height: f32,
+    overflows: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scale: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    story: Option<&'a Story>,
+}
+
+#[derive(Serialize)]
+struct LineWire {
+    start: u32,
+    end: u32,
+    baseline: f32,
+    width: f32,
+    pieces: Vec<PieceWire>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PieceWire {
+    start: u32,
+    end: u32,
+    x: f32,
+    width: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run: Option<usize>,
+    word_spacing: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hyphen: Option<&'static str>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    missing: bool,
+}
+
+impl LineWire {
+    fn of(line: &TextLine) -> Self {
+        let (start, end) = utf16(line.text);
+        Self {
+            start,
+            end,
+            baseline: line.baseline,
+            width: line.width,
+            pieces: line.pieces.iter().map(PieceWire::of).collect(),
+        }
+    }
+}
+
+impl PieceWire {
+    fn of(piece: &TextPiece) -> Self {
+        let (start, end) = utf16(piece.text);
+        Self {
+            start,
+            end,
+            x: piece.x,
+            width: piece.width,
+            run: piece.run,
+            word_spacing: piece.word_spacing,
+            hyphen: piece.hyphen.map(|hyphen| match hyphen {
+                Hyphen::Hyphen => "\u{2010}",
+                Hyphen::HyphenMinus => "-",
+                Hyphen::None => "",
+            }),
+            missing: piece.missing,
+        }
+    }
+}
+
+fn utf16(range: TextRange) -> (u32, u32) {
+    (range.start.utf16, range.end.utf16)
+}
+
+/// `Engine.measureText` (story E4-14): the `TextMetrics` of the text frame
+/// of `request_json`, mb-studio's `TextFrameRequest`, as JSON: `{"lines":
+/// [{"start", "end", "baseline", "width", "pieces": [{"start", "end", "x",
+/// "width", "run", "wordSpacing", "hyphen", "missing"}]}], "height",
+/// "overflows", "scale", "story"}`. Offsets are UTF-16 code units of the
+/// story laid out; lengths are the layout's `f32` micrometres, from the
+/// content box's top left corner. `run` is absent when the story has no
+/// runs, `hyphen` (`"\u2010"`, `"-"` or `""`) is on the piece that ends at
+/// the soft hyphen its line wraps at, `missing` is present and true on a
+/// piece its run's face has no glyphs for, `scale` on a shrink-to-fit frame,
+/// and `story`, the story filled with the record, when the request has a
+/// `record`. `docs/engine-api.md` describes the request.
+///
+/// # Errors
+///
+/// `request.too_large` over the encoded input limit; `request.invalid_json`
+/// for text that is not I-JSON, is not an object, lacks `frame`, `story` or
+/// `fonts`, has another member, or whose `record`, `locale`,
+/// `currentDate` or `scale` has the wrong type; `document.invalid`, with
+/// `details.field` a pointer into the request, for a part that fails its
+/// schema definition, a story that breaks rule 4 or has threaded frames,
+/// and a reference that does not resolve; the `template.*` codes for the
+/// story's expressions, at `/story/text`, and its record's derived columns,
+/// at `/derived/<i>/expression`; and the layout's refusals, as
+/// `LAYOUT_ERRORS` maps them: `resource.missing`, `layout.font_unreadable` and
+/// `layout.font_too_large` at `/fonts/<i>/source/resource`,
+/// `layout.bitmap_pending` at `/fonts/<i>/source/builtin`, and
+/// `layout.out_of_range` at `/scale`.
+pub fn measure_text_json(request_json: &str) -> Result<String, StudioError> {
+    enforce_json_wire(&[request_json])?;
+    let request = model::parse_document_json(request_json.as_bytes())
+        .map_err(|error| StudioError::new(ErrorCode::RequestInvalidJson, error.message))?;
+    let Value::Object(mut request) = request else {
+        return Err(invalid_request("the request is not an object"));
+    };
+    if request.keys().any(|key| !MEMBERS.contains(&key.as_str())) {
+        return Err(invalid_request("the request has an unknown member"));
+    }
+    if REQUIRED.iter().any(|key| !request.contains_key(*key)) {
+        return Err(invalid_request("the request lacks a member"));
+    }
+    for (member, definition) in PARTS {
+        if let Some(value) = request.get(member)
+            && let Some(error) = model::check_definition(definition, value).first()
+        {
+            return Err(schema_error(member, error));
+        }
+    }
+    let part = |request: &mut Map<String, Value>, member: &str| request.remove(member);
+    let frame: Element = typed(part(&mut request, "frame"))?;
+    let story: Story = typed(part(&mut request, "story"))?;
+    let fonts: Vec<Font> = typed(part(&mut request, "fonts"))?;
+    let path: Option<Element> = typed(part(&mut request, "path"))?;
+    let derived: Option<Vec<Derived>> = typed(part(&mut request, "derived"))?;
+    let dpi = request.remove("dpi");
+    // The schema never allows `null` for an optional member, and neither
+    // does the request.
+    if request.values().any(Value::is_null) {
+        return Err(invalid_request("a member of the request is null"));
+    }
+    let filling: Filling = serde_json::from_value(Value::Object(request)).map_err(invalid_json)?;
+
+    if let Some(error) = model::check_story(&story).first() {
+        return Err(document_invalid(
+            error.to_string(),
+            format!(
+                "/story{}",
+                error.details.field.as_deref().unwrap_or_default()
+            ),
+        ));
+    }
+    check_references(&frame, &story, &fonts, path.as_ref(), dpi.is_some())?;
+    let frame_box = TextFrame::of(&frame)
+        .ok_or_else(|| document_invalid("the frame is not a text frame", "/frame/type"))?;
+
+    let filled = match &filling.record {
+        None => {
+            templates::check_expressions(&story.text).map_err(|error| {
+                let text = match &error {
+                    templates::TemplateError::Transform(_) => "unknown transform".to_owned(),
+                    other => other.to_string(),
+                };
+                template_failure(&error, text, Some("/story/text".to_owned()))
+            })?;
+            None
+        }
+        Some(record) => {
+            let options = templates::Options {
+                locale: &filling.locale,
+                current_date: &filling.current_date,
+            };
+            let columns: Vec<DerivedColumn> = derived
+                .into_iter()
+                .flatten()
+                .map(|column| DerivedColumn {
+                    name: column.name,
+                    expression: column.expression,
+                })
+                .collect();
+            let resolved =
+                templates::resolve_derived(&columns, record, options).map_err(|error| {
+                    let field = match &error {
+                        MaterializeError::Derived { index, .. } => {
+                            Some(format!("/derived/{index}/expression"))
+                        }
+                        MaterializeError::Element { .. } => None,
+                    };
+                    template_failure(error.template_error(), error.to_string(), field)
+                })?;
+            Some(
+                templates::fill_story(&story, &resolved, options).map_err(|error| {
+                    template_failure(&error, error.to_string(), Some("/story/text".to_owned()))
+                })?,
+            )
+        }
+    };
+    let laid_out = filled.as_ref().unwrap_or(&story);
+    // A scale outside 1 to 1000, or outside what `u16` holds, is out of
+    // range for a shrink-to-fit frame; any other frame ignores it.
+    let scale = filling.scale.map(|scale| u16::try_from(scale).unwrap_or(0));
+    let metrics = lay_out(&frame_box, laid_out, &fonts, scale)
+        .map_err(|error| layout_failure(&error, laid_out, &fonts))?;
+    let wire = MetricsWire {
+        lines: metrics.lines.iter().map(LineWire::of).collect(),
+        height: metrics.height,
+        overflows: metrics.overflows,
+        scale: metrics.scale,
+        story: filled.as_ref(),
+    };
+    // The result's types always serialise: strings, numbers and booleans.
+    serde_json::to_string(&wire).map_err(invalid_json)
+}
+
+/// `frame` laid out with `story` and `fonts` by the module's engine, the
+/// fonts' bytes read from the module's store.
+fn lay_out(
+    frame: &TextFrame,
+    story: &Story,
+    fonts: &[Font],
+    scale: Option<u16>,
+) -> Result<TextMetrics, LayoutError> {
+    STORE.with(|store| {
+        let store = store.borrow();
+        ENGINE.with(|engine| {
+            let mut engine = engine.borrow_mut();
+            let mut context = FrameContext {
+                engine: &mut engine,
+                sources: FontSources {
+                    store: Some(&store),
+                    resources: &[],
+                },
+                scale,
+            };
+            layout::layout_frame(frame, story, fonts, &mut context).map(|laid| laid.metrics())
+        })
+    })
+}
+
+/// A part of the request read with the model types, which a part that
+/// passed its schema definition always is.
+fn typed<T: serde::de::DeserializeOwned>(value: Option<Value>) -> Result<T, StudioError> {
+    serde_json::from_value(value.unwrap_or(Value::Null)).map_err(invalid_json)
+}
+
+/// The references inside the request, as rules 1 and 2 of `validate` check
+/// a document's: the frame shows the story, every font the story names is
+/// in `fonts` once, the frame's path is the request's `path`, and a request
+/// with a `builtin` font has a `dpi`.
+fn check_references(
+    frame: &Element,
+    story: &Story,
+    fonts: &[Font],
+    path: Option<&Element>,
+    dpi: bool,
+) -> Result<(), StudioError> {
+    let Element::Text {
+        story: shown,
+        path: on_path,
+        ..
+    } = frame
+    else {
+        return Err(document_invalid(
+            "the frame is not a text frame",
+            "/frame/type",
+        ));
+    };
+    if shown.as_str() != story.id.as_str() {
+        return Err(document_invalid(
+            "the frame does not show the story",
+            "/frame/story",
+        ));
+    }
+    for (index, font) in fonts.iter().enumerate() {
+        if fonts[..index].iter().any(|other| other.id == font.id) {
+            return Err(document_invalid(
+                "a font is given twice",
+                format!("/fonts/{index}/id"),
+            ));
+        }
+    }
+    let known = |id: &str| fonts.iter().any(|font| font.id.as_str() == id);
+    if !known(story.defaults.font.as_str()) {
+        return Err(document_invalid(
+            "the story names a font the request does not give",
+            "/story/defaults/font",
+        ));
+    }
+    for (index, run) in story.runs.iter().enumerate() {
+        if run.font.as_ref().is_some_and(|font| !known(font.as_str())) {
+            return Err(document_invalid(
+                "the story names a font the request does not give",
+                format!("/story/runs/{index}/font"),
+            ));
+        }
+    }
+    if let Some(on_path) = on_path {
+        let given = match path {
+            Some(Element::Path { id, .. }) => id.as_str() == on_path.element.as_str(),
+            _ => false,
+        };
+        if !given {
+            return Err(document_invalid(
+                "the frame's path is not the request's",
+                "/frame/path/element",
+            ));
+        }
+    }
+    let builtin = fonts
+        .iter()
+        .any(|font| matches!(font.source, model::FontSource::Builtin(_)));
+    if builtin && !dpi {
+        return Err(document_invalid("a builtin font needs the dpi", "/dpi"));
+    }
+    Ok(())
+}
+
+fn invalid_request(text: &str) -> StudioError {
+    StudioError::new(ErrorCode::RequestInvalidJson, text)
+}
+
+fn document_invalid(text: impl Into<String>, field: impl Into<String>) -> StudioError {
+    StudioError::new(ErrorCode::DocumentInvalid, text).with_details(ErrorDetails {
+        field: Some(field.into()),
+        ..ErrorDetails::default()
+    })
+}
+
+/// A part of the request that fails its schema definition, at the field of
+/// the first fault, as the v6 functions report a document's (`v6.rs`,
+/// `parse`).
+fn schema_error(member: &str, error: &ModelError) -> StudioError {
+    document_invalid(
+        format!("document does not match the v6 schema: {}", error.message),
+        format!(
+            "/{member}{}",
+            error.details.field.as_deref().unwrap_or_default()
+        ),
+    )
+}
+
+fn template_failure(
+    error: &templates::TemplateError,
+    text: String,
+    field: Option<String>,
+) -> StudioError {
+    StudioError::new(template_code(error), text).with_details(ErrorDetails {
+        field,
+        ..ErrorDetails::default()
+    })
+}
+
+/// A refusal of the layout, as [`LAYOUT_ERRORS`] reports it.
+fn layout_failure(error: &LayoutError, story: &Story, fonts: &[Font]) -> StudioError {
+    let Some(&(_, code, at)) = LAYOUT_ERRORS
+        .iter()
+        .find(|(layout_code, _, _)| *layout_code == error.code)
+    else {
+        return StudioError::new(ErrorCode::DocumentInvalid, error.to_string());
+    };
+    let field = match at {
+        At::FontSource => error.font.map(|index| {
+            let source = match fonts.get(index).map(|font| &font.source) {
+                Some(model::FontSource::Builtin(_)) => "builtin",
+                _ => "resource",
+            };
+            format!("/fonts/{index}/source/{source}")
+        }),
+        At::RunFont => Some(match error.run {
+            Some(index) if story.runs.get(index).is_some_and(|run| run.font.is_some()) => {
+                format!("/story/runs/{index}/font")
+            }
+            _ => "/story/defaults/font".to_owned(),
+        }),
+        At::Runs => Some("/story/runs".to_owned()),
+        At::Scale => Some("/scale".to_owned()),
+    };
+    StudioError::new(code, error.to_string()).with_details(ErrorDetails {
+        field,
+        ..ErrorDetails::default()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every code of the layout has its row, once; a code a later layout
+    /// adds falls to `document.invalid` until it has one.
+    #[test]
+    fn every_layout_code_has_a_row() {
+        let codes = [
+            LayoutErrorCode::ResourceMissing,
+            LayoutErrorCode::ResourceHashMismatch,
+            LayoutErrorCode::FontUnreadable,
+            LayoutErrorCode::FontTooLarge,
+            LayoutErrorCode::UnknownFont,
+            LayoutErrorCode::BitmapPending,
+            LayoutErrorCode::StoryRuns,
+            LayoutErrorCode::OutOfRange,
+        ];
+        for code in codes {
+            assert_eq!(
+                LAYOUT_ERRORS.iter().filter(|row| row.0 == code).count(),
+                1,
+                "{}",
+                code.as_str()
+            );
+        }
+        assert_eq!(LAYOUT_ERRORS.len(), codes.len());
+    }
+}

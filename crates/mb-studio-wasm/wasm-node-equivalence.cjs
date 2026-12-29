@@ -25,16 +25,16 @@ const root = path.join(__dirname, "../..");
 const readJson = file => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 
-// The module exports the 30 Studio functions, putResource (story E2-35),
+// The module exports the 31 Studio functions, putResource (story E2-35),
 // validate (story E2-40), retainResources (story E2-47), the seven v6
-// functions of story E3-04, projectForPrint (story E3-06) and the three of
-// story E3-05 among them, and
+// functions of story E3-04, projectForPrint (story E3-06), the three of
+// story E3-05 and measureText (story E4-14) among them, and
 // nothing of the printer side or the PDF import, and the PDF module the PDF
 // import alone (story E2-38), with its v6 forms of story E3-05.
 const studioExports = [
   "buildInfo", "buildSheetPdf", "evaluate", "evaluateTemplate", "evaluateTemplateContext", "exportDocument",
   "fields", "materialize", "materializeRecord", "materializeZoneBatch", "materializeZoneBatchV6", "measure",
-  "measureDocument", "planSheet", "planSheetV6", "planZoneBatch", "planZoneBatchV6", "projectForPrint",
+  "measureDocument", "measureText", "planSheet", "planSheetV6", "planZoneBatch", "planZoneBatchV6", "projectForPrint",
   "putResource", "renderBatchPdf", "renderMonoPage", "renderMonoPageV6", "renderPacked", "renderPage", "renderPdf",
   "renderPng", "resolveRecord", "retainResources", "validate", "validateDocument",
 ];
@@ -308,6 +308,8 @@ for (const test of engineErrors.cases) {
   }
   const module = PDF_EXPORTS.includes(test.export) ? pdf : wasm;
   if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
+  // The resources a case puts first (story E4-14).
+  for (const put of test.puts ?? []) wasm.putResource(...readForms(put));
   let caught;
   try { module[test.export](...readForms(test.args)); } catch (error) { caught = error; }
   if (caught === undefined) throw new Error(`error case ${test.name}: the request succeeded`);
@@ -319,6 +321,21 @@ for (const test of engineErrors.cases) {
 }
 if (errorCodes.size !== messages.size) throw new Error(`codes without an error case: ${[...messages.keys()].filter(code => !errorCodes.has(code)).join(", ")}`);
 console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCodes.size} codes`);
+// measureText (story E4-14): after the puts of fixtures/engine-text.json,
+// each of its calls returns the result it records natively, its members in
+// any order.
+{
+  const engineText = readJson("fixtures/engine-text.json");
+  const canonical = value => Array.isArray(value)
+    ? value.map(canonical)
+    : isPlainObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  for (const put of engineText.puts) wasm.putResource(...readForms(put));
+  for (const test of engineText.calls) {
+    const result = JSON.parse(wasm.measureText(JSON.stringify(test.request)));
+    if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(test.result))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
+  }
+  console.log(`measureText: ${engineText.calls.length} calls`);
+}
 // Store-backed variants (story E2-35): each fixture document, read as version 5
 // (only a version 5 document reads from the store), with every resource put
 // once into the module's store and its dataBase64 emptied gives the result, or

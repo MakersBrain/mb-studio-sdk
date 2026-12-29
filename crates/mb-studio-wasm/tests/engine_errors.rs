@@ -27,6 +27,12 @@
 //! `native`: this test runs it through the Rust function the export wraps,
 //! and `wasm-node-equivalence.cjs` through the Node build.
 //!
+//! A case with `puts` (story E4-14) first puts each of its resources into
+//! the module's store, each an array of `putResource`'s arguments, in the
+//! same forms: a font's bytes for `measureText`, which reads its fonts from
+//! the store alone. The store is the thread's, or the instance's in Node
+//! and Chromium, so each such case puts bytes no other case names.
+//!
 //! A case with a `feature` runs only in a build with that feature of
 //! `mb-studio-wasm`. The one such case, `resource.store_full` (story E2-47),
 //! needs `small-store`, whose store holds 1 KiB, since no request of JSON
@@ -199,9 +205,18 @@ const PDF_EXPORTS: [&str; 4] = [
     "importLaPoste",
 ];
 
+/// The resources of a case's `puts`, put into the thread's store (story
+/// E4-14).
+fn put(puts: Option<&Value>) {
+    for args in puts.and_then(Value::as_array).into_iter().flatten() {
+        mb_studio_wasm::put_resource(&string(&args[0]), &string(&args[1]), bytes(&args[2]))
+            .unwrap_or_else(|error| panic!("a put of {args}: {}", error.text()));
+    }
+}
+
 /// The export of a case, run through the Rust function it wraps: its error,
 /// or a panic when it succeeds; `None` for an export of the PDF module in a
-/// build without it.
+/// build without it, and for `measureText` in one without `studio`.
 fn run(export: &str, args: &[Value]) -> Option<StudioError> {
     let text = |index: usize| string(&args[index]);
     let result = match export {
@@ -270,6 +285,11 @@ fn run(export: &str, args: &[Value]) -> Option<StudioError> {
         "renderMonoPageV6" => {
             mb_studio_wasm::render_mono_page_v6(&bytes(&args[0]), &text(1), &text(2)).map(drop)
         }
+        // Story E4-14.
+        #[cfg(feature = "studio")]
+        "measureText" => mb_studio_wasm::measure_text_json(&text(0)).map(drop),
+        #[cfg(not(feature = "studio"))]
+        "measureText" => return None,
         #[cfg(not(feature = "import-pdf"))]
         export if PDF_EXPORTS.contains(&export) => return None,
         _ => panic!("no native function for {export}"),
@@ -360,6 +380,8 @@ fn written(file: &Value) -> String {
         name: &'a Value,
         export: &'a Value,
         args: &'a Value,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        puts: Option<&'a Value>,
         native: &'a Value,
         #[serde(skip_serializing_if = "Option::is_none")]
         feature: Option<&'a Value>,
@@ -439,6 +461,7 @@ fn written(file: &Value) -> String {
                 name: &case["name"],
                 export: &case["export"],
                 args: &case["args"],
+                puts: case.get("puts"),
                 native: &case["native"],
                 feature: case.get("feature"),
                 text: &case["text"],
@@ -497,6 +520,7 @@ fn engine_errors_match_the_exports() {
         assert_eq!(case["native"], true, "{name}: every case runs natively");
         let args = case["args"].as_array().unwrap().clone();
         let export = case["export"].as_str().unwrap().to_owned();
+        put(case.get("puts"));
         let outcome = match case.get("feature").map(|feature| feature.as_str().unwrap()) {
             None => run(&export, &args),
             #[cfg(feature = "small-store")]
@@ -579,9 +603,9 @@ fn engine_errors_match_the_exports() {
         // The 13 of story E2-36 that stayed in the Studio module, `evaluate`
         // (story E2-39), `putResource` (story E2-35), `validate` (story
         // E2-40), `retainResources` (story E2-47), the seven v6 functions
-        // of story E3-04, `projectForPrint` (story E3-06) and the three of
-        // story E3-05.
-        28,
+        // of story E3-04, `projectForPrint` (story E3-06), the three of
+        // story E3-05 and `measureText` (story E4-14).
+        29,
         "every export of the Studio module that can fail has a case: {exports:?}"
     );
     #[cfg(feature = "import-pdf")]

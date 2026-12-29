@@ -73,6 +73,10 @@ pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print
 mod imports;
 #[cfg(feature = "import-pdf")]
 pub use imports::{DEFAULT_LAPOSTE_DPI, import_laposte, import_pdf};
+#[cfg(feature = "studio")]
+mod text;
+#[cfg(feature = "studio")]
+pub use text::measure_text_json;
 mod v6;
 pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{

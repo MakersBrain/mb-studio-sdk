@@ -5,10 +5,13 @@ use std::fmt;
 
 /// Why [`TextEngine::lay_out`](super::TextEngine::lay_out) refused a story.
 ///
-/// No export of the WebAssembly module lays text out yet, so these codes
-/// are not in `fixtures/engine-errors.json`; story E4-14, whose
-/// `measureText` returns them, adds them there and to mb-studio's
-/// `STUDIO_ERROR_CODES`, or maps them to the codes of its request.
+/// The engine's `measureText` (story E4-14, `mb-studio-wasm`) reports the
+/// ones a valid request can reach under wire codes of their own:
+/// `resource.missing`, `layout.font_unreadable`, `layout.font_too_large`,
+/// `layout.out_of_range` and `layout.bitmap_pending`, each in
+/// `fixtures/engine-errors.json`. The ones its request checks refuse first,
+/// `layout.unknown_font`, `layout.story_runs` and `resource.hash_mismatch`,
+/// it reports as `document.invalid`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum LayoutErrorCode {
