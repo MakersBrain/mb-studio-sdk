@@ -1505,7 +1505,12 @@ These changes make the first release, 0.1.0.
   outlines with the notice, also all six in one document of two pages,
   which lists three fonts and the three families' notices in first-use
   order. No fixture, scene record or golden changes, and no PDF or font is
-  committed.
+  committed. The PDF module is byte for byte main's at a577589, 3,496,554
+  bytes raw and 1,329,039 brotli; the Studio module, which reaches no
+  backend yet, goes from 4,836,463 to 4,837,301 bytes raw and from
+  1,398,936 to 1,397,119 brotli, with the notice and the export's new
+  result (`npm run build` from git archives of main at a577589 and of this
+  change, with the build stamp `unknown`).
 - `exportDocument` returns an `ExportedFile`, `{ bytes, notices }`, where it
   returned the bytes (story E4-24, decision 23): `bytes` the file as a
   `Uint8Array`, and `notices` what the file could not keep as the document
