@@ -1501,7 +1501,9 @@ These changes make the first release, 0.1.0.
   scene, which stands in for story E4-18's render and shares no code with
   this backend, within E4-23's tolerance (at most 3, 53.4 and 3.8 % on the
   corpus with poppler 26.06 and resvg 0.45.1), and checks every gradient's
-  units and points against the scene. It reads each code's group back
+  units and points against the scene; a page of the clips, transforms and
+  paints no golden draws is held to it on the page and in each gradient's
+  and union's box. It reads each code's group back
   with today's reader, written again in `tests/svg_pages/reader.rs`
   (today's reader takes one code per graphic, and refuses a barcode's
   drawn human-readable line and a fitted QR code's white square, which
