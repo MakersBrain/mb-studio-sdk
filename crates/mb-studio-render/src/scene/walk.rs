@@ -731,44 +731,80 @@ mod tests {
 
     /// A cubic that runs along a line, turns back past its start and turns
     /// again is measured each way, and a point found on it lies at its
-    /// distance, the tangent turning with it.
+    /// distance, the tangent turning with it: along a level line, where x
+    /// turns, and along an upright one, where x does not change and only y
+    /// does, so only y's turns cut it.
     #[test]
     fn a_cubic_that_turns_back_on_its_line_is_measured_each_way() {
         let s = 100_000.0;
-        let curve = Curve::Cubic([at(0.0, 0.0), at(s, 0.0), at(-s, 0.0), at(0.5 * s, 0.0)]);
-        // x' is zero at (6 -+ sqrt 10) / 13.
-        let root = 10f64.sqrt();
-        let (right, left) = (
-            curve.point((6.0 - root) / 13.0).x,
-            curve.point((6.0 + root) / 13.0).x,
+        // A point `u` along the line, and how far along the line a point is.
+        let level = (
+            (|u: f64| at(u, 0.0)) as fn(f64) -> Point,
+            (|point: Point| point.x) as fn(Point) -> f64,
         );
-        let walk = walk_of(curve);
-        let length = right + (right - left) + (0.5 * s - left);
-        assert!(
-            (walk.length() - length).abs() < 1e-6,
-            "{} against {length}",
-            walk.length()
+        let upright = (
+            (|u: f64| at(12_345.0, u)) as fn(f64) -> Point,
+            (|point: Point| point.y) as fn(Point) -> f64,
         );
-        for step in 0..=40 {
-            let distance = walk.length() * (f64::from(step) / 40.0);
-            let (x, forward) = if distance <= right {
-                (distance, true)
-            } else if distance <= 2.0 * right - left {
-                (2.0 * right - distance, false)
-            } else {
-                (left + distance - (2.0 * right - left), true)
-            };
-            let tangent = walk.at(distance).unwrap();
-            assert!(
-                (tangent.point.x - x).abs() < 1e-6 && tangent.point.y == 0.0,
-                "{:?} against {x} at {distance}",
-                tangent.point
+        for (on, along) in [level, upright] {
+            let curve = Curve::Cubic([on(0.0), on(s), on(-s), on(0.5 * s)]);
+            // The derivative along the line is zero at (6 -+ sqrt 10) / 13.
+            let root = 10f64.sqrt();
+            let (right, left) = (
+                along(curve.point((6.0 - root) / 13.0)),
+                along(curve.point((6.0 + root) / 13.0)),
             );
-            // At a turn, either way.
-            if (distance - right).abs() > 1e-3 && (distance - (2.0 * right - left)).abs() > 1e-3 {
-                assert_eq!(tangent.x > 0.0, forward, "{tangent:?} at {distance}");
+            let walk = walk_of(curve);
+            let length = right + (right - left) + (0.5 * s - left);
+            assert!(
+                (walk.length() - length).abs() < 1e-6,
+                "{} against {length}",
+                walk.length()
+            );
+            for step in 0..=40 {
+                let distance = walk.length() * (f64::from(step) / 40.0);
+                let (u, forward) = if distance <= right {
+                    (distance, true)
+                } else if distance <= 2.0 * right - left {
+                    (2.0 * right - distance, false)
+                } else {
+                    (left + distance - (2.0 * right - left), true)
+                };
+                let tangent = walk.at(distance).unwrap();
+                let expected = on(u);
+                assert!(
+                    (tangent.point.x - expected.x).abs() < 1e-6
+                        && (tangent.point.y - expected.y).abs() < 1e-6,
+                    "{:?} against {expected:?} at {distance}",
+                    tangent.point
+                );
+                let (ahead, across) = if along(at(1.0, 0.0)) == 1.0 {
+                    (tangent.x, tangent.y)
+                } else {
+                    (tangent.y, tangent.x)
+                };
+                // At a turn, either way.
+                if (distance - right).abs() > 1e-3 && (distance - (2.0 * right - left)).abs() > 1e-3
+                {
+                    assert_eq!(ahead > 0.0, forward, "{tangent:?} at {distance}");
+                }
+                assert_eq!(across, 0.0);
             }
-            assert_eq!(tangent.y, 0.0);
+        }
+        // A quadratic that turns back on an upright line, wherever on its
+        // parameter it turns: towards its control point, 100 mm up, and back
+        // to its end, from 80 mm down to 90 mm up.
+        for step in 0..18 {
+            let end = s * (f64::from(step) / 10.0 - 0.8) + 137.0;
+            let curve = Curve::Quad([at(500.0, 0.0), at(500.0, s), at(500.0, end)]);
+            let farthest = curve.point(s / (2.0 * s - end)).y;
+            let length = farthest + (farthest - end);
+            let walk = walk_of(curve);
+            assert!(
+                (walk.length() - length).abs() < 1e-6,
+                "to {end}: {} against {length}",
+                walk.length()
+            );
         }
     }
 
