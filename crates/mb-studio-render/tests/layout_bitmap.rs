@@ -411,7 +411,9 @@ fn the_corpus_s_frames_lay_out_the_cells_their_scenes_draw() {
             }
         }
     }
-    // Every placement of a bitmap frame of the goldens that draws a cell
-    // (see `tests/scene_corpus.rs`), zones' clones included.
+    // Every frame in the face that the goldens' scenes draw, through each
+    // golden's first profile with a dpi, in 14 goldens (see
+    // `tests/scene_corpus.rs`): all of them but a hidden one in `groups`
+    // and one set on a path in `text`, which story E4-13 draws.
     assert_eq!(checked, 34);
 }
