@@ -476,7 +476,10 @@ fn a_profile_without_a_dpi_lays_the_face_out_at_the_canvas_s_dpi() {
 }
 
 /// A story that mixes the bitmap face with an outline face is not drawn
-/// yet: it is pending, as text in an outline face.
+/// yet (story E4-51): it is pending, as the layout's `layout.bitmap_pending`
+/// on its first run in the bitmap face where the build lays text out (story
+/// E4-12), and as `scene.text_pending` where it cannot, as the crate
+/// archive's.
 #[test]
 fn a_story_that_mixes_faces_is_pending() {
     let frames = vec![(
@@ -513,7 +516,20 @@ fn a_story_that_mixes_faces_is_pending() {
     let (_, pending) =
         build_page_partial_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
     let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
+    #[cfg(feature = "text-layout")]
+    assert_eq!(
+        codes,
+        [SceneErrorCode::Layout(
+            mb_studio_render::layout::LayoutError {
+                code: mb_studio_render::layout::LayoutErrorCode::BitmapPending,
+                font: Some(0),
+                run: Some(0),
+            }
+        )]
+    );
+    #[cfg(not(feature = "text-layout"))]
     assert_eq!(codes, [SceneErrorCode::TextPending]);
+    assert!(codes[0].is_pending());
 }
 
 fn text(cells: Vec<BitmapCell>, slant: u16, clip: Option<DotClip>) -> BitmapText {

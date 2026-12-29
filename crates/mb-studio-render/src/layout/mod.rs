@@ -257,6 +257,18 @@ impl TextEngine {
         self.cache.bytes()
     }
 
+    /// The sfnt bytes of the face of the resource whose SHA-256 is
+    /// `sha256`, once a layout has met it: a WOFF or WOFF2 face unwrapped,
+    /// a collection's first face on its own, as the layout reads it. A
+    /// backend draws a scene's glyph runs, whose `font` is that SHA-256,
+    /// from these bytes (`scene::GlyphOutlines`, story E4-12). `None` for a
+    /// resource no layout of this engine has read, or whose bytes are no
+    /// face.
+    #[must_use]
+    pub fn face_data(&self, sha256: &str) -> Option<&[u8]> {
+        self.faces.get(sha256).map(|face| face.data.as_slice())
+    }
+
     /// Drops every cached layout, and what searches measured; the faces
     /// stay.
     pub fn clear_cache(&mut self) {

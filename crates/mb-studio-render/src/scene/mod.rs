@@ -54,9 +54,10 @@
 //!   [`MAX_PLACEMENTS`] such groups ([`SceneErrorCode::Limit`]).
 //! - **Rotation**, in millidegrees, clockwise, about the centre of the
 //!   element's box: its group's [`Transform::Rotate`].
-//! - **Clips.** A text frame whose overflow is `clip` clips its group to its
-//!   box ([`Clip::Rect`]); text in the bitmap face carries its own clip, in
-//!   dots ([`BitmapText::clip`]), whatever its overflow (see "Text in the
+//! - **Clips.** Every text frame but an `auto-height` one clips its group to
+//!   its box ([`Clip::Rect`]), as v5 clips text and the canvas clips it (see
+//!   "Text", below); a frame all in the bitmap face carries its clip in dots
+//!   instead ([`BitmapText::clip`]), whatever its overflow (see "Text in the
 //!   bitmap face", below). Everything is clipped to the page's
 //!   [`bleed_box`](PageScene::bleed_box); the dots backend draws the page
 //!   alone, as v5 does.
@@ -156,19 +157,80 @@
 //! 1.4 mm off ([`Stroke::dash`]), from the start of each subpath of
 //! [`Shape::outline`], which starts where the canvas's SVG starts it.
 //!
-//! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below,
-//! and text in the bitmap face as story E4-11 says, in "Text in the bitmap
-//! face".
+//! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below.
+//! Text frames are drawn as story E4-12 says, in "Text", below, and a frame
+//! all in the bitmap face as story E4-11 says, in "Text in the bitmap face".
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
-//! lands: text in an outline face
-//! ([`TextPending`](SceneErrorCode::TextPending), E4-12), or that mixes the
-//! bitmap face with one (the same code, E4-51), and text along a path
-//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
+//! lands: text along a path
+//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13); a text
+//! frame that mixes the bitmap face with an outline face, the layout's
+//! `layout.bitmap_pending` ([`SceneErrorCode::Layout`], E4-51); and in a
+//! build without the `text-layout` feature, the crate archive's while the
+//! parley fork is patched in, every text frame but one all in the bitmap
+//! face ([`TextPending`](SceneErrorCode::TextPending)).
 //! [`build_page_partial`] builds the scene anyway, with each such element's
-//! group in its place and empty, and lists them: the scene fixtures are
+//! group in its place and empty, a text frame's clip kept, and lists them:
+//! the scene fixtures are
 //! built that way until story E4-13, which leaves none.
+//!
+//! # Text
+//!
+//! With the `text-layout` feature (story E4-12), a text frame is its story
+//! laid out in the frame by [`layout_frame`](crate::layout::layout_frame)
+//! (story E4-10), from the document's fonts, whose bytes come from the
+//! resource store ([`SceneOptions::store`]) or the document's `dataBase64`,
+//! with the engine the scene is given ([`SceneOptions::text`]) or one of its
+//! own. Each line the frame keeps becomes, in the frame's group, one
+//! [`GlyphRun`] for each of the line's glyph runs: the SHA-256 of its face's
+//! resource, its size and its glyphs' ids and origins in micrometres, each
+//! rounded to whole nanometres from the layout's own lengths, and the text
+//! its glyphs' clusters index, the line's text shared out among its runs, so
+//! that a PDF can write it as `ToUnicode`. A control character, such as a
+//! tab, keeps its text and draws no glyph, where its face would draw its
+//! `.notdef` and the canvas draws none. A frame all in the built-in bitmap
+//! face is drawn in whole dots instead, in every build, as "Text in the
+//! bitmap face", below, says.
+//!
+//! - **Colour.** A run's colour, else the story's default colour, resolved
+//!   from its swatch with the swatch's spot, else black; every item carries
+//!   the element's alpha.
+//! - **Italic.** A run set italic in a face whose document font's `style` is
+//!   `normal` is slanted by 213 permille ([`GlyphRun::slant`]), as v5 slants
+//!   it (`v5/render.rs`, `slant`); a run in a document font whose `style` is
+//!   `italic` is drawn as its face is, as the canvas draws a registered
+//!   italic face.
+//! - **Underline.** An underlined run is preceded by its rule, a
+//!   [`Shape`] rectangle in its colour, as CSS paints an underline under its
+//!   text: across its clusters on the line up to the line's width, so not
+//!   under the spaces a line ends with where it wraps, but under those that
+//!   end a paragraph; its top the face's `post` `underlinePosition` below the
+//!   baseline and its height the `underlineThickness`, as v5 draws it, a
+//!   twentieth of the em where that is 0 or less, or a tenth and a twentieth
+//!   of the em in a face without a `post` table; in a scene with a dpi, at
+//!   least one dot thick.
+//! - **Clip.** Every frame but an `auto-height` one is clipped to its box,
+//!   as v5 clips text (`v5/render.rs`, `draw_embedded_line`) and the canvas
+//!   does: a line it keeps that is wider than the box, and the descenders of
+//!   a one-line shrink-to-fit frame bound by its height, which keeps the
+//!   size v5 prints (decision 16 of the E4 stories), are cut at the box.
+//! - **Auto-height.** An `auto-height` frame is not clipped and draws every
+//!   line, its story as tall as it needs, below its box when the document's
+//!   height is shorter ([`FrameLayout::frame_height`](crate::layout::FrameLayout::frame_height)).
+//!   It turns, as every element does, about the centre of its box as the
+//!   document gives it, as v5 turns it (`v5/render.rs`, `rotate_layer`) and
+//!   the canvas does (its `transform-origin` is the centre of the element's
+//!   box).
+//!
+//! A story that names no story of the document is
+//! [`SceneErrorCode::Reference`]; one the layout refuses, its error
+//! ([`SceneErrorCode::Layout`]), such as `resource.missing` for a face whose
+//! bytes neither the store nor the document holds. A backend draws a glyph
+//! run's glyphs from their outlines in the face the layout read
+//! ([`GlyphOutlines`], from
+//! [`TextEngine::face_data`](crate::layout::TextEngine::face_data)), so that
+//! every backend draws the same curves.
 //!
 //! # Images and placed SVGs
 //!
@@ -306,9 +368,10 @@
 //! [`PageScene::to_json`] writes the scene's stable JSON form (see "Types",
 //! below), which `fixtures/scene/` of this crate holds for
 //! every page of the 18 converted goldens of the corpus, the five valid
-//! documents of `fixtures/v6/valid` and the shape sampler of
-//! `fixtures/v6/sampler`; `tests/scene.rs`, `tests/scene_corpus.rs` and
-//! `tests/scene_shapes.rs` compare them, and `UPDATE_SCENES=1` writes them
+//! documents of `fixtures/v6/valid`, the shape sampler of
+//! `fixtures/v6/sampler` and the text frames of `fixtures/layout/frames`;
+//! `tests/scene.rs`, `tests/scene_corpus.rs`, `tests/scene_shapes.rs` and
+//! `tests/scene_text.rs` compare them, and `UPDATE_SCENES=1` writes them
 //! again.
 //!
 //! # Types
@@ -355,6 +418,8 @@ mod bitmap;
 mod build;
 mod code;
 mod error;
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+mod glyphs;
 mod image;
 mod media;
 mod outline;
@@ -364,6 +429,8 @@ mod svg;
 mod types;
 
 pub use error::{SceneError, SceneErrorCode};
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+pub use glyphs::GlyphOutlines;
 pub use image::{DecodedImage, ImageCache, decode_image};
 pub use types::{
     BitmapCell, BitmapText, Cap, Clip, Code, Colour, DEFAULT_MITER_LIMIT, Dither, DotClip, DotRect,
@@ -372,6 +439,11 @@ pub use types::{
     Shape, Size, Spot, SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Tile, Transform, Trim,
 };
 
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+use std::cell::RefCell;
+
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+use crate::layout::TextEngine;
 use crate::model::{OutputProfile, StudioDocument};
 use crate::store::ResourceStore;
 
@@ -427,8 +499,15 @@ pub struct SceneOptions<'a> {
     /// The resource store that holds the bytes a document leaves out, as a
     /// package's `document.json` does. The scene reads an image's header and
     /// a placed SVG from it first, then from the document's `dataBase64`
-    /// (story E4-07); story E4-09 reads fonts from it.
+    /// (story E4-07); a text frame's fonts too (stories E4-09 and E4-12).
     pub store: Option<&'a ResourceStore>,
+    /// The text engine that lays out the page's text frames (story E4-12),
+    /// whose faces and paragraph cache serve the scenes after this one too,
+    /// as a module instance keeps one engine for all its layouts (S3).
+    /// `None`, or an engine already borrowed when the scene is built: the
+    /// scene lays its frames out with an engine of its own, which it drops.
+    #[cfg(all(feature = "text-layout", mb_studio_forks))]
+    pub text: Option<&'a RefCell<TextEngine>>,
 }
 
 /// The scene of the page whose id is `page`, drawn through `profile`, which

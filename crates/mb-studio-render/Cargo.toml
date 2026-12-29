@@ -25,9 +25,12 @@ publish = false
 # against or fail; build.rs turns each feature into a compile error there
 # instead. `src/layout/` holds the layout code (story E4-09), and
 # `tests/layout.rs` and `fixtures/layout/` its tests; `src/backend/pdf` is the
-# PDF backend (story E4-23). The bitmap face's rules, which v5's renderer and
-# the scene share with the layout (story E4-11), live in `src/bitmap.rs` and
-# `src/bitmap/`, which the archive keeps.
+# PDF backend (story E4-23); `src/scene/build/text.rs` and
+# `src/scene/glyphs.rs` draw text frames in the scene (story E4-12), and
+# `tests/scene_text.rs` and `fixtures/scene/frames/` are their tests. The
+# bitmap face's rules, which v5's renderer and the scene share with the
+# layout (story E4-11), live in `src/bitmap.rs` and `src/bitmap/`, which
+# the archive keeps.
 # The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
 # converted goldens of tools/convert-v5, outside the crate, so the archive
 # leaves it out, and the scenes it holds them to with it. The thermal identity
@@ -40,15 +43,19 @@ publish = false
 exclude = [
     "/fixtures/layout/",
     "/fixtures/scene/corpus/",
+    "/fixtures/scene/frames/",
     "/src/backend/pdf.rs",
     "/src/backend/pdf/",
     "/src/layout/",
+    "/src/scene/build/text.rs",
+    "/src/scene/glyphs.rs",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
     "/tests/layout.rs",
     "/tests/layout_bitmap.rs",
     "/tests/layout_frame.rs",
     "/tests/scene_corpus.rs",
+    "/tests/scene_text.rs",
     "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
@@ -103,8 +110,9 @@ import-pdf = ["v5", "dep:hayro"]
 # that the workspace's [patch.crates-io] pins. The crate archive cannot build
 # it: there it is a compile error that names the fork (build.rs). The
 # `layout` module (story E4-09) reads v6 stories, so it takes `model`, and
-# unwraps WOFF and WOFF2 faces with wuff, as v5 does.
-text-layout = ["model", "dep:parley", "dep:wuff"]
+# unwraps WOFF and WOFF2 faces with wuff, as v5 does. The scene draws text
+# frames with it (story E4-12), its glyphs' outlines read with read-fonts.
+text-layout = ["model", "dep:parley", "dep:read-fonts", "dep:wuff"]
 # PDF pages with krilla (story E4-02; spike S4), from the MakersBrain fork that
 # the workspace's [patch.crates-io] pins, whose `Surface::push_overprint` lets
 # a spot colour overprint. The crate archive cannot build it: there it is a
@@ -150,6 +158,11 @@ libm = { version = "0.2.16", optional = true }
 # stories: Latin, Greek and Cyrillic in 1.0).
 parley = { version = "0.14", optional = true, default-features = false, features = ["std"] }
 png = { version = "0.18", optional = true }
+# The glyph outlines of the scene's glyph runs (story E4-12), read unhinted
+# from the font model of the read-fonts that the parley fork already brings,
+# so that every backend draws the same curves; krilla, its subsetter and
+# hayro keep their own skrifa 0.42, on read-fonts 0.39.
+read-fonts = { version = "0.47", optional = true, default-features = false, features = ["std"] }
 qrcode = { version = "0.14", default-features = false, optional = true }
 resvg = { version = "0.45", default-features = false, features = ["raster-images"], optional = true }
 rustybuzz = { version = "=0.20.1", optional = true }
@@ -322,6 +335,12 @@ required-features = ["text-layout"]
 [[test]]
 name = "layout_bitmap"
 required-features = ["text-layout", "v5"]
+
+# The text frames the scene draws (story E4-12), on the parley fork too; the
+# test of their PDF needs the krilla fork as well.
+[[test]]
+name = "scene_text"
+required-features = ["model", "v5", "text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's
 # krilla lacks; the archive leaves the test out.
