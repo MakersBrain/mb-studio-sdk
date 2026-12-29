@@ -1167,9 +1167,11 @@ fn turn_radius(placement: Placement, reach: i64) -> i64 {
 /// The layer is now a window of the unrotated canvas, which may reach beyond the canvas, holding
 /// every dot of the part's ink ([`InkExtent`]) that [`rotate_layer`] can turn onto the canvas
 /// and no other: the canvas dots it reads (the square of [`turn_radius`], within the canvas),
-/// turned back. So it never holds more than the turned image of the canvas, however large the
-/// part, and, like the canvas, it is refused as too large past the limits' canvas pixels and
-/// counted in their total.
+/// turned back. So it never holds more than the part's own box, grown by its reach, or the box
+/// of the turned image of the canvas, however large the part: for a W by H canvas, up to
+/// (W + H)² / 2 dots, twice the canvas for a square one and more for a long one. Like the
+/// canvas, it is refused as too large past the limits' canvas pixels and counted in their
+/// total.
 struct Turn {
     rotation: Rotation,
     /// The canvas dots read from the layer, inclusive; none when either range is empty.
@@ -1295,10 +1297,14 @@ impl Rotation {
     }
     /// The dot of the unrotated canvas that canvas dot (`dx`, `dy`) shows once the part is
     /// turned: that dot turned back about the centre. A point halfway between two dots goes to
-    /// the one on the right or below, as it always did on the canvas: the layer now reaches left
-    /// of and above the canvas, where rounding half away from zero would go the other way, so
-    /// that a part turned 90 degrees across the canvas's edge would skip the dots of its first
-    /// column or row (story E3-21b).
+    /// the one on the right or below (story E3-21b). v5 rounded it half away from zero, the same
+    /// right of and below the middle of the canvas's first dot and one dot lower left of and
+    /// above it: the left edge of the first column went to the column before it, which the
+    /// canvas did not have, so a part whose unrotated ink starts in the canvas's first column or
+    /// row lost the dots the turn reads there (a filled 20 by 2.1 mm rectangle at the left
+    /// edge, turned 90 degrees at 203 dpi, printed 2,703 of its 2,720 dots). Now that the layer
+    /// reaches past the canvas, that rounding would also skip a column or row of a part turned
+    /// across the canvas's left or top edge.
     fn back(self, dx: i64, dy: i64) -> (i64, i64) {
         let Self { cos, sin, cx2, cy2 } = self;
         let vx2 = 2 * dx - cx2;
