@@ -1476,19 +1476,27 @@ These changes make the first release, 0.1.0.
   scene's page-space points (decision 18), each gradient's stops split
   into eight as today's export splits them (E4-50), an ellipse that is no
   circle written as the unit circle and a `gradientTransform`; clips are
-  clip paths, and a union holding an intersection a mask. Each element's
+  clip paths, and a union holding an intersection or an even-odd path a
+  mask, since librsvg reads the `clip-rule` of a clip path's first child
+  alone. Each element's
   group carries the element's alpha as `opacity`, the compositing unit of
   decision 9 after E4-04's review, a colour's alpha its `fill-opacity`,
   `stroke-opacity` or `stop-opacity`, and a placed SVG's own opacity a
   `<g opacity>` inside it. Images are data URLs of their PNG or JPEG
   bytes, checked by their signature and encoded again, seen through a
-  nested viewport over their crop, and defined once when drawn twice; a
-  placed SVG is written as the scene holds it, never as its markup. Each
+  nested viewport over their crop in a group clipped to the same box, as
+  Inkscape 1.4 does not clip a nested viewport, and defined once when
+  drawn twice; a placed SVG is written as the scene holds it, never as its
+  markup. Each
   QR code and barcode carries the `data-mb` markers today's export writes
   and today's import reads (`formats/svg-export.ts`, `formats/imports.ts`).
   Bitmap text is its dots at their size on the grid of its dpi, and glyph
-  runs are their outlines until story E4-30. The same scene gives the same
-  bytes. Errors are the internal codes `svg.page_size`,
+  runs are their outlines until story E4-30. A round trim is not clipped,
+  where today's export clips a round page to it: the bleed shows, as in
+  the PDF, and a design tool keeps it. The same scene gives the same
+  bytes, and each id begins with `mb-` and eight hex digits of the SHA-256
+  of the scene's JSON, so that two pages inlined in one document share
+  none. Errors are the internal codes `svg.page_size`,
   `svg.resource_missing` and `svg.resource` with the element's index. The
   crate archive keeps the module; without `text-layout` it refuses a page
   with a glyph run. `backend::geometry` holds what both backends draw from
@@ -1502,9 +1510,14 @@ These changes make the first release, 0.1.0.
   this backend, within E4-23's tolerance (at most 3, 53.4 and 3.8 % on the
   corpus with poppler 26.06 and resvg 0.45.1), and checks every gradient's
   units and points against the scene; a page of the clips, transforms and
-  paints no golden draws is held to it on the page and in each gradient's
-  and union's box. It reads each code's group back
-  with today's reader, written again in `tests/svg_pages/reader.rs`
+  paints no golden draws, with an image drawn three times and defined
+  once and a cover image past its box, is held to it on the page and in
+  each gradient's, union's and image's box; where Inkscape is on `PATH`
+  (`MB_STUDIO_REQUIRE_INKSCAPE` makes it required; CI has none), its render
+  of every page but the sampler's `paints`, whose dashed square's first
+  corner Inkscape 1.4.4 fills, is held to poppler's the same way. It reads
+  each code's group back with today's reader, written again in
+  `tests/svg_pages/reader.rs`
   (today's reader takes one code per graphic, and refuses a barcode's
   drawn human-readable line and a fitted QR code's white square, which
   story E5-15's reader is to read), and holds every SVG, and those of

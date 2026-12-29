@@ -159,7 +159,9 @@ store, the text engine whose faces the glyph runs are drawn from (with
 Shapes are the SVG elements of their kinds, gradients and patterns are in
 `userSpaceOnUse` units at the scene's points, each element's group carries
 its alpha as `opacity`, images are data URLs of their PNG or JPEG bytes seen
-through a nested viewport over their crop, a placed SVG is written as the
+through a nested viewport over their crop, in a group clipped to the same
+box for Inkscape, which does not clip the viewport, a round trim is not
+clipped, so the bleed shows as in the PDF, a placed SVG is written as the
 scene holds it, never as its own markup, and each QR code and barcode
 carries the `data-mb` markers mb-studio's import reads back. Bitmap text is
 its dots and glyph runs their outlines until story E4-30. The archive keeps
@@ -218,8 +220,10 @@ with `pdf` and `text-layout`, holds resvg's render of every corpus page
 through `backend::svg` to poppler's render of the PDF backend's page, and
 checks that no SVG holds a script, a reference outside the file or a placed
 SVG's markup, and that today's reader of an exported code, written out
-again in `tests/svg_pages/reader.rs`, reads each code back (story E4-29).
-`tests/scene_bitmap.rs`
+again in `tests/svg_pages/reader.rs`, reads each code back (story E4-29);
+where Inkscape is on `PATH`, it holds Inkscape's render of the pages to
+poppler's too, skipped without it unless `MB_STUDIO_REQUIRE_INKSCAPE` is
+set. `tests/scene_bitmap.rs`
 holds poppler's render of bitmap text, without anti-aliasing, to the dots
 v5 prints (decision 19 of the E4 stories). A test
 without a tool it needs skips, naming the `nix shell` command that provides

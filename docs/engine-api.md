@@ -374,7 +374,9 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
     sized in millimetres, its text as outlines until story E4-30, each QR
     code and barcode with the `data-mb` markers today's export writes, and a
     filled code's template expression from the document as stored in
-    `data-mb-template`. A text frame that mixes the bitmap face with an
+    `data-mb-template`. A round page is not clipped to its trim, as today's
+    export clips it: the bleed shows, as in the PDF, so that a design tool
+    keeps it. A text frame that mixes the bitmap face with an
     outline face is refused with `layout.bitmap_pending` until story E4-51.
     A scene that cannot be built is refused with the codes of the
     projection's refusals (`render.qr`, `render.qr_too_small` with `dots`,
