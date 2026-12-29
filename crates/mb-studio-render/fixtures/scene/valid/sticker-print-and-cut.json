@@ -3,12 +3,7 @@
     {
       "page": "sticker",
       "profile": "o-silhouette",
-      "pending": [
-        {
-          "element": 1,
-          "code": "scene.text_pending"
-        }
-      ],
+      "pending": [],
       "scene": {
         "size": {
           "width": 70000.0,
@@ -55,7 +50,73 @@
           {
             "type": "group",
             "element": 1,
-            "items": []
+            "clip": {
+              "kind": "rect",
+              "x": 10000.0,
+              "y": 27000.0,
+              "width": 50000.0,
+              "height": 16000.0
+            },
+            "items": [
+              {
+                "type": "glyphRun",
+                "font": "1b36a57dae5ac6b5cc3b323464524c73f220547bdc235a36f576b574e05ccb0d",
+                "size": 9000.0,
+                "colour": "#ffffff",
+                "glyphs": [
+                  {
+                    "id": 41,
+                    "x": 10384.033,
+                    "y": 39500.0,
+                    "cluster": 0
+                  },
+                  {
+                    "id": 66,
+                    "x": 17151.611,
+                    "y": 39500.0,
+                    "cluster": 1
+                  },
+                  {
+                    "id": 79,
+                    "x": 22666.748,
+                    "y": 39500.0,
+                    "cluster": 2
+                  },
+                  {
+                    "id": 69,
+                    "x": 28370.85,
+                    "y": 39500.0,
+                    "cluster": 3
+                  },
+                  {
+                    "id": 78,
+                    "x": 34083.74,
+                    "y": 39500.0,
+                    "cluster": 4
+                  },
+                  {
+                    "id": 66,
+                    "x": 42850.828,
+                    "y": 39500.0,
+                    "cluster": 5
+                  },
+                  {
+                    "id": 69,
+                    "x": 48365.965,
+                    "y": 39500.0,
+                    "cluster": 6
+                  },
+                  {
+                    "id": 70,
+                    "x": 54078.855,
+                    "y": 39500.0,
+                    "cluster": 7
+                  }
+                ],
+                "text": "Handmade",
+                "alpha": 1000
+              }
+            ]
           },
           {
             "type": "group",

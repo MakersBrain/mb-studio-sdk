@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! The outlines of a glyph run's glyphs (story E4-12), which every backend
+//! fills, so that the dots, the RGBA raster, the PDF and the SVG draw the
+//! same curves.
+
+use read_fonts::model::Font;
+use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions, PathSink};
+use read_fonts::types::GlyphId;
+
+use super::build::point;
+use super::types::{GlyphRun, PathCommand, Point};
+
+/// The glyph outlines of one face, read unhinted from its font file with
+/// the font model of read-fonts 0.47, the read-fonts that the parley fork
+/// lays text out with, as skrifa 0.50 draws an unhinted glyph. A backend
+/// keeps one per face, by the SHA-256 that [`GlyphRun::font`] names, from
+/// the face's bytes as the layout read them
+/// ([`TextEngine::face_data`](crate::layout::TextEngine::face_data)).
+pub struct GlyphOutlines {
+    font: Font,
+    units_per_em: f64,
+}
+
+impl std::fmt::Debug for GlyphOutlines {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GlyphOutlines")
+            .field("units_per_em", &self.units_per_em)
+            .finish_non_exhaustive()
+    }
+}
+
+impl GlyphOutlines {
+    /// The outlines of the face `sfnt`, a TrueType or OpenType face on its
+    /// own, as [`TextEngine::face_data`](crate::layout::TextEngine::face_data)
+    /// gives it: `None` when it is not one, or its em is 0 units.
+    #[must_use]
+    pub fn new(sfnt: &[u8]) -> Option<Self> {
+        let font = Font::new(sfnt.to_vec(), 0)?;
+        let units_per_em = f64::from(font.units_per_em());
+        (units_per_em > 0.0).then_some(Self { font, units_per_em })
+    }
+
+    /// The outline of the glyph `id` at the size `size`, the em in
+    /// micrometres, its origin at (0, 0) on its baseline, x to the right and
+    /// y down. Empty for a glyph without an outline, such as a space, or
+    /// that the face cannot draw.
+    #[must_use]
+    pub fn glyph(&self, id: u32, size: f64) -> Vec<PathCommand> {
+        self.draw(id, size, 0.0, 0.0, 0)
+    }
+
+    /// The outlines of every glyph of `run`, each at its origin, at the
+    /// run's size, slanted by its [`slant`](GlyphRun::slant) about its
+    /// baseline (each point moved right by its height above the baseline
+    /// times the slant, as v5 slants, `v5/render.rs`, `slant`): the path a
+    /// backend fills, with the nonzero rule, in the run's colour. Each
+    /// point is rounded to whole nanometres, as the scene's are; a glyph
+    /// whose points would lie further from the page than
+    /// [`MAX_COORDINATE`](super::MAX_COORDINATE) is left out.
+    #[must_use]
+    pub fn run(&self, run: &GlyphRun) -> Vec<PathCommand> {
+        let mut path = Vec::new();
+        for glyph in &run.glyphs {
+            path.extend(self.draw(glyph.id, run.size, glyph.x, glyph.y, run.slant));
+        }
+        path
+    }
+
+    /// The outline of glyph `id` at `size`, its origin at (`x`, `y`),
+    /// slanted by `slant` permille about its baseline.
+    fn draw(&self, id: u32, size: f64, x: f64, y: f64, slant: u16) -> Vec<PathCommand> {
+        let Some(outline) = self.font.outline_glyphs().get(GlyphId::new(id)) else {
+            return Vec::new();
+        };
+        let mut sink = Sink {
+            scale: size / self.units_per_em,
+            x,
+            y,
+            slant: f64::from(slant) / 1000.0,
+            commands: Vec::new(),
+            out_of_range: false,
+        };
+        // In font units, scaled here in `f64`, so that every backend and
+        // platform gets the same points.
+        let drawn = outline.draw(&DrawOptions::new(), DrawMemory::Scratch, &mut sink);
+        if drawn.is_err() || sink.out_of_range {
+            return Vec::new();
+        }
+        sink.commands
+    }
+}
+
+/// Collects a glyph's outline, drawn in font units with y up, as scene
+/// commands in micrometres with y down.
+struct Sink {
+    /// Micrometres per font unit.
+    scale: f64,
+    x: f64,
+    y: f64,
+    /// The slant, as a ratio.
+    slant: f64,
+    commands: Vec<PathCommand>,
+    out_of_range: bool,
+}
+
+impl Sink {
+    fn point(&mut self, x: f32, y: f32) -> Point {
+        let up = f64::from(y) * self.scale;
+        let across = f64::from(x) * self.scale + up * self.slant;
+        point(self.x + across, self.y - up).unwrap_or_else(|| {
+            self.out_of_range = true;
+            Point { x: 0.0, y: 0.0 }
+        })
+    }
+}
+
+impl PathSink for Sink {
+    fn move_to(&mut self, x: f32, y: f32) {
+        let to = self.point(x, y);
+        self.commands.push(PathCommand::MoveTo(to));
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        let to = self.point(x, y);
+        self.commands.push(PathCommand::LineTo(to));
+    }
+
+    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
+        let control = self.point(cx0, cy0);
+        let to = self.point(x, y);
+        self.commands.push(PathCommand::QuadTo(control, to));
+    }
+
+    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
+        let first = self.point(cx0, cy0);
+        let second = self.point(cx1, cy1);
+        let to = self.point(x, y);
+        self.commands.push(PathCommand::CubicTo(first, second, to));
+    }
+
+    fn close(&mut self) {
+        self.commands.push(PathCommand::Close);
+    }
+}

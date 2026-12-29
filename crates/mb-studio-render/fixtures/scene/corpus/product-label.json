@@ -6,19 +6,19 @@
       "pending": [
         {
           "element": 0,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         },
         {
           "element": 2,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         },
         {
           "element": 4,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         },
         {
           "element": 5,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         }
       ],
       "scene": {
@@ -36,6 +36,13 @@
           {
             "type": "group",
             "element": 0,
+            "clip": {
+              "kind": "rect",
+              "x": 500.0,
+              "y": 9665.0,
+              "width": 16045.0,
+              "height": 4625.0
+            },
             "items": []
           },
           {
@@ -75,6 +82,13 @@
           {
             "type": "group",
             "element": 2,
+            "clip": {
+              "kind": "rect",
+              "x": 12125.0,
+              "y": 17125.0,
+              "width": 17250.0,
+              "height": 1938.0
+            },
             "items": []
           },
           {
@@ -185,11 +199,25 @@
           {
             "type": "group",
             "element": 4,
+            "clip": {
+              "kind": "rect",
+              "x": 967.0,
+              "y": 14125.0,
+              "width": 27624.0,
+              "height": 2500.0
+            },
             "items": []
           },
           {
             "type": "group",
             "element": 5,
+            "clip": {
+              "kind": "rect",
+              "x": 1250.0,
+              "y": 16969.0,
+              "width": 15000.0,
+              "height": 2000.0
+            },
             "items": []
           }
         ]

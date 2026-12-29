@@ -2,16 +2,10 @@
 //! The scene builder: one page of a v6 document, read through one output
 //! profile, walked in paint order into a [`PageScene`].
 
-use std::collections::HashMap;
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+mod text;
 
-use crate::model::generated::{
-    Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
-    ElementOverflow, ElementSymbology, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
-    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
-    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
-    Transform as DocumentTransform,
-};
-use crate::store::ResourceStore;
+use std::collections::HashMap;
 
 use super::code::{self, Ink, Placed, Refusal};
 use super::error::{SceneError, SceneErrorCode};
@@ -23,6 +17,13 @@ use super::types::{
     SpotRole, Stop, Stroke, Symbology, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
+use crate::model::generated::{
+    Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
+    ElementOverflow, ElementSymbology, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
+    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
+    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
+    Transform as DocumentTransform,
+};
 
 /// The dashes of a `dashed` outline, in micrometres: 3 mm on, 2 mm off, as
 /// the canvas (`element-style.ts`, `strokeDashArray`) and the projection's
@@ -83,7 +84,7 @@ pub(super) fn build(
         None => Trim::Rectangle { corner_radius: 0.0 },
     };
     let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
-    let mut builder = Builder::new(document, page, page_index, dpi, partial, options.store);
+    let mut builder = Builder::new(document, page, page_index, dpi, partial, options);
     let background = page
         .background
         .as_ref()
@@ -358,6 +359,9 @@ struct Builder<'d> {
     pending: Vec<SceneError>,
     /// The images and placed SVGs read so far, and what the SVGs add.
     media: Media<'d>,
+    /// What lays the page's text frames out (story E4-12).
+    #[cfg(all(feature = "text-layout", mb_studio_forks))]
+    text: text::Text<'d>,
     /// The links from an element to the one that encloses it followed so
     /// far, for the test that the work grows with the page's elements.
     #[cfg(test)]
@@ -371,7 +375,7 @@ impl<'d> Builder<'d> {
         page_index: usize,
         dpi: Option<u16>,
         partial: bool,
-        store: Option<&'d ResourceStore>,
+        options: &SceneOptions<'d>,
     ) -> Self {
         let mut parents = HashMap::new();
         let mut first = HashMap::new();
@@ -414,7 +418,9 @@ impl<'d> Builder<'d> {
             placed: 0,
             partial,
             pending: Vec::new(),
-            media: Media::new(document, store),
+            media: Media::new(document, options.store),
+            #[cfg(all(feature = "text-layout", mb_studio_forks))]
+            text: text::Text::new(options),
             #[cfg(test)]
             links: 0,
         }
@@ -849,12 +855,14 @@ impl<'d> Builder<'d> {
                 self.pending(index, SceneErrorCode::TextPathPending)?
             }
             Element::Text { overflow, .. } => {
-                // Lines that overflow a `clip` frame are drawn clipped to it
-                // (story E4-10).
-                if *overflow == ElementOverflow::Clip {
+                // Every frame but an `auto-height` one is drawn clipped to
+                // its box, as v5 clips text (`v5/render.rs`,
+                // `draw_embedded_line`) and the canvas does (story E4-10's
+                // `FrameLayout::clipped`, story E4-12).
+                if *overflow != ElementOverflow::AutoHeight {
                     group.clip = Some(Clip::Rect(bounds));
                 }
-                self.pending(index, SceneErrorCode::TextPending)?
+                self.text_frame(index, element, bounds, alpha)?
             }
             // Never reached: `items` skips groups, which draw nothing.
             Element::Group { .. } => Vec::new(),
@@ -908,6 +916,21 @@ impl<'d> Builder<'d> {
             self.pending.push(error);
         }
         Ok(Vec::new())
+    }
+
+    /// A text frame, in a build without `text-layout`, which cannot lay
+    /// its story out: one of what the scene does not draw yet
+    /// ([`SceneErrorCode::TextPending`]). With it, `text.rs` draws the frame
+    /// (story E4-12).
+    #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
+    fn text_frame(
+        &mut self,
+        index: usize,
+        _element: &Element,
+        _bounds: Rect,
+        _alpha: u16,
+    ) -> Result<Vec<Item>, SceneError> {
+        self.pending(index, SceneErrorCode::TextPending)
     }
 
     /// A shape, as one item, or none when it draws nothing: an outline 0
@@ -1310,7 +1333,8 @@ mod tests {
     /// the page of [`chained`] follows, and the alphas of its rectangles.
     fn build_chained(groups: usize, leaves: usize, cycle: usize) -> (usize, Vec<u16>) {
         let document = chained(groups, leaves, cycle);
-        let mut builder = Builder::new(&document, &document.pages[0], 0, None, false, None);
+        let options = super::SceneOptions::default();
+        let mut builder = Builder::new(&document, &document.pages[0], 0, None, false, &options);
         let alphas = builder
             .items()
             .unwrap()

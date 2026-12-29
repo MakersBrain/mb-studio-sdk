@@ -3,6 +3,9 @@
 
 use std::fmt;
 
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+use crate::layout::{LayoutError, LayoutErrorCode};
+
 /// Why [`build_page`](super::build_page) refused a page.
 ///
 /// The codes whose names end in `Pending` are what the scene does not draw
@@ -61,11 +64,22 @@ pub enum SceneErrorCode {
     /// modules and quiet zone, one dot each (story E4-08): the engine's
     /// `render.qr_too_small`. [`SceneError::dots`] gives the dots it needs.
     QrTooSmall,
-    /// A text frame, whose lines stories E4-11 (the bitmap face) and E4-12
-    /// (outline faces) draw.
+    /// A text frame, in a build without the `text-layout` feature, which
+    /// lays text out: the crate archive, while the parley fork is patched
+    /// in (decision 8 of the E4 stories). With it, the scene draws text
+    /// frames (story E4-12) and never gives this code.
     TextPending,
     /// A text frame set along a path, which story E4-13 draws.
     TextPathPending,
+    /// A text frame whose story could not be laid out (story E4-12): the
+    /// layout's own error, with the index of the font or the run it is on.
+    /// Its code is the layout's ([`LayoutErrorCode::as_str`]), such as
+    /// `resource.missing` for a font whose bytes are not available or
+    /// `layout.font_unreadable`. `layout.bitmap_pending`, a story with a run
+    /// in the bitmap face, which story E4-11 lays out, is one of what the
+    /// scene does not draw yet ([`is_pending`](Self::is_pending)).
+    #[cfg(all(feature = "text-layout", mb_studio_forks))]
+    Layout(LayoutError),
 }
 
 impl SceneErrorCode {
@@ -87,6 +101,8 @@ impl SceneErrorCode {
             Self::QrTooSmall => "scene.qr_too_small",
             Self::TextPending => "scene.text_pending",
             Self::TextPathPending => "scene.text_path_pending",
+            #[cfg(all(feature = "text-layout", mb_studio_forks))]
+            Self::Layout(error) => error.code.as_str(),
         }
     }
 
@@ -124,6 +140,8 @@ impl SceneErrorCode {
             }
             Self::TextPending => "The scene does not draw text yet.",
             Self::TextPathPending => "The scene does not draw text along a path yet.",
+            #[cfg(all(feature = "text-layout", mb_studio_forks))]
+            Self::Layout(error) => error.code.message(),
         }
     }
 
@@ -132,7 +150,12 @@ impl SceneErrorCode {
     /// refusing the page.
     #[must_use]
     pub const fn is_pending(self) -> bool {
-        matches!(self, Self::TextPending | Self::TextPathPending)
+        match self {
+            Self::TextPending | Self::TextPathPending => true,
+            #[cfg(all(feature = "text-layout", mb_studio_forks))]
+            Self::Layout(error) => matches!(error.code, LayoutErrorCode::BitmapPending),
+            _ => false,
+        }
     }
 }
 
