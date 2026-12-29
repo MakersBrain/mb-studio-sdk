@@ -682,6 +682,27 @@ mod tests {
         assert_eq!(boxes.span_range(3, &(16..18)), 14..16);
     }
 
+    /// A span in the face that starts no box, inside one or empty at the end
+    /// of its stretch, styles the empty range of the text parley lays out
+    /// where it stands: after the box it falls in, before the outline text
+    /// that follows.
+    #[test]
+    fn a_span_in_the_face_without_a_box_styles_where_it_stands() {
+        let text = "AA plain words, AA";
+        let spans = [
+            (0..2, None),
+            (2..11, cells()),
+            (11..16, cells()),
+            (16..16, cells()),
+            (16..18, None),
+        ];
+        let boxes = Boxes::new(text, &spans, UNWRAPPED).expect("boxes");
+        assert_eq!(boxes.text, "AA\u{2060}\u{FFFC}\u{FFFC}\u{FFFC}AA");
+        assert_eq!(boxes.span_range(2, &(11..16)), 11..11);
+        assert_eq!(boxes.span_range(3, &(16..16)), 14..14);
+        assert_eq!(boxes.span_range(4, &(16..18)), 14..16);
+    }
+
     /// Text in the face after a space of outline text needs no joiner: the
     /// text has an opportunity there; a paragraph without a character in the
     /// face has no boxes.

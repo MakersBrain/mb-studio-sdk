@@ -689,3 +689,45 @@ fn a_mixed_frame_draws_the_cells_on_the_page_and_refuses_one_larger_than_it() {
             .expect("the page builds");
     }
 }
+
+/// The review of story E4-51: shrink-to-fit scales a bitmap run's size with
+/// the outline runs', then rounds it to dots, as E4-11 rounds a size: here
+/// 6 mm, cells of 48 dots at 203 dpi, scale 6, shrunk to about two thirds,
+/// cells of 31 dots, scale 3.
+#[test]
+fn a_shrunk_mixed_frame_scales_its_cells_with_its_outline_text() {
+    let text = "Mug CUP";
+    let runs = json!([{ "text": "Mug " }, { "text": "CUP", "font": "bm", "size": 6000 }]);
+    let scales = |width: i64| {
+        let laid = lay(&document(
+            width,
+            "shrink-to-fit",
+            json!({}),
+            text,
+            runs.clone(),
+        ));
+        let scales: Vec<u32> = laid
+            .metrics()
+            .lines
+            .iter()
+            .flat_map(|line| line.pieces.iter())
+            .filter_map(|piece| piece.bitmap.as_ref().map(|bitmap| bitmap.scale))
+            .collect();
+        (laid.scale, scales)
+    };
+    let (scale, unshrunk) = scales(60_000);
+    assert_eq!(scale, Some(1000));
+    assert!(unshrunk.iter().all(|scale| *scale == 6), "{unshrunk:?}");
+    let (scale, shrunk) = scales(14_000);
+    let permille = scale.expect("shrink-to-fit");
+    assert!((500..700).contains(&permille), "{permille}");
+    #[allow(clippy::cast_possible_truncation)]
+    let dots =
+        (f64::from(6000.0f32 * (f32::from(permille) / 1000.0)) * 203.0 / 25_400.0).round() as u32;
+    assert!(!shrunk.is_empty());
+    assert!(
+        shrunk.iter().all(|scale| *scale == dots.max(8) / 8),
+        "{shrunk:?}"
+    );
+    assert!(shrunk.iter().all(|scale| *scale == 3), "{shrunk:?}");
+}
