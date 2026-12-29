@@ -1183,7 +1183,7 @@ E4-14 added the four codes of the text layout (story E4-09) that a valid
 | 52 | `layout.font_unreadable` | A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font. | `/fonts/<i>/source/resource` |
 | 53 | `layout.font_too_large` | A font of this text is larger than the label engine accepts. | `/fonts/<i>/source/resource` |
 | 54 | `layout.out_of_range` | The text's shrink-to-fit scale is out of range. | `/scale` |
-| 55 | `layout.bitmap_pending` | The label engine cannot lay out text in the bitmap font yet. | `/fonts/<i>/source/builtin` |
+| 55 | `layout.bitmap_pending` | The label engine cannot lay out this text in the bitmap font yet. | `/fonts/<i>/source/builtin` |
 
 mb-studio's `STUDIO_ERROR_CODES` follows in the story that pins this
 release.

@@ -191,7 +191,8 @@ pub enum ErrorCode {
     /// at 0 (story E4-10).
     LayoutOutOfRange,
     /// `layout.bitmap_pending`: a story in the built-in bitmap face, which
-    /// the layout does not lay out yet (story E4-11); `details.field` is
+    /// the layout does not lay out yet, or, once story E4-11 lays the face
+    /// out, a story that mixes it with an outline face; `details.field` is
     /// `/fonts/<i>/source/builtin`.
     LayoutBitmapPending,
 }
@@ -427,7 +428,7 @@ impl ErrorCode {
             }
             Self::LayoutOutOfRange => "The text's shrink-to-fit scale is out of range.",
             Self::LayoutBitmapPending => {
-                "The label engine cannot lay out text in the bitmap font yet."
+                "The label engine cannot lay out this text in the bitmap font yet."
             }
         }
     }

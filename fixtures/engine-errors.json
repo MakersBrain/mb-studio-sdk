@@ -224,7 +224,7 @@
     },
     {
       "code": "layout.bitmap_pending",
-      "message": "The label engine cannot lay out text in the bitmap font yet."
+      "message": "The label engine cannot lay out this text in the bitmap font yet."
     }
   ],
   "hostCodes": [
@@ -6025,7 +6025,7 @@
       "error": {
         "version": 1,
         "code": "layout.bitmap_pending",
-        "message": "The label engine cannot lay out text in the bitmap font yet.",
+        "message": "The label engine cannot lay out this text in the bitmap font yet.",
         "details": {
           "field": "/fonts/1/source/builtin"
         }
