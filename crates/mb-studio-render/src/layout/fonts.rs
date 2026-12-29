@@ -128,7 +128,7 @@ impl Faces {
             // A source's data that is not base64 or lacks the hash is the
             // source's fault, so only the bytes' own refusals are kept.
             let bytes = sources.bytes(sha256)?;
-            match sfnt(bytes).and_then(|bytes| register(fonts, sha256, bytes)) {
+            match sfnt(bytes).and_then(|bytes| register(fonts, sha256, Arc::new(bytes))) {
                 Ok(face) => {
                     self.faces.insert(Arc::clone(&face.family), face);
                 }
@@ -144,6 +144,34 @@ impl Faces {
     /// The face of the resource `sha256`, which the engine holds.
     pub(super) fn get(&self, sha256: &str) -> Option<&Face> {
         self.faces.get(sha256)
+    }
+
+    /// How many faces it holds.
+    pub(super) fn len(&self) -> usize {
+        self.faces.len()
+    }
+
+    /// Drops the faces and refusals of the resources `keep` does not keep,
+    /// and returns how many faces it dropped. The font collection still
+    /// holds them until [`register_again`](Self::register_again) registers
+    /// the others in a new one.
+    pub(super) fn retain(&mut self, keep: &impl Fn(&str) -> bool) -> usize {
+        let before = self.faces.len();
+        self.faces.retain(|sha256, _| keep(sha256));
+        self.refused.retain(|sha256, _| keep(sha256));
+        before - self.faces.len()
+    }
+
+    /// Registers every face it holds in `fonts`, a new font context, from
+    /// the face's own bytes, as [`load`](Self::load) registered it.
+    pub(super) fn register_again(&mut self, fonts: &mut FontContext) {
+        let faces = std::mem::take(&mut self.faces);
+        for (sha256, face) in faces {
+            // The bytes registered once already, so they register again.
+            if let Ok(face) = register(fonts, &sha256, face.data) {
+                self.faces.insert(sha256, face);
+            }
+        }
     }
 }
 
@@ -364,14 +392,13 @@ fn first_face(bytes: &[u8]) -> Result<Vec<u8>, LayoutErrorCode> {
     Ok(out)
 }
 
-/// Registers the face of `bytes`, a single face, in `fonts` under the
+/// Registers the face of `data`, a single face, in `fonts` under the
 /// family `sha256`.
 fn register(
     fonts: &mut FontContext,
     sha256: &str,
-    bytes: Vec<u8>,
+    data: Arc<Vec<u8>>,
 ) -> Result<Face, LayoutErrorCode> {
-    let data = Arc::new(bytes);
     let registered = fonts.collection.register_fonts(
         Blob::new(Arc::clone(&data) as Arc<dyn AsRef<[u8]> + Send + Sync>),
         Some(FontInfoOverride {
