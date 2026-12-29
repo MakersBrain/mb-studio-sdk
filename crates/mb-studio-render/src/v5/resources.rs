@@ -110,7 +110,9 @@ fn decode_svg(bytes: &[u8], max_pixels: u64) -> Result<GrayRaster, ResourceError
             "external resources are forbidden".into(),
         ));
     }
-    let tree = usvg::Tree::from_str(text, &usvg::Options::default())
+    // The text check above refuses web and `file:` references; the options
+    // resolve no reference but a data URL, so a plain path reads no file.
+    let tree = usvg::Tree::from_str(text, &crate::svg_options::safe_svg_options())
         .map_err(|e| ResourceError::Svg(e.to_string()))?;
     let size = tree.size().to_int_size();
     if size.width() as u64 * size.height() as u64 > max_pixels {
