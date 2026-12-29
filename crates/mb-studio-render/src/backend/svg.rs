@@ -108,10 +108,10 @@
 //! # Determinism
 //!
 //! The same scene and sources give the same bytes: each id is `mb-`, the
-//! first eight hex digits of the SHA-256 of the scene's JSON and `-`, so
-//! that two pages inlined in one document share none, then a letter for its
-//! kind and a number in the order the page first uses it; nothing else,
-//! such as a date, is written.
+//! first eight hex digits of the SHA-256 of the page as written with a
+//! mark in their place and `-`, so that two pages inlined in one document
+//! share none, then a letter for its kind and a number in the order the
+//! page first uses it; nothing else, such as a date, is written.
 //!
 //! The module needs no fork: the crate archive has it, without the glyph
 //! runs of the text layout.

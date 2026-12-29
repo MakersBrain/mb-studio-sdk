@@ -27,37 +27,13 @@ pub(super) struct Writer<'a, 's> {
     pub(super) defs: String,
     /// The id each image drawn more than once is defined under in `defs`.
     shared: BTreeMap<String, String>,
-    /// What every id of the page begins with ([`id_prefix`]).
-    prefix: String,
     next: usize,
 }
 
-/// What every id of `scene`'s SVG begins with: `mb-` and the first eight
-/// hex digits of the SHA-256 of the scene's JSON, then `-`. The SVGs of two
-/// pages inlined in one document then share no id, and the same scene
-/// gives the same ids.
-fn id_prefix(scene: &PageScene) -> String {
-    /// Hashes what is written to it.
-    struct Hashing(Sha256);
-    impl std::io::Write for Hashing {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            self.0.update(bytes);
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut hashing = Hashing(Sha256::new());
-    // A scene's JSON is always written: its numbers are finite or written
-    // as null, and its maps have string keys.
-    let _ = serde_json::to_writer(&mut hashing, scene);
-    let digest = hashing.0.finalize();
-    format!(
-        "mb-{:02x}{:02x}{:02x}{:02x}-",
-        digest[0], digest[1], digest[2], digest[3]
-    )
-}
+/// What stands in an id for the page's own part of it until the page is
+/// written ([`page`]): a character XML cannot hold, so that nothing else
+/// the page writes holds it ([`attribute`] leaves out any text that does).
+const PAGE_MARK: char = '\u{1}';
 
 /// The SVG of `scene`, whose images and faces `resources` holds.
 pub(super) fn page(scene: &PageScene, sources: &SvgSources<'_>, resources: &Resources) -> String {
@@ -66,7 +42,6 @@ pub(super) fn page(scene: &PageScene, sources: &SvgSources<'_>, resources: &Reso
         resources,
         defs: String::new(),
         shared: BTreeMap::new(),
-        prefix: id_prefix(scene),
         next: 0,
     };
     let bleed = scene.bleed_box();
@@ -128,7 +103,18 @@ pub(super) fn page(scene: &PageScene, sources: &SvgSources<'_>, resources: &Reso
     }
     svg.push_str(&body);
     svg.push_str("</svg>\n");
-    svg
+    if writer.next == 0 {
+        return svg;
+    }
+    // Each id's own part: the first eight hex digits of the SHA-256 of the
+    // page as written, so that the SVGs of two pages inlined in one
+    // document share no id, and the same page has the same ids.
+    let digest = Sha256::digest(svg.as_bytes());
+    let own = format!(
+        "{:02x}{:02x}{:02x}{:02x}-",
+        digest[0], digest[1], digest[2], digest[3]
+    );
+    svg.replace(PAGE_MARK, &own)
 }
 
 /// An alpha in permille as an opacity from 0 to 1.
@@ -149,10 +135,11 @@ fn first_alpha(item: &Item) -> Option<u16> {
 }
 
 impl Writer<'_, '_> {
-    /// A new id: the page's prefix, a letter for its kind and a number.
+    /// A new id: `mb-`, the page's own part ([`PAGE_MARK`] until the page
+    /// is written), a letter for its kind and a number.
     pub(super) fn id(&mut self, kind: char) -> String {
         self.next += 1;
-        format!("{}{kind}{}", self.prefix, self.next)
+        format!("mb-{PAGE_MARK}{kind}{}", self.next)
     }
 
     /// One item, inside the element whose index is `element`.

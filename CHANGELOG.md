@@ -1495,8 +1495,8 @@ These changes make the first release, 0.1.0.
   where today's export clips a round page to it: the bleed shows, as in
   the PDF, and a design tool keeps it. The same scene gives the same
   bytes, and each id begins with `mb-` and eight hex digits of the SHA-256
-  of the scene's JSON, so that two pages inlined in one document share
-  none. Errors are the internal codes `svg.page_size`,
+  of the page's own markup, so that two pages inlined in one document
+  share none. Errors are the internal codes `svg.page_size`,
   `svg.resource_missing` and `svg.resource` with the element's index. The
   crate archive keeps the module; without `text-layout` it refuses a page
   with a glyph run. `backend::geometry` holds what both backends draw from
