@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `measureText` (story E4-14), natively: `mb_studio_wasm::measure_text_json`.
+//! `measureText` (story E4-14), natively: `mb_studio_wasm::measure_text`.
 //!
 //! - Each of the 20 text frames of E4-10's frame fixture
 //!   (`crates/mb-studio-render/fixtures/layout/frames/document.json`) gives
@@ -20,8 +20,13 @@
 //!   of its face on the piece that ends there, its last; a justified line
 //!   gives its word spacing.
 //! - The editor's table (`table: true`) gives each kept line and its
-//!   clusters, and the paragraphs laid out and taken from the cache.
-//! - `retainResources` drops a face with its resource.
+//!   clusters, in a frame aligned to its top and in a centred one aligned to
+//!   its middle or bottom, and the paragraphs laid out and taken from the
+//!   cache. Its clusters come beside the JSON as six numbers each (decision
+//!   23 of the E4 stories), equal to the objects of
+//!   `fixtures/engine-text.json`, its lengths read as `f32`.
+//! - `retainResources` drops a face with its resource, from the engine and
+//!   from its font collection.
 //! - A record fills the story as `materialize` fills it, derived columns
 //!   included, and the result holds the story laid out.
 //! - The request's checks: the errors of `fixtures/engine-errors.json` are
@@ -30,8 +35,9 @@
 //! - `fixtures/engine-text.json` holds what `measureText` returns natively
 //!   for the 20 frames and for the cases above, with the faces to put first,
 //!   for the Node and Chromium runs to compare with the module's, and for
-//!   mb-studio's inline host (story E4-15). Run with `UPDATE_ENGINE_TEXT=1`
-//!   to rewrite it after a change that is meant to change it.
+//!   mb-studio's inline host (story E4-15), each table's clusters listed as
+//!   objects. Run with `UPDATE_ENGINE_TEXT=1` to rewrite it after a change
+//!   that is meant to change it.
 //!
 //! Each test thread has its own store and text engine.
 #![cfg(feature = "studio")]
@@ -40,7 +46,9 @@ use mb_studio_render::layout::{FontSources, FrameContext, TextEngine, TextFrame,
 use mb_studio_render::model::{Container, DocumentLimits, Element, StudioDocument, validate};
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use mb_studio_render::template::{self, Options};
-use mb_studio_wasm::{ErrorCode, StudioError, measure_text_json};
+use mb_studio_wasm::{
+    ErrorCode, StudioError, TABLE_CLUSTER_STRIDE, measure_text, text_engine_faces,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -77,14 +85,55 @@ fn put_face(id: &str, file: &str) -> Value {
     })
 }
 
+/// The members of a cluster of the editor's table, in the order of its
+/// numbers in `MeasuredText::clusters` (decision 23 of the E4 stories).
+const CLUSTER_MEMBERS: [&str; TABLE_CLUSTER_STRIDE] =
+    ["start", "end", "line", "x", "advance", "flags"];
+
+/// What `measureText` returns for `request`, read as one value: `metrics`,
+/// parsed, its table's clusters, which a request with `table: true` gets
+/// beside the JSON and no other request gets, listed as the objects of
+/// `fixtures/engine-text.json` ([`cluster_object`]). The JSON's table holds
+/// no clusters of its own.
 fn measure(request: &Value) -> Value {
-    let result = measure_text_json(&request.to_string())
+    let measured = measure_text(&request.to_string())
         .unwrap_or_else(|error| panic!("{}: {}", error.code().as_str(), error.text()));
-    serde_json::from_str(&result).unwrap()
+    let mut metrics: Value = serde_json::from_str(&measured.metrics).unwrap();
+    let asked = request.get("table") == Some(&json!(true));
+    assert_eq!(measured.clusters.is_some(), asked, "{request}");
+    if let Some(clusters) = measured.clusters {
+        let table = metrics["table"].as_object_mut().unwrap();
+        assert!(!table.contains_key("clusters"), "the JSON holds clusters");
+        let (numbers, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+        assert!(rest.is_empty(), "{} numbers", clusters.len());
+        let objects = numbers.iter().map(cluster_object).collect();
+        table.insert("clusters".to_owned(), Value::Array(objects));
+    }
+    metrics
+}
+
+/// A cluster's six numbers as the object that lists it: its offsets, line
+/// and flags as integers, and its x and advance, each an `f32` exactly, as
+/// the shortest decimal that reads back as that `f32`, as the JSON writes
+/// lengths.
+fn cluster_object(numbers: &[f64; TABLE_CLUSTER_STRIDE]) -> Value {
+    let mut object = serde_json::Map::new();
+    for (member, &number) in CLUSTER_MEMBERS.iter().zip(numbers) {
+        let value = if matches!(*member, "x" | "advance") {
+            let single = number as f32;
+            assert_eq!(f64::from(single), number, "{member} is not an f32");
+            serde_json::from_str(&serde_json::to_string(&single).unwrap()).unwrap()
+        } else {
+            assert!(number >= 0.0 && number.fract() == 0.0, "{member} {number}");
+            json!(number as u64)
+        };
+        object.insert((*member).to_owned(), value);
+    }
+    Value::Object(object)
 }
 
 fn refusal(request: &Value) -> StudioError {
-    measure_text_json(&request.to_string()).expect_err("the request is refused")
+    measure_text(&request.to_string()).expect_err("the request is refused")
 }
 
 fn field(error: &StudioError) -> Option<&str> {
@@ -859,9 +908,10 @@ fn a_null_member_is_refused() {
     }
 }
 
-/// `retainResources` drops the engine's face with its resource: the frame
-/// is then `resource.missing`, and lays out as before once the face is put
-/// back; a face kept stays.
+/// `retainResources` drops the engine's face with its resource, and makes
+/// the engine's font collection anew without it: the frame is then
+/// `resource.missing`, and lays out as before once the face is put back; a
+/// face kept stays.
 #[test]
 fn a_face_goes_with_its_resource() {
     let book = put_face("f400", "dejavu-sans-400.ttf");
@@ -879,40 +929,39 @@ fn a_face_goes_with_its_resource() {
     };
     let first = measure(&request(&book));
     let bold_first = measure(&request(&bold));
+    // (faces, the font collection's families)
+    assert_eq!(text_engine_faces(), (2, 2));
     let keep = json!([bold["source"]["resource"]]).to_string();
     mb_studio_wasm::retain_resources(&keep).unwrap();
+    assert_eq!(text_engine_faces(), (1, 1));
     let error = refusal(&request(&book));
     assert_eq!(error.code(), ErrorCode::ResourceMissing);
     assert_eq!(field(&error), Some("/fonts/0/source/resource"));
     assert_eq!(measure(&request(&bold)), bold_first);
+    assert_eq!(text_engine_faces(), (1, 1));
     put_face("f400", "dejavu-sans-400.ttf");
     assert_eq!(measure(&request(&book)), first);
+    assert_eq!(text_engine_faces(), (2, 2));
+    // Keeping both drops nothing.
+    let keep = json!([book["source"]["resource"], bold["source"]["resource"]]).to_string();
+    mb_studio_wasm::retain_resources(&keep).unwrap();
+    assert_eq!(text_engine_faces(), (2, 2));
+    mb_studio_wasm::retain_resources("[]").unwrap();
+    assert_eq!(text_engine_faces(), (0, 0));
 }
 
-/// The editor's table (task 6): each kept line with its box, baseline, x,
-/// width and paragraph, as `lines` gives the same line; its clusters, left
-/// to right, tiling its text from its x; the flags of a space, a word's
-/// start, a soft wrap and a soft hyphen's hyphen; and the paragraphs laid
-/// out and taken from the cache.
-#[test]
-fn the_table_gives_each_kept_line_and_its_clusters() {
-    let font = put_face("f400", "dejavu-sans-400.ttf");
-    let text = "Speckled stoneware mug, wheel\u{ad}thrown and fired.\nMatte white glaze inside";
-    let mut request = json!({
-        "frame": frame_value("word-wrap", 30_000, 60_000),
-        "story": story_value(text, json!({ "align": "justify" }), Value::Null),
-        "fonts": [font],
-    });
-    let plain = measure(&request);
-    assert!(plain.get("table").is_none());
-    request["story"]["text"] = json!(text.replace("Matte", "Satin"));
-    request["table"] = json!(true);
-    let metrics = measure(&request);
+/// Checks the editor's table of `metrics`, the result for a story of
+/// `text` (task 6): each kept line with its box, baseline, x, width and
+/// paragraph, as `lines` gives the same line, its x where its first piece
+/// starts; its clusters, left to right, tiling its text from its x; and the
+/// flags of a space, a word's start and a soft wrap. Returns the lines'
+/// paragraphs.
+fn check_table(text: &str, metrics: &Value) -> Vec<u64> {
     let lines = metrics["lines"].as_array().unwrap();
     let table = &metrics["table"];
     let table_lines = table["lines"].as_array().unwrap();
     assert_eq!(table_lines.len(), lines.len());
-    assert!(lines.len() > 3, "{metrics}");
+    let units: Vec<u16> = text.encode_utf16().collect();
     let mut paragraphs = Vec::new();
     for (index, (line, row)) in lines.iter().zip(table_lines).enumerate() {
         for key in ["start", "end", "baseline", "width"] {
@@ -961,14 +1010,38 @@ fn the_table_gives_each_kept_line_and_its_clusters() {
             assert_eq!(flags(clusters[0]) & 4, 4, "line {index}");
         }
         for cluster in &clusters {
-            let character =
-                &text.encode_utf16().collect::<Vec<u16>>()[cluster["start"].as_u64().unwrap()
-                    as usize
-                    ..cluster["end"].as_u64().unwrap() as usize];
+            let character = &units[cluster["start"].as_u64().unwrap() as usize
+                ..cluster["end"].as_u64().unwrap() as usize];
             // SPACE (2) on a space, and on nothing else.
             assert_eq!(flags(cluster) & 2 == 2, character == [32], "line {index}");
         }
     }
+    paragraphs
+}
+
+/// The editor's table (task 6), as [`check_table`] checks it, in a frame
+/// aligned to its top; a soft hyphen's hyphen; the paragraphs laid out and
+/// taken from the cache; and, in a centred frame aligned to its middle or
+/// its bottom, lines whose x and top follow the alignment.
+#[test]
+fn the_table_gives_each_kept_line_and_its_clusters() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    let text = "Speckled stoneware mug, wheel\u{ad}thrown and fired.\nMatte white glaze inside";
+    let mut request = json!({
+        "frame": frame_value("word-wrap", 30_000, 60_000),
+        "story": story_value(text, json!({ "align": "justify" }), Value::Null),
+        "fonts": [font],
+    });
+    let plain = measure(&request);
+    assert!(plain.get("table").is_none());
+    let text = text.replace("Matte", "Satin");
+    request["story"]["text"] = json!(text);
+    request["table"] = json!(true);
+    let metrics = measure(&request);
+    let lines = metrics["lines"].as_array().unwrap();
+    let table = &metrics["table"];
+    assert!(lines.len() > 3, "{metrics}");
+    let paragraphs = check_table(&text, &metrics);
     assert_eq!(paragraphs.first(), Some(&0));
     assert_eq!(paragraphs.last(), Some(&1));
     assert!(paragraphs.is_sorted());
@@ -992,6 +1065,30 @@ fn the_table_gives_each_kept_line_and_its_clusters() {
         (&again["table"]["layouts"], &again["table"]["cached"]),
         (&json!(0), &json!(2))
     );
+    // A centred frame aligned to its middle or bottom, with an inset: each
+    // line starts right of the content box's left edge, where its first
+    // piece starts, and its box and baseline lie where `lines` puts its
+    // baseline, the first line's top half the space the story leaves in the
+    // content box, or all of it.
+    for (vertical, share) in [("middle", 0.5), ("bottom", 1.0)] {
+        let mut placed = request.clone();
+        placed["frame"]["verticalAlign"] = json!(vertical);
+        placed["frame"]["inset"] = json!(1_000);
+        placed["story"]["defaults"]["align"] = json!("center");
+        let metrics = measure(&placed);
+        check_table(&text, &metrics);
+        let rows = metrics["table"]["lines"].as_array().unwrap();
+        let space = (60_000.0 - 2_000.0) - (length(&metrics["height"]) - 2_000.0);
+        assert!(space > 10_000.0, "{vertical}: {metrics}");
+        assert!(
+            (length(&rows[0]["top"]) - space * share).abs() < 0.5,
+            "{vertical}: {metrics}"
+        );
+        assert!(
+            rows.iter().all(|row| length(&row["x"]) > 0.0),
+            "{vertical}: {metrics}"
+        );
+    }
     // A frame that drops lines gives only the lines it keeps.
     request["frame"]["transform"]["height"] = json!(9_000);
     let clipped = measure(&request);
@@ -1000,6 +1097,104 @@ fn the_table_gives_each_kept_line_and_its_clusters() {
         clipped["lines"].as_array().unwrap().len()
     );
     assert!(clipped["lines"].as_array().unwrap().len() < lines.len());
+}
+
+/// Decision 23 of the E4 stories: with `table: true`, `measureText` gives
+/// the table's clusters beside the JSON, six numbers each, equal to the
+/// cluster objects of `fixtures/engine-text.json`, the offsets, lines and
+/// flags exactly and the lengths read as `f32`, as `Math.fround` reads them;
+/// the JSON's table is the fixture's without its clusters. Without the
+/// table, no clusters come.
+#[test]
+fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
+    for (id, file) in FACES {
+        put_face(id, file);
+    }
+    let recorded = json_file(FILE);
+    let mut tables = 0;
+    for call in recorded["calls"].as_array().unwrap() {
+        let name = &call["name"];
+        let measured = measure_text(&call["request"].to_string()).unwrap();
+        let metrics: Value = serde_json::from_str(&measured.metrics).unwrap();
+        let mut expected = call["result"].clone();
+        let Some(Value::Array(objects)) = expected
+            .get_mut("table")
+            .and_then(|table| table.as_object_mut())
+            .and_then(|table| table.remove("clusters"))
+        else {
+            assert_eq!(measured.clusters, None, "{name}");
+            assert_eq!(metrics, expected, "{name}");
+            continue;
+        };
+        tables += 1;
+        assert!(metrics["table"].get("clusters").is_none(), "{name}");
+        assert_eq!(metrics, expected, "{name}");
+        let clusters = measured.clusters.unwrap();
+        let (clusters, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+        assert!(rest.is_empty(), "{name}");
+        assert_eq!(clusters.len(), objects.len(), "{name}");
+        assert!(!objects.is_empty(), "{name}");
+        for (index, (numbers, object)) in clusters.iter().zip(&objects).enumerate() {
+            for (member, &number) in CLUSTER_MEMBERS.iter().zip(numbers) {
+                let listed = object[*member].as_f64().unwrap();
+                let listed = match *member {
+                    "x" | "advance" => f64::from(listed as f32),
+                    _ => listed,
+                };
+                assert_eq!(number, listed, "{name}: cluster {index} {member}");
+            }
+        }
+    }
+    assert_eq!(tables, 3);
+}
+
+/// A story in the bitmap face, which story E4-11 lays out on whole dots
+/// outside the text engine, gives its table's clusters beside the JSON as
+/// six numbers each too: one a character of each line, each one cell wide,
+/// tiling the line, its line feed among them, flagged a space in a frame
+/// that wraps, and `layouts` and `cached` 0.
+#[test]
+fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
+    let request = bitmap_table_request();
+    let measured = measure_text(&request.to_string()).unwrap();
+    let metrics: Value = serde_json::from_str(&measured.metrics).unwrap();
+    let table = &metrics["table"];
+    assert!(table.get("clusters").is_none(), "{metrics}");
+    assert_eq!(
+        (&table["layouts"], &table["cached"]),
+        (&json!(0), &json!(0))
+    );
+    let lines = table["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 2, "{metrics}");
+    assert!(lines.iter().all(|line| line["paragraph"] == 0), "{metrics}");
+    let clusters = measured.clusters.unwrap();
+    let (clusters, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+    assert!(rest.is_empty());
+    let text: Vec<u16> = BITMAP_TEXT.encode_utf16().collect();
+    let cell = clusters[0][4];
+    assert!(cell > 0.0);
+    let mut next = 0;
+    for (index, row) in lines.iter().enumerate() {
+        let mut start = row["start"].as_f64().unwrap();
+        let mut x = 0.0;
+        while start < row["end"].as_f64().unwrap() {
+            let [from, to, line, left, advance, flags] = clusters[next];
+            next += 1;
+            assert_eq!((from, to, line), (start, start + 1.0, index as f64));
+            assert_eq!((left, advance), (x, cell), "line {index}");
+            let space = matches!(text[start as usize], 0x20 | 0x0a);
+            assert_eq!(flags as u64 & 2 == 2, space, "line {index} at {start}");
+            start = to;
+            x = f64::from((left + advance) as f32);
+        }
+    }
+    assert_eq!(next, clusters.len());
+    // The line feed is a cluster of the first line.
+    assert!(
+        clusters
+            .iter()
+            .any(|cluster| cluster[..3] == [1.0, 2.0, 0.0])
+    );
 }
 
 /// The faces of `fixtures/engine-text.json`, by the id its requests give
@@ -1017,7 +1212,7 @@ host (story E4-15). puts are putResource's argument triples, {\"$file\": path} t
 file at the path from the repository's root: the DejaVu Sans subsets of \
 crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store \
 first. In calls, each request, the JSON of TextFrameRequest, with the result that \
-measureText returns for it natively, parsed: the 20 text frames of \
+measureText returns for it natively, its metrics parsed: the 20 text frames of \
 crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are \
 the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with \
 U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record \
@@ -1025,8 +1220,15 @@ and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is
 ligature across two runs, and the editor's table (table: true) of a justified story of two \
 paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and \
 took from the engine's cache, so the first call lays both out and the second takes both from \
-the cache. A result's lengths are the layout's f32 micrometres, each written as the shortest \
-decimal that reads back as it. \
+the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on \
+whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a \
+cluster of its first line. A result's lengths are the layout's f32 micrometres, each written as the shortest \
+decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 \
+stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: \
+true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, \
+line, x, advance, flags); a result here lists them as objects in its table's clusters, so the \
+offsets, lines and flags equal the array's numbers and Math.fround of each x and advance equals \
+the array's number. \
 crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.";
 
 /// The calls of `fixtures/engine-text.json`: a name and a request.
@@ -1142,7 +1344,31 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
     });
     calls.push(("the editor's table".to_owned(), table.clone()));
     calls.push(("the editor's table again, from the cache".to_owned(), table));
+    calls.push((
+        "the editor's table of a story in the bitmap face".to_owned(),
+        bitmap_table_request(),
+    ));
     calls
+}
+
+/// The story of [`bitmap_table_request`].
+const BITMAP_TEXT: &str = "A\nB CD EF";
+
+/// A request for the editor's table of a story without runs in the bitmap
+/// face, at 203 dpi, in a frame six cells wide that wraps: its first line
+/// holds the line feed, a cluster there (story E4-11), and it wraps at the
+/// space before `EF`.
+fn bitmap_table_request() -> Value {
+    json!({
+        "frame": frame_value("word-wrap", 7_000, 10_000),
+        "story": story_value(BITMAP_TEXT, json!({ "font": "bitmap", "size": 1_000 }), Value::Null),
+        "fonts": [{
+            "id": "bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+            "source": { "builtin": "bitmap-8x8" },
+        }],
+        "dpi": 203,
+        "table": true,
+    })
 }
 
 /// `fixtures/engine-text.json` holds what `measureText` returns natively for

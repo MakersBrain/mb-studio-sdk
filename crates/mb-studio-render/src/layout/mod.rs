@@ -298,6 +298,16 @@ impl TextEngine {
         self.faces.len()
     }
 
+    /// How many families the engine's font collection registers: one a face
+    /// it holds, each under the SHA-256 of its resource, as long as
+    /// [`retain_faces`](Self::retain_faces) makes the collection anew with
+    /// the faces it keeps. For tests.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn registered_families(&mut self) -> usize {
+        self.fonts.collection.family_names().count()
+    }
+
     /// Drops every cached layout, and what searches measured; the faces
     /// stay.
     pub fn clear_cache(&mut self) {

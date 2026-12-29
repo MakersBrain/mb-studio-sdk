@@ -61,6 +61,21 @@ fn rgba_page_value(page: &super::RgbaPage) -> JsValue {
     set(&value, "media", &media_value(&page.media));
     value.into()
 }
+/// A `MeasuredText` as `measureText` returns it (decision 23 of the E4
+/// stories): `metrics`, a string, and, with the editor's table, `clusters`,
+/// a `Float64Array` the numbers are copied into once.
+fn measured_text_value(measured: &super::MeasuredText) -> JsValue {
+    let value = js_sys::Object::new();
+    set(&value, "metrics", &JsValue::from_str(&measured.metrics));
+    if let Some(clusters) = &measured.clusters {
+        set(
+            &value,
+            "clusters",
+            &js_sys::Float64Array::from(clusters.as_slice()),
+        );
+    }
+    value.into()
+}
 #[wasm_bindgen(js_name=validateDocument)]
 pub fn validate_document(input: &str) -> Result<String, JsValue> {
     super::validate_document_json(input).map_err(wire)
@@ -313,10 +328,14 @@ pub fn render_mono_page_v6(
 }
 // Story E4-14.
 /// `Engine.measureText` (story E4-14), synchronous, for the canvas on the
-/// inline host: the JSON `TextMetrics` of the text frame of `requestJson`
+/// inline host: the `TextMetrics` of the text frame of `requestJson`
 /// (`TextFrameRequest`), each line with its pieces, laid out with the fonts
-/// of the module's store. Throws a `StudioError` when it fails.
-#[wasm_bindgen(js_name=measureText)]
-pub fn measure_text(request_json: &str) -> Result<String, JsValue> {
-    super::measure_text_json(request_json).map_err(wire)
+/// of the module's store, as a `MeasuredText` (decision 23 of the E4
+/// stories): `metrics`, the JSON of `TextMetrics`, and, only with `table:
+/// true`, `clusters`, the editor's table's clusters as a `Float64Array`.
+/// Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=measureText, unchecked_return_type = "MeasuredText")]
+pub fn measure_text(request_json: &str) -> Result<JsValue, JsValue> {
+    let measured = super::measure_text(request_json).map_err(wire)?;
+    Ok(measured_text_value(&measured))
 }
