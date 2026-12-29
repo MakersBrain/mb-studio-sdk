@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "What measureText (story E4-14) returns natively, for the Node and Chromium runs of @makersbrain/studio-sdk to compare with the module's and for mb-studio's inline host (story E4-15). puts are putResource's argument triples, {\"$file\": path} the bytes of the file at the path from the repository's root: the DejaVu Sans subsets of crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store first. In calls, each request, the JSON of TextFrameRequest, with the result that measureText returns for it natively, its metrics parsed: the 20 text frames of crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is a control piece, a ligature across two runs, and the editor's table (table: true) of a justified story of two paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and took from the engine's cache, so the first call lays both out and the second takes both from the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a cluster of its first line, then a story in the bitmap face with italic, underlined and spaced runs and a character outside ASCII. Each piece in the bitmap face carries bitmap, what the canvas draws its cells with (decision 19 of the E4 stories): dot, the side of a dot in micrometres; scale; advance, the dots from one cell to the next; slant, in permille; underline, the rule's thickness in dots, only for an underlined run; and cells, each cluster's eight rows of bits, top first, the least significant bit leftmost, or null for a character outside ASCII. A result's lengths are the layout's f32 micrometres, each written as the shortest decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, line, x, advance, flags); a result here lists them as objects in its table's clusters, so the offsets, lines and flags equal the array's numbers and Math.fround of each x and advance equals the array's number. crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.",
+  "description": "What measureText (story E4-14) returns natively, for the Node and Chromium runs of @makersbrain/studio-sdk to compare with the module's and for mb-studio's inline host (story E4-15). puts are putResource's argument triples, {\"$file\": path} the bytes of the file at the path from the repository's root: the DejaVu Sans subsets of crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store first. In calls, each request, the JSON of TextFrameRequest, with the result that measureText returns for it natively, its metrics parsed: the 20 text frames of crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is a control piece, a ligature across two runs, and the editor's table (table: true) of a justified story of two paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and took from the engine's cache, so the first call lays both out and the second takes both from the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a cluster of its first line, then a story in the bitmap face with italic, underlined and spaced runs and a character outside ASCII, and the editor's table of a Hebrew word between two Latin ones in a face without Hebrew, whose clusters are flagged right to left and missing (1 and 32). Each piece in the bitmap face carries bitmap, what the canvas draws its cells with (decision 19 of the E4 stories): dot, the side of a dot in micrometres; scale; advance, the dots from one cell to the next; slant, in permille; underline, the rule's thickness in dots, only for an underlined run; and cells, each cluster's eight rows of bits, top first, the least significant bit leftmost, or null for a character outside ASCII. A result's lengths are the layout's f32 micrometres, each written as the shortest decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, line, x, advance, flags); a result here lists them as objects in its table's clusters, so the offsets, lines and flags equal the array's numbers and Math.fround of each x and advance equals the array's number. crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.",
   "puts": [
     [
       "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64",
@@ -4827,6 +4827,193 @@
           }
         ],
         "overflows": false
+      }
+    },
+    {
+      "name": "the editor's table of a right-to-left word the face lacks",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 10000,
+            "width": 30000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "mug שלום cup"
+        },
+        "table": true
+      },
+      "result": {
+        "height": 4000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 4,
+                "start": 0,
+                "width": 10242.1875,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              },
+              {
+                "end": 8,
+                "missing": true,
+                "start": 4,
+                "width": 9601.5625,
+                "wordSpacing": 0.0,
+                "x": 10242.1875
+              },
+              {
+                "end": 12,
+                "start": 8,
+                "width": 8544.922,
+                "wordSpacing": 0.0,
+                "x": 19843.75
+              }
+            ],
+            "start": 0,
+            "width": 28388.672
+          }
+        ],
+        "overflows": false,
+        "table": {
+          "cached": 0,
+          "clusters": [
+            {
+              "advance": 3896.4844,
+              "end": 1,
+              "flags": 4,
+              "line": 0,
+              "start": 0,
+              "x": 0.0
+            },
+            {
+              "advance": 2535.1562,
+              "end": 2,
+              "flags": 0,
+              "line": 0,
+              "start": 1,
+              "x": 3896.4844
+            },
+            {
+              "advance": 2539.0625,
+              "end": 3,
+              "flags": 0,
+              "line": 0,
+              "start": 2,
+              "x": 6431.6406
+            },
+            {
+              "advance": 1271.4844,
+              "end": 4,
+              "flags": 6,
+              "line": 0,
+              "start": 3,
+              "x": 8970.703
+            },
+            {
+              "advance": 2400.3906,
+              "end": 8,
+              "flags": 33,
+              "line": 0,
+              "start": 7,
+              "x": 10242.1875
+            },
+            {
+              "advance": 2400.3906,
+              "end": 7,
+              "flags": 33,
+              "line": 0,
+              "start": 6,
+              "x": 12642.578
+            },
+            {
+              "advance": 2400.3906,
+              "end": 6,
+              "flags": 33,
+              "line": 0,
+              "start": 5,
+              "x": 15042.969
+            },
+            {
+              "advance": 2400.3906,
+              "end": 5,
+              "flags": 37,
+              "line": 0,
+              "start": 4,
+              "x": 17443.36
+            },
+            {
+              "advance": 1271.4844,
+              "end": 9,
+              "flags": 6,
+              "line": 0,
+              "start": 8,
+              "x": 19843.75
+            },
+            {
+              "advance": 2199.2188,
+              "end": 10,
+              "flags": 4,
+              "line": 0,
+              "start": 9,
+              "x": 21115.234
+            },
+            {
+              "advance": 2535.1562,
+              "end": 11,
+              "flags": 0,
+              "line": 0,
+              "start": 10,
+              "x": 23314.453
+            },
+            {
+              "advance": 2539.0625,
+              "end": 12,
+              "flags": 0,
+              "line": 0,
+              "start": 11,
+              "x": 25849.61
+            }
+          ],
+          "layouts": 1,
+          "lines": [
+            {
+              "baseline": 4000.0,
+              "end": 12,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 0,
+              "top": 0.0,
+              "width": 28388.672,
+              "x": 0.0
+            }
+          ]
+        }
       }
     }
   ]

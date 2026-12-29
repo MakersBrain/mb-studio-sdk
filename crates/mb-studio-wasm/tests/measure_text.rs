@@ -30,7 +30,8 @@
 //!   its middle or bottom, and the paragraphs laid out and taken from the
 //!   cache. Its clusters come beside the JSON as six numbers each (decision
 //!   23 of the E4 stories), equal to the objects of
-//!   `fixtures/engine-text.json`, its lengths read as `f32`.
+//!   `fixtures/engine-text.json`, its lengths read as `f32`, their flags
+//!   marking right-to-left and missing clusters too.
 //! - `retainResources` drops a face with its resource, from the engine and
 //!   from its font collection.
 //! - A record fills the story as `materialize` fills it, derived columns
@@ -1437,7 +1438,7 @@ fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
             }
         }
     }
-    assert_eq!(tables, 3);
+    assert_eq!(tables, 4);
 }
 
 /// A story in the bitmap face, which story E4-11 lays out on whole dots
@@ -1547,6 +1548,36 @@ fn a_bitmap_piece_carries_its_cells_on_the_wire() {
     }
 }
 
+/// The right-to-left (1) and missing (32) bits of a cluster's flags cross in
+/// the array (review of decision 23's change): a Hebrew word the face
+/// lacks, between two Latin ones, gives its clusters in visual order, right
+/// to left, each right to left and missing, its first character, on the
+/// right, starting a word.
+#[test]
+fn the_table_flags_right_to_left_and_missing_clusters() {
+    let request = json!({
+        "frame": frame_value("word-wrap", 30_000, 10_000),
+        "story": story_value(RIGHT_TO_LEFT, json!({}), Value::Null),
+        "fonts": [put_face("f400", "dejavu-sans-400.ttf")],
+        "table": true,
+    });
+    let measured = measure_text(&request.to_string()).unwrap();
+    let clusters = measured.clusters.unwrap();
+    let (clusters, _) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+    let hebrew: Vec<(f64, f64)> = clusters
+        .iter()
+        .filter(|cluster| (4.0..8.0).contains(&cluster[0]))
+        .map(|cluster| (cluster[0], cluster[5]))
+        .collect();
+    assert_eq!(hebrew, [(7.0, 33.0), (6.0, 33.0), (5.0, 33.0), (4.0, 37.0)]);
+    assert!(
+        clusters
+            .iter()
+            .filter(|cluster| !(4.0..8.0).contains(&cluster[0]))
+            .all(|cluster| cluster[5] as u64 & 33 == 0)
+    );
+}
+
 /// The faces of `fixtures/engine-text.json`, by the id its requests give
 /// each, with their files.
 const FACES: [(&str, &str); 4] = [
@@ -1573,7 +1604,8 @@ took from the engine's cache, so the first call lays both out and the second tak
 the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on \
 whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a \
 cluster of its first line, then a story in the bitmap face with italic, underlined and spaced \
-runs and a character outside ASCII. \
+runs and a character outside ASCII, and the editor's table of a Hebrew word between two Latin \
+ones in a face without Hebrew, whose clusters are flagged right to left and missing (1 and 32). \
 Each piece in the bitmap face carries bitmap, what the canvas draws its cells with (decision 19 \
 of the E4 stories): dot, the side of a dot in micrometres; scale; advance, the dots from one \
 cell to the next; slant, in permille; underline, the rule's thickness in dots, only for an \
@@ -1708,8 +1740,21 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
         "a story in the bitmap face with italic, underlined and spaced runs".to_owned(),
         bitmap_runs_request(),
     ));
+    calls.push((
+        "the editor's table of a right-to-left word the face lacks".to_owned(),
+        json!({
+            "frame": frame_value("word-wrap", 30_000, 10_000),
+            "story": story_value(RIGHT_TO_LEFT, json!({}), Value::Null),
+            "fonts": [face("f400")],
+            "table": true,
+        }),
+    ));
     calls
 }
+
+/// A Hebrew word between two Latin ones, in a face without Hebrew: its
+/// clusters are right to left (1) and missing (32).
+const RIGHT_TO_LEFT: &str = "mug \u{5e9}\u{5dc}\u{5d5}\u{5dd} cup";
 
 /// The bitmap face's font of the requests below.
 fn bitmap_font() -> Value {

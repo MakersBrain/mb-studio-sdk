@@ -356,7 +356,7 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
     } else if (members !== "metrics") throw new Error(`measureText ${test.name}: returned ${members}`);
     if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
   }
-  if (tables !== 3) throw new Error(`measureText: ${tables} calls with the table`);
+  if (tables !== 4) throw new Error(`measureText: ${tables} calls with the table`);
   // Pieces in the bitmap face carry their cells (decision 19 of the E4
   // stories), which the comparison above holds to the fixture.
   const bitmapPieces = engineText.calls.flatMap(test => test.result.lines.flatMap(line => line.pieces)).filter(piece => piece.bitmap !== undefined).length;
