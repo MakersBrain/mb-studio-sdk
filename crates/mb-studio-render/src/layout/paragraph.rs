@@ -517,3 +517,150 @@ fn vertical_metrics(
         None => (size, size),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::{Fit, Frame, build, measure, read};
+    use crate::layout::{FontSources, LayoutRequest, TextEngine, story};
+    use crate::model::{Font, Story};
+    use crate::store::{ResourceStore, sha256_hex};
+
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/layout");
+
+    /// S2's frame as a v6 story, its `font` 0 and 1 being `f0` and `f1`.
+    fn s2_story(frame: &Value) -> Story {
+        let copy = |from: &Value, keys: &[&str]| {
+            let mut to = json!({});
+            for &key in keys {
+                if let Some(value) = from.get(key) {
+                    to[key] = match value.as_u64() {
+                        Some(index) if key == "font" => json!(format!("f{index}")),
+                        _ => value.clone(),
+                    };
+                }
+            }
+            to
+        };
+        let mut story = json!({
+            "id": "story",
+            "text": frame["text"],
+            "defaults": copy(
+                &frame["defaults"],
+                &["font", "size", "align", "lineHeight", "letterSpacing", "italic", "underline"],
+            ),
+        });
+        let runs: Vec<Value> = frame["runs"]
+            .as_array()
+            .expect("runs")
+            .iter()
+            .map(|run| {
+                let mut out = copy(
+                    run,
+                    &["font", "size", "italic", "underline", "letterSpacing"],
+                );
+                out["text"] = run["text"].clone();
+                out
+            })
+            .collect();
+        if !runs.is_empty() {
+            story["runs"] = json!(runs);
+        }
+        let paragraphs: Vec<Value> = frame["paragraphs"]
+            .as_array()
+            .expect("paragraphs")
+            .iter()
+            .map(|settings| copy(settings, &["align", "lineHeight"]))
+            .collect();
+        if !paragraphs.is_empty() {
+            story["paragraphs"] = json!(paragraphs);
+        }
+        serde_json::from_value(story).expect("a story")
+    }
+
+    /// What a shrink-to-fit search measures of a paragraph is what its layout
+    /// read back gives, bit for bit, wrapped and unwrapped, at two scales, on
+    /// each of S2's 200 frames: the search's scale is the scale whose layout
+    /// the frame then shows.
+    #[test]
+    fn measure_gives_what_the_layout_read_back_gives() {
+        let mut store = ResourceStore::new();
+        let mut fonts: Vec<Font> = Vec::new();
+        for (index, file) in ["dejavu-sans-400.ttf", "dejavu-sans-700.ttf"]
+            .iter()
+            .enumerate()
+        {
+            let bytes = std::fs::read(format!("{FIXTURES}/fonts/{file}")).expect("a face");
+            let sha256 = sha256_hex(&bytes);
+            store
+                .put(&sha256, "font/ttf", bytes)
+                .expect("the store takes the face");
+            fonts.push(
+                serde_json::from_value(json!({
+                    "id": format!("f{index}"), "family": "DejaVu Sans",
+                    "weight": if index == 0 { 400 } else { 700 }, "style": "normal",
+                    "source": { "resource": sha256 },
+                }))
+                .expect("a font"),
+            );
+        }
+        let frames: Vec<Value> = serde_json::from_str(
+            &std::fs::read_to_string(format!("{FIXTURES}/s2/frames-200.json")).expect("S2"),
+        )
+        .expect("JSON");
+        assert_eq!(frames.len(), 200);
+        let mut engine = TextEngine::new();
+        let (mut paragraphs, mut hanging) = (0, 0);
+        for frame in &frames {
+            let story = s2_story(frame);
+            let width = frame["width"].as_f64().expect("width") as f32;
+            for wrap in [true, false] {
+                for scale in [1.0, 0.437] {
+                    let request = LayoutRequest {
+                        story: &story,
+                        fonts: &fonts,
+                        sources: FontSources {
+                            store: Some(&store),
+                            resources: &[],
+                        },
+                        width,
+                        wrap,
+                        scale,
+                    };
+                    let runs = engine.prepare(&request).expect("the story's runs");
+                    let frame_of = Frame { width, wrap, scale };
+                    for paragraph in story::paragraphs(&story, &runs) {
+                        let built = build(
+                            &mut engine.layouts,
+                            &mut engine.fonts,
+                            &engine.faces,
+                            &paragraph,
+                            &runs,
+                            frame_of,
+                        );
+                        hanging += usize::from(
+                            built
+                                .layout
+                                .lines()
+                                .any(|line| line.metrics().hanging_advance > 0.0),
+                        );
+                        let measured = measure(&built, &paragraph);
+                        let read_back = Fit::of(&read(built, &paragraph, &engine.faces, frame_of));
+                        let name = frame["name"].as_str().expect("a name");
+                        assert_eq!(
+                            (measured.widest.to_bits(), measured.height.to_bits()),
+                            (read_back.widest.to_bits(), read_back.height.to_bits()),
+                            "{name}, wrap {wrap}, scale {scale}: {measured:?} against {read_back:?}"
+                        );
+                        paragraphs += 1;
+                    }
+                }
+            }
+        }
+        // Wrapped lines that end in spaces, which hang past the box and which
+        // neither counts in the line's width, are among them.
+        assert!(hanging > 100, "{hanging} paragraphs with a hanging line");
+        assert!(paragraphs >= 800, "{paragraphs} paragraphs");
+    }
+}

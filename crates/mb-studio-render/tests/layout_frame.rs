@@ -662,6 +662,61 @@ fn shrink_to_fit_finds_the_largest_scale_that_fits_in_at_most_11_layouts() {
     assert!(spacing.contains(&120.0) && spacing.contains(&0.0));
 }
 
+/// The search fits the content box, not the frame's box, and a story
+/// exactly as tall as its content box, or exactly as wide, fits at 1000.
+#[test]
+fn shrink_to_fit_fits_the_content_box_and_a_story_exactly_its_size() {
+    let fonts = Fonts::dejavu();
+    let mut engine = TextEngine::new();
+    // Four paragraphs of 4 mm, lines one size apart, are 16 mm tall: a
+    // 3 mm inset leaves 14 mm, which binds at 875, as in a frame the size
+    // of the content box.
+    let four = story(json!({}), "a\nb\nc\nd", Value::Null);
+    let inset = fonts.frame(
+        &mut engine,
+        &frame(100_000, 20_000, 3_000, Overflow::ShrinkToFit),
+        &four,
+        None,
+    );
+    let plain = fonts.frame(
+        &mut engine,
+        &frame(94_000, 14_000, 0, Overflow::ShrinkToFit),
+        &four,
+        None,
+    );
+    assert_eq!((inset.scale, plain.scale), (Some(875), Some(875)));
+    assert_eq!(inset.story.paragraphs, plain.story.paragraphs);
+    assert_eq!(inset.metrics().lines, plain.metrics().lines);
+    assert_eq!(inset.height, plain.height + 6_000.0);
+    assert_eq!(inset.dropped(), 0);
+
+    // As tall as the box: two lines of 4 mm in 8 mm, one in 4 mm.
+    for (text, height) in [("a\nb", 8_000), ("Mug", 4_000)] {
+        let laid = fonts.frame(
+            &mut engine,
+            &frame(100_000, height, 0, Overflow::ShrinkToFit),
+            &story(json!({}), text, Value::Null),
+            None,
+        );
+        assert_eq!(laid.story.height, height as f32, "{text:?}");
+        assert_eq!(laid.scale, Some(1000), "{text:?}");
+        assert_eq!(laid.layouts, 1, "{text:?}");
+        assert!(!laid.overflows, "{text:?}");
+    }
+
+    // As wide as the box: an empty story, 0 wide, in a content box that
+    // its inset leaves 0 wide.
+    let laid = fonts.frame(
+        &mut engine,
+        &frame(6_000, 20_000, 3_000, Overflow::ShrinkToFit),
+        &story(json!({}), "", Value::Null),
+        None,
+    );
+    assert_eq!(laid.content.width, 0.0);
+    assert_eq!(laid.scale, Some(1000));
+    assert!(!laid.overflows);
+}
+
 /// Story E4-10 task 6: the editor's fallback lays a shrink-to-fit frame out
 /// at the scale it gives, in one layout, as the search lays it out at that
 /// scale; a scale outside 1 to 1000 is refused, and a frame of another
