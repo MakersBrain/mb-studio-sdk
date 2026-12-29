@@ -307,8 +307,8 @@ fn bitmap_text_prints_v5_s_dots() {
 }
 
 /// The sampler's items: one per colour, scale and slant of each frame's
-/// lines, in v5's passes, each clipped to its content box in dots, and
-/// unclipped below in an `auto-height` frame.
+/// lines, in v5's passes, each clipped to its box in dots, and unclipped
+/// below in an `auto-height` frame.
 #[test]
 fn bitmap_text_items_carry_their_scale_slant_rules_and_clip() {
     let document = validated(sampler());
@@ -354,19 +354,15 @@ fn bitmap_text_items_carry_their_scale_slant_rules_and_clip() {
 }
 
 /// The inset, which the projection refuses, shrinks the box the face is
-/// laid out in: a frame with an inset draws what a frame of its content box
-/// draws.
+/// laid out in and clips nothing (decision 22 of the E4 stories): a frame
+/// with an inset lays out the cells and rules of a frame of its content
+/// box, and is clipped at its own box, as that box is without an inset; a
+/// line wider than its content box draws into the inset and is cut at the
+/// frame's box.
 #[test]
-fn the_inset_lays_the_face_out_in_the_content_box() {
-    let frames = |box_: Value, inset: i64| {
-        let frames = vec![(
-            box_,
-            "word-wrap",
-            "middle",
-            json!({ "align": "center" }),
-            "Inset words that wrap in the content box",
-            Value::Null,
-        )];
+fn the_inset_lays_the_face_out_in_the_content_box_and_clips_at_the_box() {
+    let frames = |box_: Value, inset: i64, overflow: &str, text: &str, runs: Value| {
+        let frames = vec![(box_, overflow, "middle", json!({}), text, runs)];
         validated(document(&frames, &[json!({ "inset": inset })]))
     };
     let items = |document: &StudioDocument| {
@@ -377,10 +373,47 @@ fn the_inset_lays_the_face_out_in_the_content_box() {
             .map(|(_, text)| text.clone())
             .collect::<Vec<_>>()
     };
-    let inset = items(&frames(at(10000, 10000, 30000, 12000), 2000));
-    let content = items(&frames(at(12000, 12000, 26000, 8000), 0));
+    let words = "Inset words that wrap in the content box";
+    let wrapped =
+        |box_: Value, inset: i64| items(&frames(box_, inset, "word-wrap", words, Value::Null));
+    let inset = wrapped(at(10000, 10000, 30000, 12000), 2000);
+    let content = wrapped(at(12000, 12000, 26000, 8000), 0);
+    let whole = wrapped(at(10000, 10000, 30000, 12000), 0);
     assert!(!inset.is_empty());
-    assert_eq!(inset, content);
+    for ((inset, content), whole) in inset.iter().zip(&content).zip(&whole) {
+        assert_eq!(
+            (&inset.cells, &inset.rules),
+            (&content.cells, &content.rules)
+        );
+        assert_eq!(inset.clip, whole.clip);
+        assert_ne!(inset.clip, content.clip);
+    }
+    // A line with runs that does not wrap, past its content box: at 203
+    // dpi the frame's box is dots 80 to 320 across and its content box 96
+    // to 304, so the cells draw from 304 to 320, in the inset, and nothing
+    // from 320 on.
+    let line = "MMMMMMMMMMMMMMMMMMMM";
+    let past = items(&frames(
+        at(10000, 30000, 30000, 6000),
+        2000,
+        "no-wrap",
+        line,
+        json!([{ "text": line }]),
+    ));
+    let clip = past[0].clip.unwrap();
+    assert_eq!((clip.x, clip.width), (80, 240));
+    assert!(past[0].cells.iter().any(|cell| cell.x + 24 > 320));
+    let rectangles: Vec<DotRect> = past.iter().flat_map(BitmapText::rectangles).collect();
+    assert!(
+        rectangles
+            .iter()
+            .any(|rectangle| rectangle.x < 320 && rectangle.x + rectangle.width > 304)
+    );
+    assert!(
+        rectangles
+            .iter()
+            .all(|rectangle| rectangle.x + rectangle.width <= 320)
+    );
 }
 
 /// A paragraph's own alignment, which v5 could not hold, sets the lines of

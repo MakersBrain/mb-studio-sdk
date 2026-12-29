@@ -733,6 +733,30 @@ fn frames_clip_but_auto_height_which_turns_about_its_box_s_centre() {
     }
 }
 
+/// A frame with an inset lays its lines out in its content box and clips
+/// them at its box, the inset included, as a frame in the bitmap face is
+/// clipped (decision 22 of the E4 stories).
+#[test]
+fn an_inset_frame_clips_at_its_box() {
+    let (store, hashes) = dejavu();
+    let stories = json!([{"id": "s", "defaults": {"font": "f400", "size": 4000}, "text": "Inset"}]);
+    let mut element = frame("f", "s", "clip", [5000, 5000, 50_000, 10_000]);
+    element["inset"] = json!(2000);
+    let scene = scene(&document(&hashes, stories, json!([element])), &store);
+    let group = groups(&scene)[0];
+    assert_eq!(
+        group.clip,
+        Some(Clip::Rect(Rect {
+            x: 5000.0,
+            y: 5000.0,
+            width: 50_000.0,
+            height: 10_000.0,
+        }))
+    );
+    let first = runs(group)[0].glyphs[0].x;
+    assert!((first - 7000.0).abs() < 0.01, "{first}");
+}
+
 /// A control character, such as a tab, draws nothing where the face would
 /// draw its `.notdef`, as the canvas draws none; its text stays in the run.
 #[test]

@@ -338,9 +338,10 @@
 //! its own over the defaults', a paragraph's own alignment and line height
 //! over the defaults' (which v5 could not hold), `justify` set left;
 //! shrink-to-fit steps every size down by a dot of the largest. Each frame
-//! keeps the lines whose baseline is in its box, and always the first,
-//! places them by its vertical alignment, and clips them to its content
-//! box, below too but for `auto-height`.
+//! keeps the lines whose baseline is in its content box, and always the
+//! first, places them by its vertical alignment, and clips them to its box,
+//! its inset included (decision 22 of the E4 stories), below too but for
+//! `auto-height`.
 //!
 //! The frame's group holds one [`BitmapText`] per colour, scale and slant
 //! of what its lines draw, in the order v5 prints them: one pass per grey,

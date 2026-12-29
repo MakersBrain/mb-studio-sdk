@@ -1097,9 +1097,10 @@ pub struct BitmapText {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<DotRect>,
     /// The box the cells and the underlines are clipped to, in dots: a text
-    /// frame's content box, as v5 clips every text to its box. `None`, left
-    /// out of the JSON form, for a barcode's human-readable line, whose
-    /// cells keep only the bits inside its box.
+    /// frame's box, its inset included (decision 22 of the E4 stories),
+    /// placed on dots as v5 places a box, as v5 clips every text to its
+    /// box. `None`, left out of the JSON form, for a barcode's
+    /// human-readable line, whose cells keep only the bits inside its box.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<DotClip>,
     /// Its element's alpha, in permille, at which its element's group is

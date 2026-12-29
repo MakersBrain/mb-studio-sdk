@@ -936,7 +936,17 @@ impl<'d> Builder<'d> {
                     bounds,
                     turned: millidegrees != 0,
                 };
+                // The frame's box, which clips its text (decision 22).
+                let frame_box = Placed {
+                    x: i128::from(origin[0]) + i128::from(transform.x.0),
+                    y: i128::from(origin[1]) + i128::from(transform.y.0),
+                    width: transform.width.0.get(),
+                    height: transform.height.0.get(),
+                    bounds,
+                    turned: millidegrees != 0,
+                };
                 let frame = bitmap::TextFrame {
+                    frame: &frame_box,
                     content: &content,
                     overflow: match overflow {
                         ElementOverflow::NoWrap => Overflow::NoWrap,

@@ -15,8 +15,11 @@ use crate::model::Story;
 /// A text frame as the bitmap face reads it: its content box, how it fits
 /// its story and where it places the lines it keeps.
 pub(super) struct TextFrame<'p> {
+    /// The frame's box, which clips its text (decision 22 of the E4
+    /// stories), in the document's micrometres.
+    pub(super) frame: &'p Placed,
     /// The content box, its box less its inset on each side, in the
-    /// document's micrometres.
+    /// document's micrometres: the box its story is laid out in.
     pub(super) content: &'p Placed,
     pub(super) overflow: Overflow,
     pub(super) vertical: Align,
@@ -77,11 +80,14 @@ pub(super) fn text(
     };
     let canvas = length(page.width).saturating_mul(length(page.height));
     let shown = shown(page, dpi, &content, frame.content.turned);
+    // The frame's box on dots, its inset included: the inset moves the
+    // lines and clips nothing (decision 22).
+    let edges = placement(frame.frame, dpi);
     let clip = DotClip {
-        x: content.x,
-        y: content.y,
-        width: content.width,
-        height: frame.overflow.clips().then_some(content.height),
+        x: edges.x,
+        y: edges.y,
+        width: edges.width,
+        height: frame.overflow.clips().then_some(edges.height),
     };
     // v5 draws a text's runs in one pass per grey, the greys in the order
     // the runs first print in them (`v5/render/runs.rs`, `inks`), so where
