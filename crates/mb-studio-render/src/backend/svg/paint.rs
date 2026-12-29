@@ -4,6 +4,7 @@
 
 use std::fmt::Write as _;
 
+use crate::backend::geometry::Ellipse;
 use crate::scene::{Colour, Paint, Point, Spread, Stop, Tile};
 
 use super::write::Writer;
@@ -209,9 +210,7 @@ impl Writer<'_, '_> {
     /// the origin with its focus, mapped to the page by its
     /// `gradientTransform`.
     fn radial(&mut self, ellipse: Ellipse, gradient: &[Stop], spread: Spread) -> SvgPaint {
-        let determinant = ellipse.determinant();
-        let flat = determinant == 0.0 || !determinant.is_finite();
-        if let Some(paint) = degenerate(gradient, flat) {
+        if let Some(paint) = degenerate(gradient, ellipse.is_flat()) {
             return paint;
         }
         let id = self.id('g');
@@ -225,7 +224,7 @@ impl Writer<'_, '_> {
             self.defs,
             "<radialGradient id=\"{id}\" gradientUnits=\"userSpaceOnUse\""
         );
-        match ellipse.circle() {
+        match circle(&ellipse) {
             Some(radius) => {
                 let _ = write!(
                     self.defs,
@@ -239,7 +238,7 @@ impl Writer<'_, '_> {
                 }
             }
             None => {
-                let (fx, fy) = ellipse.unit(focus);
+                let (fx, fy) = ellipse.unit(focus.x, focus.y);
                 self.defs.push_str(" cx=\"0\" cy=\"0\" r=\"1\"");
                 if (fx, fy) != (0.0, 0.0) {
                     let _ = write!(self.defs, " fx=\"{}\" fy=\"{}\"", ratio(fx), ratio(fy));
@@ -314,41 +313,14 @@ fn server(id: &str) -> SvgPaint {
     }
 }
 
-/// A radial gradient's ellipse: the circle of radius 1 about the origin,
-/// mapped by `x' = radius_x.x x + radius_y.x y + centre.x` and
-/// `y' = radius_x.y x + radius_y.y y + centre.y`, and its focus on the page.
-struct Ellipse {
-    centre: Point,
-    radius_x: Point,
-    radius_y: Point,
-    focus: Point,
-}
-
-impl Ellipse {
-    /// The determinant of the map: 0 for a flat ellipse.
-    fn determinant(&self) -> f64 {
-        self.radius_x.x * self.radius_y.y - self.radius_y.x * self.radius_x.y
-    }
-
-    /// The radius of the ellipse when it is a circle: its two radii as long
-    /// and square to each other, whichever way they turn.
-    fn circle(&self) -> Option<f64> {
-        let length = |radius: Point| libm::hypot(radius.x, radius.y);
-        let (x, y) = (length(self.radius_x), length(self.radius_y));
-        let dot = self.radius_x.x * self.radius_y.x + self.radius_x.y * self.radius_y.y;
-        let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
-        (close(x, y) && close(dot, 0.0)).then_some(x)
-    }
-
-    /// A point of the page in the circle's coordinates.
-    fn unit(&self, point: Point) -> (f64, f64) {
-        let determinant = self.determinant();
-        let (dx, dy) = (point.x - self.centre.x, point.y - self.centre.y);
-        (
-            (self.radius_y.y * dx - self.radius_y.x * dy) / determinant,
-            (self.radius_x.x * dy - self.radius_x.y * dx) / determinant,
-        )
-    }
+/// The radius of `ellipse` when it is a circle: its two radii as long and
+/// square to each other, whichever way they turn.
+fn circle(ellipse: &Ellipse) -> Option<f64> {
+    let length = |radius: Point| libm::hypot(radius.x, radius.y);
+    let (x, y) = (length(ellipse.radius_x), length(ellipse.radius_y));
+    let dot = ellipse.radius_x.x * ellipse.radius_y.x + ellipse.radius_x.y * ellipse.radius_y.y;
+    let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
+    (close(x, y) && close(dot, 0.0)).then_some(x)
 }
 
 #[cfg(test)]

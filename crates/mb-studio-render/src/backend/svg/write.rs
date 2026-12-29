@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use crate::backend::geometry::{bands, bitmap_pitch, commands_area};
 use crate::model::Element;
 use crate::scene::{
-    BitmapText, Cap, Clip, Code, DEFAULT_MITER_LIMIT, DotRect, ErrorCorrection, FillRule, Geometry,
-    Group, Image, Item, Join, PageScene, PathCommand, Point, Rect, Shape, Stroke, Symbology,
-    Transform,
+    BitmapText, Cap, Clip, Code, DEFAULT_MITER_LIMIT, ErrorCorrection, FillRule, Geometry, Group,
+    Image, Item, Join, PageScene, Point, Rect, Shape, Stroke, Symbology, Transform,
 };
 
 use super::SvgSources;
@@ -579,15 +579,7 @@ impl Writer<'_, '_> {
         if !paint.draws() {
             return;
         }
-        // `dot` is the grid's pitch rounded to a thousandth of a
-        // micrometre, which over a page would draw it a fraction of a dot
-        // away from that dpi's.
-        let dpi = (25_400.0 / text.dot).round();
-        let pitch = if dpi >= 1.0 && (25_400.0 / dpi - text.dot).abs() <= 0.0005 {
-            25_400.0 / dpi
-        } else {
-            text.dot
-        };
+        let pitch = bitmap_pitch(text.dot);
         let mut d = String::new();
         #[allow(clippy::cast_precision_loss)]
         for band in bands(&text.rectangles()) {
@@ -727,29 +719,10 @@ fn extent(clip: &Clip) -> Extent {
             let (left, top, right, bottom) = corners(*rect);
             within(left, top, right, bottom)
         }
-        Clip::Path { commands, .. } => {
-            let mut points = commands.iter().flat_map(|command| match *command {
-                PathCommand::MoveTo(to) | PathCommand::LineTo(to) => vec![to],
-                PathCommand::QuadTo(control, to) => vec![control, to],
-                PathCommand::CubicTo(first, second, to) => vec![first, second, to],
-                PathCommand::Close => Vec::new(),
-            });
-            let Some(first) = points.next() else {
-                return Extent::Nothing;
-            };
-            let (left, top, right, bottom) = points.fold(
-                (first.x, first.y, first.x, first.y),
-                |(left, top, right, bottom), point| {
-                    (
-                        left.min(point.x),
-                        top.min(point.y),
-                        right.max(point.x),
-                        bottom.max(point.y),
-                    )
-                },
-            );
-            within(left, top, right, bottom)
-        }
+        Clip::Path { commands, .. } => match commands_area(commands) {
+            Some(area) => within(area.left, area.top, area.right, area.bottom),
+            None => Extent::Nothing,
+        },
         Clip::Union { clips } => {
             clips
                 .iter()
@@ -835,86 +808,4 @@ fn stroke_attributes(stroke: &Stroke) -> String {
         }
     }
     out
-}
-
-/// Rows of dots `top` to `bottom` that light the same `runs`: each a left
-/// and a right edge in dots, in order, apart.
-#[derive(Debug, PartialEq)]
-struct Band {
-    top: i64,
-    bottom: i64,
-    runs: Vec<(i64, i64)>,
-}
-
-/// The dots `rectangles` light, which may overlap, as bands of rows in
-/// order.
-fn bands(rectangles: &[DotRect]) -> Vec<Band> {
-    let mut rows: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for rect in rectangles {
-        let right = rect.x.saturating_add(rect.width);
-        for row in rect.y..rect.y.saturating_add(rect.height) {
-            rows.entry(row).or_default().push((rect.x, right));
-        }
-    }
-    let mut bands: Vec<Band> = Vec::new();
-    for (row, mut spans) in rows {
-        spans.sort_unstable();
-        let mut runs: Vec<(i64, i64)> = Vec::with_capacity(spans.len());
-        for (left, right) in spans {
-            match runs.last_mut() {
-                Some(last) if left <= last.1 => last.1 = last.1.max(right),
-                _ => runs.push((left, right)),
-            }
-        }
-        match bands.last_mut() {
-            Some(band) if band.bottom == row && band.runs == runs => band.bottom = row + 1,
-            _ => bands.push(Band {
-                top: row,
-                bottom: row + 1,
-                runs,
-            }),
-        }
-    }
-    bands
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Band, bands};
-    use crate::scene::DotRect;
-
-    #[test]
-    fn overlapping_dots_merge_into_bands_of_rows() {
-        let rect = |x, y, width, height| DotRect {
-            x,
-            y,
-            width,
-            height,
-        };
-        assert_eq!(
-            bands(&[
-                rect(0, 0, 2, 2),
-                rect(1, 0, 3, 2),
-                rect(6, 1, 1, 1),
-                rect(0, 2, 4, 1)
-            ]),
-            [
-                Band {
-                    top: 0,
-                    bottom: 1,
-                    runs: vec![(0, 4)]
-                },
-                Band {
-                    top: 1,
-                    bottom: 2,
-                    runs: vec![(0, 4), (6, 7)]
-                },
-                Band {
-                    top: 2,
-                    bottom: 3,
-                    runs: vec![(0, 4)]
-                },
-            ]
-        );
-    }
 }

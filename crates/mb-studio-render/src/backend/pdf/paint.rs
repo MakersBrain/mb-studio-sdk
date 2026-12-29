@@ -10,6 +10,7 @@ use krilla::paint::{
 };
 use krilla::surface::Surface;
 
+use crate::backend::geometry::{Area, Ellipse};
 use crate::scene::{Colour, Paint, Point, Spread, Stop, Tile};
 
 use super::draw::path;
@@ -22,17 +23,6 @@ const MAX_RADIAL_REPEATS: u32 = 64;
 pub(super) struct Layer {
     pub(super) paint: PdfPaint,
     pub(super) opacity: NormalizedF32,
-}
-
-/// The box, in the coordinates of the item painted, that a paint covers: of
-/// the points of its path, its control points included, and for an outline,
-/// grown by its width.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct Area {
-    pub(super) left: f64,
-    pub(super) top: f64,
-    pub(super) right: f64,
-    pub(super) bottom: f64,
 }
 
 /// An alpha from 0 to 1.
@@ -158,39 +148,6 @@ fn axial(start: Point, end: Point, gradient: &[Stop], spread: Spread) -> Option<
         .into(),
         opacity: NormalizedF32::ONE,
     })
-}
-
-/// A radial gradient's ellipse: the circle of radius 1 about the origin,
-/// mapped by `x' = radius_x.x x + radius_y.x y + centre.x` and
-/// `y' = radius_x.y x + radius_y.y y + centre.y`, and its focus on the page.
-struct Ellipse {
-    centre: Point,
-    radius_x: Point,
-    radius_y: Point,
-    focus: Point,
-}
-
-impl Ellipse {
-    /// The determinant of the map: 0 for a flat ellipse.
-    fn determinant(&self) -> f64 {
-        self.radius_x.x * self.radius_y.y - self.radius_y.x * self.radius_x.y
-    }
-
-    /// Whether the ellipse is flat, or too large to map back from.
-    fn is_flat(&self) -> bool {
-        let determinant = self.determinant();
-        determinant == 0.0 || !determinant.is_finite()
-    }
-
-    /// A point of the page in the circle's coordinates.
-    fn unit(&self, x: f64, y: f64) -> (f64, f64) {
-        let determinant = self.determinant();
-        let (dx, dy) = (x - self.centre.x, y - self.centre.y);
-        (
-            (self.radius_y.y * dx - self.radius_y.x * dy) / determinant,
-            (self.radius_x.x * dy - self.radius_x.y * dx) / determinant,
-        )
-    }
 }
 
 /// How many times a radial gradient that repeats or reflects lays its

@@ -8,6 +8,7 @@
 //! E4-23). The raster and dots backends of stories E4-17 and E4-18 are to
 //! join them here.
 
+mod geometry;
 #[cfg(all(feature = "pdf", mb_studio_forks))]
 pub mod pdf;
 pub mod svg;
