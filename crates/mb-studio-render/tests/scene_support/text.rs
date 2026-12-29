@@ -200,7 +200,7 @@ pub mod against_v5 {
     }
 
     /// The document with every element hidden.
-    fn blank(document: &StudioDocument) -> StudioDocument {
+    pub fn blank(document: &StudioDocument) -> StudioDocument {
         let mut value = serde_json::to_value(document).unwrap();
         for page in value["pages"].as_array_mut().unwrap() {
             for element in page["elements"].as_array_mut().unwrap() {

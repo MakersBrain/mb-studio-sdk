@@ -11,6 +11,9 @@
 //! refuses a glyph exactly where v5 does.
 #![cfg(all(feature = "model", feature = "v5"))]
 
+#[cfg(feature = "pdf")]
+#[allow(dead_code)]
+mod pdf_support;
 mod scene_support;
 
 use std::path::Path;
@@ -663,6 +666,193 @@ fn a_profile_without_a_dpi_lays_the_face_out_at_the_canvas_s_dpi() {
     assert_ne!(
         bitmap_texts(&given),
         bitmap_texts(&scene(&document, "o-pdf", None))
+    );
+}
+
+/// A label in the bitmap face, exported through a `pdf` profile without a
+/// dpi added beside its thermal profile, shows the cells of its thermal
+/// print (decision 19 of the E4 stories, an acceptance criterion of story
+/// E4-23): poppler's render of the PDF at the thermal profile's 203 dpi,
+/// without anti-aliasing, gives the dots v5 prints for its frames in the
+/// face, the other elements hidden as in [`bitmap_text_prints_v5_s_dots`].
+/// A dot is printed where v5's grey is below the profile's threshold, 128,
+/// and poppler's too.
+#[cfg(feature = "pdf")]
+#[test]
+fn a_pdf_of_bitmap_text_shows_the_dots_of_its_thermal_print() {
+    use mb_studio_render::backend::pdf::{PdfOptions, PdfSources, write_pdf};
+    use pdf_support::{PdfTools, Tool};
+    use scene_support::codes::against_v5::v5_page;
+    use scene_support::text::against_v5::{blank, text_only};
+
+    let test = "a_pdf_of_bitmap_text_shows_the_dots_of_its_thermal_print";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    let pdf = json!({ "id": "o-pdf", "name": "PDF", "kind": "pdf", "colour": { "space": "srgb" } });
+    let mut label = read_value("label-thermal.json");
+    label["outputs"].as_array_mut().unwrap().push(pdf);
+    for (name, value, thermal) in [
+        ("label-thermal", label, "o-m110"),
+        ("sampler", sampler(), "o-thermal"),
+    ] {
+        let document = text_only(&validated(value));
+        let printed = v5_page(&document, "p1", thermal);
+        let unprinted = v5_page(&blank(&document), "p1", thermal);
+        assert!(
+            unprinted.pixels.iter().all(|grey| *grey >= 128),
+            "{name}: the page prints nothing without its text"
+        );
+        let through_pdf = scene(&document, "o-pdf", None);
+        assert_eq!(through_pdf.dpi, None, "{name}");
+        assert!(!bitmap_texts(&through_pdf).is_empty(), "{name}");
+        let bytes = write_pdf(
+            std::slice::from_ref(&through_pdf),
+            &PdfSources::new(&document),
+            &PdfOptions::default(),
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let path = folder.join(format!("{name}.pdf"));
+        std::fs::write(&path, bytes).unwrap();
+        // v5 prints the whole dots of the page, poppler a pixel more where
+        // the page ends inside one: the sampler's 100 by 80 mm is 799.2 by
+        // 639.4 dots. That pixel must stay blank.
+        let render = tools.render_grey_aliased(&path, 1, 203);
+        for (rendered, whole) in [
+            (render.width, printed.width),
+            (render.height, printed.height),
+        ] {
+            assert!(
+                rendered == whole || rendered == whole + 1,
+                "{name}: poppler's {rendered} pixels for v5's {whole} dots"
+            );
+        }
+        let mut inked = 0;
+        let mut differ = Vec::new();
+        for y in 0..render.height {
+            for x in 0..render.width {
+                let dot = x < printed.width
+                    && y < printed.height
+                    && printed.pixels[(y * printed.width + x) as usize] < 128;
+                inked += usize::from(dot);
+                if dot != (render.at(x, y) < 128) {
+                    differ.push((x, y));
+                }
+            }
+        }
+        assert!(inked > 0, "{name}");
+        assert!(
+            differ.is_empty(),
+            "{name}: {} of v5's {inked} dots differ, first {:?} (PDF in {})",
+            differ.len(),
+            &differ[..differ.len().min(5)],
+            folder.display()
+        );
+    }
+}
+
+/// The same on a long label: 300 mm at 600 dpi, the default profile's,
+/// with text from 236 mm, 5,574 dots along, to near its end, where the
+/// scene's dot, 42.333 µm, rounded from the dpi's pitch, would have
+/// drifted by 0.04 of a dot, past the PDF's inset of 1/128. Poppler's render of the PDF at 600 dpi
+/// without anti-aliasing lights exactly the dots the scene's rectangles
+/// light.
+#[cfg(feature = "pdf")]
+#[test]
+fn a_pdf_of_bitmap_text_far_along_a_long_label_keeps_to_its_dots() {
+    use mb_studio_render::backend::pdf::{PdfOptions, PdfSources, write_pdf};
+    use pdf_support::{PdfTools, Tool};
+
+    let test = "a_pdf_of_bitmap_text_far_along_a_long_label_keeps_to_its_dots";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let document = validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "long-label",
+        "title": "Long label",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": { "unit": "mm" },
+        "pages": [{
+            "id": "p1",
+            "size": { "width": 300_000, "height": 20_000 },
+            "elements": [
+                {
+                    "id": "near", "type": "text", "story": "s0",
+                    "transform": at(2_000, 3_000, 60_000, 14_000),
+                    "overflow": "clip", "verticalAlign": "top",
+                },
+                {
+                    "id": "far", "type": "text", "story": "s1",
+                    "transform": at(236_000, 3_000, 62_000, 14_000),
+                    "overflow": "clip", "verticalAlign": "top",
+                },
+            ],
+        }],
+        "stories": [
+            { "id": "s0", "defaults": { "font": "f-builtin", "size": 2_500 }, "text": "NEAR 0123\nnear" },
+            {
+                "id": "s1", "defaults": { "font": "f-builtin", "size": 2_500 },
+                "text": "FAR 456789\nfar", "runs": [{ "text": "FAR 456789\n" }, { "text": "far", "underline": true }],
+            },
+        ],
+        "fonts": [{
+            "id": "f-builtin", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+            "source": { "builtin": "bitmap-8x8" },
+        }],
+        "defaultOutput": "o-png",
+        "outputs": [
+            { "id": "o-png", "name": "PNG", "kind": "image", "colour": { "space": "srgb" }, "dpi": 600 },
+            { "id": "o-pdf", "name": "PDF", "kind": "pdf", "colour": { "space": "srgb" } },
+        ],
+    }));
+    let through_pdf = scene(&document, "o-pdf", None);
+    let texts = bitmap_texts(&through_pdf);
+    assert_eq!(texts.len(), 2);
+    assert!(texts.iter().all(|(_, text)| text.dot == 42.333));
+    let bytes = write_pdf(
+        std::slice::from_ref(&through_pdf),
+        &PdfSources::new(&document),
+        &PdfOptions::default(),
+    )
+    .unwrap();
+    let path = pdf_support::scratch(test).join("long.pdf");
+    std::fs::write(&path, bytes).unwrap();
+    let render = tools.render_grey_aliased(&path, 1, 600);
+    // 300 mm and 20 mm at 600 dpi: 7,086.6 and 472.4 dots.
+    assert_eq!((render.width, render.height), (7_087, 473));
+    let mut lit = vec![false; (render.width * render.height) as usize];
+    for (_, text) in &texts {
+        for rect in text.rectangles() {
+            for y in rect.y..rect.y + rect.height {
+                for x in rect.x..rect.x + rect.width {
+                    lit[(y * i64::from(render.width) + x) as usize] = true;
+                }
+            }
+        }
+    }
+    let far = lit
+        .iter()
+        .enumerate()
+        .filter(|(at, lit)| **lit && *at as u32 % render.width > 5_500)
+        .count();
+    assert!(far > 1_000, "{far} dots of the far frame");
+    let mut differ = Vec::new();
+    for y in 0..render.height {
+        for x in 0..render.width {
+            if lit[(y * render.width + x) as usize] != (render.at(x, y) < 128) {
+                differ.push((x, y));
+            }
+        }
+    }
+    assert!(
+        differ.is_empty(),
+        "{} dots differ, first {:?}",
+        differ.len(),
+        &differ[..differ.len().min(5)]
     );
 }
 
