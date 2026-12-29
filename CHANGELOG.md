@@ -1538,8 +1538,8 @@ These changes make the first release, 0.1.0.
   spike S3's trigger, with no new crate; the PDF module keeps its
   3,497,039 bytes raw and 1,328,623 brotli (CI's `npm run build` of main
   at a577589 and of this change at 41c5ec6, each stamped with its commit;
-  a local build's brotli size moves by some hundreds of bytes from one
-  build to the next).
+  local builds, stamped `unknown`, gave brotli sizes some hundreds to a
+  thousand bytes away from CI's).
 
 ### Fixed
 
