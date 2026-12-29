@@ -11,6 +11,9 @@
 //! refuses a glyph exactly where v5 does.
 #![cfg(all(feature = "model", feature = "v5"))]
 
+#[cfg(feature = "pdf")]
+#[allow(dead_code)]
+mod pdf_support;
 mod scene_support;
 
 use std::path::Path;
@@ -567,6 +570,89 @@ fn a_profile_without_a_dpi_lays_the_face_out_at_the_canvas_s_dpi() {
         bitmap_texts(&given),
         bitmap_texts(&scene(&document, "o-pdf", None))
     );
+}
+
+/// A label in the bitmap face, exported through a `pdf` profile without a
+/// dpi added beside its thermal profile, shows the cells of its thermal
+/// print (decision 19 of the E4 stories, an acceptance criterion of story
+/// E4-23): poppler's render of the PDF at the thermal profile's 203 dpi,
+/// without anti-aliasing, gives the dots v5 prints for its frames in the
+/// face, the other elements hidden as in [`bitmap_text_prints_v5_s_dots`].
+/// A dot is printed where v5's grey is below the profile's threshold, 128,
+/// and poppler's too.
+#[cfg(feature = "pdf")]
+#[test]
+fn a_pdf_of_bitmap_text_shows_the_dots_of_its_thermal_print() {
+    use mb_studio_render::backend::pdf::{PdfOptions, PdfSources, write_pdf};
+    use pdf_support::{PdfTools, Tool};
+    use scene_support::codes::against_v5::v5_page;
+    use scene_support::text::against_v5::{blank, text_only};
+
+    let test = "a_pdf_of_bitmap_text_shows_the_dots_of_its_thermal_print";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    let pdf = json!({ "id": "o-pdf", "name": "PDF", "kind": "pdf", "colour": { "space": "srgb" } });
+    let mut label = read_value("label-thermal.json");
+    label["outputs"].as_array_mut().unwrap().push(pdf);
+    for (name, value, thermal) in [
+        ("label-thermal", label, "o-m110"),
+        ("sampler", sampler(), "o-thermal"),
+    ] {
+        let document = text_only(&validated(value));
+        let printed = v5_page(&document, "p1", thermal);
+        let unprinted = v5_page(&blank(&document), "p1", thermal);
+        assert!(
+            unprinted.pixels.iter().all(|grey| *grey >= 128),
+            "{name}: the page prints nothing without its text"
+        );
+        let through_pdf = scene(&document, "o-pdf", None);
+        assert_eq!(through_pdf.dpi, None, "{name}");
+        assert!(!bitmap_texts(&through_pdf).is_empty(), "{name}");
+        let bytes = write_pdf(
+            std::slice::from_ref(&through_pdf),
+            &PdfSources::new(&document),
+            &PdfOptions::default(),
+        )
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
+        let path = folder.join(format!("{name}.pdf"));
+        std::fs::write(&path, bytes).unwrap();
+        // v5 prints the whole dots of the page, poppler a pixel more where
+        // the page ends inside one: the sampler's 100 by 80 mm is 799.2 by
+        // 639.4 dots. That pixel must stay blank.
+        let render = tools.render_grey_aliased(&path, 1, 203);
+        for (rendered, whole) in [
+            (render.width, printed.width),
+            (render.height, printed.height),
+        ] {
+            assert!(
+                rendered == whole || rendered == whole + 1,
+                "{name}: poppler's {rendered} pixels for v5's {whole} dots"
+            );
+        }
+        let mut inked = 0;
+        let mut differ = Vec::new();
+        for y in 0..render.height {
+            for x in 0..render.width {
+                let dot = x < printed.width
+                    && y < printed.height
+                    && printed.pixels[(y * printed.width + x) as usize] < 128;
+                inked += usize::from(dot);
+                if dot != (render.at(x, y) < 128) {
+                    differ.push((x, y));
+                }
+            }
+        }
+        assert!(inked > 0, "{name}");
+        assert!(
+            differ.is_empty(),
+            "{name}: {} of v5's {inked} dots differ, first {:?} (PDF in {})",
+            differ.len(),
+            &differ[..differ.len().min(5)],
+            folder.display()
+        );
+    }
 }
 
 /// A story that mixes the bitmap face with an outline face is not drawn
