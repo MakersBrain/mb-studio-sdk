@@ -57,8 +57,8 @@
 //!   element MuPDF applies the element's alpha to a tiling pattern twice,
 //!   once in the pattern and once more at the group (black over white at
 //!   alpha 0.5 gives 193, not 127.5); poppler, Ghostscript and pdf.js paint
-//!   it once, as ISO 32000-1 11.6.6 asks. krilla writes no `/ca 1` to set it back
-//!   inside the group, as an opacity of 1 pushes nothing.
+//!   it once, as ISO 32000-1 11.6.6 asks. krilla writes no `/ca 1` to set
+//!   it back inside the group, as an opacity of 1 pushes nothing.
 //! - **Images** are embedded once per resource hash in the document, the
 //!   scene's [`embedded`](PageScene::embedded) images too, however many
 //!   pages and placements draw them: a JPEG as its own bytes, which krilla
