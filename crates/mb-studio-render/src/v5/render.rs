@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+use crate::bitmap;
 use crate::codes::barcode as barcode_codes;
 use crate::v5::document::{
     BarcodeSymbology, Bounds, Common, Document, Element, FontStyle, HorizontalAlign, TextOverflow,
@@ -6,7 +7,6 @@ use crate::v5::document::{
 };
 use crate::v5::limits::ProcessingLimits;
 use crate::v5::raster::{Dither, GrayRaster, MonoRaster};
-use font8x8::{BASIC_FONTS, UnicodeFonts};
 use qrcode::{EcLevel, QrCode};
 use serde::Serialize;
 use thiserror::Error;
@@ -372,7 +372,7 @@ fn auto_height_dots(
     else {
         return Ok(None);
     };
-    let size = micrometres_to_dots(*font_size, doc.media.dpi).max(8) as i32;
+    let size = bitmap::text_size(*font_size, doc.media.dpi) as i32;
     let spacing = micrometres_to_dots(letter_spacing.unwrap_or(0), doc.media.dpi) as i32;
     // Same line boxes as drawing: CSS boxes of `pitch` with a line height, stacked em boxes without.
     let height = |count: i32, line_size: i32| match line_height_permille {
@@ -398,12 +398,19 @@ fn auto_height_dots(
             size,
         )
     } else {
-        let scale = (size / 8).max(1);
-        let cell = (8 * scale + spacing).max(1);
-        height(
-            wrap(text, (placement.w / cell).max(1) as usize).len() as i32,
-            8 * scale,
-        )
+        // The bitmap face's lines, which the shared rules wrap (story E4-11).
+        let plain = bitmap::plain(
+            text,
+            i64::from(size),
+            i64::from(spacing),
+            bitmap::Settings {
+                width: i64::from(placement.w),
+                height: i64::from(placement.h),
+                overflow: bitmap::Overflow::AutoHeight,
+                line_height: line_height_permille.map(i64::from),
+            },
+        );
+        within_i32(count(plain.lines.len()).saturating_mul(plain.pitch))
     };
     Ok(Some(lines.max(placement.h)))
 }
@@ -983,7 +990,7 @@ fn draw_at(
                 y,
                 w,
                 h,
-                size: micrometres_to_dots(*font_size, dpi).max(8) as i32,
+                size: bitmap::text_size(*font_size, dpi) as i32,
                 horizontal: *horizontal_align,
                 vertical: *vertical_align,
                 overflow: *overflow,
@@ -1686,11 +1693,11 @@ struct TextLayout {
     /// layer before it is turned (story E3-21b).
     page_pixels: u64,
 }
-/// Synthetic italic shears glyphs by 12 degrees, as browsers do: tan(12°) ≈ 0.213.
-const SLANT_PERMILLE: i32 = 213;
+/// Synthetic italic shears glyphs by 12 degrees, as browsers do
+/// ([`bitmap::SLANT_PERMILLE`]).
 fn slant(italic: bool, baseline: i32, y: i32) -> i32 {
     if italic {
-        (baseline - y) * SLANT_PERMILLE / 1000
+        (baseline - y) * bitmap::SLANT_PERMILLE / 1000
     } else {
         0
     }
@@ -1703,14 +1710,49 @@ impl TextLayout {
             None => self.size.max(1),
         }
     }
+    /// The box as the shared text rules read it (story E4-11).
+    fn settings(&self) -> bitmap::Settings {
+        bitmap::Settings {
+            width: i64::from(self.w),
+            height: i64::from(self.h),
+            overflow: match self.overflow {
+                TextOverflow::NoWrap => bitmap::Overflow::NoWrap,
+                TextOverflow::WordWrap => bitmap::Overflow::WordWrap,
+                TextOverflow::Clip => bitmap::Overflow::Clip,
+                TextOverflow::ShrinkToFit => bitmap::Overflow::ShrinkToFit,
+                TextOverflow::AutoHeight => bitmap::Overflow::AutoHeight,
+            },
+            line_height: self.line_height_permille.map(i64::from),
+        }
+    }
 }
-/// A clipped box keeps every line whose baseline lies inside it (at least one), as v4 did;
-/// the box then clips what hangs below, such as the last line's descenders.
-fn lines_with_baseline_inside(height: i32, baseline: i32, pitch: i32) -> usize {
-    if height < baseline {
-        1
-    } else {
-        ((height - baseline) / pitch.max(1) + 1) as usize
+fn horizontal(align: HorizontalAlign) -> bitmap::Align {
+    match align {
+        HorizontalAlign::Left => bitmap::Align::Start,
+        HorizontalAlign::Center => bitmap::Align::Middle,
+        HorizontalAlign::Right => bitmap::Align::End,
+    }
+}
+fn vertical(align: VerticalAlign) -> bitmap::Align {
+    match align {
+        VerticalAlign::Top => bitmap::Align::Start,
+        VerticalAlign::Middle => bitmap::Align::Middle,
+        VerticalAlign::Bottom => bitmap::Align::End,
+    }
+}
+/// A count of lines or characters as a length.
+fn count(count: usize) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
+}
+/// A length of the shared text rules, which count in `i64`, as the renderer's `i32`: the same
+/// within an `i32`, and the nearest `i32` past it.
+fn within_i32(value: i64) -> i32 {
+    i32::try_from(value).unwrap_or(if value < 0 { i32::MIN } else { i32::MAX })
+}
+/// Paints the dot at `x`, `y` of the shared text rules, whose lengths are `i64`.
+fn paint_dot(c: &mut GrayRaster, x: i64, y: i64, ink: Ink) {
+    if let (Ok(x), Ok(y)) = (i32::try_from(x), i32::try_from(y)) {
+        paint(c, x, y, ink, 255)
     }
 }
 /// WOFF and WOFF2 are containers around an sfnt font; shaping and rasterising read the sfnt itself,
@@ -1787,7 +1829,11 @@ fn text_embedded(
         }
     };
     if !matches!(layout.overflow, TextOverflow::AutoHeight) {
-        lines.truncate(lines_with_baseline_inside(layout.h, baseline, pitch));
+        lines.truncate(bitmap::lines_with_baseline_inside(
+            i64::from(layout.h),
+            i64::from(baseline),
+            i64::from(pitch),
+        ));
     }
     let total_height = lines.len() as i32 * pitch;
     let top = match layout.vertical {
@@ -1998,126 +2044,67 @@ fn underline_rule(
         }
     }
 }
+/// Text without runs in the bitmap face, laid out by the rules the text layout shares
+/// (story E4-11, [`bitmap::plain`]).
 fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) -> Result<(), RenderError> {
     let TextLayout {
-        x,
-        y,
-        w,
-        h,
         size,
-        horizontal: ha,
-        vertical: va,
-        overflow,
         spacing,
-        line_height_permille,
         ink,
         italic,
         underline,
         page_pixels,
+        ..
     } = layout;
-    let mut scale = (size / 8).max(1);
-    if matches!(overflow, TextOverflow::ShrinkToFit) {
-        while scale > 1 && ((s.chars().count() as i32 * 8 * scale) > w || 8 * scale > h) {
-            scale -= 1
-        }
-    }
-    // Each character cell is the 8x8 glyph scaled, plus any letter spacing.
-    let cell = (8 * scale + spacing).max(1);
-    let glyph = 8 * scale;
-    let pitch = match line_height_permille {
-        Some(permille) => (glyph * permille / 1000).max(1),
-        None => glyph,
-    };
-    let max_chars = (w / cell).max(1) as usize;
-    let mut lines = if matches!(overflow, TextOverflow::WordWrap | TextOverflow::AutoHeight) {
-        wrap(s, max_chars)
-    } else {
-        vec![s.chars().take(max_chars).collect()]
-    };
-    let max_lines = if matches!(overflow, TextOverflow::AutoHeight) {
-        usize::MAX
-    } else {
-        lines_with_baseline_inside(h, (pitch - glyph) / 2 + glyph, pitch)
-    };
-    lines.truncate(max_lines);
-    let total = lines.len() as i32 * pitch;
+    let laid = bitmap::plain(s, i64::from(size), i64::from(spacing), layout.settings());
+    let (x, y, w, h) = (
+        i64::from(layout.x),
+        i64::from(layout.y),
+        i64::from(layout.w),
+        i64::from(layout.h),
+    );
+    let bottom = layout.settings().overflow.clips().then_some(y + h);
+    let total = count(laid.kept).saturating_mul(laid.pitch);
     // The glyph cell sits in the middle of its line box.
-    let mut cy = (pitch - glyph) / 2
-        + match va {
-            VerticalAlign::Top => y,
-            VerticalAlign::Middle => y + (h - total) / 2,
-            VerticalAlign::Bottom => y + h - total,
-        };
-    for line_text in lines {
-        let line_width = line_text.chars().count() as i32 * cell;
-        let mut cx = match ha {
-            HorizontalAlign::Left => x,
-            HorizontalAlign::Center => x + (w - line_width) / 2,
-            HorizontalAlign::Right => x + w - line_width,
-        };
-        let line_start = cx;
-        // The 8x8 cell has no descender: its bottom is the baseline.
-        let baseline = cy + glyph;
-        for ch in line_text.chars() {
-            let Some(g) = BASIC_FONTS.get(ch) else {
-                cx += cell;
-                continue;
-            };
-            if g.iter().any(|bits| *bits != 0) {
-                let side = u64::try_from(glyph).unwrap_or(0);
-                glyph_within_canvas(page_pixels, side, side)?;
-            }
-            for (row, bits) in g.iter().enumerate() {
-                for col in 0..8 {
-                    if bits & (1 << col) != 0 {
-                        for yy in 0..scale {
-                            for xx in 0..scale {
-                                let py = cy + row as i32 * scale + yy;
-                                let px = cx + col * scale + xx + slant(italic, baseline, py);
-                                if px >= x
-                                    && px < x + w
-                                    && py >= y
-                                    && (matches!(overflow, TextOverflow::AutoHeight) || py < y + h)
-                                {
-                                    paint(c, px, py, ink, 255)
-                                }
-                            }
-                        }
-                    }
+    let mut top =
+        y + bitmap::offset(vertical(layout.vertical), h - total) + (laid.pitch - laid.glyph) / 2;
+    let slant = if italic {
+        i64::from(bitmap::SLANT_PERMILLE)
+    } else {
+        0
+    };
+    for line in &laid.lines[..laid.kept] {
+        let line_width = count(line.len()).saturating_mul(laid.cell);
+        let line_start = x + bitmap::offset(horizontal(layout.horizontal), w - line_width);
+        let mut left = line_start;
+        for &(_, character) in line {
+            if let Some(rows) = bitmap::glyph(character) {
+                if rows.iter().any(|bits| *bits != 0) {
+                    let side = u64::try_from(laid.glyph).unwrap_or(0);
+                    glyph_within_canvas(page_pixels, side, side)?;
                 }
+                bitmap::glyph_dots(&rows, left, top, laid.scale, slant, |px, py| {
+                    if px >= x && px < x + w && py >= y && bottom.is_none_or(|bottom| py < bottom) {
+                        paint_dot(c, px, py, ink)
+                    }
+                });
             }
-            cx += cell
+            left += laid.cell;
         }
         if underline {
-            underline_rule(c, layout, line_start, line_width, baseline, scale);
+            // The 8x8 cell has no descender: its bottom is the baseline.
+            underline_rule(
+                c,
+                layout,
+                within_i32(line_start),
+                within_i32(line_width),
+                within_i32(top + laid.glyph),
+                within_i32(laid.scale),
+            );
         }
-        cy += pitch
+        top += laid.pitch;
     }
     Ok(())
-}
-fn wrap(s: &str, max: usize) -> Vec<String> {
-    let mut lines = Vec::new();
-    let mut line = String::new();
-    for word in s.split_whitespace() {
-        if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > max {
-            lines.push(line);
-            line = String::new()
-        }
-        if !line.is_empty() {
-            line.push(' ')
-        }
-        for ch in word.chars() {
-            if line.chars().count() == max {
-                lines.push(line);
-                line = String::new()
-            }
-            line.push(ch)
-        }
-    }
-    if !line.is_empty() || lines.is_empty() {
-        lines.push(line)
-    }
-    lines
 }
 struct BarcodeLayout {
     x: i32,

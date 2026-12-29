@@ -32,7 +32,8 @@
 //! v6 document through an output profile, the document's or another (story
 //! E4-04): the one drawing of the page, in paint order, that the backends
 //! are to draw, its images cropped and fitted exactly and its placed SVGs as
-//! vectors (story E4-07).
+//! vectors (story E4-07), and its text in the built-in bitmap face as the
+//! cells v5 prints (story E4-11).
 //!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
@@ -44,7 +45,10 @@
 //! paragraphs with parley (story E4-09): lines, clusters and glyphs in
 //! micrometres, from the document's font resources, with a paragraph cache,
 //! and fits a story in its text frame (story E4-10): the inset, the vertical
-//! alignment and the five overflow modes, shrink-to-fit's search included.
+//! alignment and the five overflow modes, shrink-to-fit's search included;
+//! a story in the built-in bitmap face it lays out in whole dots, as v5 does
+//! (story E4-11), by the rules v5's renderer and the scene share, which live
+//! outside the layout module so that v5 builds without it.
 //! The feature takes parley from the MakersBrain fork that the mb-studio-sdk
 //! workspace patches in (story E4-01). The `pdf` feature adds krilla, from the
 //! MakersBrain fork with its overprint switch (story E4-02), for the PDF
@@ -105,6 +109,10 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
+// The bitmap face's whole-dot rules and v5's text breakers, which v5's
+// renderer, the text layout and the scene share (story E4-11).
+#[cfg(any(feature = "v5", all(feature = "text-layout", mb_studio_forks)))]
+mod bitmap;
 #[cfg(feature = "v5")]
 mod codes;
 #[cfg(any(feature = "model", feature = "v5"))]

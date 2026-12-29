@@ -135,8 +135,9 @@ impl Builder<'_> {
     /// A story that names no story of the document is
     /// [`SceneErrorCode::Reference`]; one that cannot be laid out, the
     /// layout's error ([`SceneErrorCode::Layout`]), which is pending for a
-    /// run in the bitmap face (story E4-11 for a story all in it, E4-51 for
-    /// one that mixes it with an outline face).
+    /// story that mixes the bitmap face with an outline face (story E4-51).
+    /// A story all in the bitmap face never comes here: the builder's own
+    /// arm draws it in whole dots (story E4-11).
     pub(super) fn text_frame(
         &mut self,
         index: usize,
@@ -167,6 +168,10 @@ impl Builder<'_> {
                     engine,
                     sources,
                     scale: None,
+                    // The scene's dpi. Only a story all in the bitmap face
+                    // reads it, and the builder's own arm draws such a story
+                    // (story E4-11), so none comes here.
+                    dpi: self.dpi,
                 },
             )?;
             let mut underlines = HashMap::new();
