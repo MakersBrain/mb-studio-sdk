@@ -102,11 +102,9 @@ fn measure(request: &Value) -> Value {
     if let Some(clusters) = measured.clusters {
         let table = metrics["table"].as_object_mut().unwrap();
         assert!(!table.contains_key("clusters"), "the JSON holds clusters");
-        assert_eq!(clusters.len() % TABLE_CLUSTER_STRIDE, 0);
-        let objects = clusters
-            .chunks_exact(TABLE_CLUSTER_STRIDE)
-            .map(cluster_object)
-            .collect();
+        let (numbers, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+        assert!(rest.is_empty(), "{} numbers", clusters.len());
+        let objects = numbers.iter().map(cluster_object).collect();
         table.insert("clusters".to_owned(), Value::Array(objects));
     }
     metrics
@@ -116,7 +114,7 @@ fn measure(request: &Value) -> Value {
 /// and flags as integers, and its x and advance, each an `f32` exactly, as
 /// the shortest decimal that reads back as that `f32`, as the JSON writes
 /// lengths.
-fn cluster_object(numbers: &[f64]) -> Value {
+fn cluster_object(numbers: &[f64; TABLE_CLUSTER_STRIDE]) -> Value {
     let mut object = serde_json::Map::new();
     for (member, &number) in CLUSTER_MEMBERS.iter().zip(numbers) {
         let value = if matches!(*member, "x" | "advance") {
@@ -1102,13 +1100,11 @@ fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
         assert!(metrics["table"].get("clusters").is_none(), "{name}");
         assert_eq!(metrics, expected, "{name}");
         let clusters = measured.clusters.unwrap();
-        assert_eq!(clusters.len(), objects.len() * TABLE_CLUSTER_STRIDE);
+        let (clusters, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
+        assert!(rest.is_empty(), "{name}");
+        assert_eq!(clusters.len(), objects.len(), "{name}");
         assert!(!objects.is_empty(), "{name}");
-        for (index, (numbers, object)) in clusters
-            .chunks_exact(TABLE_CLUSTER_STRIDE)
-            .zip(&objects)
-            .enumerate()
-        {
+        for (index, (numbers, object)) in clusters.iter().zip(&objects).enumerate() {
             for (member, &number) in CLUSTER_MEMBERS.iter().zip(numbers) {
                 let listed = object[*member].as_f64().unwrap();
                 let listed = match *member {
