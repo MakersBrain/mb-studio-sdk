@@ -322,7 +322,9 @@ pub(super) fn build(
                 id: id as u64,
                 index: piece.laid,
                 width: mixed::micrometres(piece.width, dpi),
-                height: spans[piece.span()].size,
+                // A line's height and baseline are v5's, from its spans
+                // (`vertical_metrics`), not parley's: a box needs no height.
+                height: 0.0,
                 baseline: None,
                 vertical_align: VerticalAlign::BASELINE,
             });
