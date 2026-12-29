@@ -1471,50 +1471,67 @@ These changes make the first release, 0.1.0.
   (`layout.bitmap_no_dpi` without one) as it lays out outline text: one
   paragraph per line feed, line breaking, alignment, line height,
   overflow, vertical alignment and shrink-to-fit, a bitmap run's size
-  scaled with the others. Each run in the face is cut at the line break
-  opportunities of its paragraph's text, as `parley_engine`, which the
-  parley fork already brings and the workspace now patches by name too,
-  analyses them, into inline boxes of whole cells by E4-11's rules; where
+  scaled with the others, then rounded to dots. Each run in the face is
+  cut at the line break opportunities of its paragraph's text, as
+  `parley_engine`, which the parley fork already brings and the workspace
+  now patches by name too, analyses them, into inline boxes of whole
+  cells by E4-11's rules; a piece wider than a frame that wraps is a box
+  per character, so that a word in the face wider than the frame breaks
+  between its cells as an outline word breaks between its clusters. Where
   the text has no opportunity between a box and the outline text beside
   it, a word joiner and the fork's line break override keep them
-  together (`src/layout/mixed.rs`). A box counts as a span whose ascent is
-  its cell's height and whose descent is 0. Each box's left edge and the
+  together, and an outline character that a face without a joiner or a
+  space shapes the joiner into keeps its glyph. In a paragraph with
+  right-to-left text, each stretch of boxes stands between two
+  left-to-right marks, so that it reads left to right in its order, and
+  the paragraph takes the direction its own text gives it
+  (`src/layout/mixed.rs`). A box counts as a span whose ascent is its
+  cell's height and whose descent is 0. Each box's left edge and the
   baseline under it are rounded to the nearest dot of the content box;
-  outline glyphs keep parley's positions, and the outline cluster before
-  and after a box gives or takes the difference, so a line's clusters
-  still tile it. Each character in the face is a cluster of its own at
-  its cell, in a span of the face, and `FrameLayout::bitmap` holds the
-  cells of the runs in the face (`BitmapCells::runs` is now
-  `Vec<Option<BitmapRun>>`, `None` for an outline run), so its pieces
-  carry `bitmap` and the outline pieces do not. The scene draws such a
-  frame with glyph runs for its outline runs and `BitmapText` for its
-  runs in the face, in the order of each line, cells, slant and underline
-  in dots, at the scene's dpi or decision 20's, clipped as a text frame is
-  and to the frame's box on dots; each character draws v5's cell for its
-  run at 203 and 300 dpi, and a bitmap run longer than the frame between
-  two outline runs breaks only at its spaces. The `text` golden's `runs`
-  and `runs-shared-face` and the `resources` golden's `shared-face` build
-  without a pending entry, and their scene fixtures change in those three
-  frames alone; `measureText`'s pieces of the three light the dots of
-  their scenes' cells, as do mixed frames 300 mm wide at 2400 and 2364
-  dpi, with underlined and slanted runs at scales 3 and 2, and with an
-  inset. A bottom-aligned `x` 300 mm down at 2400 dpi, alone and mixed,
-  holds a piece's `baseline` to its whole dots where the micrometres
-  divided by the dot round to the next one (X04 of #49's review).
-  `layout.bitmap_pending` goes: `LayoutErrorCode::BitmapPending`,
-  the Studio module's `layout.bitmap_pending` (index 55, which no code
-  takes), its TypeScript code and its case in
-  `fixtures/engine-errors.json`. `TextEngine::lay_out` and
-  `layout_on_path`, which have no dpi, refuse a run in the face with
-  `layout.bitmap_no_dpi`. Limits: a piece's trailing spaces count in its
-  box's width, a word in the face wider than the frame is not broken
-  inside, a justified line does not stretch the spaces in the face, and a
-  line separator or form feed in a run in the face is a cell. No thermal
-  record or golden changes. The Studio module goes from 4,836,111 to
-  4,853,855 bytes raw and from 1,397,060 to 1,403,286 brotli; the PDF
+  outline glyphs keep parley's x and move with the baseline, by less than
+  half a dot, and the outline cluster before and after a box gives or
+  takes the difference, so a line's clusters still tile it. The white
+  space that ends a line's last box hangs past the line, as an outline
+  line's does, set left, right, centred or justified. Each character in
+  the face is a cluster of its own at its cell, in a span of the face, and
+  `FrameLayout::bitmap` holds the cells of the runs in the face
+  (`BitmapCells::runs` is now `Vec<Option<BitmapRun>>`, `None` for an
+  outline run), so its pieces carry `bitmap` and the outline pieces do
+  not. The engine keeps the cells and the paragraphs moved on dots of the
+  last eight such frames it laid out, so that a frame laid out again from
+  its cache reads neither again, and the runs in one font share its
+  face's name. The scene draws such a frame with glyph runs for its
+  outline runs and `BitmapText` for its runs in the face, in the order of
+  each line, cells, slant and underline in dots, at the scene's dpi or
+  decision 20's, clipped as a text frame is and to the frame's box on
+  dots, the cells that show on the page only; each character draws v5's
+  cell for its run at 203 and 300 dpi, and a bitmap run longer than the
+  frame between two outline runs breaks only at its spaces. The `text`
+  golden's `runs` and `runs-shared-face` and the `resources` golden's
+  `shared-face` build without a pending entry, and their scene fixtures
+  change in those three frames alone; `measureText`'s pieces of the three
+  light the dots of their scenes' cells, as do mixed frames 300 mm wide at
+  2400 and 2364 dpi, with underlined and slanted runs at scales 3 and 2,
+  and with an inset. A bottom-aligned `x` 300 mm down at 2400 dpi, alone
+  and mixed, holds a piece's `baseline` to its whole dots where the
+  micrometres divided by the dot round to the next one (X04 of #49's
+  review). `fixtures/engine-text.json` gains the editor's table of a
+  mixed story, and the layout fixtures a subset of DejaVu Sans without a
+  space, a word joiner or a mark (`dejavu-sans-no-space.ttf`).
+  `layout.bitmap_pending` goes: `LayoutErrorCode::BitmapPending`, the
+  Studio module's `layout.bitmap_pending` (index 55, which no code takes),
+  its TypeScript code and its case in `fixtures/engine-errors.json`.
+  `TextEngine::lay_out` and `layout_on_path`, which have no dpi, refuse a
+  run in the face with `layout.bitmap_no_dpi`. Limits: a justified line
+  does not stretch the spaces in the face; a line separator or form feed
+  in a run in the face is a cell; in a paragraph with right-to-left text,
+  a left-to-right mark of its own text has a break opportunity before it,
+  and the white space that ends a line's last box does not hang. No
+  thermal record or golden changes. The Studio module goes from 4,848,946
+  to 4,876,093 bytes raw and from 1,400,650 to 1,411,575 brotli; the PDF
   module, whose error codes lose `layout.bitmap_pending`, goes from
-  3,496,554 to 3,496,449 bytes raw and from 1,329,039 to 1,327,908 brotli
-  (`npm run build` from git archives of main at 50989da and of this change,
+  3,492,192 to 3,492,099 bytes raw and from 1,329,870 to 1,329,668 brotli
+  (`npm run build` from git archives of main at a577589 and of this change,
   with the build stamp `unknown`).
 - A line feed starts a paragraph in a story without runs in the bitmap
   face (decision 21 of the E4 stories, story E4-51), as it does in every
