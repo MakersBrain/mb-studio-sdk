@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! What `tests/scene.rs` and `tests/scene_corpus.rs` share (story E4-04):
+//! What `tests/scene.rs`, `tests/scene_corpus.rs` and `tests/scene_text.rs`
+//! share (story E4-04):
 //! the scene of every page of a set of documents, held to its fixture in
 //! `fixtures/scene/<set>/<document>.json`, which `UPDATE_SCENES=1` writes
 //! again.
@@ -103,19 +104,23 @@ pub struct Fixture {
 
 /// The fixture of a document: the scene of each of its pages.
 pub fn fixture(named: &Named) -> Fixture {
+    fixture_with(named, &SceneOptions::default())
+}
+
+/// The fixture of a document whose scenes are built with `options`, such as
+/// a package's document, whose resources are in a store (story E4-12).
+pub fn fixture_with(named: &Named, options: &SceneOptions<'_>) -> Fixture {
     let document = &named.document;
     let pages = document
         .pages
         .iter()
         .map(|page| {
             let profile = profile_for(document, page.id.as_str());
-            let (scene, pending) = build_page_partial_by_id(
-                document,
-                page.id.as_str(),
-                profile,
-                &SceneOptions::default(),
-            )
-            .unwrap_or_else(|error| panic!("{} page {}: {error}", named.name, page.id.as_str()));
+            let (scene, pending) =
+                build_page_partial_by_id(document, page.id.as_str(), profile, options)
+                    .unwrap_or_else(|error| {
+                        panic!("{} page {}: {error}", named.name, page.id.as_str())
+                    });
             PageFixture {
                 page: page.id.to_string(),
                 profile: profile.to_owned(),
@@ -147,9 +152,65 @@ pub fn fixture_folder(set: &str) -> PathBuf {
         .join(set)
 }
 
+/// Holds every document of a set to its fixture, in a build that cannot lay
+/// text out (the crate archive's, without `text-layout`): every item but
+/// the text frames', whose groups are held to their place and their clip,
+/// and every pending element but a text frame (story E4-12). The fixtures
+/// are written by a build with `text-layout` ([`check_set`]).
+pub fn check_set_but_text(set: &str, documents: &[Named]) {
+    let folder = fixture_folder(set);
+    for named in documents {
+        let path = folder.join(format!("{}.json", named.name));
+        let text =
+            fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let mut stored: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut built = serde_json::to_value(fixture(named)).unwrap();
+        for value in [&mut stored, &mut built] {
+            for (page, fixture) in named
+                .document
+                .pages
+                .iter()
+                .zip(value["pages"].as_array_mut().unwrap())
+            {
+                let texts: Vec<u64> = page
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, element)| serde_json::to_value(element).unwrap()["type"] == "text")
+                    .map(|(index, _)| index as u64)
+                    .collect();
+                let is_text = |value: &serde_json::Value| {
+                    value["element"]
+                        .as_u64()
+                        .is_some_and(|index| texts.contains(&index))
+                };
+                fixture["pending"]
+                    .as_array_mut()
+                    .unwrap()
+                    .retain(|pending| !is_text(pending));
+                for item in fixture["scene"]["items"].as_array_mut().unwrap() {
+                    if item["type"] == "group" && is_text(item) {
+                        item["items"] = serde_json::Value::Array(Vec::new());
+                    }
+                }
+            }
+        }
+        assert!(
+            stored == built,
+            "the scene of {} differs from fixtures/scene/{set}/ but for its text",
+            named.name
+        );
+    }
+}
+
 /// Holds every document of a set to its fixture, or writes the fixtures with
 /// `UPDATE_SCENES=1`; fails on a fixture that no document gives.
 pub fn check_set(set: &str, documents: &[Named]) {
+    check_set_with(set, documents, &SceneOptions::default());
+}
+
+/// [`check_set`], with the scenes built with `options`.
+pub fn check_set_with(set: &str, documents: &[Named], options: &SceneOptions<'_>) {
     let folder = fixture_folder(set);
     let update = std::env::var_os("UPDATE_SCENES").is_some_and(|value| value == "1");
     if update {
@@ -157,7 +218,7 @@ pub fn check_set(set: &str, documents: &[Named]) {
     }
     let mut differ = Vec::new();
     for named in documents {
-        let text = fixture_text(&fixture(named));
+        let text = fixture_text(&fixture_with(named, options));
         let path = folder.join(format!("{}.json", named.name));
         if update {
             fs::write(&path, &text).unwrap();

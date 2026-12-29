@@ -6,15 +6,15 @@
       "pending": [
         {
           "element": 1,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         },
         {
           "element": 2,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         },
         {
           "element": 3,
-          "code": "scene.text_pending"
+          "code": "layout.bitmap_pending"
         }
       ],
       "scene": {
@@ -183,16 +183,37 @@
           {
             "type": "group",
             "element": 1,
+            "clip": {
+              "kind": "rect",
+              "x": 13125.0,
+              "y": 1625.0,
+              "width": 16375.0,
+              "height": 3500.0
+            },
             "items": []
           },
           {
             "type": "group",
             "element": 2,
+            "clip": {
+              "kind": "rect",
+              "x": 13125.0,
+              "y": 5250.0,
+              "width": 16375.0,
+              "height": 6000.0
+            },
             "items": []
           },
           {
             "type": "group",
             "element": 3,
+            "clip": {
+              "kind": "rect",
+              "x": 625.0,
+              "y": 13125.0,
+              "width": 28750.0,
+              "height": 6250.0
+            },
             "items": []
           }
         ]

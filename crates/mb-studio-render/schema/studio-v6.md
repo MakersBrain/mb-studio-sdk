@@ -367,3 +367,43 @@ and wide-gamut colours.
    no height along that diagonal (the table above). No document changes:
    the description says how renderers read what the schema already allows,
    as the projection has drawn it since E3-52.
+9. Done on 2026-12-29: `paint` describes how a gradient and a pattern lie
+   in their element (story E4-06 of the
+   [E4 stories](https://github.com/MakersBrain/mb-studio/blob/main/docs/stories/e4-scene-backends.md),
+   decisions 17 and 18). A gradient's `angle` has two readings, both the
+   editor canvas's, and documents keep both.
+   - For every element type but `path`, and for a page's `background`, it
+     is CSS's `linear-gradient` angle in the element's box (a page's bleed
+     box), turned with the box. 0 runs from the bottom edge to the top and
+     90,000 from left to right; the gradient line passes through the
+     centre, and offsets 0 and 1,000 lie on the lines through two opposite
+     corners perpendicular to it. A radial gradient is a circle from the
+     centre to the farthest corner.
+   - For a `path` it turns SVG's `objectBoundingBox` vector, from the left
+     edge to the right, about the centre of the unit square of the box the
+     path's geometry spans. 0 runs from left to right and 90,000 from top
+     to bottom, and in a box that is not square the angle is sheared on the
+     page. A radial gradient is the ellipse inscribed in that box.
+
+   An outline's gradient is laid out as the fill's would be, and colours
+   between two stops change with straight alpha. A pattern is a square
+   tile of `scale` micrometres, drawn from 0.5 to 20 mm, laid out in the
+   same box as the canvas's CSS draws it:
+   - dots from the box's top-left corner, at least 1/96 inch in radius;
+   - diagonal stripes from top left to bottom right, counted from its
+     bottom-left corner;
+   - grid lines along each tile's top and right side, from its bottom-left
+     corner.
+
+   Exporters and importers map an angle by the element type. In SVG, a
+   shape's gradient is written in `userSpaceOnUse` units between the CSS
+   end points (a radial one is a circle of half the box's diagonal), and a
+   path's in `objectBoundingBox` units with
+   `gradientTransform="rotate(angle .5 .5)"` (a radial one is SVG's
+   default). An importer computes the angle in the reading of the element
+   type it creates, and approximates, with a notice, a gradient it cannot
+   place exactly. No document changes: the description says how renderers
+   read what the schema already allows. The thermal print takes these
+   readings from story E4-22. Until then it reads every element type the
+   `path` way and draws other tiles, as the exports do until they draw
+   through the scene (the SVG export and the print image from story E4-50).

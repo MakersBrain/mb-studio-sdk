@@ -1237,6 +1237,51 @@ fn a_face_refused_for_its_bytes_is_not_read_again() {
     assert!(large_blocks() > large);
 }
 
+/// A face of `tables` empty tables, each a distinct tag in order, and no
+/// `name` table.
+fn nameless(tables: u16) -> Vec<u8> {
+    let mut file = vec![0, 1, 0, 0];
+    file.extend_from_slice(&tables.to_be_bytes());
+    file.extend_from_slice(&[0; 6]);
+    for index in 0..u32::from(tables) {
+        let tag = [
+            b'a' + (index / 6760 % 26) as u8,
+            b'a' + (index / 260 % 26) as u8,
+            b'a' + (index / 10 % 26) as u8,
+            b'0' + (index % 10) as u8,
+        ];
+        file.extend_from_slice(&tag);
+        file.extend_from_slice(&[0; 12]);
+    }
+    file
+}
+
+/// A face without a `name` table that has too many tables for one more to
+/// be counted in its header (story E4-12 gives such a face an empty `name`
+/// table when it can) is refused, as fontique refuses a face without one,
+/// in every build and without a panic: 4,096 tables, and 65,535, a table
+/// directory of 1 MiB.
+#[test]
+fn a_nameless_face_of_too_many_tables_is_unreadable() {
+    let story = story(
+        json!({ "font": "collection" }),
+        "abc",
+        Value::Null,
+        Value::Null,
+    );
+    for tables in [4096, 65_535] {
+        let fonts = with_collection(nameless(tables));
+        let error = TextEngine::new()
+            .lay_out(&fonts.request(&story, 10_000.0))
+            .expect_err("refused");
+        assert_eq!(
+            (error.code, error.font),
+            (LayoutErrorCode::FontUnreadable, Some(1)),
+            "{tables} tables"
+        );
+    }
+}
+
 /// A collection lays out as its first face alone (v5 draws the first face):
 /// a character the first face lacks draws its `.notdef`, not the next
 /// face's glyph. `dejavu-sans-collection.ttc` holds

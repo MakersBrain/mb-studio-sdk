@@ -1073,6 +1073,7 @@ dependencies = [
  "parley",
  "png 0.18.1",
  "qrcode",
+ "read-fonts 0.47.0",
  "regress",
  "resvg",
  "rustybuzz",

@@ -287,8 +287,8 @@ fn an_image_is_read_from_the_store_and_refused_when_its_bytes_are_missing_or_unr
     let mut store = ResourceStore::new();
     store.put(&hash, "image/png", bytes.clone()).unwrap();
     let options = SceneOptions {
-        dpi: None,
         store: Some(&store),
+        ..SceneOptions::default()
     };
     let scene = build_page_by_id(&document, "p", "o", &options).unwrap();
     let mut cache = ImageCache::new();
