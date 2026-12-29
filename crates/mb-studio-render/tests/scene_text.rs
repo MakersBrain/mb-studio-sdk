@@ -15,9 +15,9 @@
 //!   with the `resources` golden's `shared-face` story, build glyph runs
 //!   whose text, from the clusters, is the story's.
 //! - A red run is red in an RGBA render and in a PDF that poppler renders.
-//!   The writers are this test's own, drawing the glyph runs from their
-//!   outlines (`scene::GlyphOutlines`); stories E4-18 (RGBA) and E4-23 (PDF)
-//!   replace them with the backends.
+//!   The PDF is story E4-23's backend's (`backend::pdf`); the RGBA render is
+//!   this test's own, drawing the glyph runs from their outlines
+//!   (`scene::GlyphOutlines`), until story E4-18's backend replaces it.
 //!
 //! The faces are the subsets of DejaVu Sans in `fixtures/layout/fonts/`. The
 //! crate archive, which cannot build `text-layout`, leaves this file and
@@ -1049,19 +1049,15 @@ fn a_red_run_is_red_in_an_rgba_render() {
     assert_eq!((black_left, red_right), (0, 0));
 }
 
-/// Acceptance criterion 2, in a PDF: a page written with krilla from the
-/// scene's glyph runs, their outlines filled in their colour, which story
-/// E4-23's backend replaces, rendered by poppler (`pdftoppm`) at 254 dpi,
-/// 10 pixels per millimetre: the red run is red and the black run black,
-/// with as many red pixels as the RGBA render within 2 %.
+/// Acceptance criterion 2, in a PDF: the page written by story E4-23's
+/// backend, which fills the scene's glyph runs as their outlines in their
+/// colour, rendered by poppler (`pdftoppm`) at 254 dpi, 10 pixels per
+/// millimetre: the red run is red and the black run black, with as many red
+/// pixels as the RGBA render within 2 %.
 #[cfg(feature = "pdf")]
 #[test]
 fn a_red_run_is_red_in_the_pdf() {
-    use krilla::color::rgb;
-    use krilla::geom::{PathBuilder, Size};
-    use krilla::page::PageSettings;
-    use krilla::paint::{Fill, FillRule};
-    use krilla::{Document, SerializeSettings};
+    use mb_studio_render::backend::pdf::{PdfOptions, PdfSources, write_pdf};
     use pdf_support::{PdfTools, Tool};
 
     let test = "a_red_run_is_red_in_the_pdf";
@@ -1076,54 +1072,17 @@ fn a_red_run_is_red_in_the_pdf() {
         ..SceneOptions::default()
     };
     let scene = build_page_by_id(&document, "p", "o", &options).unwrap();
-    // Points per micrometre.
-    let points = 72.0 / 25_400.0;
-    let mut pdf = Document::new_with(SerializeSettings::default());
-    let size = Size::from_wh(
-        (scene.size.width * points) as f32,
-        (scene.size.height * points) as f32,
+    assert_eq!(scene.bleed, 0.0);
+    let engine = engine.borrow();
+    let mut sources = PdfSources::new(&document);
+    sources.store = Some(&store);
+    sources.text = Some(&engine);
+    let bytes = write_pdf(
+        std::slice::from_ref(&scene),
+        &sources,
+        &PdfOptions::default(),
     )
     .unwrap();
-    let mut page = pdf.start_page_with(PageSettings::new(size));
-    let mut surface = page.surface();
-    surface.set_stroke(None);
-    let engine = engine.borrow();
-    for run in runs(groups(&scene)[0]) {
-        let outlines = GlyphOutlines::new(engine.face_data(&run.font).unwrap()).unwrap();
-        let at = |point: Point| ((point.x * points) as f32, (point.y * points) as f32);
-        let mut builder = PathBuilder::new();
-        for command in outlines.run(run) {
-            match command {
-                PathCommand::MoveTo(to) => {
-                    let (x, y) = at(to);
-                    builder.move_to(x, y);
-                }
-                PathCommand::LineTo(to) => {
-                    let (x, y) = at(to);
-                    builder.line_to(x, y);
-                }
-                PathCommand::QuadTo(control, to) => {
-                    let ((x1, y1), (x, y)) = (at(control), at(to));
-                    builder.quad_to(x1, y1, x, y);
-                }
-                PathCommand::CubicTo(first, second, to) => {
-                    let ((x1, y1), (x2, y2), (x, y)) = (at(first), at(second), at(to));
-                    builder.cubic_to(x1, y1, x2, y2, x, y);
-                }
-                PathCommand::Close => builder.close(),
-            }
-        }
-        let [red, green, blue, _] = run.colour.rgba;
-        surface.set_fill(Some(Fill {
-            paint: rgb::Color::new(red, green, blue).into(),
-            rule: FillRule::NonZero,
-            ..Fill::default()
-        }));
-        surface.draw_path(&builder.finish().unwrap());
-    }
-    surface.finish();
-    page.finish();
-    let bytes = pdf.finish().unwrap();
     let path = pdf_support::scratch(test).join("text.pdf");
     std::fs::write(&path, bytes).unwrap();
     let render = tools.render_rgb(&path, 1, 254);
