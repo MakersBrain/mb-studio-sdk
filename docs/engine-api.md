@@ -1028,8 +1028,8 @@ copying them into objects (mb-studio's story E4-15). `metrics` is:
   dots count from the content box's top-left corner, which the scene
   places on whole dots of the page as it places a box (its width and
   height rounded, at least 1, its centre on the nearest dot), and the
-  frame's box, placed on dots the same way, clips them: at its sides, and
-  below but in `auto-height`. `tests/measure_text.rs`
+  frame's box, placed on dots the same way, clips them: at its sides and
+  top, and below but in `auto-height`. `tests/measure_text.rs`
   (`the_bitmap_pieces_draw_the_dots_of_the_scene`) draws the pieces so
   and holds every frame in the face of the converted goldens to the dots
   of its scene's `BitmapText::rectangles`.
