@@ -14,6 +14,12 @@
 //!   request's dpi since story E4-11, give their lines, and the 3 that mix
 //!   the bitmap face with an outline face give `layout.bitmap_pending` until
 //!   story E4-51.
+//! - Each piece in the bitmap face carries what its cells are drawn with
+//!   (decision 19 of the E4 stories): its dot, scale, advance, slant,
+//!   underline and each character's rows. Drawn from its content box
+//!   placed on dots, the pieces of every frame in the face of the converted
+//!   goldens light the dots of its scene's `BitmapText::rectangles`, but
+//!   for the 3 stories that mix faces, which wait for story E4-51.
 //! - A character that the run's face lacks is a `missing` piece of its
 //!   own, and a control character a `control` piece; a ligature across two
 //!   runs is one piece; a line that wraps at a soft hyphen gives the hyphen
@@ -43,14 +49,19 @@
 #![cfg(feature = "studio")]
 
 use mb_studio_render::layout::{FontSources, FrameContext, TextEngine, TextFrame, layout_frame};
-use mb_studio_render::model::{Container, DocumentLimits, Element, StudioDocument, validate};
+use mb_studio_render::model::{
+    Container, DocumentLimits, Element, OutputProfileKind, StudioDocument, validate,
+};
+use mb_studio_render::scene::{
+    BitmapText, DotClip, Group, Item, SceneOptions, build_page_partial_by_id,
+};
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use mb_studio_render::template::{self, Options};
 use mb_studio_wasm::{
     ErrorCode, StudioError, TABLE_CLUSTER_STRIDE, measure_text, text_engine_faces,
 };
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -251,6 +262,17 @@ fn check_pieces(at: &str, metrics: &Value) {
     }
 }
 
+/// Whether a piece of `metrics` carries the cells of the bitmap face.
+fn has_bitmap(metrics: &Value) -> bool {
+    metrics["lines"].as_array().unwrap().iter().any(|line| {
+        line["pieces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|piece| piece.get("bitmap").is_some())
+    })
+}
+
 /// Acceptance: every frame of E4-10's frame fixture gives, through the
 /// request, the `TextMetrics` that `layouts.json` records for it.
 #[test]
@@ -299,6 +321,7 @@ fn every_fixture_frame_gives_its_recorded_lines() {
         assert_eq!(comparable(&metrics), wanted, "{id}");
         assert!(metrics.get("story").is_none(), "{id}");
         check_pieces(id, &metrics);
+        assert!(!has_bitmap(&metrics), "{id}: a piece in an outline face");
         // Each kept line's pieces start at its x in the fixture.
         for (line, laid) in metrics["lines"]
             .as_array()
@@ -434,6 +457,14 @@ fn every_golden_text_frame_gives_the_native_lines() {
                         }
                         assert_eq!(comparable(&metrics), wanted, "{at}");
                         check_pieces(&at, &metrics);
+                        // Each piece in the bitmap face carries its cells,
+                        // and no other piece does.
+                        let face = request.get("dpi").is_some();
+                        for line in metrics["lines"].as_array().unwrap() {
+                            for piece in line["pieces"].as_array().unwrap() {
+                                assert_eq!(piece.get("bitmap").is_some(), face, "{at}");
+                            }
+                        }
                         if record.is_some() {
                             assert_eq!(
                                 metrics["story"],
@@ -488,6 +519,267 @@ fn every_golden_text_frame_gives_the_native_lines() {
     assert!(
         bitmap > 30,
         "{bitmap} golden text frames in the bitmap face are laid out"
+    );
+}
+
+/// Decision 20's dpi of `document`, the dpi the canvas lays the bitmap face
+/// out at, with the profile the canvas shows: the default profile's
+/// (`defaultOutput`, else the first profile), else the first `thermal`
+/// profile's, else 300.
+fn canvas_dpi(document: &StudioDocument) -> (String, u16) {
+    let shown = document
+        .default_output
+        .as_ref()
+        .and_then(|id| document.outputs.iter().find(|profile| profile.id == *id))
+        .or(document.outputs.first())
+        .expect("a profile");
+    let dpi = shown
+        .dpi
+        .or_else(|| {
+            document
+                .outputs
+                .iter()
+                .find(|profile| profile.kind == OutputProfileKind::Thermal)
+                .and_then(|profile| profile.dpi)
+        })
+        .unwrap_or(300);
+    (shown.id.as_str().to_owned(), u16::try_from(dpi).unwrap())
+}
+
+/// Each group of `items`, and of the groups inside them, with its element.
+fn element_groups<'s>(items: &'s [Item], groups: &mut Vec<&'s Group>) {
+    for item in items {
+        if let Item::Group(group) = item {
+            if group.element.is_some() {
+                groups.push(group);
+            }
+            element_groups(&group.items, groups);
+        }
+    }
+}
+
+/// The dots that the pieces of `metrics`, a frame in the bitmap face, draw,
+/// as the canvas draws them (story E4-37): each line's pieces from the
+/// content box's top left corner at `origin`, in dots of the page, each
+/// cell's lit bits `scale` dots square from its piece's x and the line's
+/// baseline, each row of dots shifted by the slant, then the underline, all
+/// clipped to the frame's box on dots, `clip`.
+fn piece_dots(metrics: &Value, origin: (i64, i64), clip: DotClip) -> BTreeSet<(i64, i64)> {
+    let mut dots = BTreeSet::new();
+    let right = clip.x + clip.width;
+    let bottom = clip.height.map_or(i64::MAX, |height| clip.y + height);
+    let mut light = |x: i64, y: i64| {
+        if (clip.x..right).contains(&x) && (clip.y..bottom).contains(&y) {
+            dots.insert((x, y));
+        }
+    };
+    for line in metrics["lines"].as_array().unwrap() {
+        for piece in line["pieces"].as_array().unwrap() {
+            let bitmap = &piece["bitmap"];
+            let dot = bitmap["dot"].as_f64().unwrap();
+            let whole = |micrometres: &Value| {
+                let dots = micrometres.as_f64().unwrap() / dot;
+                assert!((dots - dots.round()).abs() < 0.01, "{dots} dots");
+                dots.round() as i64
+            };
+            let baseline = origin.1 + whole(&line["baseline"]);
+            let left = origin.0 + whole(&piece["x"]);
+            let scale = bitmap["scale"].as_i64().unwrap();
+            let advance = bitmap["advance"].as_i64().unwrap();
+            let slant = bitmap["slant"].as_i64().unwrap();
+            let cells = bitmap["cells"].as_array().unwrap();
+            let side = 8 * scale;
+            for (index, cell) in (0_i64..).zip(cells) {
+                let Some(rows) = cell.as_array() else {
+                    continue;
+                };
+                assert_eq!(rows.len(), 8);
+                let x = left + index * advance;
+                let top = baseline - side;
+                for (row, bits) in (0_i64..).zip(rows) {
+                    let bits = bits.as_u64().unwrap();
+                    for column in 0..8 {
+                        if bits & (1 << column) == 0 {
+                            continue;
+                        }
+                        for down in 0..scale {
+                            let y = top + row * scale + down;
+                            let shift = (baseline - y) * slant / 1000;
+                            for across in 0..scale {
+                                light(x + column * scale + across + shift, y);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(thickness) = bitmap.get("underline") {
+                let width = i64::try_from(cells.len()).unwrap() * advance;
+                for y in baseline..baseline + thickness.as_i64().unwrap() {
+                    for x in left..left + width {
+                        light(x, y);
+                    }
+                }
+            }
+        }
+    }
+    dots
+}
+
+/// Decision 19's criterion for E4-14: for each frame in the bitmap face of
+/// the corpus, the dots drawn from its pieces are those of the scene's
+/// `BitmapText::rectangles` for it. Each golden is filled with its preview
+/// record, as the canvas shows it, and its scene built through the profile
+/// the canvas shows, at decision 20's dpi, which the request passes; each
+/// piece carries the scene's dot. The stories that mix the bitmap face with
+/// an outline face (`text`'s `runs` and `runs-shared-face`, `resources`'
+/// `shared-face`) are left out until story E4-51 lays them out, and so are
+/// the frames the scene draws no cells for: the hidden ones of `common` and
+/// `groups`, and the two of `groups` in zones below its page, whose cells
+/// cannot show on it.
+#[test]
+fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
+    let mut drawn = 0;
+    let mut mixed = Vec::new();
+    let mut undrawn = Vec::new();
+    let mut entries: Vec<_> = fs::read_dir(workspace().join(CORPUS))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".mbs.json"))
+        .collect();
+    entries.sort();
+    for name in entries {
+        let (document, value) = golden(&format!("{CORPUS}/{name}"));
+        let record: Option<BTreeMap<String, String>> =
+            value["data"].get("records").map(|records| {
+                let index = value["data"]["previewRecord"].as_u64().unwrap_or(0) as usize;
+                serde_json::from_value(records[index].clone()).unwrap()
+            });
+        let filled = match &record {
+            Some(record) => {
+                template::materialize(&document, record, Options::default())
+                    .unwrap_or_else(|error| panic!("{name}: {error}"))
+                    .document
+            }
+            None => document.clone(),
+        };
+        let (profile, dpi) = canvas_dpi(&filled);
+        for (p, page) in filled.pages.iter().enumerate() {
+            let (scene, _) = build_page_partial_by_id(
+                &filled,
+                page.id.as_str(),
+                &profile,
+                &SceneOptions::default(),
+            )
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+            let mut groups = Vec::new();
+            element_groups(&scene.items, &mut groups);
+            let elements = value["pages"][p]["elements"].as_array().unwrap();
+            for (e, element) in elements.iter().enumerate() {
+                if element["type"] != "text" {
+                    continue;
+                }
+                let at = format!("{name} page {p} element {e} ({})", element["story"]);
+                let mut request = frame_request(&value, elements, element);
+                let builtin = |font: &Value| font["source"].get("builtin").is_some();
+                let fonts = request["fonts"].as_array().unwrap();
+                if !fonts.iter().any(builtin) {
+                    continue;
+                }
+                if !fonts.iter().all(builtin) {
+                    mixed.push(format!("{name} {}", element["story"]));
+                    continue;
+                }
+                request["dpi"] = json!(dpi);
+                if let Some(record) = &record {
+                    request["record"] = json!(record);
+                    if let Some(derived) = value["data"].get("derived") {
+                        request["derived"] = derived.clone();
+                    }
+                }
+                let metrics = measure(&request);
+                // The corpus's frames have no inset, so the content box is
+                // the frame's box, which the scene's clip places on dots.
+                assert_eq!(
+                    element
+                        .get("inset")
+                        .map_or(0, |inset| inset.as_u64().unwrap()),
+                    0
+                );
+                let mut shown = false;
+                for group in groups.iter().filter(|group| group.element == Some(e)) {
+                    let texts: Vec<&BitmapText> = group
+                        .items
+                        .iter()
+                        .filter_map(|item| match item {
+                            Item::BitmapText(text) => Some(text),
+                            _ => None,
+                        })
+                        .collect();
+                    let Some(first) = texts.first() else {
+                        continue;
+                    };
+                    shown = true;
+                    let clip = first.clip.expect("a text frame's clip");
+                    let mut scene_dots = BTreeSet::new();
+                    for text in &texts {
+                        assert_eq!(text.clip, Some(clip), "{at}");
+                        for rectangle in text.rectangles() {
+                            for y in rectangle.y..rectangle.y + rectangle.height {
+                                for x in rectangle.x..rectangle.x + rectangle.width {
+                                    scene_dots.insert((x, y));
+                                }
+                            }
+                        }
+                    }
+                    for line in metrics["lines"].as_array().unwrap() {
+                        for piece in line["pieces"].as_array().unwrap() {
+                            let bitmap = &piece["bitmap"];
+                            assert_eq!(bitmap["dot"].as_f64(), Some(first.dot), "{at}");
+                            let scale = bitmap["scale"].as_u64().unwrap();
+                            let lit = bitmap["cells"].as_array().unwrap().iter().any(|cell| {
+                                cell.as_array()
+                                    .is_some_and(|rows| rows.iter().any(|row| row != 0))
+                            });
+                            assert!(
+                                !lit || texts.iter().any(|text| u64::from(text.scale) == scale),
+                                "{at}: scale {scale}"
+                            );
+                        }
+                    }
+                    assert!(!scene_dots.is_empty(), "{at}");
+                    assert_eq!(
+                        piece_dots(&metrics, (clip.x, clip.y), clip),
+                        scene_dots,
+                        "{at}"
+                    );
+                    drawn += 1;
+                }
+                if !shown {
+                    undrawn.push(format!("{name} {}", element["story"]));
+                }
+            }
+        }
+    }
+    // Every group with cells, those that `layout_bitmap.rs` holds to their
+    // scene's cells: 32 frames, `media-rectangle`'s `in-zone` drawn twice,
+    // by its zone and by the zone that clones it.
+    assert_eq!(drawn, 33);
+    assert_eq!(
+        mixed,
+        [
+            "resources.mbs.json \"shared-face\"",
+            "text.mbs.json \"runs\"",
+            "text.mbs.json \"runs-shared-face\"",
+        ]
+    );
+    assert_eq!(
+        undrawn,
+        [
+            "common.mbs.json \"text-aspect\"",
+            "groups.mbs.json \"hidden-hidden\"",
+            "groups.mbs.json \"zone-inherits\"",
+            "groups.mbs.json \"zone-own\"",
+        ]
     );
 }
 
@@ -1197,6 +1489,64 @@ fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
     );
 }
 
+/// Decision 19's amendment of E4-14: a piece in the bitmap face carries,
+/// on the wire, its dot in micrometres, its scale, its cells' advance and
+/// its slant in dots, its underline's thickness only when its run is
+/// underlined, and each character's eight rows, `null` for one outside
+/// ASCII; a piece in an outline face carries none.
+#[test]
+fn a_bitmap_piece_carries_its_cells_on_the_wire() {
+    let metrics = measure(&bitmap_runs_request());
+    let lines = metrics["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 1, "{metrics}");
+    let pieces = lines[0]["pieces"].as_array().unwrap();
+    let ranges: Vec<(u64, u64)> = pieces
+        .iter()
+        .map(|piece| {
+            (
+                piece["start"].as_u64().unwrap(),
+                piece["end"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(ranges, [(0, 4), (4, 7), (7, 8), (8, 11)]);
+    // 3 mm at 203 dpi is 24 dots: scale 3, cells of 24 dots; the spacing
+    // of 250 µm is 2 dots more. The rows are font8x8's.
+    let bitmaps: Vec<&Value> = pieces.iter().map(|piece| &piece["bitmap"]).collect();
+    assert_eq!(
+        *bitmaps[0],
+        json!({ "dot": 125.123, "scale": 3, "advance": 24, "slant": 0, "cells": [
+            [99, 119, 127, 127, 107, 99, 99, 0], [0, 0, 51, 51, 51, 51, 110, 0],
+            [0, 0, 110, 51, 51, 62, 48, 31], [0, 0, 0, 0, 0, 0, 0, 0],
+        ] })
+    );
+    assert_eq!(
+        (&bitmaps[1]["slant"], &bitmaps[1]["underline"]),
+        (&json!(213), &json!(3))
+    );
+    assert_eq!(bitmaps[1]["cells"][0], json!([0, 0, 30, 51, 3, 51, 30, 0]));
+    assert_eq!(pieces[2]["missing"], true);
+    assert_eq!(bitmaps[2]["cells"], json!([null]));
+    assert_eq!(
+        (&bitmaps[2]["slant"], &bitmaps[2]["underline"]),
+        (&json!(213), &json!(3))
+    );
+    assert_eq!(bitmaps[3]["advance"], 26);
+    assert!(bitmaps[3].get("underline").is_none());
+    assert_eq!(
+        bitmaps[3]["cells"][1],
+        json!([12, 14, 12, 12, 12, 12, 63, 0])
+    );
+    // Each piece's x is whole dots, its cells' advance from the last.
+    let dot = 125.123;
+    let mut x = 0;
+    for (piece, bitmap) in pieces.iter().zip(&bitmaps) {
+        assert_eq!((piece["x"].as_f64().unwrap() / dot).round() as i64, x);
+        x += bitmap["advance"].as_i64().unwrap()
+            * i64::try_from(bitmap["cells"].as_array().unwrap().len()).unwrap();
+    }
+}
+
 /// The faces of `fixtures/engine-text.json`, by the id its requests give
 /// each, with their files.
 const FACES: [(&str, &str); 4] = [
@@ -1222,7 +1572,13 @@ paragraphs, twice: its table's layouts and cached count the paragraphs the call 
 took from the engine's cache, so the first call lays both out and the second takes both from \
 the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on \
 whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a \
-cluster of its first line. A result's lengths are the layout's f32 micrometres, each written as the shortest \
+cluster of its first line, then a story in the bitmap face with italic, underlined and spaced \
+runs and a character outside ASCII. \
+Each piece in the bitmap face carries bitmap, what the canvas draws its cells with (decision 19 \
+of the E4 stories): dot, the side of a dot in micrometres; scale; advance, the dots from one \
+cell to the next; slant, in permille; underline, the rule's thickness in dots, only for an \
+underlined run; and cells, each cluster's eight rows of bits, top first, the least significant \
+bit leftmost, or null for a character outside ASCII. A result's lengths are the layout's f32 micrometres, each written as the shortest \
 decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 \
 stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: \
 true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, \
@@ -1348,7 +1704,39 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
         "the editor's table of a story in the bitmap face".to_owned(),
         bitmap_table_request(),
     ));
+    calls.push((
+        "a story in the bitmap face with italic, underlined and spaced runs".to_owned(),
+        bitmap_runs_request(),
+    ));
     calls
+}
+
+/// The bitmap face's font of the requests below.
+fn bitmap_font() -> Value {
+    json!({
+        "id": "bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+        "source": { "builtin": "bitmap-8x8" },
+    })
+}
+
+/// A request for a story with runs in the bitmap face, at 203 dpi, on one
+/// line: `Mug ` upright, `caf\u{e9}` italic and underlined, its `\u{e9}`
+/// outside ASCII, and ` 12` with a letter spacing of 250 µm, two dots.
+fn bitmap_runs_request() -> Value {
+    json!({
+        "frame": frame_value("no-wrap", 60_000, 10_000),
+        "story": story_value(
+            "Mug caf\u{e9} 12",
+            json!({ "font": "bitmap", "size": 3_000 }),
+            json!([
+                { "text": "Mug " },
+                { "text": "caf\u{e9}", "italic": true, "underline": true },
+                { "text": " 12", "letterSpacing": 250 },
+            ]),
+        ),
+        "fonts": [bitmap_font()],
+        "dpi": 203,
+    })
 }
 
 /// The story of [`bitmap_table_request`].
@@ -1362,10 +1750,7 @@ fn bitmap_table_request() -> Value {
     json!({
         "frame": frame_value("word-wrap", 7_000, 10_000),
         "story": story_value(BITMAP_TEXT, json!({ "font": "bitmap", "size": 1_000 }), Value::Null),
-        "fonts": [{
-            "id": "bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
-            "source": { "builtin": "bitmap-8x8" },
-        }],
+        "fonts": [bitmap_font()],
         "dpi": 203,
         "table": true,
     })

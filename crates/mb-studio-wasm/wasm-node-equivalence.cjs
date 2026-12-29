@@ -327,6 +327,7 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
 // metrics the JSON, whose table holds no clusters, and, only for a request
 // with table: true, clusters, a Float64Array of six numbers a cluster that
 // equal the cluster objects the fixture lists, the lengths after Math.fround.
+// A piece in the bitmap face carries bitmap, its cells (decision 19).
 {
   const engineText = readJson("fixtures/engine-text.json");
   const canonical = value => Array.isArray(value)
@@ -356,7 +357,11 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
     if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
   }
   if (tables !== 3) throw new Error(`measureText: ${tables} calls with the table`);
-  console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table`);
+  // Pieces in the bitmap face carry their cells (decision 19 of the E4
+  // stories), which the comparison above holds to the fixture.
+  const bitmapPieces = engineText.calls.flatMap(test => test.result.lines.flatMap(line => line.pieces)).filter(piece => piece.bitmap !== undefined).length;
+  if (bitmapPieces === 0) throw new Error("measureText: no piece in the bitmap face");
+  console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table, ${bitmapPieces} pieces in the bitmap face`);
 }
 // Store-backed variants (story E2-35): each fixture document, read as version 5
 // (only a version 5 document reads from the store), with every resource put

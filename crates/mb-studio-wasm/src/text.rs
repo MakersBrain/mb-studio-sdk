@@ -180,7 +180,7 @@ struct Filling {
 /// when the request asks for it.
 #[derive(Serialize)]
 struct MetricsWire<'a> {
-    lines: Vec<LineWire>,
+    lines: Vec<LineWire<'a>>,
     height: f32,
     overflows: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -275,17 +275,17 @@ fn cluster_numbers(clusters: &[TableCluster]) -> Vec<f64> {
 }
 
 #[derive(Serialize)]
-struct LineWire {
+struct LineWire<'a> {
     start: u32,
     end: u32,
     baseline: f32,
     width: f32,
-    pieces: Vec<PieceWire>,
+    pieces: Vec<PieceWire<'a>>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct PieceWire {
+struct PieceWire<'a> {
     start: u32,
     end: u32,
     x: f32,
@@ -299,10 +299,28 @@ struct PieceWire {
     missing: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     control: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bitmap: Option<BitmapWire<'a>>,
 }
 
-impl LineWire {
-    fn of(line: &TextLine) -> Self {
+/// What a piece in the bitmap face draws its cells with
+/// (`layout::BitmapPiece`, story E4-14 and decision 19 of the E4 stories):
+/// `{"dot", "scale", "advance", "slant", "underline", "cells"}`, `underline`
+/// only for an underlined run, each of `cells` a character's eight rows or
+/// `null`.
+#[derive(Serialize)]
+struct BitmapWire<'a> {
+    dot: f64,
+    scale: u32,
+    advance: i64,
+    slant: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    underline: Option<u32>,
+    cells: &'a [Option<[u8; 8]>],
+}
+
+impl<'a> LineWire<'a> {
+    fn of(line: &'a TextLine) -> Self {
         let (start, end) = utf16(line.text);
         Self {
             start,
@@ -314,8 +332,8 @@ impl LineWire {
     }
 }
 
-impl PieceWire {
-    fn of(piece: &TextPiece) -> Self {
+impl<'a> PieceWire<'a> {
+    fn of(piece: &'a TextPiece) -> Self {
         let (start, end) = utf16(piece.text);
         Self {
             start,
@@ -331,6 +349,14 @@ impl PieceWire {
             }),
             missing: piece.missing,
             control: piece.control,
+            bitmap: piece.bitmap.as_ref().map(|bitmap| BitmapWire {
+                dot: bitmap.dot,
+                scale: bitmap.scale,
+                advance: bitmap.advance,
+                slant: bitmap.slant,
+                underline: bitmap.underline,
+                cells: &bitmap.cells,
+            }),
         }
     }
 }
@@ -343,15 +369,18 @@ fn utf16(range: TextRange) -> (u32, u32) {
 /// of `request_json`, mb-studio's `TextFrameRequest`, as [`MeasuredText`].
 /// Its `metrics` are the JSON `{"lines": [{"start", "end", "baseline",
 /// "width", "pieces": [{"start", "end", "x", "width", "run", "wordSpacing",
-/// "hyphen", "missing", "control"}]}], "height", "overflows", "scale",
-/// "story", "table": {"lines", "layouts", "cached"}}`. Offsets are UTF-16
+/// "hyphen", "missing", "control", "bitmap"}]}], "height", "overflows",
+/// "scale", "story", "table": {"lines", "layouts", "cached"}}`. Offsets are UTF-16
 /// code units of the story laid out; lengths are the layout's `f32`
 /// micrometres, from the content box's top left corner, each written as the
 /// shortest decimal that reads back as it. `run` is absent when the story
 /// has no runs, `hyphen` (`"\u2010"`, `"-"` or `""`) is on the piece that
 /// ends at the soft hyphen its line wraps at, `missing` is present and true
 /// on a piece its run's face has no glyphs for, `control` on a piece of
-/// control characters, `scale` on a shrink-to-fit frame, `story`, the story
+/// control characters, `bitmap` on a piece in the bitmap face, what its
+/// cells are drawn with (`layout::BitmapPiece`: `{"dot", "scale",
+/// "advance", "slant", "underline", "cells"}`), `scale` on a shrink-to-fit
+/// frame, `story`, the story
 /// filled with the record, when the request has a `record`, and `table`,
 /// with `table: true`, the editor's table without its clusters, which
 /// [`MeasuredText::clusters`] holds. `docs/engine-api.md` describes the

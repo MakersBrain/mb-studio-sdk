@@ -374,6 +374,7 @@ try {
       if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
     }
     if (tables !== 3) throw new Error(`measureText: ${tables} calls with the table`);
+    if (!engineText.calls.some(test => test.result.lines.some(line => line.pieces.some(piece => piece.bitmap !== undefined)))) throw new Error("measureText: no piece in the bitmap face");
   }
   // The v6 functions (story E3-04), as in Node: renderPage gives each
   // converted golden the raster of its thermal record, from its data and from
