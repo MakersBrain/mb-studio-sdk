@@ -156,7 +156,11 @@ pub(super) fn layout_frame(
         story: story_layout,
         bitmap: Some(BitmapCells {
             dot: dot(dpi),
-            runs: laid.styles.iter().map(bitmap_run).collect(),
+            runs: laid
+                .styles
+                .iter()
+                .map(|style| Some(bitmap_run(style)))
+                .collect(),
             cells,
         }),
     })
@@ -165,7 +169,7 @@ pub(super) fn layout_frame(
 /// The side of one dot at `dpi`, in micrometres, to whole nanometres, as
 /// the scene holds a [`BitmapText`](crate::scene::BitmapText)'s `dot`
 /// (`scene::code::on_dots`).
-fn dot(dpi: u16) -> f64 {
+pub(super) fn dot(dpi: u16) -> f64 {
     (25_400.0 / f64::from(dpi) * 1000.0).round() / 1000.0
 }
 
@@ -195,6 +199,7 @@ fn resolved_runs(story: &Story) -> Result<Vec<ResolvedRun>, LayoutError> {
         range,
         font: 0,
         face: Arc::from(FACE),
+        bitmap: true,
         size: size.unwrap_or(defaults.size.0.get()),
         letter_spacing: letter_spacing
             .or(defaults.letter_spacing.map(|spacing| spacing.0))

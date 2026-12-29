@@ -329,88 +329,96 @@ fn golden_frame(value: &Value, id: &str) -> (Group, String, Vec<(usize, &'static
     (group, text, pending)
 }
 
-/// `value` with every run in the bitmap face, and the defaults if they are,
-/// set in the outline face `font` instead.
-fn without_bitmap_runs(mut value: Value, font: &str) -> Value {
-    for story in value["stories"].as_array_mut().unwrap() {
-        if story["defaults"]["font"] == "bitmap-8x8" {
-            story["defaults"]["font"] = json!(font);
-        }
-        let runs = story.get_mut("runs").and_then(Value::as_array_mut);
-        for run in runs.into_iter().flatten() {
-            if run["font"] == "bitmap-8x8" {
-                run["font"] = json!(font);
-            }
-        }
-    }
-    value
+/// What a group draws, item by item, as text: a glyph run's text, and the
+/// characters of a [`BitmapText`](mb_studio_render::scene::BitmapText)'s
+/// cells, read back from their bits, which leave the spaces out; with
+/// each glyph run's size, colour and slant, or each cell item's scale,
+/// colour and slant.
+fn drawn_items(group: &Group) -> Vec<(String, f64, String, u16)> {
+    let glyph = |rows: [u8; 8]| {
+        (b'!'..=b'~')
+            .map(char::from)
+            .find(|character| {
+                font8x8::UnicodeFonts::get(&font8x8::BASIC_FONTS, *character) == Some(rows)
+            })
+            .expect("an ASCII glyph")
+    };
+    group
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::GlyphRun(run) => Some((run.text.clone(), run.size, run.colour.hex(), run.slant)),
+            Item::BitmapText(text) => Some((
+                text.cells.iter().map(|cell| glyph(cell.rows)).collect(),
+                f64::from(text.scale),
+                text.colour.hex(),
+                text.slant,
+            )),
+            _ => None,
+        })
+        .collect()
 }
 
-/// Acceptance criterion 1: the `text` golden's runs (`font-demo`,
-/// `font-demo-italic`) and the `resources` golden's `shared-face` story
-/// build glyph runs whose text, from the clusters, is the story's.
+/// Acceptance criterion 1 of story E4-12, and the first of story E4-51:
+/// the `text` golden's runs (`font-demo`, `font-demo-italic`) and the
+/// `resources` golden's `shared-face` story build glyph runs whose text,
+/// from the clusters, is the story's.
 ///
 /// The `embedded` frame is all in `font-demo`. The stories `runs` and
 /// `runs-shared-face` of `text`, and `shared-face` of `resources`, mix the
-/// outline face with runs in the bitmap face, which story E4-51 lays out
-/// (decision 19 of the E4 stories): until then they are pending,
-/// `layout.bitmap_pending`, and are checked here with their bitmap runs set
-/// in the outline face.
+/// outline face with runs in the bitmap face (decision 19 of the E4
+/// stories), which story E4-51 lays out: they build without a pending
+/// entry, their glyph runs and the cells of their runs in the bitmap face
+/// giving back the story's text in order, its spaces aside, which light no
+/// dot.
 #[test]
 fn the_text_and_resources_goldens_build_glyph_runs_whose_text_is_the_story_s() {
     let text = golden("text");
     let (group, story, pending) = golden_frame(&text, "embedded");
+    assert!(pending.is_empty(), "{pending:?}");
     assert_eq!(drawn_text(&group), story);
     assert_eq!(story, "AAA AA");
     runs(&group)
         .iter()
         .for_each(|run| assert_clusters_index_the_text(run));
-    for id in ["runs", "runs-shared-face"] {
-        let index = text["pages"][0]["elements"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .position(|element| element["id"] == id)
-            .unwrap();
-        assert!(pending.contains(&(index, "layout.bitmap_pending")), "{id}");
-    }
     let resources = golden("resources");
-    let (_, _, pending) = golden_frame(&resources, "shared-face");
-    assert!(pending.contains(&(7, "layout.bitmap_pending")));
-
-    let text = without_bitmap_runs(text, "font-demo");
-    for id in ["embedded", "runs", "runs-shared-face"] {
-        let (group, story, _) = golden_frame(&text, id);
-        assert_eq!(drawn_text(&group), story, "{id}");
+    for (value, id) in [
+        (&text, "runs"),
+        (&text, "runs-shared-face"),
+        (&resources, "shared-face"),
+    ] {
+        let (group, story, pending) = golden_frame(value, id);
+        assert!(pending.is_empty(), "{id}: {pending:?}");
+        let drawn: String = drawn_items(&group)
+            .into_iter()
+            .map(|(text, ..)| text)
+            .collect();
+        assert_eq!(drawn.replace(' ', ""), story.replace(' ', ""), "{id}");
         runs(&group)
             .iter()
             .for_each(|run| assert_clusters_index_the_text(run));
     }
-    // `runs`: `AA` in #333333 at 6 mm, ` plain ` in the defaults, and `AA`
-    // in the document italic face, italic, underlined, so not slanted.
+    // `runs`: `AA` in #333333 at 6 mm, ` plain ` in the bitmap face at the
+    // defaults' 4 mm, 32 dots at 203 dpi, a scale of 4, and `AA` in the
+    // document italic face, italic, underlined, so not slanted.
     let (group, _, _) = golden_frame(&text, "runs");
-    let drawn: Vec<(&str, f64, String, u16)> = runs(&group)
-        .iter()
-        .map(|run| (run.text.as_str(), run.size, run.colour.hex(), run.slant))
-        .collect();
     assert_eq!(
-        drawn,
+        drawn_items(&group),
         [
-            ("AA", 6000.0, "#333333".to_owned(), 0),
-            (" plain ", 4000.0, "#000000".to_owned(), 0),
-            ("AA", 4000.0, "#000000".to_owned(), 0),
+            ("AA".to_owned(), 6000.0, "#333333".to_owned(), 0),
+            ("plain".to_owned(), 4.0, "#000000".to_owned(), 0),
+            ("AA".to_owned(), 4000.0, "#000000".to_owned(), 0),
         ]
     );
+    let runs: Vec<&str> = runs(&group).iter().map(|run| run.text.as_str()).collect();
+    assert_eq!(runs, ["AA", "AA"]);
     // Its underline comes just before the run it underlines.
     let last = group.items.len() - 1;
+    assert!(matches!(group.items[last], Item::GlyphRun(_)));
     assert!(matches!(group.items[last - 1], Item::Shape(_)));
-    let resources = without_bitmap_runs(resources, "font-library");
     let (group, story, _) = golden_frame(&resources, "shared-face");
-    assert_eq!(drawn_text(&group), story);
     assert_eq!(story, "AA, AA");
-    runs(&group)
-        .iter()
-        .for_each(|run| assert_clusters_index_the_text(run));
+    assert_eq!(drawn_text(&group), "AAAA");
 }
 
 /// A run's colour is its swatch's, the swatch's spot kept, or its literal

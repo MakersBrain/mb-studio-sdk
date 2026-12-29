@@ -614,13 +614,19 @@ fn the_corpus_s_frames_lay_out_the_cells_their_scenes_draw() {
                     for cluster in
                         &layout.clusters[line.clusters.start as usize..line.clusters.end as usize]
                     {
+                        // A story that mixes the face with an outline face
+                        // draws its outline clusters as glyphs (story E4-51).
+                        let span = &layout.spans[cluster.span as usize];
+                        if span.face.as_ref() != "bitmap-8x8" {
+                            continue;
+                        }
                         let text =
                             &story.text.as_str()[cluster.text.offset_by(paragraph.start).bytes()];
                         let character = text.chars().next().unwrap();
                         let lit = font8x8::UnicodeFonts::get(&font8x8::BASIC_FONTS, character)
                             .is_some_and(|rows| rows.iter().any(|row| *row != 0));
                         if lit {
-                            let size = layout.spans[cluster.span as usize].size;
+                            let size = span.size;
                             laid_out.push((dots(cluster.x), baseline - dots(size)));
                         }
                     }
@@ -638,6 +644,8 @@ fn the_corpus_s_frames_lay_out_the_cells_their_scenes_draw() {
     // the two in the zones of `groups` below its page, whose cells cannot
     // show on it. The one set on a path in `text` is among them: story E4-13
     // sets a story in the face straight in its frame (E1 decision T8), so it
-    // falls through to the face's own arm.
-    assert_eq!(checked, 33);
+    // falls through to the face's own arm. So are the three that mix the
+    // face with an outline face, `runs` and `runs-shared-face` in `text` and
+    // `shared-face` in `resources`, whose cells story E4-51 lays out.
+    assert_eq!(checked, 36);
 }

@@ -28,12 +28,15 @@
 //! that discovers no system font. A character its run's face lacks draws
 //! that face's `.notdef` and is marked [`ClusterFlags::MISSING`]: there is
 //! no fallback across fonts (decision 10). The built-in bitmap face is laid
-//! out by [`layout_frame`] alone, in whole dots (story E4-11), in a story
-//! whose every run is in it: [`TextEngine::lay_out`] refuses it
-//! ([`LayoutErrorCode::BitmapPending`]), as it refuses a story that mixes it
-//! with an outline face. Latin, Greek and Cyrillic are the scripts 1.0 supports;
-//! parley's `complex-scripts` breaking stays off, and right-to-left text is
-//! laid out but not tested (decision 11).
+//! out by [`layout_frame`] alone, in whole dots at the frame's dpi: a story
+//! whose every run is in it as v5 lays it out (story E4-11), and a story
+//! that mixes it with an outline face by parley, each piece of its text in
+//! the bitmap face between two break opportunities an inline box of whole
+//! cells (story E4-51, `mixed.rs`). [`TextEngine::lay_out`], which has no
+//! dpi, refuses a run in it ([`LayoutErrorCode::BitmapNoDpi`]). Latin, Greek
+//! and Cyrillic are the scripts 1.0 supports; parley's `complex-scripts`
+//! breaking stays off, and right-to-left text is laid out but not tested
+//! (decision 11).
 //!
 //! The engine keeps each paragraph's layout in a bounded cache under a key
 //! of all that changes it (text, spans, settings, width, wrap, scale and
@@ -44,7 +47,8 @@
 //! shrunk to fit or grown to its story's height, with the lines it keeps
 //! placed by its `verticalAlign` ([`FrameLayout`], and [`TextMetrics`] for
 //! the editor); a story in the bitmap face, in whole dots at the frame's
-//! dpi, as v5 lays it out (story E4-11).
+//! dpi, as v5 lays it out (story E4-11), and beside an outline face, its
+//! cells on whole dots (story E4-51).
 //!
 //! [`layout_on_path`] lays out a text frame set along a path (story E4-13):
 //! its story on one line, each character placed along the path from the
@@ -56,6 +60,7 @@ mod cache;
 mod error;
 mod fonts;
 mod frame;
+mod mixed;
 mod paragraph;
 mod path;
 #[cfg(all(test, feature = "v5"))]
@@ -172,15 +177,29 @@ impl TextEngine {
     ///
     /// A [`LayoutError`] when the width or scale is out of range, the
     /// story's runs do not join to its text, a run names a font that is not
-    /// among the fonts or is the bitmap face, or a face's bytes are missing
-    /// or unreadable. A layout either lays out the whole story or nothing.
+    /// among the fonts, or a face's bytes are missing or unreadable. A run
+    /// in the built-in bitmap face is refused with
+    /// [`LayoutErrorCode::BitmapNoDpi`]: its cells are whole dots, and only
+    /// [`layout_frame`] lays it out, at a frame's dpi. A layout either lays
+    /// out the whole story or nothing.
     pub fn lay_out(&mut self, request: &LayoutRequest<'_>) -> Result<StoryLayout, LayoutError> {
-        let runs = self.prepare(request)?;
+        self.lay_out_in(request, None)
+    }
+
+    /// [`Self::lay_out`], a run in the bitmap face laid out in cells of
+    /// whole dots at `dpi` where it is given (story E4-51).
+    fn lay_out_in(
+        &mut self,
+        request: &LayoutRequest<'_>,
+        dpi: Option<u16>,
+    ) -> Result<StoryLayout, LayoutError> {
+        let runs = self.prepare(request, dpi.is_some())?;
         let has_runs = !request.story.runs.is_empty();
         let frame = Frame {
             width: request.width,
             wrap: request.wrap,
             scale: request.scale,
+            dpi,
         };
         let mut layout = StoryLayout {
             paragraphs: Vec::new(),
@@ -215,16 +234,21 @@ impl TextEngine {
     }
 
     /// The story's runs, resolved, once the request's width and scale are
-    /// checked and every face its runs name is registered.
-    fn prepare(&mut self, request: &LayoutRequest<'_>) -> Result<Vec<ResolvedRun>, LayoutError> {
+    /// checked and every outline face its runs name is registered; a run in
+    /// the bitmap face only where `bitmap` lets the layout lay it out.
+    fn prepare(
+        &mut self,
+        request: &LayoutRequest<'_>,
+        bitmap: bool,
+    ) -> Result<Vec<ResolvedRun>, LayoutError> {
         if !(request.width.is_finite() && request.width >= 0.0)
             || !(request.scale.is_finite() && request.scale > 0.0)
         {
             return Err(LayoutError::new(LayoutErrorCode::OutOfRange));
         }
-        let runs = story::resolve_runs(request.story, request.fonts)?;
+        let runs = story::resolve_runs(request.story, request.fonts, bitmap)?;
         let has_runs = !request.story.runs.is_empty();
-        for (index, run) in runs.iter().enumerate() {
+        for (index, run) in runs.iter().enumerate().filter(|(_, run)| !run.bitmap) {
             self.faces
                 .load(&mut self.fonts, &run.face, &request.sources)
                 .map_err(|code| LayoutError {
@@ -332,9 +356,10 @@ fn new_font_context() -> FontContext {
 /// The cache key of `paragraph`, whose runs, resolved, are `runs`, laid out
 /// in `frame`.
 fn key(paragraph: &Paragraph<'_>, runs: &[ResolvedRun], frame: Frame) -> Key {
+    let runs = &runs[paragraph.runs.clone()];
     Key {
         text: paragraph.text.as_ref().into(),
-        spans: runs[paragraph.runs.clone()]
+        spans: runs
             .iter()
             .map(|run| SpanKey {
                 len: run.within(&paragraph.range).len() as u32,
@@ -348,6 +373,7 @@ fn key(paragraph: &Paragraph<'_>, runs: &[ResolvedRun], frame: Frame) -> Key {
         width: frame.width.to_bits(),
         scale: frame.scale.to_bits(),
         wrap: frame.wrap,
+        dpi: frame.dpi.filter(|_| runs.iter().any(|run| run.bitmap)),
     }
 }
 

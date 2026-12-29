@@ -96,13 +96,13 @@ enum At {
 }
 
 /// How [`measure_text`] reports each refusal of the layout: the wire
-/// code and the field. The first five a valid request can reach; the other
+/// code and the field. The first four a valid request can reach; the other
 /// four its own checks refuse first, as `validate` refuses such a document
 /// (story E4-09), and as a `builtin` font without the request's `dpi` is
 /// refused before the layout (story E2-41), so they are `document.invalid`
 /// should they come. A code not listed, such as one a later layout adds, is
 /// `document.invalid` without a field.
-const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 9] = [
+const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 8] = [
     (
         LayoutErrorCode::ResourceMissing,
         ErrorCode::ResourceMissing,
@@ -122,11 +122,6 @@ const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 9] = [
         LayoutErrorCode::OutOfRange,
         ErrorCode::LayoutOutOfRange,
         At::Scale,
-    ),
-    (
-        LayoutErrorCode::BitmapPending,
-        ErrorCode::LayoutBitmapPending,
-        At::FontSource,
     ),
     (
         LayoutErrorCode::UnknownFont,
@@ -398,10 +393,9 @@ fn utf16(range: TextRange) -> (u32, u32) {
 /// story's expressions, at `/story/text`, and its record's derived columns,
 /// at `/derived/<i>/expression`; and the layout's refusals, as
 /// `LAYOUT_ERRORS` maps them: `resource.missing`, `layout.font_unreadable` and
-/// `layout.font_too_large` at `/fonts/<i>/source/resource`,
-/// `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
-/// mixes the bitmap face with an outline face (story E4-51), and
-/// `layout.out_of_range` at `/scale`.
+/// `layout.font_too_large` at `/fonts/<i>/source/resource`, and
+/// `layout.out_of_range` at `/scale`. A story that mixes the bitmap face with
+/// an outline face is laid out at the request's `dpi` (story E4-51).
 pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
     enforce_json_wire(&[request_json])?;
     let request = model::parse_document_json(request_json.as_bytes())
@@ -752,7 +746,6 @@ mod tests {
             LayoutErrorCode::FontUnreadable,
             LayoutErrorCode::FontTooLarge,
             LayoutErrorCode::UnknownFont,
-            LayoutErrorCode::BitmapPending,
             LayoutErrorCode::StoryRuns,
             LayoutErrorCode::OutOfRange,
             LayoutErrorCode::BitmapNoDpi,

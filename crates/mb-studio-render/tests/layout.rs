@@ -1551,7 +1551,9 @@ fn errors_name_their_code_font_and_run() {
     more.fonts
         .push(font("bad-woff", json!({ "resource": woff_sha })));
     for (id, index, code) in [
-        ("bitmap", 2, LayoutErrorCode::BitmapPending),
+        // Text in the bitmap face needs a dpi, which only a frame's layout
+        // has (story E4-51).
+        ("bitmap", 2, LayoutErrorCode::BitmapNoDpi),
         ("gone", 3, LayoutErrorCode::ResourceMissing),
         ("junk", 4, LayoutErrorCode::FontUnreadable),
         ("bad-woff", 5, LayoutErrorCode::FontUnreadable),
@@ -1598,7 +1600,7 @@ fn errors_name_their_code_font_and_run() {
         LayoutErrorCode::FontUnreadable,
         LayoutErrorCode::FontTooLarge,
         LayoutErrorCode::UnknownFont,
-        LayoutErrorCode::BitmapPending,
+        LayoutErrorCode::BitmapNoDpi,
         LayoutErrorCode::StoryRuns,
         LayoutErrorCode::OutOfRange,
     ] {

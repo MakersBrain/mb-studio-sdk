@@ -2,7 +2,10 @@
 //! A text frame's items (story E4-12): its story laid out in the frame by
 //! story E4-10's [`layout_frame`], and each line the frame keeps drawn as
 //! glyph runs in its runs' colours, slanted where a run is italic in an
-//! upright face, and underlined where a run is underlined. A frame set
+//! upright face, and underlined where a run is underlined. A frame whose
+//! story mixes the bitmap face with an outline face draws its runs in the
+//! bitmap face as story E4-11's [`BitmapText`](crate::scene::BitmapText) items, in whole dots, among
+//! its glyph runs, in the order of the line (story E4-51). A frame set
 //! along a path is laid out on one line by [`layout_on_path`] and each of
 //! its characters placed along the path and turned to its tangent (story
 //! E4-13).
@@ -13,18 +16,22 @@ use std::sync::Arc;
 
 use read_fonts::{FontRef, TableProvider};
 
-use super::{Builder, Inherited, common, coordinate, micrometres, path_commands, point};
+use super::{
+    Builder, FrameBoxes, Inherited, common, coordinate, micrometres, path_commands, point,
+};
 use crate::layout::{
-    AlongPath, FontSources, FrameContext, FrameLayout, Line, PathCharacter, PathLayout,
-    PlacedParagraph, TextEngine, TextFrame, layout_frame, layout_on_path,
+    AlongPath, BitmapCells, FontSources, FrameContext, FrameLayout, Line, PathCharacter,
+    PathLayout, PlacedParagraph, TextEngine, TextFrame, layout_frame, layout_on_path,
 };
 use crate::model::generated::{FontStyle, TextOnPath};
 use crate::model::{Element, Story};
 use crate::scene::SceneOptions;
+use crate::scene::bitmap::Cells;
 use crate::scene::error::{SceneError, SceneErrorCode};
 use crate::scene::paint::sin_cos;
 use crate::scene::types::{
-    Colour, FillRule, Geometry, Glyph, GlyphRun, Item, Paint, PathCommand, Point, Rect, Shape,
+    BitmapCell, Colour, DotRect, FillRule, Geometry, Glyph, GlyphRun, Item, Paint, PathCommand,
+    Point, Rect, Shape,
 };
 use crate::scene::walk::PathWalk;
 use crate::store::ResourceStore;
@@ -135,6 +142,37 @@ struct Frame<'a> {
     dot: Option<f64>,
     underlines: &'a HashMap<Arc<str>, Underline>,
     at: Option<usize>,
+    /// For a story that mixes the bitmap face with an outline face, its
+    /// cells, what they are drawn on, their dpi, and the story's top below
+    /// the content box's top, in micrometres (story E4-51).
+    bitmap: Option<Bitmap<'a>>,
+}
+
+/// What the runs in the bitmap face of a frame that mixes it with an
+/// outline face are drawn with (story E4-51).
+struct Bitmap<'a> {
+    cells: &'a BitmapCells,
+    on: &'a Cells,
+    dpi: u16,
+    top: f32,
+}
+
+impl Bitmap<'_> {
+    /// `micrometres` from the content box's edge, which the layout keeps on
+    /// whole dots for text in the face, in dots.
+    #[allow(clippy::cast_possible_truncation)]
+    fn dots(&self, micrometres: f32) -> i64 {
+        (f64::from(micrometres) * f64::from(self.dpi) / 25_400.0).round() as i64
+    }
+}
+
+/// What a line draws, in its order: one of its glyph runs, by its index in
+/// the line's, or its clusters in the bitmap face of one run, by their
+/// range in the paragraph's.
+#[derive(Debug, Clone)]
+enum Part {
+    Glyphs(usize),
+    Cells(std::ops::Range<usize>),
 }
 
 impl Builder<'_> {
@@ -143,19 +181,27 @@ impl Builder<'_> {
     /// [`FrameLayout::lines`]), each glyph run of a line one [`GlyphRun`],
     /// preceded by its underline, as CSS paints an underline under its text.
     ///
+    /// A story that mixes the bitmap face with an outline face is laid out
+    /// at the scene's dpi, or without one at decision 20's, and each run of
+    /// a line in the bitmap face drawn as one
+    /// [`BitmapText`](crate::scene::BitmapText) on the dots of
+    /// that dpi, among the line's glyph runs in its order, its cells placed
+    /// from `boxes`' content box on dots and clipped to its frame's box on
+    /// dots, as story E4-11 draws a frame all in the face (story E4-51).
+    ///
     /// A story that names no story of the document is
     /// [`SceneErrorCode::Reference`]; one that cannot be laid out, the
-    /// layout's error ([`SceneErrorCode::Layout`]), which is pending for a
-    /// story that mixes the bitmap face with an outline face (story E4-51).
-    /// A story all in the bitmap face never comes here: the builder's own
-    /// arm draws it in whole dots (story E4-11).
+    /// layout's error ([`SceneErrorCode::Layout`]). A story all in the
+    /// bitmap face never comes here: the builder's own arm draws it in whole
+    /// dots (story E4-11).
     pub(super) fn text_frame(
         &mut self,
         index: usize,
         element: &Element,
-        bounds: Rect,
+        boxes: &FrameBoxes,
         alpha: u16,
     ) -> Result<Vec<Item>, SceneError> {
+        let bounds = boxes.frame.bounds;
         let at = Some(index);
         let (Some(frame), Element::Text { story, .. }) = (TextFrame::of(element), element) else {
             return Ok(Vec::new());
@@ -170,6 +216,7 @@ impl Builder<'_> {
             store: self.text.store,
             resources: &document.resources,
         };
+        let dpi = self.dpi.unwrap_or(self.bitmap_dpi);
         let laid = self.text.with(|engine| {
             let laid = layout_frame(
                 &frame,
@@ -179,10 +226,10 @@ impl Builder<'_> {
                     engine,
                     sources,
                     scale: None,
-                    // The scene's dpi. Only a story all in the bitmap face
-                    // reads it, and the builder's own arm draws such a story
-                    // (story E4-11), so none comes here.
-                    dpi: self.dpi,
+                    // Only a story with text in the bitmap face reads it: one
+                    // that mixes it with an outline face (story E4-51), as a
+                    // story all in it is drawn by the builder's own arm.
+                    dpi: Some(dpi),
                 },
             )?;
             let faces = underlines(engine, &laid.story.paragraphs);
@@ -199,6 +246,13 @@ impl Builder<'_> {
                 };
             }
         };
+        let cells = match &laid.bitmap {
+            Some(_) => Some(
+                Cells::new(&boxes.frame, &boxes.content, laid.clipped, &boxes.page, dpi)
+                    .map_err(|code| self.error(code, at))?,
+            ),
+            None => None,
+        };
         let place = Frame {
             story,
             text: story.text.as_str(),
@@ -208,19 +262,42 @@ impl Builder<'_> {
             dot: self.dpi.map(|dpi| 25_400.0 / f64::from(dpi)),
             underlines: &underlines,
             at,
+            bitmap: laid
+                .bitmap
+                .as_ref()
+                .zip(cells.as_ref())
+                .map(|(cells, on)| Bitmap {
+                    cells,
+                    on,
+                    dpi,
+                    top: laid.top,
+                }),
         };
         let mut items = Vec::new();
-        for (paragraph, line) in laid.lines() {
-            self.text_line(&place, paragraph, line, &mut items)?;
+        // The lines the frame keeps ([`FrameLayout::lines`]), each with the
+        // index of its paragraph, whose cells the layout keeps by it.
+        let mut kept = laid.kept;
+        'lines: for (index, paragraph) in laid.story.paragraphs.iter().enumerate() {
+            for line in &paragraph.layout.lines {
+                if kept == 0 {
+                    break 'lines;
+                }
+                kept -= 1;
+                self.text_line(&place, paragraph, index, line, &mut items)?;
+            }
         }
         Ok(items)
     }
 
-    /// The items of `line`, of `paragraph`, added to `items`.
+    /// The items of `line`, of `paragraph`, the story's paragraph `index`,
+    /// added to `items`: its glyph runs and, in a story that mixes the bitmap
+    /// face with an outline face, its runs in the bitmap face, in the line's
+    /// order.
     fn text_line(
         &self,
         frame: &Frame<'_>,
         paragraph: &PlacedParagraph,
+        index: usize,
         line: &Line,
         items: &mut Vec<Item>,
     ) -> Result<(), SceneError> {
@@ -235,9 +312,21 @@ impl Builder<'_> {
         let slice = |from: u32, to: u32| text.get(start + from as usize..start + to as usize);
         let runs = &layout.glyph_runs[line.glyph_runs.start as usize..line.glyph_runs.end as usize];
         let clusters = &layout.clusters[line.clusters.start as usize..line.clusters.end as usize];
-        let ranges = run_texts(paragraph, line);
+        let groups = frame.bitmap.as_ref().map_or_else(Vec::new, |bitmap| {
+            cell_groups(paragraph, line, bitmap.cells)
+        });
+        let (parts, ranges) = line_parts(paragraph, line, &groups);
         let baseline = frame.top + f64::from(paragraph.top) + f64::from(line.baseline);
-        for (run, &(from, to)) in runs.iter().zip(&ranges) {
+        for (part, &(from, to)) in parts.iter().zip(&ranges) {
+            let run = match part {
+                Part::Glyphs(run) => &runs[*run],
+                Part::Cells(clusters) => {
+                    if let Some(bitmap) = &frame.bitmap {
+                        self.line_cells(frame, bitmap, paragraph, index, line, clusters, items)?;
+                    }
+                    continue;
+                }
+            };
             let span = &layout.spans[run.span as usize];
             let style = self.text_style(frame.story, paragraph.run(run.span), frame.at)?;
             let mut glyphs = Vec::new();
@@ -317,6 +406,89 @@ impl Builder<'_> {
                 text: run_text.to_owned(),
                 alpha: frame.alpha,
             }));
+        }
+        Ok(())
+    }
+
+    /// The cells of `clusters`, of `line`, of `paragraph`, the story's
+    /// paragraph `index`, clusters of one run in the bitmap face, added to
+    /// `items` as story E4-11 draws them (story E4-51): each cell standing on
+    /// the line's baseline, which the layout keeps on whole dots of the
+    /// content box, as it keeps each cell's left edge, a cell that lights no
+    /// dot left out, and an underlined run's rule `scale` dots thick from
+    /// the baseline down, across every cell. One
+    /// [`BitmapText`](crate::scene::BitmapText) goes on with
+    /// the one before it, when it ends the items and has its colour, scale
+    /// and slant.
+    #[allow(clippy::too_many_arguments)]
+    fn line_cells(
+        &self,
+        frame: &Frame<'_>,
+        bitmap: &Bitmap<'_>,
+        paragraph: &PlacedParagraph,
+        index: usize,
+        line: &Line,
+        clusters: &std::ops::Range<usize>,
+        items: &mut Vec<Item>,
+    ) -> Result<(), SceneError> {
+        let layout = &paragraph.layout;
+        let Some(first) = layout.clusters.get(clusters.start) else {
+            return Ok(());
+        };
+        let run = paragraph.run(first.span);
+        let Some(style) = bitmap.cells.runs.get(run.unwrap_or(0)).copied().flatten() else {
+            return Ok(());
+        };
+        let colour = self.text_style(frame.story, run, frame.at)?.colour;
+        let rows = bitmap.cells.cells.get(index);
+        let content = &bitmap.on.content;
+        let baseline = content
+            .y
+            .saturating_add(bitmap.dots(bitmap.top + paragraph.top + line.baseline));
+        let scale = i64::from(style.scale);
+        let top = baseline.saturating_sub(crate::bitmap::GLYPH.saturating_mul(scale));
+        let left = content.x.saturating_add(bitmap.dots(first.x));
+        let mut cells = Vec::new();
+        for (at, cluster) in clusters.clone().zip(&layout.clusters[clusters.clone()]) {
+            let Some(rows) = rows.and_then(|rows| rows.get(at)).copied().flatten() else {
+                continue;
+            };
+            if rows.iter().all(|bits| *bits == 0) {
+                continue;
+            }
+            cells.push(BitmapCell {
+                x: content.x.saturating_add(bitmap.dots(cluster.x)),
+                y: top,
+                rows,
+            });
+        }
+        let count = i64::try_from(clusters.len()).unwrap_or(i64::MAX);
+        let rules = match style.underline {
+            Some(thickness) => vec![DotRect {
+                x: left,
+                y: baseline,
+                width: style.advance.saturating_mul(count),
+                height: i64::from(thickness),
+            }],
+            None => Vec::new(),
+        };
+        let Some(text) = bitmap
+            .on
+            .item(cells, rules, style.scale, style.slant, colour, frame.alpha)
+            .map_err(|code| self.error(code, frame.at))?
+        else {
+            return Ok(());
+        };
+        match items.last_mut() {
+            Some(Item::BitmapText(last))
+                if last.colour == text.colour
+                    && last.scale == text.scale
+                    && last.slant == text.slant =>
+            {
+                last.cells.extend(text.cells);
+                last.rules.extend(text.rules);
+            }
+            _ => items.push(Item::BitmapText(text)),
         }
         Ok(())
     }
@@ -521,6 +693,9 @@ impl<'d> Builder<'d> {
             dot: self.dpi.map(|dpi| 25_400.0 / f64::from(dpi)),
             underlines: &underlines,
             at,
+            // Along a path, no run is in the bitmap face: such a story is
+            // set straight in its box.
+            bitmap: None,
         };
         let mut items = Vec::new();
         let mut characters = laid.characters.as_slice();
@@ -816,20 +991,122 @@ fn commands_bounds(commands: &[PathCommand]) -> Option<Rect> {
 fn run_texts(paragraph: &PlacedParagraph, line: &Line) -> Vec<(u32, u32)> {
     let layout = &paragraph.layout;
     let runs = &layout.glyph_runs[line.glyph_runs.start as usize..line.glyph_runs.end as usize];
-    let mut starts: Vec<(u32, usize)> = runs
+    let firsts: Vec<u32> = runs
+        .iter()
+        .map(|run| {
+            layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize]
+                .iter()
+                .map(|glyph| layout.clusters[glyph.cluster as usize].text.start.byte)
+                .min()
+                .unwrap_or(line.text.start.byte)
+        })
+        .collect();
+    share(line, &firsts)
+}
+
+/// The clusters of `line`, of `paragraph`, in the bitmap face, as ranges of
+/// the paragraph's clusters, one for each run of consecutive clusters of
+/// one span in the face (story E4-51): the clusters of a run in the face,
+/// by `cells`, which holds how each run in it draws.
+fn cell_groups(
+    paragraph: &PlacedParagraph,
+    line: &Line,
+    cells: &BitmapCells,
+) -> Vec<std::ops::Range<usize>> {
+    let layout = &paragraph.layout;
+    let in_face = |span: u32| {
+        cells
+            .runs
+            .get(paragraph.run(span).unwrap_or(0))
+            .is_some_and(Option::is_some)
+    };
+    let mut groups: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut previous: Option<u32> = None;
+    for index in line.clusters.start as usize..line.clusters.end as usize {
+        let span = layout.clusters[index].span;
+        if !in_face(span) {
+            previous = None;
+            continue;
+        }
+        match groups.last_mut() {
+            Some(group) if previous == Some(span) && group.end == index => group.end = index + 1,
+            _ => groups.push(index..index + 1),
+        }
+        previous = Some(span);
+    }
+    groups
+}
+
+/// What `line`, of `paragraph`, draws, in its order, and the byte range of
+/// the paragraph's text that each part stands for: its glyph runs, and the
+/// `groups` of its clusters in the bitmap face, which share out the line's
+/// text with its glyph runs as [`run_texts`] has them share it.
+fn line_parts(
+    paragraph: &PlacedParagraph,
+    line: &Line,
+    groups: &[std::ops::Range<usize>],
+) -> (Vec<Part>, Vec<(u32, u32)>) {
+    let layout = &paragraph.layout;
+    let runs = &layout.glyph_runs[line.glyph_runs.start as usize..line.glyph_runs.end as usize];
+    if groups.is_empty() {
+        return (
+            (0..runs.len()).map(Part::Glyphs).collect(),
+            run_texts(paragraph, line),
+        );
+    }
+    // Each part with its first cluster in the line's order, which places
+    // it, and its first character in the text's order, which starts its
+    // share of the text.
+    let mut parts: Vec<(u32, u32, Part)> = runs
         .iter()
         .enumerate()
         .map(|(index, run)| {
-            let first = layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize]
+            let glyphs = &layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize];
+            let order = glyphs
+                .first()
+                .map_or(line.clusters.start, |glyph| glyph.cluster);
+            let first = glyphs
                 .iter()
                 .map(|glyph| layout.clusters[glyph.cluster as usize].text.start.byte)
                 .min()
                 .unwrap_or(line.text.start.byte);
-            (first, index)
+            (order, first, Part::Glyphs(index))
         })
         .collect();
+    for group in groups {
+        let first = layout.clusters[group.clone()]
+            .iter()
+            .map(|cluster| cluster.text.start.byte)
+            .min()
+            .unwrap_or(line.text.start.byte);
+        parts.push((group.start as u32, first, Part::Cells(group.clone())));
+    }
+    let firsts: Vec<u32> = parts.iter().map(|(_, first, _)| *first).collect();
+    let shares = share(line, &firsts);
+    let mut ordered: Vec<(u32, Part, (u32, u32))> = parts
+        .into_iter()
+        .zip(shares)
+        .map(|((order, _, part), share)| (order, part, share))
+        .collect();
+    ordered.sort_by_key(|(order, _, _)| *order);
+    ordered
+        .into_iter()
+        .map(|(_, part, share)| (part, share))
+        .unzip()
+}
+
+/// The byte range of the paragraph's text that each part of `line` stands
+/// for, its first character being in `firsts`: from it to the next part's
+/// first, in the text's order, the first part from the line's start and the
+/// last to the line's end.
+fn share(line: &Line, firsts: &[u32]) -> Vec<(u32, u32)> {
+    let mut starts: Vec<(u32, usize)> = firsts
+        .iter()
+        .enumerate()
+        .map(|(index, first)| (*first, index))
+        .collect();
     starts.sort_unstable();
-    let mut ranges = vec![(0, 0); runs.len()];
+    let mut ranges = vec![(0, 0); firsts.len()];
     for (order, &(first, index)) in starts.iter().enumerate() {
         let from = if order == 0 {
             line.text.start.byte

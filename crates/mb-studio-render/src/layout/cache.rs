@@ -31,7 +31,8 @@ const MAX_CACHED_FIT_BYTES: usize = 4 * 1024 * 1024;
 pub(super) struct SpanKey {
     /// The span's length in bytes.
     pub(super) len: u32,
-    /// The SHA-256 of its face.
+    /// The SHA-256 of its face, or `bitmap-8x8` for the built-in bitmap
+    /// face.
     pub(super) face: Arc<str>,
     /// Micrometres, before the scale.
     pub(super) size: u64,
@@ -40,7 +41,8 @@ pub(super) struct SpanKey {
 }
 
 /// All that a paragraph's layout depends on: its text as laid out, its
-/// spans, its settings, the box's width, the wrap and the scale. Colour,
+/// spans, its settings, the box's width, the wrap and the scale, and for a
+/// paragraph with a span in the bitmap face, the dpi of its cells. Colour,
 /// underline and italic are not in it, since they do not move a glyph.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Key {
@@ -52,6 +54,9 @@ pub(super) struct Key {
     pub(super) width: u32,
     pub(super) scale: u32,
     pub(super) wrap: bool,
+    /// The dpi of a paragraph with a span in the bitmap face (story E4-51),
+    /// none for one without.
+    pub(super) dpi: Option<u16>,
 }
 
 impl Key {
@@ -226,6 +231,7 @@ mod tests {
             width: 0,
             scale: 0,
             wrap: true,
+            dpi: None,
         }
     }
 

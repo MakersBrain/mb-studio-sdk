@@ -8,16 +8,21 @@
 //! (story E4-10), the widest line, the height, where the lines' text lies
 //! and their baselines, without reading the rest back: the same values, bit
 //! for bit, as the paragraph's [`Fit::of`] once read.
+//!
+//! A paragraph with text in the built-in bitmap face (story E4-51) is laid
+//! out with that text as inline boxes of whole cells (`mixed.rs`), and read
+//! back with one cluster per character of it.
 
 use std::ops::Range;
 use std::sync::Arc;
 
 use parley::{
-    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, Layout, LayoutContext,
-    OverflowWrap, PositionedLayoutItem, StyleProperty, TextWrapMode,
+    Alignment, AlignmentOptions, BreakReason, FontContext, FontFamily, InlineBox, Layout,
+    LayoutContext, OverflowWrap, PositionedLayoutItem, StyleProperty, TextWrapMode, VerticalAlign,
 };
 
 use super::fonts::Faces;
+use super::mixed::{self, Boxes, Cells};
 use super::story::{Paragraph, ResolvedRun};
 use super::types::{
     Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Span,
@@ -25,13 +30,17 @@ use super::types::{
 };
 
 /// What a story's paragraphs share in a layout: the box's width and whether
-/// lines wrap in it, and the scale of the sizes.
+/// lines wrap in it, the scale of the sizes, and the dpi of the cells of
+/// text in the bitmap face.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Frame {
     /// Micrometres.
     pub(super) width: f32,
     pub(super) wrap: bool,
     pub(super) scale: f32,
+    /// The dpi text in the bitmap face is laid out at, in whole dots (story
+    /// E4-51): none outside a frame, where a run in that face is refused.
+    pub(super) dpi: Option<u16>,
 }
 
 /// UTF-16 offsets of a paragraph's byte offsets.
@@ -154,6 +163,9 @@ pub(super) struct Built {
     /// For a justified paragraph, each cluster's advance before
     /// justification, in visual order line by line.
     natural: Option<Vec<f32>>,
+    /// The paragraph's text in the bitmap face, as inline boxes, and the
+    /// dpi of their cells (story E4-51).
+    boxes: Option<(Boxes, u16)>,
 }
 
 /// Lays out `paragraph`, whose runs, resolved, are `runs`, with faces that
@@ -187,27 +199,75 @@ pub(super) fn build(
 ) -> Built {
     let text: &str = &paragraph.text;
     let utf16 = Utf16::new(text);
-    let mut spans: Vec<Span> = runs[paragraph.runs.clone()]
+    let paragraph_runs = &runs[paragraph.runs.clone()];
+    let ranges: Vec<Range<usize>> = paragraph_runs
         .iter()
         .map(|run| {
             let within = run.within(&paragraph.range);
-            let size = run.size as f32 * frame.scale;
-            Span {
-                text: utf16.range(
-                    within.start - paragraph.range.start..within.end - paragraph.range.start,
-                ),
-                face: Arc::clone(&run.face),
-                size,
-                letter_spacing: run.letter_spacing as f32,
-                // Read from the shaped runs below; parley's fallback metrics
-                // until then.
-                ascent: size * 0.8,
-                descent: size * 0.2,
+            within.start - paragraph.range.start..within.end - paragraph.range.start
+        })
+        .collect();
+    // The cells of each run in the bitmap face, which only a layout at a
+    // dpi holds (`story::resolve_runs`).
+    let cells: Vec<Option<Cells>> = paragraph_runs
+        .iter()
+        .map(|run| match frame.dpi {
+            Some(dpi) if run.bitmap => Some(Cells::of(run, frame.scale, dpi)),
+            _ => None,
+        })
+        .collect();
+    let dpi = frame.dpi.unwrap_or(1);
+    let mut spans: Vec<Span> = paragraph_runs
+        .iter()
+        .zip(&ranges)
+        .zip(&cells)
+        .map(|((run, range), cells)| match cells {
+            // Its size the cells' height, its ascent too, its descent 0, as
+            // story E4-11's layout reports text in the face.
+            Some(cells) => {
+                let size = mixed::micrometres(cells.height(), dpi);
+                Span {
+                    text: utf16.range(range.clone()),
+                    face: Arc::clone(&run.face),
+                    size,
+                    letter_spacing: mixed::micrometres(cells.spacing, dpi),
+                    ascent: size,
+                    descent: 0.0,
+                }
+            }
+            None => {
+                let size = run.size as f32 * frame.scale;
+                Span {
+                    text: utf16.range(range.clone()),
+                    face: Arc::clone(&run.face),
+                    size,
+                    letter_spacing: run.letter_spacing as f32,
+                    // Read from the shaped runs below; parley's fallback
+                    // metrics until then.
+                    ascent: size * 0.8,
+                    descent: size * 0.2,
+                }
             }
         })
         .collect();
+    let boxes = if cells.iter().any(Option::is_some) {
+        let spans: Vec<(Range<usize>, Option<Cells>)> =
+            ranges.iter().cloned().zip(cells.iter().copied()).collect();
+        Boxes::new(text, &spans)
+    } else {
+        None
+    };
+    // parley shapes a box's U+FFFC, and the empty text of a paragraph in the
+    // bitmap face, in the story's first outline face: it has no other, and
+    // the box's own advance and the span's metrics stand in for what it
+    // would read of that face.
+    let outline = runs
+        .iter()
+        .find(|run| !run.bitmap)
+        .and_then(|run| faces.get(&run.face));
+    let laid: &str = boxes.as_ref().map_or(text, |boxes| boxes.text.as_str());
 
-    let mut builder = layouts.ranged_builder(fonts, text, 1.0, false);
+    let mut builder = layouts.ranged_builder(fonts, laid, 1.0, false);
     let (overflow_wrap, wrap_mode) = if frame.wrap {
         (OverflowWrap::Anywhere, TextWrapMode::Wrap)
     } else {
@@ -216,9 +276,18 @@ pub(super) fn build(
     builder.push_default(StyleProperty::OverflowWrap(overflow_wrap));
     builder.push_default(StyleProperty::TextWrapMode(wrap_mode));
     for (index, span) in spans.iter().enumerate() {
-        // Every face was registered before the paragraph was laid out.
-        let Some(face) = faces.get(&span.face) else {
+        // Every outline face was registered before the paragraph was laid
+        // out. A box takes no letter spacing: its cells hold theirs.
+        let (face, letter_spacing) = match cells[index] {
+            Some(_) => (outline, 0.0),
+            None => (faces.get(&span.face), span.letter_spacing),
+        };
+        let Some(face) = face else {
             continue;
+        };
+        let range = match &boxes {
+            Some(boxes) => boxes.span_range(index, &ranges[index]),
+            None => span.text.bytes(),
         };
         let properties = [
             StyleProperty::Brush(index as u32),
@@ -230,17 +299,32 @@ pub(super) fn build(
             StyleProperty::FontWeight(face.weight),
             StyleProperty::FontStyle(face.style),
             StyleProperty::FontWidth(face.width),
-            StyleProperty::LetterSpacing(span.letter_spacing),
+            StyleProperty::LetterSpacing(letter_spacing),
         ];
         for property in properties {
             if index == 0 {
                 builder.push_default(property);
-            } else if !span.text.bytes().is_empty() {
-                builder.push(property, span.text.bytes());
+            } else if !range.is_empty() {
+                builder.push(property, range.clone());
             }
         }
     }
-    let mut layout = builder.build(text);
+    if let Some(boxes) = &boxes {
+        for (id, piece) in boxes.boxes.iter().enumerate() {
+            builder.push_inline_box(InlineBox {
+                id: id as u64,
+                index: piece.laid,
+                width: mixed::micrometres(piece.width, dpi),
+                height: spans[piece.span()].size,
+                baseline: None,
+                vertical_align: VerticalAlign::BASELINE,
+            });
+        }
+        if boxes.joined {
+            builder.set_line_break_override(Some(mixed::JOINED));
+        }
+    }
+    let mut layout = builder.build(laid);
 
     // A justified line's word spacing is its separators' advance less their
     // advance unjustified, so the lines are broken unjustified first; the
@@ -273,12 +357,18 @@ pub(super) fn build(
 
     // The root style is the first span's, whose metrics an empty paragraph
     // takes; each span then takes the metrics of the first run it is seen
-    // in, line by line in visual order.
-    if let (Some(metrics), Some(span)) = (layout.root_span_metrics(), spans.first_mut()) {
+    // in, line by line in visual order. A span in the bitmap face keeps its
+    // cells' height.
+    if let (Some(metrics), Some(span)) = (
+        layout.root_span_metrics(),
+        spans
+            .first_mut()
+            .filter(|_| cells.first().is_some_and(Option::is_none)),
+    ) {
         span.ascent = metrics.ascent;
         span.descent = metrics.descent;
     }
-    let mut seen = vec![false; spans.len()];
+    let mut seen: Vec<bool> = cells.iter().map(Option::is_some).collect();
     for line in layout.lines() {
         for run in line.runs() {
             let run_metrics = run.font_metrics();
@@ -296,6 +386,7 @@ pub(super) fn build(
         layout,
         spans,
         natural,
+        boxes: boxes.map(|boxes| (boxes, dpi)),
     }
 }
 
@@ -312,7 +403,25 @@ pub(super) fn measure(built: &Built, paragraph: &Paragraph<'_>) -> Fit {
         fit.widest = fit.widest.max(metrics.advance - metrics.hanging_advance);
         used.clear();
         for run in line.runs() {
-            used.extend(run.visual_clusters().map(|cluster| cluster.style().brush));
+            for cluster in run.visual_clusters() {
+                match built
+                    .boxes
+                    .as_ref()
+                    .map(|(boxes, _)| boxes.cluster(cluster.text_range()))
+                {
+                    None | Some(mixed::Cluster::Text(_)) => used.push(cluster.style().brush),
+                    Some(mixed::Cluster::Joiner) => {}
+                    Some(mixed::Cluster::Box(index)) => {
+                        let boxes = &built.boxes.as_ref().expect("boxes").0;
+                        used.extend(
+                            boxes.boxes[index]
+                                .characters
+                                .iter()
+                                .map(|character| character.span),
+                        );
+                    }
+                }
+            }
         }
         let (height, baseline, size) = if used.is_empty() {
             vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height)
@@ -345,6 +454,7 @@ pub(super) fn read(
         layout,
         spans,
         natural,
+        boxes,
     } = built;
     let text: &str = &paragraph.text;
     let utf16 = Utf16::new(text);
@@ -367,23 +477,86 @@ pub(super) fn read(
         let mut x = metrics.offset + metrics.inline_min_coord;
         let line_x = x;
         let mut word_spacing = 0.0f32;
-        // The clusters, in visual order, and the cluster of each glyph.
+        // The clusters, in visual order, and the cluster of each glyph:
+        // [`DROPPED`] for a word joiner's, which is left out.
         let mut owners: Vec<u32> = Vec::new();
+        let mut kept = 0u32;
+        // Where the box before ends, in dots, while the clusters are a box's.
+        let mut box_end: Option<i64> = None;
         for run in line.runs() {
             for cluster in run.visual_clusters() {
                 let span = cluster.style().brush;
                 let index = out.clusters.len() as u32;
-                let first_glyph = glyph_start + owners.len() as u32;
+                let first_glyph = glyph_start + kept;
+                let range = match boxes
+                    .as_ref()
+                    .map(|(boxes, _)| boxes.cluster(cluster.text_range()))
+                {
+                    None => cluster.text_range(),
+                    Some(mixed::Cluster::Text(range)) => range,
+                    Some(mixed::Cluster::Joiner) => {
+                        // Shaped into the character before it, as a ligature
+                        // of two clusters sharing its advance, a word joiner
+                        // gives its share back to that character's cluster;
+                        // after a box, the cluster after the box takes it.
+                        if box_end.is_none()
+                            && let Some(before) = out.clusters[cluster_start as usize..].last_mut()
+                        {
+                            before.advance += cluster.advance();
+                        }
+                        owners.extend(cluster.glyphs().map(|_| DROPPED));
+                        natural_index += usize::from(natural.is_some());
+                        x += cluster.advance();
+                        continue;
+                    }
+                    Some(mixed::Cluster::Box(piece)) => {
+                        let (boxes, dpi) = boxes.as_ref().expect("boxes");
+                        let start = box_end.unwrap_or_else(|| {
+                            // The box's left edge on the nearest dot; the
+                            // cluster before it ends there, its glyphs
+                            // where parley placed them, so that the line's
+                            // clusters still tile it.
+                            let start = dots(x, *dpi);
+                            if let Some(before) = out.clusters[cluster_start as usize..].last_mut()
+                            {
+                                before.advance += mixed::micrometres(start, *dpi) - x;
+                            }
+                            start
+                        });
+                        box_end = Some(box_clusters(
+                            &mut out.clusters,
+                            &boxes.boxes[piece],
+                            start,
+                            *dpi,
+                            BoxContext {
+                                text,
+                                utf16: &utf16,
+                                glyphs: first_glyph,
+                                soft_wrap: cluster.is_soft_line_break(),
+                            },
+                        ));
+                        natural_index += usize::from(natural.is_some());
+                        x += cluster.advance();
+                        continue;
+                    }
+                };
+                // After a box, the cluster starts where the box's last cell
+                // ends and ends where parley ends it.
+                let at = box_end
+                    .take()
+                    .zip(boxes.as_ref())
+                    .map_or(x, |(end, (_, dpi))| mixed::micrometres(end, *dpi));
                 let mut missing = false;
                 for glyph in cluster.glyphs() {
                     missing |= glyph.id == 0;
                     owners.push(index);
+                    kept += 1;
                 }
                 // A control character, such as a tab, which the face draws
                 // as its `.notdef`, is drawn as nothing, by the scene as by
                 // the canvas: it is not missing from the face.
                 let control = text
-                    .get(cluster.text_range())
+                    .get(range.clone())
                     .is_some_and(|text| !text.is_empty() && text.chars().all(char::is_control));
                 let missing = missing && !control;
                 let mut flags = ClusterFlags::default();
@@ -414,11 +587,11 @@ pub(super) fn read(
                     natural_index += 1;
                 }
                 out.clusters.push(Cluster {
-                    text: utf16.range(cluster.text_range()),
-                    x,
-                    advance,
+                    text: utf16.range(range),
+                    x: at,
+                    advance: advance + x - at,
                     span,
-                    glyphs: first_glyph..glyph_start + owners.len() as u32,
+                    glyphs: first_glyph..glyph_start + kept,
                     flags,
                 });
                 x += advance;
@@ -438,6 +611,9 @@ pub(super) fn read(
             for glyph in glyph_run.positioned_glyphs() {
                 let cluster = owners.get(glyph_index).copied().unwrap_or(cluster_start);
                 glyph_index += 1;
+                if cluster == DROPPED {
+                    continue;
+                }
                 out.glyphs.push(Glyph {
                     id: glyph.id,
                     x: glyph.x,
@@ -446,6 +622,10 @@ pub(super) fn read(
                     cluster,
                 });
             }
+            if out.glyphs.len() as u32 == first && boxes.is_some() {
+                // A run of word joiners alone.
+                continue;
+            }
             out.glyph_runs.push(GlyphRun {
                 span: glyph_run.style().brush,
                 glyphs: first..out.glyphs.len() as u32,
@@ -453,7 +633,10 @@ pub(super) fn read(
         }
         debug_assert_eq!(glyph_index, owners.len());
 
-        let range = line.text_range();
+        let range = match &boxes {
+            Some((boxes, _)) => boxes.paragraph_range(line.text_range()),
+            None => line.text_range(),
+        };
         let end = match line.break_reason() {
             BreakReason::None => LineEnd::Paragraph,
             BreakReason::Explicit => LineEnd::Break,
@@ -519,6 +702,73 @@ pub(super) fn read(
     out.height = top;
     out.spans = spans;
     out
+}
+
+/// The owner of a word joiner's glyph, which is left out.
+const DROPPED: u32 = u32::MAX;
+
+/// `micrometres` from the content box's left edge, rounded to its nearest
+/// dot at `dpi`.
+#[allow(clippy::cast_possible_truncation)]
+fn dots(micrometres: f32, dpi: u16) -> i64 {
+    (f64::from(micrometres) * f64::from(dpi) / 25_400.0).round() as i64
+}
+
+/// What [`box_clusters`] reads of the paragraph.
+struct BoxContext<'a> {
+    /// The paragraph's text.
+    text: &'a str,
+    utf16: &'a Utf16,
+    /// The index the next glyph would have: a box draws none.
+    glyphs: u32,
+    /// Whether the line wraps after the box.
+    soft_wrap: bool,
+}
+
+/// Pushes one cluster for each character of `piece`, the first at `start`
+/// dots, each after the one before by its advance in whole dots; gives
+/// where the last one ends, in dots.
+fn box_clusters(
+    clusters: &mut Vec<Cluster>,
+    piece: &mixed::BitmapBox,
+    start: i64,
+    dpi: u16,
+    context: BoxContext<'_>,
+) -> i64 {
+    let mut pen = start;
+    let last = piece.characters.len().saturating_sub(1);
+    for (at, character) in piece.characters.iter().enumerate() {
+        let space = character.character.is_whitespace();
+        let after_space = context.text[..character.range.start]
+            .chars()
+            .next_back()
+            .is_none_or(char::is_whitespace);
+        let mut flags = ClusterFlags::default();
+        for (on, flag) in [
+            (
+                matches!(character.character, ' ' | '\u{A0}'),
+                ClusterFlags::SPACE,
+            ),
+            (!space && after_space, ClusterFlags::WORD_START),
+            (context.soft_wrap && at == last, ClusterFlags::SOFT_WRAP),
+            // Outside ASCII, a character takes its cell and draws nothing.
+            (!character.character.is_ascii(), ClusterFlags::MISSING),
+        ] {
+            if on {
+                flags = flags.union(flag);
+            }
+        }
+        clusters.push(Cluster {
+            text: context.utf16.range(character.range.clone()),
+            x: mixed::micrometres(pen, dpi),
+            advance: mixed::micrometres(character.advance, dpi),
+            span: character.span,
+            glyphs: context.glyphs..context.glyphs,
+            flags,
+        });
+        pen = pen.saturating_add(character.advance);
+    }
+    pen
 }
 
 /// A line that wraps after a soft hyphen: the hyphen the line's last
@@ -694,8 +944,13 @@ mod tests {
                         wrap,
                         scale,
                     };
-                    let runs = engine.prepare(&request).expect("the story's runs");
-                    let frame_of = Frame { width, wrap, scale };
+                    let runs = engine.prepare(&request, false).expect("the story's runs");
+                    let frame_of = Frame {
+                        width,
+                        wrap,
+                        scale,
+                        dpi: None,
+                    };
                     for paragraph in story::paragraphs(&story, &runs) {
                         let built = build(
                             &mut engine.layouts,

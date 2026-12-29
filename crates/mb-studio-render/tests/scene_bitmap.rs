@@ -622,24 +622,11 @@ fn a_profile_without_a_dpi_lays_the_face_out_at_the_canvas_s_dpi() {
     );
 }
 
-/// A story that mixes the bitmap face with an outline face is not drawn
-/// yet (story E4-51): it is pending, as the layout's `layout.bitmap_pending`
-/// on its first run in the bitmap face where the build lays text out (story
-/// E4-12), and as `scene.text_pending` where it cannot, as the crate
-/// archive's.
-#[test]
-fn a_story_that_mixes_faces_is_pending() {
-    let frames = vec![(
-        at(10000, 10000, 40000, 12000),
-        "no-wrap",
-        "top",
-        json!({}),
-        "Bitmap and outline",
-        json!([{ "text": "Bitmap and " }, { "text": "outline", "font": "f-outline" }]),
-    )];
-    let mut value = document(&frames, &[]);
+/// `value` with an outline face, `f-outline`, the `leaflet-a5` label's
+/// `f-sans`, and its resource.
+fn with_outline(mut value: Value) -> Value {
     let label = read_value("leaflet-a5.json");
-    let face = label["fonts"]
+    let mut face = label["fonts"]
         .as_array()
         .unwrap()
         .iter()
@@ -647,7 +634,6 @@ fn a_story_that_mixes_faces_is_pending() {
         .unwrap()
         .clone();
     let sha256 = face["source"]["resource"].clone();
-    let mut face = face;
     face["id"] = json!("f-outline");
     value["fonts"].as_array_mut().unwrap().push(face);
     value["resources"] = json!(
@@ -659,24 +645,211 @@ fn a_story_that_mixes_faces_is_pending() {
             .cloned()
             .collect::<Vec<_>>()
     );
-    let document = validated(value);
-    let (_, pending) =
-        build_page_partial_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
-    let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
-    #[cfg(feature = "text-layout")]
-    assert_eq!(
-        codes,
-        [SceneErrorCode::Layout(
-            mb_studio_render::layout::LayoutError {
-                code: mb_studio_render::layout::LayoutErrorCode::BitmapPending,
-                font: Some(0),
-                run: Some(0),
+    value
+}
+
+/// The page's [`BitmapText`] items of the element at `index`, and its glyph
+/// runs' texts, in the order its group draws them.
+#[cfg(feature = "text-layout")]
+fn drawn(scene: &PageScene, index: usize) -> (Vec<BitmapText>, Vec<String>) {
+    use mb_studio_render::scene::Item;
+    let mut texts = Vec::new();
+    let mut runs = Vec::new();
+    for item in &scene.items {
+        let Item::Group(group) = item else { continue };
+        if group.element != Some(index) {
+            continue;
+        }
+        for item in &group.items {
+            match item {
+                Item::BitmapText(text) => texts.push(text.clone()),
+                Item::GlyphRun(run) => runs.push(run.text.clone()),
+                _ => {}
             }
-        )]
-    );
-    #[cfg(not(feature = "text-layout"))]
-    assert_eq!(codes, [SceneErrorCode::TextPending]);
-    assert!(codes[0].is_pending());
+        }
+    }
+    (texts, runs)
+}
+
+/// The cells and rules of `text` from its first cell's top left dot.
+#[cfg(feature = "text-layout")]
+fn relative(text: &BitmapText) -> (Vec<BitmapCell>, Vec<DotRect>) {
+    let (x, y) = text.cells.first().map_or((0, 0), |cell| (cell.x, cell.y));
+    (
+        text.cells
+            .iter()
+            .map(|cell| BitmapCell {
+                x: cell.x - x,
+                y: cell.y - y,
+                ..cell.clone()
+            })
+            .collect(),
+        text.rules
+            .iter()
+            .map(|rule| DotRect {
+                x: rule.x - x,
+                y: rule.y - y,
+                ..*rule
+            })
+            .collect(),
+    )
+}
+
+/// Story E4-51: a story that mixes the bitmap face with an outline face is
+/// drawn, its outline runs as glyph runs and its runs in the bitmap face as
+/// [`BitmapText`] items, at 203 and at 300 dpi. Each character in the face
+/// is drawn with v5's cell for its run, wherever parley places it: the bits,
+/// scale, slant, advance and underline in dots v5 prints for the run alone,
+/// held to v5's dots here. Without `text-layout`, the frame is
+/// `scene.text_pending`, as outline text is.
+#[test]
+fn a_story_that_mixes_faces_draws_v5_s_cells_for_its_bitmap_runs() {
+    let bitmap = json!({
+        "size": 4000, "italic": true, "underline": true, "letterSpacing": 200, "color": "#404040",
+    });
+    for dpi in [203, 300] {
+        let mut mixed_run = bitmap.clone();
+        mixed_run["text"] = json!("Bitmap mixed");
+        mixed_run["font"] = json!("f-builtin");
+        let frames = vec![
+            (
+                at(10000, 10000, 80000, 12000),
+                "no-wrap",
+                "middle",
+                json!({ "font": "f-outline", "size": 3000 }),
+                "AA Bitmap mixed end",
+                json!([{ "text": "AA " }, mixed_run, { "text": " end" }]),
+            ),
+            (
+                at(10000, 30000, 80000, 12000),
+                "no-wrap",
+                "middle",
+                bitmap.clone(),
+                "Bitmap mixed",
+                Value::Null,
+            ),
+        ];
+        let mut value = with_outline(document(&frames, &[]));
+        value["outputs"][0]["dpi"] = json!(dpi);
+        let document = validated(value);
+        let (scene, pending) =
+            build_page_partial_by_id(&document, "p1", "o-thermal", &SceneOptions::default())
+                .unwrap();
+        #[cfg(not(feature = "text-layout"))]
+        {
+            let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
+            assert_eq!(codes, [SceneErrorCode::TextPending]);
+            assert!(codes[0].is_pending());
+            let _ = scene;
+        }
+        #[cfg(feature = "text-layout")]
+        {
+            assert!(pending.is_empty(), "{pending:?}");
+            // The run alone prints v5's dots.
+            let mut alone = serde_json::to_value(&document).unwrap();
+            alone["pages"][0]["elements"][0]["visible"] = json!(false);
+            let alone = validated(alone);
+            let (dots, _, inked) = differences(&alone, "p1", "o-thermal");
+            assert!(inked > 0 && dots.is_empty(), "{dpi}: {dots:?}");
+            let (texts, runs) = drawn(&scene, 0);
+            assert_eq!(runs, ["AA ", " end"], "{dpi}");
+            let [text] = texts.as_slice() else {
+                panic!("{dpi}: {texts:?}");
+            };
+            let (v5, _) = drawn(&scene, 1);
+            let [v5] = v5.as_slice() else {
+                panic!("{dpi}: {v5:?}");
+            };
+            assert!((text.dot - 25_400.0 / f64::from(dpi)).abs() < 0.000_5);
+            assert_eq!(
+                (text.dot, text.scale, text.slant, &text.colour),
+                (v5.dot, v5.scale, v5.slant, &v5.colour),
+                "{dpi}"
+            );
+            assert_eq!(text.slant, 213);
+            // 4 mm is 32 dots at 203 dpi and 47 at 300: a scale of 4 or 5.
+            assert_eq!(text.scale, if dpi == 203 { 4 } else { 5 });
+            assert_eq!(relative(text), relative(v5), "{dpi}");
+            assert_eq!(text.cells.len(), "Bitmapmixed".len());
+            let [rule] = text.rules.as_slice() else {
+                panic!("{dpi}: {:?}", text.rules);
+            };
+            // Each cell 8 x scale dots plus 0.2 mm of letter spacing, which
+            // is 2 dots at 203 dpi and at 300, across the 12 characters.
+            let advance = 8 * i64::from(text.scale) + 2;
+            assert_eq!(rule.width, 12 * advance, "{dpi}");
+            assert_eq!(rule.height, i64::from(text.scale));
+            // The rule from the baseline down, the cells standing on it.
+            assert_eq!(rule.y, text.cells[0].y + 8 * i64::from(text.scale));
+            // Clipped to the frame's box on dots.
+            assert!(text.clip.is_some_and(|clip| clip.height.is_some()));
+        }
+    }
+}
+
+/// Story E4-51: in a frame that wraps, a run in the bitmap face longer than
+/// the frame's width, between two outline runs, breaks only at its spaces:
+/// each of its lines holds whole words of it, and its cells stand on whole
+/// dots, one line's cells a line below the one before.
+#[cfg(feature = "text-layout")]
+#[test]
+fn a_bitmap_run_between_outline_runs_breaks_only_at_its_spaces() {
+    let words = "the bitmap run is longer than the frame is wide";
+    let text = format!("Outline {words} outline");
+    let frames = vec![(
+        at(10000, 10000, 30000, 40000),
+        "word-wrap",
+        "top",
+        json!({ "font": "f-outline", "size": 3000 }),
+        text.as_str(),
+        json!([
+            { "text": "Outline " },
+            { "text": words, "font": "f-builtin", "size": 3000 },
+            { "text": " outline" },
+        ]),
+    )];
+    let document = validated(with_outline(document(&frames, &[])));
+    let scene = build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+    let (texts, runs) = drawn(&scene, 0);
+    assert_eq!(runs.concat(), "Outline  outline");
+    let cells: Vec<&BitmapCell> = texts.iter().flat_map(|text| &text.cells).collect();
+    // 3 mm is 24 dots at 203 dpi, a scale of 3: one cell for each character
+    // but the spaces, 39 of them.
+    assert_eq!(cells.len(), words.replace(' ', "").len());
+    let rows: Vec<i64> = {
+        let mut rows: Vec<i64> = cells.iter().map(|cell| cell.y).collect();
+        rows.dedup();
+        rows
+    };
+    // The frame is 240 dots wide, ten cells of 24: the run takes lines.
+    assert!(rows.len() >= 4, "{rows:?}");
+    // Each line of cells, read back by their glyphs, is whole words of the
+    // run, the gaps between them one cell for each space.
+    let glyph = |rows: [u8; 8]| {
+        (b'!'..=b'~')
+            .map(char::from)
+            .find(|character| {
+                font8x8::UnicodeFonts::get(&font8x8::BASIC_FONTS, *character) == Some(rows)
+            })
+            .expect("an ASCII glyph")
+    };
+    let mut lines: Vec<String> = Vec::new();
+    for row in &rows {
+        let line: Vec<&&BitmapCell> = cells.iter().filter(|cell| cell.y == *row).collect();
+        let mut out = String::new();
+        for (index, cell) in line.iter().enumerate() {
+            if index > 0 {
+                let gap = (cell.x - line[index - 1].x) / 24 - 1;
+                out.push_str(&" ".repeat(usize::try_from(gap).unwrap()));
+            }
+            out.push(glyph(cell.rows));
+        }
+        lines.push(out);
+    }
+    assert_eq!(lines.join(" "), words, "{lines:?}");
+    for pair in rows.windows(2) {
+        assert!(pair[1] > pair[0]);
+    }
 }
 
 fn text(cells: Vec<BitmapCell>, slant: u16, clip: Option<DotClip>) -> BitmapText {

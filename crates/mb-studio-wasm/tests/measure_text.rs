@@ -11,15 +11,15 @@
 //!   document's preview record: of their 40 text frames, the one in the
 //!   corpus's stand-in face, which the layout reads since story E4-12, and
 //!   the 36 in the bitmap face alone, which it lays out on whole dots at the
-//!   request's dpi since story E4-11, give their lines, and the 3 that mix
-//!   the bitmap face with an outline face give `layout.bitmap_pending` until
-//!   story E4-51.
+//!   request's dpi since story E4-11, and the 3 that mix the bitmap face
+//!   with an outline face, its cells on whole dots since story E4-51, give
+//!   their lines.
 //! - Each piece in the bitmap face carries what its cells are drawn with
 //!   (decision 19 of the E4 stories): its dot, scale, advance, slant,
 //!   underline and each character's rows. Drawn from its content box
-//!   placed on dots, the pieces of every frame in the face of the converted
-//!   goldens light the dots of its scene's `BitmapText::rectangles`, but
-//!   for the 3 stories that mix faces, which wait for story E4-51.
+//!   placed on dots, the pieces of every frame with text in the face of the
+//!   converted goldens light the dots of its scene's
+//!   `BitmapText::rectangles`.
 //! - A character that the run's face lacks is a `missing` piece of its
 //!   own, and a control character a `control` piece; a ligature across two
 //!   runs is one piece; a line that wraps at a soft hyphen gives the hyphen
@@ -346,18 +346,18 @@ fn golden(path: &str) -> (StudioDocument, Value) {
 /// Acceptance: each text frame of the converted goldens gives through the
 /// request what `layout_frame` gives the frame in its document, filled with
 /// the document's preview record, at the request's dpi: its lines, as the
-/// frame in the corpus's stand-in face does since story E4-12 and the
-/// frames in the bitmap face alone since story E4-11, or the same refusal
-/// at the same font's source, as `layout.bitmap_pending` for a story that
-/// mixes the bitmap face with an outline face until story E4-51.
+/// frame in the corpus's stand-in face does since story E4-12, the frames
+/// in the bitmap face alone since story E4-11 and those that mix it with an
+/// outline face since story E4-51, or the same refusal at the same font's
+/// source.
 #[test]
 fn every_golden_text_frame_gives_the_native_lines() {
     let mut frames = 0;
     let mut laid_out = 0;
     // The frames laid out in the bitmap face alone, at the request's dpi.
     let mut bitmap = 0;
-    // The frames refused in the bitmap face and for an unreadable font.
-    let mut refused_by = [0; 2];
+    // The frames refused for an unreadable font.
+    let mut unreadable = 0;
     let mut entries: Vec<_> = fs::read_dir(workspace().join(CORPUS))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -460,9 +460,23 @@ fn every_golden_text_frame_gives_the_native_lines() {
                         check_pieces(&at, &metrics);
                         // Each piece in the bitmap face carries its cells,
                         // and no other piece does.
-                        let face = request.get("dpi").is_some();
+                        let in_face = |run: Option<u64>| {
+                            let story = &request["story"];
+                            let font = run
+                                .and_then(|run| story["runs"][run as usize]["font"].as_str())
+                                .or(story["defaults"]["font"].as_str());
+                            request["fonts"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .any(|candidate| {
+                                    candidate["id"].as_str() == font
+                                        && candidate["source"].get("builtin").is_some()
+                                })
+                        };
                         for line in metrics["lines"].as_array().unwrap() {
                             for piece in line["pieces"].as_array().unwrap() {
+                                let face = in_face(piece["run"].as_u64());
                                 assert_eq!(piece.get("bitmap").is_some(), face, "{at}");
                             }
                         }
@@ -479,7 +493,6 @@ fn every_golden_text_frame_gives_the_native_lines() {
                         let refused = refusal(&request);
                         assert_eq!(refused.code().as_str(), error.code.as_str(), "{at}");
                         let source = match refused.code() {
-                            ErrorCode::LayoutBitmapPending => "builtin",
                             ErrorCode::LayoutFontUnreadable => "resource",
                             other => panic!("{at}: {}", other.as_str()),
                         };
@@ -492,17 +505,7 @@ fn every_golden_text_frame_gives_the_native_lines() {
                             .unwrap();
                         let font = &filled.fonts[error.font.unwrap()];
                         assert_eq!(request["fonts"][index]["id"], font.id.as_str(), "{at}");
-                        // Only a story that mixes the bitmap face with an
-                        // outline face is pending (story E4-51).
-                        if source == "builtin" {
-                            let resource = request["fonts"]
-                                .as_array()
-                                .unwrap()
-                                .iter()
-                                .any(|font| font["source"].get("resource").is_some());
-                            assert!(resource, "{at}: the bitmap face alone is pending");
-                        }
-                        refused_by[usize::from(source == "resource")] += 1;
+                        unreadable += 1;
                     }
                 }
             }
@@ -510,7 +513,7 @@ fn every_golden_text_frame_gives_the_native_lines() {
     }
     eprintln!(
         "{frames} text frames: {laid_out} laid out, {bitmap} of them in the bitmap face, \
-         {refused_by:?} refused"
+         {unreadable} refused"
     );
     assert!(frames > 30, "{frames} text frames");
     assert!(
@@ -575,7 +578,13 @@ fn piece_dots(metrics: &Value, origin: (i64, i64), clip: DotClip) -> BTreeSet<(i
         }
     };
     for line in metrics["lines"].as_array().unwrap() {
-        for piece in line["pieces"].as_array().unwrap() {
+        // A piece in an outline face draws glyphs (story E4-51).
+        let in_face = line["pieces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|piece| piece.get("bitmap").is_some());
+        for piece in in_face {
             let bitmap = &piece["bitmap"];
             let dot = bitmap["dot"].as_f64().unwrap();
             let whole = |micrometres: &Value| {
@@ -633,14 +642,15 @@ fn piece_dots(metrics: &Value, origin: (i64, i64), clip: DotClip) -> BTreeSet<(i
 /// the canvas shows, at decision 20's dpi, which the request passes; each
 /// piece carries the scene's dot. The stories that mix the bitmap face with
 /// an outline face (`text`'s `runs` and `runs-shared-face`, `resources`'
-/// `shared-face`) are left out until story E4-51 lays them out, and so are
-/// the frames the scene draws no cells for: the hidden ones of `common` and
+/// `shared-face`) are among them since story E4-51, their pieces in the face
+/// held to the scene's cells beside its glyph runs. The frames the scene
+/// draws no cells for are left out: the hidden ones of `common` and
 /// `groups`, and the two of `groups` in zones below its page, whose cells
 /// cannot show on it.
 #[test]
 fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
     let mut drawn = 0;
-    let mut mixed = Vec::new();
+    let mut mixed = 0;
     let mut undrawn = Vec::new();
     let mut entries: Vec<_> = fs::read_dir(workspace().join(CORPUS))
         .unwrap()
@@ -650,6 +660,17 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
     entries.sort();
     for name in entries {
         let (document, value) = golden(&format!("{CORPUS}/{name}"));
+        // The outline faces of the stories that mix faces, which the
+        // module reads from its store.
+        for resource in value["resources"].as_array().into_iter().flatten() {
+            use base64::Engine as _;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(resource["dataBase64"].as_str().unwrap())
+                .unwrap();
+            let sha256 = resource["sha256"].as_str().unwrap();
+            let media = resource["mediaType"].as_str().unwrap();
+            mb_studio_wasm::put_resource(sha256, media, bytes).unwrap();
+        }
         let record: Option<BTreeMap<String, String>> =
             value["data"].get("records").map(|records| {
                 let index = value["data"]["previewRecord"].as_u64().unwrap_or(0) as usize;
@@ -686,10 +707,7 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
                 if !fonts.iter().any(builtin) {
                     continue;
                 }
-                if !fonts.iter().all(builtin) {
-                    mixed.push(format!("{name} {}", element["story"]));
-                    continue;
-                }
+                mixed += usize::from(!fonts.iter().all(builtin));
                 request["dpi"] = json!(dpi);
                 if let Some(record) = &record {
                     request["record"] = json!(record);
@@ -733,7 +751,12 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
                         }
                     }
                     for line in metrics["lines"].as_array().unwrap() {
-                        for piece in line["pieces"].as_array().unwrap() {
+                        let in_face = line["pieces"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .filter(|piece| piece.get("bitmap").is_some());
+                        for piece in in_face {
                             let bitmap = &piece["bitmap"];
                             assert_eq!(bitmap["dot"].as_f64(), Some(first.dot), "{at}");
                             let scale = bitmap["scale"].as_u64().unwrap();
@@ -762,17 +785,11 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
         }
     }
     // Every group with cells, those that `layout_bitmap.rs` holds to their
-    // scene's cells: 32 frames, `media-rectangle`'s `in-zone` drawn twice,
-    // by its zone and by the zone that clones it.
-    assert_eq!(drawn, 33);
-    assert_eq!(
-        mixed,
-        [
-            "resources.mbs.json \"shared-face\"",
-            "text.mbs.json \"runs\"",
-            "text.mbs.json \"runs-shared-face\"",
-        ]
-    );
+    // scene's cells: 35 frames, `media-rectangle`'s `in-zone` drawn twice,
+    // by its zone and by the zone that clones it, the 3 that mix faces among
+    // them.
+    assert_eq!(drawn, 36);
+    assert_eq!(mixed, 3);
     assert_eq!(
         undrawn,
         [

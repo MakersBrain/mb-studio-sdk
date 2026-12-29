@@ -36,8 +36,8 @@ use mb_studio_render::model::{
     Container, DocumentLimits, Element, Story, StudioDocument, validate_value,
 };
 use mb_studio_render::scene::{
-    Clip, DotClip, Geometry, Glyph, GlyphOutlines, GlyphRun, Group, Item, PageScene, PathCommand,
-    Point, Rect, SceneErrorCode, SceneOptions, Transform, build_page_by_id,
+    BitmapText, Clip, DotClip, Geometry, Glyph, GlyphOutlines, GlyphRun, Group, Item, PageScene,
+    PathCommand, Point, Rect, SceneErrorCode, SceneOptions, Transform, build_page_by_id,
     build_page_partial_by_id, path_length,
 };
 use mb_studio_render::store::{ResourceStore, sha256_hex};
@@ -496,7 +496,8 @@ fn characters_past_the_end_are_not_drawn_and_the_layout_overflows() {
 /// A story in the bitmap face is set straight in its frame and turned by its
 /// rotation, as v5 prints it (E1 decision T8): in whole dots, clipped to its
 /// box on dots (story E4-11, decision 22). So is a story that mixes it with
-/// an outline face, clipped to its box: pending until story E4-51.
+/// an outline face, clipped to its box, its run in the face in whole dots
+/// beside its glyph runs (story E4-51).
 #[test]
 fn a_story_in_the_bitmap_face_stays_straight() {
     let store = store();
@@ -519,11 +520,7 @@ fn a_story_in_the_bitmap_face_stays_straight() {
         index_of(&document, "text-arch"),
         index_of(&document, "text-rotated"),
     );
-    let codes: Vec<_> = pending
-        .iter()
-        .map(|error| (error.element.unwrap(), error.code.as_str()))
-        .collect();
-    assert_eq!(codes, [(arch, "layout.bitmap_pending")]);
+    assert!(pending.is_empty(), "{pending:?}");
     // The rotated frame turned by its own rotation, not along its path, its
     // clip in its one bitmap text, not its group: the frame's box, 60 by
     // 10 mm at (110, 110) mm, on dots as story E4-11 places it, at decision
@@ -569,6 +566,22 @@ fn a_story_in_the_bitmap_face_stays_straight() {
         }))
     );
     assert_eq!(mixed.transform, None);
+    let cells: Vec<&BitmapText> = mixed
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::BitmapText(text) => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert!(!runs(mixed).is_empty());
+    assert!(!cells.is_empty() && cells.iter().all(|text| !text.cells.is_empty()));
+    // On the dots of decision 20's 300 dpi, clipped to the box on dots.
+    assert!(
+        cells
+            .iter()
+            .all(|text| (text.dot - 25_400.0 / 300.0).abs() < 0.000_5 && text.clip.is_some())
+    );
 }
 
 /// A path that names nothing, or names an element that is not a path, which

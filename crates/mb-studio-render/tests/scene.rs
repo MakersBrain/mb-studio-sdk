@@ -76,22 +76,6 @@ fn mixed_tags() -> StudioDocument {
     validated(value)
 }
 
-/// The code of the name of [`mixed_tags`], which mixes the bitmap face with
-/// an outline face: what the scene does not draw yet (story E4-51). A build
-/// that lays text out (`text-layout`, story E4-12) gives the layout's
-/// `layout.bitmap_pending`, on the bitmap face's font and run; one that
-/// cannot, the crate archive's, `scene.text_pending`.
-fn mixed_pending() -> SceneErrorCode {
-    #[cfg(feature = "text-layout")]
-    return SceneErrorCode::Layout(mb_studio_render::layout::LayoutError {
-        code: mb_studio_render::layout::LayoutErrorCode::BitmapPending,
-        font: Some(1),
-        run: Some(1),
-    });
-    #[cfg(not(feature = "text-layout"))]
-    return SceneErrorCode::TextPending;
-}
-
 /// The groups at the top of a scene: one per element drawn.
 fn groups(scene: &PageScene) -> Vec<&Group> {
     scene
@@ -504,70 +488,86 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
     // The price tags' name, element 0, made to mix the bitmap face with its
     // outline face; the price, in the outline face, and the barcode follow.
+    // A build that lays text out draws the name (story E4-51), "Mug, " as a
+    // glyph run and "cup" as cells, and the price (story E4-12).
     let document = mixed_tags();
-    let error = build_page_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap_err();
-    assert_eq!(
-        error,
-        SceneError {
-            code: mixed_pending(),
-            page: Some(0),
-            element: Some(0),
-            dots: None,
-        }
-    );
-    assert!(error.code.is_pending());
     #[cfg(feature = "text-layout")]
     {
-        assert_eq!(error.code.as_str(), "layout.bitmap_pending");
-        assert_eq!(
-            error.to_string(),
-            "layout.bitmap_pending: The layout lays out the bitmap face only in a text frame, \
-             and not yet beside an outline face. (page 0, element 0)"
-        );
+        let scene = build_page_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap();
+        let groups = groups(&scene);
+        let runs: Vec<&str> = groups[0]
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::GlyphRun(run) => Some(run.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(runs, ["Mug, "]);
+        let cells: usize = groups[0]
+            .items
+            .iter()
+            .map(|item| match item {
+                Item::BitmapText(text) => text.cells.len(),
+                _ => 0,
+            })
+            .sum();
+        assert_eq!(cells, 3);
+        assert!(!groups[1].items.is_empty());
+        assert_eq!(groups[2].items.len(), 1);
     }
+    // A build that cannot lay text out, the crate archive's, leaves both
+    // text frames pending, `scene.text_pending`: one of what the scene does
+    // not draw yet, an error of its own.
     #[cfg(not(feature = "text-layout"))]
     {
+        let error =
+            build_page_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap_err();
+        assert_eq!(
+            error,
+            SceneError {
+                code: SceneErrorCode::TextPending,
+                page: Some(0),
+                element: Some(0),
+                dots: None,
+            }
+        );
+        assert!(error.code.is_pending());
         assert_eq!(error.code.as_str(), "scene.text_pending");
         assert_eq!(
             error.to_string(),
             "scene.text_pending: The scene does not draw text yet. (page 0, element 0)"
         );
+        let (scene, pending) =
+            build_page_partial_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap();
+        let codes: Vec<_> = pending
+            .iter()
+            .map(|error| (error.element.unwrap(), error.code))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                (0, SceneErrorCode::TextPending),
+                (1, SceneErrorCode::TextPending)
+            ]
+        );
+        // Each undrawn element keeps its group, empty, in paint order, and a
+        // text frame that is not `auto-height` its clip.
+        let groups = groups(&scene);
+        let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
+        assert_eq!(elements, [Some(0), Some(1), Some(2)]);
+        assert!(groups[0].items.is_empty());
+        assert_eq!(
+            groups[0].clip,
+            Some(Clip::Rect(Rect {
+                x: 2000.0,
+                y: 1500.0,
+                width: 36000.0,
+                height: 7000.0
+            }))
+        );
+        assert_eq!(groups[2].items.len(), 1);
     }
-    let (scene, pending) =
-        build_page_partial_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap();
-    let codes: Vec<_> = pending
-        .iter()
-        .map(|error| (error.element.unwrap(), error.code))
-        .collect();
-    // A build that lays text out draws the price (story E4-12).
-    #[cfg(feature = "text-layout")]
-    assert_eq!(codes, [(0, mixed_pending())]);
-    #[cfg(not(feature = "text-layout"))]
-    assert_eq!(
-        codes,
-        [
-            (0, SceneErrorCode::TextPending),
-            (1, SceneErrorCode::TextPending)
-        ]
-    );
-    // Each undrawn element keeps its group, empty, in paint order, and a
-    // text frame that is not `auto-height` its clip.
-    let groups = groups(&scene);
-    let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
-    assert_eq!(elements, [Some(0), Some(1), Some(2)]);
-    assert!(groups[0].items.is_empty());
-    assert_eq!(
-        groups[0].clip,
-        Some(Clip::Rect(Rect {
-            x: 2000.0,
-            y: 1500.0,
-            width: 36000.0,
-            height: 7000.0
-        }))
-    );
-    #[cfg(feature = "text-layout")]
-    assert!(!groups[1].items.is_empty());
-    assert_eq!(groups[2].items.len(), 1);
 
     // The sampler's front page has a placed SVG and a polygon, which the
     // scene draws (stories E4-07 and E4-05): nothing is pending.

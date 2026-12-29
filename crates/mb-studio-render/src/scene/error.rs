@@ -4,14 +4,13 @@
 use std::fmt;
 
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
-use crate::layout::{LayoutError, LayoutErrorCode};
+use crate::layout::LayoutError;
 
 /// Why [`build_page`](super::build_page) refused a page.
 ///
-/// The codes whose names end in `Pending` are what the scene does not draw
+/// The code whose name ends in `Pending` is what the scene does not draw
 /// yet: [`TextPending`](Self::TextPending), in a build that cannot lay text
-/// out, and the layout's `layout.bitmap_pending`
-/// ([`Layout`](Self::Layout)), until stories E4-11 and E4-51.
+/// out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum SceneErrorCode {
@@ -74,18 +73,15 @@ pub enum SceneErrorCode {
     /// frames (story E4-12), set along a path too (story E4-13), and never
     /// gives this code. A frame all in the bitmap face is drawn in every
     /// build (story E4-11), along a path or not, as it is set straight; one
-    /// that mixes it with an outline face is pending in every build until
-    /// story E4-51.
+    /// that mixes it with an outline face is drawn with the others (story
+    /// E4-51), and pending without the feature.
     TextPending,
     /// A text frame whose story could not be laid out (story E4-12): the
     /// layout's own error, with the index of the font or the run it is on.
-    /// Its code is the layout's ([`LayoutErrorCode::as_str`]), such as
+    /// Its code is the layout's ([`LayoutErrorCode::as_str`](crate::layout::LayoutErrorCode::as_str)), such as
     /// `resource.missing` for a font whose bytes are not available or
-    /// `layout.font_unreadable`. `layout.bitmap_pending`, a story that mixes
-    /// the bitmap face with an outline face, which story E4-51 lays out, is
-    /// one of what the scene does not draw yet
-    /// ([`is_pending`](Self::is_pending)); a story all in the bitmap face
-    /// never reaches the layout here (story E4-11).
+    /// `layout.font_unreadable`; a story all in the bitmap face never
+    /// reaches the layout here (story E4-11).
     #[cfg(all(feature = "text-layout", mb_studio_forks))]
     Layout(LayoutError),
 }
@@ -156,12 +152,7 @@ impl SceneErrorCode {
     /// refusing the page.
     #[must_use]
     pub const fn is_pending(self) -> bool {
-        match self {
-            Self::TextPending => true,
-            #[cfg(all(feature = "text-layout", mb_studio_forks))]
-            Self::Layout(error) => matches!(error.code, LayoutErrorCode::BitmapPending),
-            _ => false,
-        }
+        matches!(self, Self::TextPending)
     }
 }
 
