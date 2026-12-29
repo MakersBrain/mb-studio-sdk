@@ -6,7 +6,9 @@
 //! sampler of every setting the face reads to them, and checks what the
 //! projection cannot hand v5: the inset, a paragraph's own settings, a
 //! profile without a dpi (decision 20 of the E4 stories) and a story that
-//! mixes faces.
+//! mixes faces. It holds the page's bounds to v5's too: the cells the scene
+//! leaves out print nothing in v5, those it keeps reach each edge, and it
+//! refuses a glyph exactly where v5 does.
 #![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
@@ -808,4 +810,199 @@ fn only_the_cells_that_can_show_on_the_page_are_kept() {
     assert!(inked > 0);
     assert!(dots.is_empty(), "{} dots differ", dots.len());
     assert!(items(&large(89_100, 100_000, "auto-height", "W")).is_empty());
+}
+
+/// A 254 dpi thermal page `page` micrometres wide and high, a dot being
+/// 100 µm, holding one text frame `frame` (its box, and its turn as
+/// `rotation`) of `text` with the story's `defaults`, which does not wrap.
+fn on_dots(page: (i64, i64), frame: Value, defaults: Value, text: &str) -> StudioDocument {
+    let mut value = document(
+        &[(frame, "no-wrap", "top", defaults, text, Value::Null)],
+        &[],
+    );
+    value["pages"][0]["size"] = json!({ "width": page.0, "height": page.1 });
+    value["outputs"][0]["dpi"] = json!(254);
+    validated(value)
+}
+
+/// The page v5 prints for `document`, a byte per dot.
+fn v5_dots(document: &StudioDocument) -> Vec<u8> {
+    let options = ProjectOptions {
+        thermal: true,
+        ..ProjectOptions::default()
+    };
+    let projected = project_page(document, "p1", "o-thermal", &options).unwrap();
+    render::render_gray_with_limits(
+        &projected,
+        render::options_for_document(&projected),
+        &ProcessingLimits::default(),
+    )
+    .unwrap()
+    .pixels
+}
+
+/// The cells the scene keeps of the one line of [`on_dots`]'s frame, and
+/// the check that the characters it leaves out are those v5 prints nothing
+/// for: with each replaced by a space, v5 prints the same page, byte for
+/// byte. With how many characters it leaves out.
+fn kept_cells(
+    page: (i64, i64),
+    frame: &Value,
+    defaults: &Value,
+    text: &str,
+) -> (Vec<BitmapCell>, usize) {
+    let document = on_dots(page, frame.clone(), defaults.clone(), text);
+    let scene = build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+    let mut kept = Vec::new();
+    let mut cells = Vec::new();
+    for (_, item) in bitmap_texts(&scene) {
+        let clip = item.clip.unwrap();
+        let cell = 8 * i64::from(item.scale);
+        for drawn in &item.cells {
+            // The line starts at the box's left edge, a cell per character.
+            assert_eq!((drawn.x - clip.x) % cell, 0);
+            kept.push(usize::try_from((drawn.x - clip.x) / cell).unwrap());
+            cells.push(*drawn);
+        }
+    }
+    let replaced: String = text
+        .chars()
+        .enumerate()
+        .map(|(index, character)| {
+            if kept.contains(&index) {
+                character
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    let left_out = text.chars().count() - kept.len();
+    let full = v5_dots(&document);
+    let less = v5_dots(&on_dots(page, frame.clone(), defaults.clone(), &replaced));
+    assert!(full == less, "{frame}: a character left out prints in v5");
+    (cells, left_out)
+}
+
+/// The cells the scene leaves out of a frame are those v5 prints nothing
+/// for, and it keeps every cell that prints a dot on the page, at each edge:
+/// an italic cell left of the page whose top rows slant onto it, a cell in
+/// the page's last column and one in its last row, and in a turned frame
+/// the cells off the page that its turn brings onto it. On a page of 300 by
+/// 200 dots, in cells of 24 dots (an `M` lights its first column and its top
+/// row).
+#[test]
+fn the_cells_left_out_print_nothing_and_those_kept_reach_the_page_s_edges() {
+    let page = (30_000, 20_000);
+    let upright = json!({ "size": 2400 });
+    let italic = json!({ "size": 2400, "italic": true });
+    let xs = |cells: &[BitmapCell]| cells.iter().map(|cell| cell.x).collect::<Vec<_>>();
+    // Cells from 48 dots left of the page: the one at -24 lights dots 0
+    // and 1 with its slant, the one at -48 none.
+    let (cells, left_out) = kept_cells(page, &at(-4800, 5000, 12_000, 2400), &italic, "MMMMM");
+    assert_eq!(xs(&cells), [-24, 0, 24, 48]);
+    assert_eq!(left_out, 1);
+    // Upright, the cell at -24 lights nothing on the page.
+    let (cells, _) = kept_cells(page, &at(-4800, 5000, 12_000, 2400), &upright, "MMMMM");
+    assert_eq!(xs(&cells), [0, 24, 48]);
+    // A cell in the last column, 299, and one past the page.
+    let (cells, left_out) = kept_cells(page, &at(27_500, 5000, 7200, 2400), &upright, "MMM");
+    assert_eq!(xs(&cells), [275, 299]);
+    assert_eq!(left_out, 1);
+    // A cell in the last row, 199, and one below the page.
+    let (cells, _) = kept_cells(page, &at(5000, 19_900, 7200, 2400), &upright, "MMM");
+    assert_eq!(
+        cells.iter().map(|cell| cell.y).collect::<Vec<_>>(),
+        [199; 3]
+    );
+    let (cells, left_out) = kept_cells(page, &at(5000, 20_000, 7200, 2400), &upright, "MMM");
+    assert!(cells.is_empty());
+    assert_eq!(left_out, 3);
+    // On a page of 200 by 300 dots, 20 cells from -140 to 316, turned a
+    // quarter about the page's centre: the cells from -92 to 268 can turn
+    // onto it, those off its sides too, and the 4 further out cannot.
+    let mut turned = at(-14_000, 13_800, 48_000, 2400);
+    turned["rotation"] = json!(90_000);
+    let (cells, left_out) = kept_cells((20_000, 30_000), &turned, &upright, &"M".repeat(20));
+    assert_eq!(xs(&cells), (-92..=268).step_by(24).collect::<Vec<_>>());
+    assert_eq!(left_out, 4);
+}
+
+/// Frames at and across every edge and corner of the page, upright and
+/// turned, leave out only characters that v5 prints nothing for.
+#[test]
+fn the_cells_left_out_print_nothing_in_v5() {
+    let page = (30_000, 20_000);
+    let text = "MWHT#@0QX".repeat(3);
+    let mut left_out = 0;
+    for rotation in [0, 90_000, 180_000, 15_000, 225_000] {
+        for (x, y) in [
+            (-60_000, 1000),
+            (-30_000, 8000),
+            (20_000, 1000),
+            (25_000, 17_000),
+            (-40_000, -1500),
+            (5000, 19_000),
+            (-50_000, 19_500),
+            (10_000, -2000),
+        ] {
+            for defaults in [
+                json!({ "size": 2400 }),
+                json!({ "size": 3200, "italic": true, "underline": true }),
+            ] {
+                let mut frame = at(x, y, 90_000, 3400);
+                frame["rotation"] = json!(rotation);
+                left_out += kept_cells(page, &frame, &defaults, &text).1;
+            }
+        }
+    }
+    assert!(left_out > 100, "{left_out} characters left out");
+}
+
+/// A glyph whose cell has as many dots as the page is drawn, as v5 draws
+/// it, and one with more refused: here 48 by 48 dots on a page of 96 by 24,
+/// and of 95 by 24.
+#[test]
+fn a_glyph_as_large_as_the_page_is_drawn() {
+    let drawn = on_dots(
+        (9600, 2400),
+        at(0, 0, 9600, 2400),
+        json!({ "size": 4800 }),
+        "M",
+    );
+    let (dots, scene, inked) = differences(&drawn, "p1", "o-thermal");
+    assert!(inked > 0);
+    assert!(dots.is_empty(), "{} dots differ", dots.len());
+    assert!(bitmap_texts(&scene).iter().all(|(_, text)| text.scale == 6));
+    let refused = on_dots(
+        (9500, 2400),
+        at(0, 0, 9500, 2400),
+        json!({ "size": 4800 }),
+        "M",
+    );
+    let error =
+        build_page_by_id(&refused, "p1", "o-thermal", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::Limit);
+}
+
+/// v5 refuses only a glyph that lights a dot: a space larger than the page,
+/// underlined, is drawn, its rule as v5 draws it. Here two cells of 200
+/// dots on a page of 50 by 300.
+#[test]
+fn a_space_larger_than_the_page_is_drawn() {
+    let document = on_dots(
+        (5000, 30_000),
+        at(0, 0, 40_000, 30_000),
+        json!({ "size": 20_000, "underline": true }),
+        "  ",
+    );
+    let (dots, scene, inked) = differences(&document, "p1", "o-thermal");
+    assert!(inked > 0);
+    assert!(dots.is_empty(), "{} dots differ", dots.len());
+    let texts = bitmap_texts(&scene);
+    assert!(
+        texts
+            .iter()
+            .all(|(_, text)| text.cells.is_empty() && text.scale == 25)
+    );
+    assert!(texts.iter().any(|(_, text)| !text.rules.is_empty()));
 }
