@@ -307,13 +307,17 @@ fn measurement_height_dots(doc: &Document, limits: &ProcessingLimits) -> Result<
                     + i64::from(stroke_extension_dots(element, doc.media.dpi))
                     + 2
             } else {
-                let diagonal = integer_sqrt_ceil(
-                    u64::try_from(i64::from(placement.w).pow(2) + i64::from(placement.h).pow(2))
-                        .unwrap_or(u64::MAX),
-                );
-                i64::from(placement.y + placement.h / 2)
-                    + i64::try_from(diagonal.div_ceil(2)).map_err(|_| RenderError::TooLarge)?
-                    + 3
+                // The lowest row a turned part can reach: the bottom of the square `rotate_layer`
+                // reads, which holds the reach of the part's stroke (story E3-21b).
+                let reach = parts(element)
+                    .into_iter()
+                    .map(|(part, _)| ink_extent(element, part, placement, doc.media.dpi).reach)
+                    .max()
+                    .unwrap_or(0);
+                i64::from(placement.y)
+                    + i64::from(placement.h) / 2
+                    + turn_radius(placement, reach)
+                    + 1
             };
             bottom = bottom.max(candidate);
         }
@@ -350,6 +354,8 @@ fn auto_height_dots(
             ink: Ink::BLACK,
             italic: false,
             underline: false,
+            // Laid out only: no glyph is drawn.
+            page_pixels: u64::MAX,
         };
         let height = runs::height(layout, &text_defaults(element), runs, doc, limits)?;
         return Ok(Some(height.max(placement.h)));
@@ -696,20 +702,36 @@ fn draw_with(
     } else {
         None
     };
+    // A glyph may have as many pixels as the canvas, also on a smaller layer to be turned.
+    let page_pixels = u64::from(c.width) * u64::from(c.height);
     for (part, ink) in parts(e) {
         let ink = match mode {
             Mode::Print => ink,
             Mode::Mask => ink.map(|_| Ink::BLACK),
         };
         if placement.rotation_millidegrees == 0 {
-            draw_at(c, e, dpi, doc, placement, limits, budget, part, ink)?;
+            draw_at(
+                c,
+                e,
+                dpi,
+                doc,
+                placement,
+                limits,
+                budget,
+                part,
+                ink,
+                page_pixels,
+            )?;
             continue;
         }
-        let pixels = u64::from(c.width)
-            .checked_mul(u64::from(c.height))
-            .ok_or(RenderError::TooLarge)?;
-        budget.add(pixels)?;
-        let mut layer = GrayRaster::try_new(c.width, c.height, 255, limits.max_canvas_pixels)
+        let turn = Turn::new(
+            placement,
+            ink_extent(e, part, placement, dpi),
+            c.width,
+            c.height,
+        )?;
+        budget.add(u64::from(turn.width) * u64::from(turn.height))?;
+        let mut layer = GrayRaster::try_new(turn.width, turn.height, 255, limits.max_canvas_pixels)
             .map_err(|_| RenderError::TooLarge)?;
         // Inked parts go onto the layer as a black coverage mask and take their colour when
         // the layer is turned onto the canvas, so white ink survives the trip.
@@ -718,13 +740,14 @@ fn draw_with(
             e,
             dpi,
             doc,
-            placement,
+            turn.on_layer(placement)?,
             limits,
             budget,
             part,
             ink.map(|_| Ink::BLACK),
+            page_pixels,
         )?;
-        rotate_layer(c, &layer, placement, ink);
+        rotate_layer(c, &layer, &turn, ink);
     }
     if let Some(before) = before {
         blend_back(c, &before, opacity);
@@ -896,6 +919,7 @@ fn draw_at(
     budget: &mut RenderBudget,
     part: Part,
     ink: Option<Ink>,
+    page_pixels: u64,
 ) -> Result<(), RenderError> {
     let Placement { x, y, w, h, .. } = placement;
     let ink = ink.unwrap_or(Ink::BLACK);
@@ -968,6 +992,7 @@ fn draw_at(
                 ink,
                 italic: *font_style == Some(FontStyle::Italic),
                 underline: *underline == Some(true),
+                page_pixels,
             };
             if let Some(runs) = runs {
                 let only = match part {
@@ -1007,6 +1032,7 @@ fn draw_at(
                 symbology: *symbology,
                 human_readable: *human_readable,
                 ink,
+                page_pixels,
             },
             data,
         )?,
@@ -1076,45 +1102,225 @@ fn draw_at(
     }
     Ok(())
 }
-/// Turns a layer drawn at the element's unrotated placement onto the canvas. With an ink the
-/// layer is a black coverage mask that takes the ink's grey; without one (pictures) it holds the
-/// picture's own greys. Black ink and pictures keep the v4 darken-only merge, so v4 output is unchanged.
-fn rotate_layer(
-    canvas: &mut GrayRaster,
-    layer: &GrayRaster,
-    placement: Placement,
-    ink: Option<Ink>,
-) {
-    let angle = placement.rotation_millidegrees;
-    let (cos, sin) = fixed_trig(angle);
-    let cx2 = i64::from(2 * placement.x + placement.w - 1);
-    let cy2 = i64::from(2 * placement.y + placement.h - 1);
-    let diagonal_squared =
-        u64::try_from(i64::from(placement.w).pow(2) + i64::from(placement.h).pow(2))
-            .unwrap_or(u64::MAX);
-    let radius = integer_sqrt_ceil(diagonal_squared).div_ceil(2) as i32 + 2;
-    let min_x = (placement.x + placement.w / 2 - radius).max(0);
-    let max_x = (placement.x + placement.w / 2 + radius).min(canvas.width as i32 - 1);
-    let min_y = (placement.y + placement.h / 2 - radius).max(0);
-    let max_y = (placement.y + placement.h / 2 + radius).min(canvas.height as i32 - 1);
-    for dy in min_y..=max_y {
-        for dx in min_x..=max_x {
-            let vx2 = i64::from(2 * dx) - cx2;
-            let vy2 = i64::from(2 * dy) - cy2;
-            let sx2 = cx2
-                + round_ratio(
-                    i128::from(cos) * i128::from(vx2) + i128::from(sin) * i128::from(vy2),
-                    i128::from(TRIG_SCALE),
-                );
-            let sy2 = cy2
-                + round_ratio(
-                    -i128::from(sin) * i128::from(vx2) + i128::from(cos) * i128::from(vy2),
-                    i128::from(TRIG_SCALE),
-                );
-            let sx = round_ratio(i128::from(sx2), 2) as i32;
-            let sy = round_ratio(i128::from(sy2), 2) as i32;
-            if sx >= 0 && sy >= 0 && sx < layer.width as i32 && sy < layer.height as i32 {
-                let source = layer.pixels[sy as usize * layer.width as usize + sx as usize];
+/// Where a part can put ink when drawn unrotated at its placement: its box, grown on every
+/// side by `reach` dots, the reach of its stroke past the box. An axis is open (`false`) where
+/// the part can ink past its box by an amount not computed here: auto-height text runs on below
+/// its box, and a barcode or QR code larger than its box overflows it.
+#[derive(Clone, Copy)]
+struct InkExtent {
+    reach: i64,
+    bounded_x: bool,
+    bounded_y: bool,
+}
+/// The [`InkExtent`] of `part` of `e` at `placement`, read from the drawing code: `line`'s
+/// square brush reaches half its width, rounded down, past each end of a line and each corner of
+/// a triangle's outline, and the rings of a rectangle's outline wider than the box (`rect`) reach
+/// past it by the difference. Every other part stays inside its box: fills, ellipses, pictures
+/// (`paste_fit`) and text, which is clipped to its box.
+fn ink_extent(e: &Element, part: Part, placement: Placement, dpi: u16) -> InkExtent {
+    // The brush width `draw_at` passes to the drawing functions.
+    let stroke = |width: i64| i64::from(micrometres_to_dots(width, dpi).max(1) as i32);
+    let reach = match (e, part) {
+        (Element::Line { stroke_width, .. }, _)
+        | (Element::Triangle { stroke_width, .. }, Part::Outline) => stroke(*stroke_width) / 2,
+        (Element::Rectangle { stroke_width, .. }, Part::Outline) => {
+            stroke(*stroke_width) - i64::from(placement.w.min(placement.h))
+        }
+        _ => 0,
+    };
+    let (bounded_x, bounded_y) = match e {
+        Element::Text {
+            overflow: TextOverflow::AutoHeight,
+            ..
+        } => (true, false),
+        Element::Barcode { .. } => (false, true),
+        Element::QrCode { .. } => (false, false),
+        _ => (true, true),
+    };
+    InkExtent {
+        reach: reach.max(0),
+        bounded_x,
+        bounded_y,
+    }
+}
+/// Half the side of the square of canvas dots, about the centre of `placement`'s box, that
+/// [`rotate_layer`] turns a part onto: half the diagonal of the box grown by the `reach` of the
+/// part's stroke, plus 2. The square holds the circle that diagonal draws, so a stroke's ends
+/// and corners are turned whole at every angle (story E3-21b); without a stroke it is the
+/// square of the box's own diagonal, as before.
+fn turn_radius(placement: Placement, reach: i64) -> i64 {
+    let side = |length: i32| i128::from(length) + 2 * i128::from(reach);
+    let squared = side(placement.w).pow(2) + side(placement.h).pow(2);
+    let diagonal = integer_sqrt_ceil(u64::try_from(squared).unwrap_or(u64::MAX));
+    i64::try_from(diagonal.div_ceil(2)).unwrap_or(i64::MAX / 4) + 2
+}
+/// How a rotated part is turned onto a canvas (story E3-21b). v5 used to draw it on a layer the
+/// size of the canvas, which lost whatever its unrotated placement held beyond the canvas before
+/// it was turned: a diagonal line held flat lost the end nearest the canvas's left or right edge.
+/// The layer is now a window of the unrotated canvas, which may reach beyond the canvas, holding
+/// every dot of the part's ink ([`InkExtent`]) that [`rotate_layer`] can turn onto the canvas
+/// and no other: the canvas dots it reads (the square of [`turn_radius`], within the canvas),
+/// turned back. So it never holds more than the turned image of the canvas, however large the
+/// part, and, like the canvas, it is refused as too large past the limits' canvas pixels and
+/// counted in their total.
+struct Turn {
+    rotation: Rotation,
+    /// The canvas dots read from the layer, inclusive; none when either range is empty.
+    min_x: i64,
+    max_x: i64,
+    min_y: i64,
+    max_y: i64,
+    /// The layer's top-left corner on the unrotated canvas, and its size.
+    left: i64,
+    top: i64,
+    width: u32,
+    height: u32,
+}
+impl Turn {
+    fn new(
+        placement: Placement,
+        extent: InkExtent,
+        canvas_width: u32,
+        canvas_height: u32,
+    ) -> Result<Self, RenderError> {
+        let radius = turn_radius(placement, extent.reach);
+        let (x, y) = (i64::from(placement.x), i64::from(placement.y));
+        let (w, h) = (i64::from(placement.w), i64::from(placement.h));
+        let (cx, cy) = (x + w / 2, y + h / 2);
+        let min_x = cx.saturating_sub(radius).max(0);
+        let max_x = cx.saturating_add(radius).min(i64::from(canvas_width) - 1);
+        let min_y = cy.saturating_sub(radius).max(0);
+        let max_y = cy.saturating_add(radius).min(i64::from(canvas_height) - 1);
+        let rotation = Rotation::of(placement);
+        let mut turn = Self {
+            rotation,
+            min_x,
+            max_x,
+            min_y,
+            max_y,
+            // Nothing is read: a one-dot layer at the box's corner, so that the part is still
+            // drawn and refused as before when it cannot be.
+            left: x,
+            top: y,
+            width: 1,
+            height: 1,
+        };
+        if min_x > max_x || min_y > max_y {
+            return Ok(turn);
+        }
+        // The dots read, turned back: each coordinate of `Rotation::back` is monotonic in a
+        // linear function of the canvas dot, so its least and greatest values over the square
+        // are at its corners.
+        let corners = [
+            (min_x, min_y),
+            (max_x, min_y),
+            (min_x, max_y),
+            (max_x, max_y),
+        ]
+        .map(|(dx, dy)| rotation.back(dx, dy));
+        let bounds = |values: [i64; 4]| {
+            let least = values.into_iter().min().unwrap_or(0);
+            (least, values.into_iter().max().unwrap_or(least))
+        };
+        let (read_left, read_right) = bounds(corners.map(|corner| corner.0));
+        let (read_top, read_bottom) = bounds(corners.map(|corner| corner.1));
+        // The ink's extent, its box ordered in case its size wrapped, grown by its reach.
+        let span = |start: i64, size: i64| {
+            let end = start + size - 1;
+            (start.min(end) - extent.reach, start.max(end) + extent.reach)
+        };
+        let (ink_left, ink_right) = if extent.bounded_x {
+            span(x, w)
+        } else {
+            (i64::MIN, i64::MAX)
+        };
+        let (ink_top, ink_bottom) = if extent.bounded_y {
+            span(y, h)
+        } else {
+            (i64::MIN, i64::MAX)
+        };
+        let (left, right) = (read_left.max(ink_left), read_right.min(ink_right));
+        let (top, bottom) = (read_top.max(ink_top), read_bottom.min(ink_bottom));
+        if left > right || top > bottom {
+            // No ink can be read. The box's corner, which every extent holds, is not read either.
+            return Ok(turn);
+        }
+        let size = |first: i64, last: i64| u32::try_from(last - first + 1);
+        let (Ok(width), Ok(height)) = (size(left, right), size(top, bottom)) else {
+            return Err(RenderError::TooLarge);
+        };
+        turn.left = left;
+        turn.top = top;
+        turn.width = width;
+        turn.height = height;
+        Ok(turn)
+    }
+    /// `placement` moved onto the layer, whose top-left corner is the canvas dot (`left`,
+    /// `top`).
+    fn on_layer(&self, placement: Placement) -> Result<Placement, RenderError> {
+        let moved =
+            |at: i32, by: i64| i32::try_from(i64::from(at) - by).map_err(|_| RenderError::TooLarge);
+        Ok(Placement {
+            x: moved(placement.x, self.left)?,
+            y: moved(placement.y, self.top)?,
+            ..placement
+        })
+    }
+}
+/// A part's rotation about the centre of its box, which lies on a dot or half a dot, so it is
+/// held in half dots.
+#[derive(Clone, Copy)]
+struct Rotation {
+    cos: i64,
+    sin: i64,
+    cx2: i64,
+    cy2: i64,
+}
+impl Rotation {
+    fn of(placement: Placement) -> Self {
+        let (cos, sin) = fixed_trig(placement.rotation_millidegrees);
+        Self {
+            cos,
+            sin,
+            cx2: 2 * i64::from(placement.x) + i64::from(placement.w) - 1,
+            cy2: 2 * i64::from(placement.y) + i64::from(placement.h) - 1,
+        }
+    }
+    /// The dot of the unrotated canvas that canvas dot (`dx`, `dy`) shows once the part is
+    /// turned: that dot turned back about the centre. A point halfway between two dots goes to
+    /// the one on the right or below, as it always did on the canvas: the layer now reaches left
+    /// of and above the canvas, where rounding half away from zero would go the other way, so
+    /// that a part turned 90 degrees across the canvas's edge would skip the dots of its first
+    /// column or row (story E3-21b).
+    fn back(self, dx: i64, dy: i64) -> (i64, i64) {
+        let Self { cos, sin, cx2, cy2 } = self;
+        let vx2 = 2 * dx - cx2;
+        let vy2 = 2 * dy - cy2;
+        let sx2 = cx2
+            + round_ratio(
+                i128::from(cos) * i128::from(vx2) + i128::from(sin) * i128::from(vy2),
+                i128::from(TRIG_SCALE),
+            );
+        let sy2 = cy2
+            + round_ratio(
+                -i128::from(sin) * i128::from(vx2) + i128::from(cos) * i128::from(vy2),
+                i128::from(TRIG_SCALE),
+            );
+        ((sx2 + 1).div_euclid(2), (sy2 + 1).div_euclid(2))
+    }
+}
+/// Turns a layer drawn at the element's unrotated placement, moved onto the layer by `turn`
+/// ([`Turn::on_layer`]), onto the canvas. With an ink the layer is a black coverage mask that
+/// takes the ink's grey; without one (pictures) it holds the picture's own greys. Black ink and
+/// pictures keep the v4 darken-only merge, so v4 output is unchanged.
+fn rotate_layer(canvas: &mut GrayRaster, layer: &GrayRaster, turn: &Turn, ink: Option<Ink>) {
+    let (width, height) = (i64::from(layer.width), i64::from(layer.height));
+    for dy in turn.min_y..=turn.max_y {
+        for dx in turn.min_x..=turn.max_x {
+            let (sx, sy) = turn.rotation.back(dx, dy);
+            let (lx, ly) = (sx - turn.left, sy - turn.top);
+            if lx >= 0 && ly >= 0 && lx < width && ly < height {
+                let source = layer.pixels[(ly * width + lx) as usize];
                 if source < 255 {
                     let target = dy as usize * canvas.width as usize + dx as usize;
                     canvas.pixels[target] = match ink {
@@ -1475,6 +1681,10 @@ struct TextLayout {
     /// Slant the glyphs (a face that is already italic is never slanted again).
     italic: bool,
     underline: bool,
+    /// The pixels of the canvas the text prints on, which no glyph may exceed
+    /// ([`glyph_within_canvas`]): the canvas's also when a rotated text is drawn on a smaller
+    /// layer before it is turned (story E3-21b).
+    page_pixels: u64,
 }
 /// Synthetic italic shears glyphs by 12 degrees, as browsers do: tan(12°) ≈ 0.213.
 const SLANT_PERMILLE: i32 = 213;
@@ -1603,8 +1813,9 @@ fn text_embedded(
 /// schema can ask for, would take many times the memory or the time the page is bounded by and
 /// stop the engine (story E3-04 review). A glyph within the page's pixels is drawn as before,
 /// clipped to its box.
-fn glyph_within_canvas(canvas: &GrayRaster, width: u64, height: u64) -> Result<(), RenderError> {
-    if width.saturating_mul(height) > u64::from(canvas.width) * u64::from(canvas.height) {
+/// `page_pixels` counts the canvas's pixels ([`TextLayout::page_pixels`]).
+fn glyph_within_canvas(page_pixels: u64, width: u64, height: u64) -> Result<(), RenderError> {
+    if width.saturating_mul(height) > page_pixels {
         return Err(RenderError::TooLarge);
     }
     Ok(())
@@ -1612,13 +1823,13 @@ fn glyph_within_canvas(canvas: &GrayRaster, width: u64, height: u64) -> Result<(
 /// The metrics and coverage of glyph `glyph` of an embedded face at `size` dots, after
 /// [`glyph_within_canvas`].
 fn glyph_coverage(
-    canvas: &GrayRaster,
+    page_pixels: u64,
     font: &fontdue::Font,
     glyph: u16,
     size: i32,
 ) -> Result<(fontdue::Metrics, Vec<u8>), RenderError> {
     let metrics = font.metrics_indexed(glyph, size as f32);
-    glyph_within_canvas(canvas, metrics.width as u64, metrics.height as u64)?;
+    glyph_within_canvas(page_pixels, metrics.width as u64, metrics.height as u64)?;
     Ok(font.rasterize_indexed(glyph, size as f32))
 }
 /// The advance of `text` in an embedded face at `size` dots, with `spacing` dots after each glyph.
@@ -1709,7 +1920,8 @@ fn draw_embedded_line(
                 i128::from(face.units_per_em()),
             ) as i32
         };
-        let (metrics, bitmap) = glyph_coverage(canvas, font, info.glyph_id as u16, layout.size)?;
+        let (metrics, bitmap) =
+            glyph_coverage(layout.page_pixels, font, info.glyph_id as u16, layout.size)?;
         let gx =
             origin + pen_spacing + scale(pen_units + i64::from(position.x_offset)) + metrics.xmin;
         let gy =
@@ -1801,6 +2013,7 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) -> Result<(), RenderErr
         ink,
         italic,
         underline,
+        page_pixels,
     } = layout;
     let mut scale = (size / 8).max(1);
     if matches!(overflow, TextOverflow::ShrinkToFit) {
@@ -1852,7 +2065,7 @@ fn text(c: &mut GrayRaster, layout: TextLayout, s: &str) -> Result<(), RenderErr
             };
             if g.iter().any(|bits| *bits != 0) {
                 let side = u64::try_from(glyph).unwrap_or(0);
-                glyph_within_canvas(c, side, side)?;
+                glyph_within_canvas(page_pixels, side, side)?;
             }
             for (row, bits) in g.iter().enumerate() {
                 for col in 0..8 {
@@ -1914,6 +2127,8 @@ struct BarcodeLayout {
     symbology: BarcodeSymbology,
     human_readable: bool,
     ink: Ink,
+    /// [`TextLayout::page_pixels`], for the human-readable text.
+    page_pixels: u64,
 }
 fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), RenderError> {
     let BarcodeLayout {
@@ -1924,6 +2139,7 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
         symbology: s,
         human_readable,
         ink,
+        page_pixels,
     } = layout;
     // The encoders the scene shares (story E4-08).
     let symbology = match s {
@@ -1969,6 +2185,7 @@ fn barcode(c: &mut GrayRaster, layout: BarcodeLayout, data: &str) -> Result<(), 
                 ink,
                 italic: false,
                 underline: false,
+                page_pixels,
             },
             data,
         )?
