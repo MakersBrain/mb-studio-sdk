@@ -326,6 +326,12 @@ required-features = ["text-layout"]
 name = "layout_frame"
 required-features = ["text-layout"]
 
+# The text frames the scene draws (story E4-12), on the parley fork too; the
+# test of their PDF needs the krilla fork as well.
+[[test]]
+name = "scene_text"
+required-features = ["model", "v5", "text-layout"]
+
 # The overprint switch of the krilla fork (story E4-02), which crates.io's
 # krilla lacks; the archive leaves the test out.
 [[test]]
