@@ -1024,16 +1024,18 @@ copying them into objects (mb-studio's story E4-15). `metrics` is:
   the shortest decimal that reads back as the `f32`. A piece's `x` and a
   cluster's that are the same `f32` can therefore differ as numbers, by
   less than half the `f32`'s last place (under 0.004 µm in a frame
-  narrower than 131 mm), and are equal after `Math.fround`. The editor reads the
-  array through named offsets (mb-studio's story E4-41), never building an
-  object per cluster: the table is asked for on every keystroke, and as
-  JSON objects its clusters cost about 1 to 1.8 ms at the median at 4x on
-  S2's keystroke frame, 55 KB of JSON, where the array adds about 0.2 ms
-  and 32 KB beside 4 KB of JSON (decision 23).
+  narrower than 131 mm), and are equal after `Math.fround`. The editor
+  reads the array through named offsets (mb-studio's story E4-41), never
+  building an object per cluster: the table is asked for on every
+  keystroke, and as JSON objects its clusters cost about 1 to 1.8 ms at the
+  median at 4x on S2's keystroke frame, 55 KB of JSON, where the array adds
+  about 0.2 ms and 32 KB beside 4 KB of JSON (decision 23).
 
   A story in the bitmap face alone is laid out on whole dots at `dpi` by
   v5's rules (story E4-11), not by the text engine, so its `layouts` and
-  `cached` are 0, and each character is one cluster, one cell wide. A
+  `cached` are 0, and each character of a line is one cluster, one cell
+  wide, in the same `Float64Array`; the character a line wraps at is in no
+  line, as in `lines`, and so in no cluster. A
   story without runs in the face is one paragraph, as v5 lays it out:
   every line reports paragraph 0, and a line feed is a cluster on the line
   it falls on, flagged 2 (a space) in a frame that wraps, which breaks at
@@ -1086,7 +1088,8 @@ store first (a case's `puts`), and `fixtures/engine-text.json` what
 `measureText` returns natively for E4-10's 20 fixture frames and for a
 missing character, soft hyphens, a justified paragraph, a record with
 derived columns, a fixed scale, a tab, a ligature across two runs and the
-editor's table, twice, the second from the cache, which the Node and
+editor's table, twice, the second from the cache, and once more for a
+story in the bitmap face, which the Node and
 Chromium runs hold the module to and mb-studio's inline host can hold
 itself to (story E4-15). Each result is `metrics` parsed, with a table's
 clusters listed in it as objects (`start`, `end`, `line`, `x`, `advance`,
