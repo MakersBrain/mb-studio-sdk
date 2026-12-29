@@ -147,6 +147,20 @@ test it without `pdf`. When a krilla release can set overprint, the crate
 depends on it and the archive has PDF export again; if upstream has not
 taken the change by the end of E4, the fork stays and is reviewed at E6b.
 
+With `model` and `v5`, and no fork, `backend::svg` writes a `PageScene` as
+one SVG of the page, sized in millimetres, as editable vectors (story
+E4-29): `write_svg`, with `SvgSources` naming the document, the resource
+store, the text engine whose faces the glyph runs are drawn from (with
+`text-layout`) and the template page whose expressions the codes keep.
+Shapes are the SVG elements of their kinds, gradients and patterns are in
+`userSpaceOnUse` units at the scene's points, each element's group carries
+its alpha as `opacity`, images are data URLs of their PNG or JPEG bytes seen
+through a nested viewport over their crop, a placed SVG is written as the
+scene holds it, never as its own markup, and each QR code and barcode
+carries the `data-mb` markers mb-studio's import reads back. Bitmap text is
+its dots and glyph runs their outlines until story E4-30. The archive keeps
+the module; without `text-layout` it cannot write a page with a glyph run.
+
 The `scene` module, with `model` and `v5`, builds the scene of one page of
 a v6 document through an output profile (story E4-04):
 `scene::build_page` returns a `PageScene`, the page's items in paint order
@@ -195,7 +209,13 @@ writes. `tests/pdf_pages.rs`, with `pdf` and `text-layout`, checks every
 page of the corpus through `backend::pdf` with `qpdf --check` and `pdfinfo
 -box`, and holds poppler's render of it to a render of its scene that the
 test writes as SVG for resvg, until story E4-18's raster backend exists;
-it checks the images a PDF embeds with `pdfimages`. `tests/scene_bitmap.rs`
+it checks the images a PDF embeds with `pdfimages`. `tests/svg_pages.rs`,
+with `pdf` and `text-layout`, holds resvg's render of every corpus page
+through `backend::svg` to poppler's render of the PDF backend's page, and
+checks that no SVG holds a script, a reference outside the file or a placed
+SVG's markup, and that today's reader of an exported code, written out
+again in `tests/svg_pages/reader.rs`, reads each code back (story E4-29).
+`tests/scene_bitmap.rs`
 holds poppler's render of bitmap text, without anti-aliasing, to the dots
 v5 prints (decision 19 of the E4 stories). A test
 without a tool it needs skips, naming the `nix shell` command that provides

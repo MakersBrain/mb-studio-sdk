@@ -27,7 +27,10 @@ publish = false
 # `tests/layout.rs` and `fixtures/layout/` its tests; `src/backend/pdf` is the
 # PDF backend (story E4-23); `src/scene/build/text.rs` and
 # `src/scene/glyphs.rs` draw text frames in the scene (story E4-12), and
-# `tests/scene_text.rs` and `fixtures/scene/frames/` are their tests. The
+# `tests/scene_text.rs` and `fixtures/scene/frames/` are their tests; the SVG
+# backend (story E4-29), `src/backend/svg`, needs no fork and stays, but its
+# corpus test, `tests/svg_pages.rs`, lays out the corpus's text and holds it
+# to the PDF backend's pages. The
 # bitmap face's rules, which v5's renderer and the scene share with the
 # layout (story E4-11), live in `src/bitmap.rs` and `src/bitmap/`, which
 # the archive keeps.
@@ -65,6 +68,8 @@ exclude = [
     "/tests/soft_hyphen.rs",
     "/tests/soft_hyphen/",
     "/tests/support/",
+    "/tests/svg_pages.rs",
+    "/tests/svg_pages/",
     "/tests/thermal_identity.rs",
     "/tests/thermal_plan.rs",
     "/tests/v5_render.rs",
@@ -355,6 +360,12 @@ required-features = ["model", "v5", "text-layout"]
 # laid out; the archive leaves the test out.
 [[test]]
 name = "pdf_pages"
+required-features = ["model", "v5", "pdf", "text-layout"]
+
+# The SVG backend's pages (story E4-29), held to the PDF backend's, on both
+# forks, the corpus's text laid out; the archive leaves the test out.
+[[test]]
+name = "svg_pages"
 required-features = ["model", "v5", "pdf", "text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's

@@ -58,6 +58,11 @@
 //! layout module, cannot build either: there, and in any other workspace,
 //! each feature is a compile error that names its fork (`build.rs`).
 //!
+//! The `backend::svg` module, with `model` and `v5`, writes a page scene as
+//! an SVG of the page sized in millimetres, editable vectors (story E4-29).
+//! It needs no fork, so the crate archive has it, without the glyph runs of
+//! the text layout.
+//!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
 //! and `wasm32-unknown-unknown`.
@@ -110,10 +115,10 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
-// The backends that draw the scene: the PDF backend, with `pdf` (story
-// E4-23). Without the fork, the compile error above is the build's only
-// error.
-#[cfg(all(feature = "model", feature = "v5", feature = "pdf", mb_studio_forks))]
+// The backends that draw the scene: the SVG backend (story E4-29), and the
+// PDF backend, with `pdf` (story E4-23). Without the fork, the compile error
+// above is the build's only error.
+#[cfg(all(feature = "model", feature = "v5"))]
 pub mod backend;
 // The bitmap face's whole-dot rules and v5's text breakers, which v5's
 // renderer, the text layout and the scene share (story E4-11).

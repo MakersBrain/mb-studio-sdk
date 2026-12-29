@@ -2,8 +2,12 @@
 //! The backends that draw a page's scene ([`crate::scene`]) into an output
 //! (epic E4 of mb-studio's `docs/stories/e4-scene-backends.md`).
 //!
-//! [`pdf`], with the `pdf` feature, writes each scene as one vector PDF page
-//! at its physical size (story E4-23). The raster, dots and SVG backends of
-//! stories E4-17, E4-18 and E4-29 are to join it here.
+//! [`svg`] writes each scene as one SVG of the page, sized in millimetres,
+//! as editable vectors (story E4-29). [`pdf`], with the `pdf` feature,
+//! writes each scene as one vector PDF page at its physical size (story
+//! E4-23). The raster and dots backends of stories E4-17 and E4-18 are to
+//! join them here.
 
+#[cfg(all(feature = "pdf", mb_studio_forks))]
 pub mod pdf;
+pub mod svg;
