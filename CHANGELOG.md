@@ -898,6 +898,48 @@ These changes make the first release, 0.1.0.
   archive, build stamp `unknown`, with E4-07 merged); the PDF module keeps
   its bytes.
 
+- The scene draws every shape kind with the geometry mb-studio's canvas
+  draws (story E4-05). Polygons and stars are drawn, with the corners the
+  canvas's `shapeVertices` computes (the first at the top centre, 3 to 24 of
+  them, each varied from its seed), as a `Geometry::Polygon`, or with
+  rounded corners as a `Geometry::Path` of quadratic corners;
+  `scene.shape_pending` and `SceneErrorCode::ShapePending` are gone. The
+  projection's drawings take their corners from the same function, so the
+  scene and the print draw the same corners, with libm's sines and cosines
+  natively and in WebAssembly. A rectangle's radius is the document's, at
+  most half the shorter side of its box. A line is the segment through the
+  middle of its box, whatever its cap, dash or height, as the projection and
+  the canvas draw it (decision 4 of the E4 stories, changed on 2026-12-29).
+  An outline 0 wide is left out, and a shape with neither a fill nor an
+  outline leaves its element's group empty. `Shape::outline` gives the path
+  every backend fills and strokes, as the canvas draws each kind: a
+  rectangle's and an ellipse's inside the box by half the outline's width,
+  the rectangle's corners at most half the inset box across and down as SVG
+  draws a `rect`, and nothing when the outline is as wide as the box; a
+  triangle's, polygon's, star's, line's and path's centred on its edges; and
+  for a code's `Geometry::Modules`, which is only filled, a rectangle for
+  each run of dark cells in a row. `Shape::fill_rule` gives its fill rule,
+  and a backend strokes the path with the outline's `Stroke::miter_limit`,
+  `scene::DEFAULT_MITER_LIMIT` (SVG's 4) for every shape of the document, as
+  the canvas strokes it. The schema's `line` has a description that says so:
+  writers write a line in a box of no height, and a box with a height draws
+  the same segment (`schema/studio-v6.md`, "After the workshop", 8, with a
+  row of its v5 table for a v5 line whose box has a height); `generated.rs`
+  carries it as the doc comment of `Element::Line`, and mb-studio's
+  generated types take it at their next re-pin. `fixtures/v6/sampler/` holds
+  a shape sampler, every kind with solid paints, whose scene
+  `fixtures/scene/sampler/` holds and `tests/scene_shapes.rs` checks, with
+  its polygons' and stars' corners as mb-studio computes them in Node, and
+  holds a line's segment to the middle of the box the projection writes. The
+  scenes of `common`, `elements`, `shapes-drawn`, `leaflet-a5` and
+  `shape-sampler-sheets` change only where their polygons and stars are now
+  drawn. No backend draws a scene yet, so no output, record or golden
+  changes. The Studio module, which does not call the scene, goes from
+  3,455,798 bytes raw and 977,070 brotli to 3,456,190 and 977,013, and the
+  PDF module keeps its 3,496,034 bytes raw (`npm run build` from git
+  archives of main at 58d8af2 and of this change, each stamped with its own
+  commit, which alone moves the brotli size by a few hundred bytes).
+
 ### Fixed
 
 - A placed SVG can no longer make a native build read a local file. v5

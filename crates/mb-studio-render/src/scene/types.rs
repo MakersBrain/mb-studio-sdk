@@ -371,7 +371,8 @@ pub enum Clip {
     },
 }
 
-/// A filled or stroked shape.
+/// A filled or stroked shape: it has a fill, an outline, or both.
+/// [`Shape::outline`] gives the path every backend fills and strokes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Shape {
@@ -384,7 +385,8 @@ pub struct Shape {
     /// The fill. `None`: not filled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<Paint>,
-    /// The outline. `None`: none.
+    /// The outline. `None`: none. The builder leaves out an outline 0
+    /// wide, which draws nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke: Option<Stroke>,
     /// The alpha, in permille, of the element the shape belongs to: its
@@ -396,9 +398,9 @@ pub struct Shape {
 }
 
 /// A shape's kind, kept so that the dots backend draws the kinds v5 draws
-/// with v5's integer rules (story E4-17), and its outline, which the PDF and
-/// SVG backends write as paths. Story E4-05 gives every kind the geometry
-/// the canvas draws.
+/// with v5's integer rules (story E4-17), with the geometry the canvas draws
+/// (story E4-05). [`Shape::outline`] turns it into the path the raster, PDF
+/// and SVG backends draw.
 ///
 /// Where the outline runs depends on the kind, as the canvas draws it (story
 /// E4-05, task 2; `element-style.ts`): a rectangle's and an ellipse's lies
@@ -410,7 +412,11 @@ pub struct Shape {
 pub enum Geometry {
     /// A rectangle filling [`Shape::bounds`].
     Rect {
-        /// Its corner radius, as the document writes it.
+        /// Its corner radius: the document's, at most half the shorter side
+        /// of [`Shape::bounds`], as the canvas draws it. An outline runs
+        /// inside the box with corners of this radius, which
+        /// [`Shape::outline`] cuts to half the inset box's width across and
+        /// half its height down, as SVG draws a `rect`.
         radius: f64,
     },
     /// The ellipse inscribed in [`Shape::bounds`].
@@ -418,14 +424,15 @@ pub enum Geometry {
     /// The triangle in [`Shape::bounds`], its apex at the top centre and its
     /// base along the bottom.
     Triangle,
-    /// A straight segment.
+    /// A straight segment: a line through the middle of its box.
     Line {
         /// Where it starts.
         from: Point,
         /// Where it ends.
         to: Point,
     },
-    /// A closed polygon through its corners.
+    /// A closed polygon through its corners: a polygon's or a star's without
+    /// rounded corners, whose rounded ones are a [`Geometry::Path`].
     Polygon {
         /// The corners, in order.
         points: Vec<Point>,

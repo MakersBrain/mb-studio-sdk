@@ -61,8 +61,6 @@ pub enum SceneErrorCode {
     /// modules and quiet zone, one dot each (story E4-08): the engine's
     /// `render.qr_too_small`. [`SceneError::dots`] gives the dots it needs.
     QrTooSmall,
-    /// A polygon or a star, whose corners story E4-05 computes.
-    ShapePending,
     /// A text frame, whose lines stories E4-11 (the bitmap face) and E4-12
     /// (outline faces) draw.
     TextPending,
@@ -87,7 +85,6 @@ impl SceneErrorCode {
             Self::Barcode => "scene.barcode",
             Self::Qr => "scene.qr",
             Self::QrTooSmall => "scene.qr_too_small",
-            Self::ShapePending => "scene.shape_pending",
             Self::TextPending => "scene.text_pending",
             Self::TextPathPending => "scene.text_path_pending",
         }
@@ -125,7 +122,6 @@ impl SceneErrorCode {
             Self::QrTooSmall => {
                 "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
             }
-            Self::ShapePending => "The scene does not draw polygons and stars yet.",
             Self::TextPending => "The scene does not draw text yet.",
             Self::TextPathPending => "The scene does not draw text along a path yet.",
         }
@@ -136,10 +132,7 @@ impl SceneErrorCode {
     /// refusing the page.
     #[must_use]
     pub const fn is_pending(self) -> bool {
-        matches!(
-            self,
-            Self::ShapePending | Self::TextPending | Self::TextPathPending
-        )
+        matches!(self, Self::TextPending | Self::TextPathPending)
     }
 }
 
