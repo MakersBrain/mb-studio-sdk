@@ -62,7 +62,7 @@ pub use error::{LayoutError, LayoutErrorCode};
 pub use fonts::FontSources;
 pub use frame::{
     ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS, Overflow, TextFrame, TextLine,
-    TextMetrics, VerticalAlign, layout_frame,
+    TextMetrics, TextPiece, VerticalAlign, layout_frame,
 };
 pub use types::{
     Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Piece,

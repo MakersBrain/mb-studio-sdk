@@ -69,7 +69,9 @@ use super::cache::{Cached, Key};
 use super::error::{LayoutError, LayoutErrorCode};
 use super::paragraph::{self, Built, Fit, Frame};
 use super::story::{self, Paragraph, ResolvedRun};
-use super::types::{Line, ParagraphLayout, PlacedParagraph, StoryLayout, TextRange};
+use super::types::{
+    Hyphen, Line, LineEnd, ParagraphLayout, PlacedParagraph, StoryLayout, TextRange,
+};
 use super::{FontSources, LayoutRequest, TextEngine, key, place};
 use crate::model::generated::{ElementOverflow, ElementVerticalAlign};
 use crate::model::{Element, Font, Story};
@@ -279,7 +281,7 @@ impl FrameLayout {
     }
 
     /// The frame's layout as `TextMetrics` gives it to the editor (mb-studio's
-    /// `engine.ts`; story E4-14 adds each line's pieces).
+    /// `engine.ts`), each line with its pieces (story E4-14).
     #[must_use]
     pub fn metrics(&self) -> TextMetrics {
         TextMetrics {
@@ -289,6 +291,7 @@ impl FrameLayout {
                     text: line.text.offset_by(paragraph.start),
                     baseline: self.baseline(paragraph, line),
                     width: line.width,
+                    pieces: pieces(paragraph, line),
                 })
                 .collect(),
             height: self.height,
@@ -296,6 +299,29 @@ impl FrameLayout {
             scale: self.scale,
         }
     }
+}
+
+/// The pieces of `line`, of `paragraph`, as [`TextLine::pieces`] gives them.
+fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
+    let hyphen = match line.end {
+        LineEnd::SoftHyphen(hyphen) => Some(hyphen),
+        _ => None,
+    };
+    paragraph
+        .layout
+        .pieces(line)
+        .map(|piece| TextPiece {
+            text: piece.text.offset_by(paragraph.start),
+            x: piece.x,
+            width: piece.width,
+            run: paragraph.run(piece.span),
+            word_spacing: line.word_spacing,
+            // The soft hyphen the line wraps at is its last character, and
+            // the hyphen it draws belongs to its cluster.
+            hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
+            missing: piece.missing,
+        })
+        .collect()
 }
 
 /// A frame's layout as the editor reads it: mb-studio's `TextMetrics`
@@ -322,6 +348,49 @@ pub struct TextLine {
     pub baseline: f32,
     /// Its width in the box ([`Line::width`]).
     pub width: f32,
+    /// Its pieces, left to right (story E4-14): spike S2's piece mode, which
+    /// the canvas draws one SVG `<text>` per piece in (E4-37), and from which
+    /// the agent route builds its v5 text (E4-35).
+    pub pieces: Vec<TextPiece>,
+}
+
+/// One piece of a [`TextLine`] ([`ParagraphLayout::pieces`](super::ParagraphLayout::pieces)):
+/// consecutive clusters of the line, in visual order, of one run, which
+/// either all have a glyph in the run's face or all lack one.
+///
+/// A piece covers its characters as the story's text holds them: soft
+/// hyphens (U+00AD) included, which draw nothing, but for the one a line
+/// wraps at, which draws [`hyphen`](TextPiece::hyphen); a line's trailing
+/// spaces included.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextPiece {
+    /// Its text, in the story's text laid out: `start` and `end` are its
+    /// UTF-16 offsets.
+    pub text: TextRange,
+    /// The left edge of its first cluster, in micrometres from the content
+    /// box's left edge, the line's alignment included.
+    pub x: f32,
+    /// From its first cluster's left edge to its last one's right edge, in
+    /// micrometres: letter spacing, justification and the hyphen at a soft
+    /// hyphen the line wraps at included.
+    pub width: f32,
+    /// The index in the story's `runs` of its run, whose colour, underline
+    /// and italic it is drawn with; `None` when the story has no runs and
+    /// its defaults style the whole text.
+    pub run: Option<usize>,
+    /// The extra advance, in micrometres, that justification gives each of
+    /// the line's word separators ([`Line::word_spacing`]): 0 but on a
+    /// justified line that is not its paragraph's last. The same for every
+    /// piece of a line.
+    pub word_spacing: f32,
+    /// What the line ends with when it wraps at a soft hyphen, on the piece
+    /// that ends with that soft hyphen: U+2010, else U+002D, else nothing,
+    /// as its face has them ([`Hyphen`]). `None` on every other piece.
+    pub hyphen: Option<Hyphen>,
+    /// Whether its run's face has no glyph for its characters, which it
+    /// draws as the face's `.notdef` (decision 10): the canvas draws them in
+    /// its fallback face, and the text inspector shows its notice (E4-37).
+    pub missing: bool,
 }
 
 /// Lays out `story`, the story `frame` shows, whose runs name `fonts`, in the
