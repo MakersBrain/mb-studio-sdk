@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The timings of measureText (story E4-14) in headless Chromium: serves the
 // repository on 127.0.0.1:<port>, cross-origin isolated so that
-// performance.now() is fine-grained, opens
-// crates/mb-studio-wasm/perf-measure-text.html in <runs> fresh tabs at a CPU
-// throttling of <rate> (4 by default, as spike S2 measured), and prints each
-// timing's count, median, p95 and maximum over every run, and the median of
-// the runs' p95s, in milliseconds. Run it after `npm run build` in
-// crates/mb-studio-wasm, with Node 22:
+// performance.now() is fine-grained, and in each of <runs> rounds opens
+// crates/mb-studio-wasm/perf-measure-text.html in two fresh tabs at a CPU
+// throttling of <rate> (4 by default, as spike S2 measured): once as it is,
+// and once with ?table=1, whose keystrokes also ask for the editor's table
+// and take its clusters (decision 23 of the E4 stories), the two in turn
+// first, so that a change in the machine's load falls on both alike. It
+// prints, for the loads without the table (plain) and with it (table), each
+// timing's count, median, p95 and maximum over every load, and the median of
+// the loads' p95s, in milliseconds; for the keystroke timings, the table's
+// median minus the plain one, over every load and its range over the rounds;
+// and a keystroke's JSON length and cluster bytes, without the table and with
+// it. Run it after `npm run build` in crates/mb-studio-wasm, with Node 22:
 //   node scripts/perf_measure_text.mjs <chromium> <port> [<runs> [<rate>]]
 // CI does not run it: its times depend on the machine.
 import { spawn } from "node:child_process";
@@ -91,9 +97,9 @@ const evaluate = (expression, sessionId) =>
     () => undefined,
   );
 
-const url = `http://127.0.0.1:${port}/crates/mb-studio-wasm/perf-measure-text.html`;
-const results = [];
-for (let run = 0; run < Number(runs); run += 1) {
+const page = `http://127.0.0.1:${port}/crates/mb-studio-wasm/perf-measure-text.html`;
+// One page load in a fresh tab: the page's timings.
+const load = async (url) => {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   await send("Emulation.setCPUThrottlingRate", { rate: Number(rate) }, sessionId);
@@ -104,8 +110,15 @@ for (let run = 0; run < Number(runs); run += 1) {
     text = String((await evaluate('document.getElementById("result")?.textContent', sessionId)) ?? "running");
   }
   if (text !== "MB_WASM_BROWSER_PASS") finish(1, text);
-  results.push(JSON.parse(await evaluate("JSON.stringify(window.measureTextTimings)", sessionId)));
+  const timings = JSON.parse(await evaluate("JSON.stringify(window.measureTextTimings)", sessionId));
   await send("Target.closeTarget", { targetId });
+  return timings;
+};
+const results = { plain: [], table: [] };
+for (let run = 0; run < Number(runs); run += 1) {
+  for (const mode of run % 2 === 0 ? ["plain", "table"] : ["table", "plain"]) {
+    results[mode].push(await load(mode === "table" ? `${page}?table=1` : page));
+  }
 }
 
 const percentile = (values, p) => {
@@ -113,16 +126,40 @@ const percentile = (values, p) => {
   return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))];
 };
 const round = (value) => Math.round(value * 1000) / 1000;
-const summary = { runs: Number(runs), rate: Number(rate), crossOriginIsolated: results.every((result) => result.crossOriginIsolated) };
-for (const name of Object.keys(results[0].timings)) {
-  const all = results.flatMap((result) => result.timings[name]);
-  summary[name] = {
-    count: all.length,
-    median: round(percentile(all, 0.5)),
-    p95: round(percentile(all, 0.95)),
-    max: round(Math.max(...all)),
-    medianOfRunP95: round(percentile(results.map((result) => percentile(result.timings[name], 0.95)), 0.5)),
+const all = [...results.plain, ...results.table];
+const summary = { runs: Number(runs), rate: Number(rate), crossOriginIsolated: all.every((result) => result.crossOriginIsolated) };
+// The table changes only the keystroke calls; the loads with it time the
+// searches too, but without a table, so only the plain loads report them.
+const KEYSTROKES = ["keystroke", "keystrokeWithJson", "keystrokeAgain"];
+for (const mode of ["plain", "table"]) {
+  const loads = results[mode];
+  const names = mode === "table" ? KEYSTROKES : Object.keys(loads[0].timings);
+  summary[mode] = {};
+  for (const name of names) {
+    const values = loads.flatMap((result) => result.timings[name]);
+    summary[mode][name] = {
+      count: values.length,
+      median: round(percentile(values, 0.5)),
+      p95: round(percentile(values, 0.95)),
+      max: round(Math.max(...values)),
+      medianOfRunP95: round(percentile(loads.map((result) => percentile(result.timings[name], 0.95)), 0.5)),
+    };
+  }
+  summary[mode].warmUp = round(percentile(loads.map((result) => result.warmUp), 0.5));
+}
+summary.tableMinusPlain = {};
+for (const name of KEYSTROKES) {
+  const perRun = results.table.map((result, run) =>
+    percentile(result.timings[name], 0.5) - percentile(results.plain[run].timings[name], 0.5));
+  summary.tableMinusPlain[name] = {
+    median: round(summary.table[name].median - summary.plain[name].median),
+    perRun: [round(Math.min(...perRun)), round(Math.max(...perRun))],
   };
 }
-summary.warmUp = round(percentile(results.map((result) => result.warmUp), 0.5));
+// The keystroke set's mean JSON length and cluster bytes per call.
+summary.sizes = Object.fromEntries(["plain", "table"].map((mode) => [mode, results[mode][0].sizes]));
+for (const size of Object.values(summary.sizes)) {
+  size.metrics = Math.round(size.metrics);
+  size.clusters = Math.round(size.clusters);
+}
 finish(0, JSON.stringify(summary, null, 2));
