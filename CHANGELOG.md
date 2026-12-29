@@ -1001,6 +1001,55 @@ These changes make the first release, 0.1.0.
   keeps its 3,496,034 bytes raw and 1,328,590 brotli (`npm run build` from
   git archives of main at f0d45ee and of this change, each stamped with its
   own commit).
+- The Studio module exports `measureText` (story E4-14),
+  `Engine.measureText` as mb-studio's story E2-41 defined it: synchronous,
+  for the canvas on the inline host, it takes the JSON of one text frame's
+  `TextFrameRequest` (the frame, its story, the fonts the story names, the
+  path of a frame on a path, the dpi, and a record with the document's
+  derived columns, locale and date), never the document, and returns its
+  `TextMetrics`. It checks each part of the request against its definition
+  in the v6 schema (`model::check_definition`), the story against rule 4
+  and its reserved `frames` (`model::check_story`), and the references
+  inside the request; fills the story with the record as
+  `template::materialize` fills it, its fields, then the derived columns
+  in order (`template::resolve_derived` and `template::fill_story`); and
+  lays the frame out with `layout::layout_frame` in a text engine the
+  instance keeps beside its store, with the fonts' bytes from the store
+  (`putResource`), so a keystroke lays out the paragraph it changes. Each
+  line of `TextMetrics` gains its pieces (`layout::TextPiece`, spike S2's
+  piece mode): its UTF-16 range, x and width in micrometres, its run's
+  index, the line's word spacing, the hyphen a line that wraps at a soft
+  hyphen ends with (U+2010, U+002D or none, from the face), and `missing`
+  for characters its run's face lacks, which form a piece of their own;
+  with a record, the result also holds the story laid out, which its
+  offsets count in. A request takes a fixed `scale` for a shrink-to-fit
+  frame (E4-10's fallback). It rejects with `request.too_large`,
+  `request.invalid_json`, `document.invalid` with the field in the
+  request, the `template.*` codes, `resource.missing` at
+  `/fonts/<i>/source/resource`, and four new codes after
+  `render.unsupported`: `layout.font_unreadable` (index 52) and
+  `layout.font_too_large` (53) at the font's source, `layout.out_of_range`
+  (54) at `/scale`, and `layout.bitmap_pending` (55) at
+  `/fonts/<i>/source/builtin` until story E4-11 lays out the bitmap face.
+  `fixtures/engine-errors.json` has a case for each, whose fonts a case's
+  new `puts` put into the store first, and `fixtures/engine-text.json`
+  holds what `measureText` returns natively for E4-10's 20 fixture frames,
+  whose lines are those of `layouts.json`, and for a missing character,
+  soft hyphens in three faces, a justified paragraph, a record with
+  derived columns and a fixed scale; the Node and Chromium runs hold the
+  module to both. At 4x CPU throttling in headless Chromium, over 10 page
+  loads, `measureText` takes 2.20 ms at the p95 for the edited frame of
+  S2's keystroke set, and 1.07 ms at the p95 to search each of S2's 45
+  shrink-to-fit frames without a fixed scale, so the closed-form first
+  probe of decision 15 is not needed (`scripts/perf_measure_text.mjs`,
+  which CI does not run, and `s2/frames-keystroke.json`, S2's keystroke
+  set, in `fixtures/layout/`). The Studio module, which now carries the
+  text layout (parley, its shaper and its font readers), grows from
+  3,456,549 to 4,797,878 bytes raw and from 977,108 to 1,383,351 brotli,
+  within its ceilings of 6,100,000 and 2,000,000; the PDF module, whose
+  error codes gain the four, goes from 3,496,167 to 3,496,546 bytes raw
+  and from 1,328,736 to 1,328,140 brotli (`npm run build` of each tree's
+  git archive, main at 32fe1ef, build stamp `unknown`).
 
 ### Fixed
 
