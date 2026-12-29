@@ -1465,6 +1465,85 @@ These changes make the first release, 0.1.0.
   functions more and none of the backend's code or error texts (`npm run
   build` from git archives of main at 50989da and of this change, with the
   build stamp `unknown`).
+- `mb-studio-render` writes SVG pages from page scenes (story E4-29):
+  `backend::svg`, with `model` and `v5` and no fork, writes a `PageScene`
+  as one SVG of the page, sized in millimetres, its `viewBox` the bleed
+  box (`write_svg`, with `SvgSources` naming the document, the resource
+  store, with `text-layout` the text engine, and the stored page whose
+  template expressions the codes keep). Shapes are the SVG elements of
+  their kinds with their fill rules, caps, joins, miter limits and dashes;
+  gradients and patterns are in `<defs>` in `userSpaceOnUse` units at the
+  scene's page-space points (decision 18), each gradient's stops split
+  into eight as today's export splits them (E4-50), an ellipse that is no
+  circle written as the unit circle and a `gradientTransform`; clips are
+  clip paths, and a union holding an intersection or an even-odd path a
+  mask, since librsvg reads the `clip-rule` of a clip path's first child
+  alone. Each element's
+  group carries the element's alpha as `opacity`, the compositing unit of
+  decision 9 after E4-04's review, a colour's alpha its `fill-opacity`,
+  `stroke-opacity` or `stop-opacity`, and a placed SVG's own opacity a
+  `<g opacity>` inside it. Images are data URLs of their PNG or JPEG
+  bytes, checked by their signature and encoded again, seen through a
+  nested viewport over their crop in a group clipped to the same box, as
+  Inkscape 1.4 does not clip a nested viewport, and defined once when
+  drawn twice; a placed SVG is written as the scene holds it, never as its
+  markup. Each
+  QR code and barcode carries the `data-mb` markers today's export writes
+  and today's import reads (`formats/svg-export.ts`, `formats/imports.ts`).
+  Bitmap text is its dots at their size on the grid of its dpi, and glyph
+  runs are their outlines until story E4-30. A round trim is not clipped,
+  where today's export clips a round page to it: the bleed shows, as in
+  the PDF, and a design tool keeps it. The same scene gives the same
+  bytes, and each id begins with `mb-` and eight hex digits of the SHA-256
+  of the page's own markup, so that two pages inlined in one document
+  share none. Errors are the internal codes `svg.page_size`,
+  `svg.resource_missing` and `svg.resource` with the element's index. The
+  crate archive keeps the module; without `text-layout` it refuses a page
+  with a glyph run. `backend::geometry` holds what both backends draw from
+  (a path's box, the grid of bitmap text and its bands of rows, a radial
+  gradient's ellipse), moved from the PDF backend unchanged;
+  `layout::face_sfnt` and `scene::resource_bytes` are built without `pdf`.
+  `tests/svg_pages.rs` holds resvg's render of every page of the 18
+  goldens, `fixtures/v6/valid` and the shape sampler at 4 pixels a
+  millimetre to poppler's render of the PDF backend's page of the same
+  scene, which stands in for story E4-18's render and shares no code with
+  this backend, within E4-23's tolerance (at most 3, 53.4 and 3.8 % on the
+  corpus with poppler 26.06 and resvg 0.45.1), and checks every gradient's
+  units and points against the scene; a page of the clips, transforms and
+  paints no golden draws, with an image drawn three times and defined
+  once and a cover image past its box, is held to it on the page and in
+  each gradient's, union's and image's box; where Inkscape is on `PATH`
+  (`MB_STUDIO_REQUIRE_INKSCAPE` makes it required; CI has none), its render
+  of every page but the sampler's `paints`, whose dashed square's first
+  corner Inkscape 1.4.4 fills, is held to poppler's the same way. It reads
+  each code's group back with today's reader, written again in
+  `tests/svg_pages/reader.rs`
+  (today's reader takes one code per graphic, and refuses a barcode's
+  drawn human-readable line and a fitted QR code's white square, which
+  story E5-15's reader is to read), and holds every SVG, and those of
+  hostile placed SVGs and code data, to an allow-list of elements and
+  attributes with no script, no reference outside the file and no placed
+  SVG's markup (`tests/svg_pages/safety.rs`). `exportDocument` writes
+  `svg` in the Studio module: one page of at most one record, once, built
+  through the profile with the module's text engine and store, its codes'
+  template expressions from the stored page; a scene that cannot be built
+  takes the projection's codes at the element. The PDF module, without the
+  text layout, still refuses it with `export.unsupported`, and both refuse
+  `cut`. `fixtures/engine-errors.json` loses its `svg` case, and
+  `fixtures/engine-outputs.json` gains three SVG calls for the Node and
+  Chromium runs; no golden, scene record or thermal record changes. The
+  SHA-256 of its call "an SVG of a converted golden with every element
+  type", whose page holds the Code 39 `MB-42`, is recorded with the fixed
+  Code 39 table (see Fixed; `UPDATE_ENGINE_OUTPUTS`), and no other call
+  changes with it.
+  The Studio module, which now reaches `scene::build_page` and
+  `backend::svg`, goes from 4,837,151 to 5,028,588 bytes raw and from
+  1,397,974 to 1,460,590 brotli, within story E2-05's ceilings and under
+  spike S3's trigger, with no new crate; the PDF module keeps its
+  3,497,039 bytes raw and 1,328,623 brotli (CI's `npm run build` of main
+  at a577589 and of this change at 41c5ec6, each stamped with its commit;
+  local builds, stamped `unknown`, gave brotli sizes 590 to 1,227 bytes
+  away from CI's).
 
 ### Fixed
 
@@ -1519,10 +1598,11 @@ These changes make the first release, 0.1.0.
   projection path, and the two print the fixed Code 39 alike. The PDF
   import's input, `fixtures/pdf-import/render-goldens.pdf`, keeps its
   bytes. No API or error code changes, and EAN-13, UPC-A and Code 128 print
-  the same bytes as before. The Studio module goes from 4,836,463 bytes raw
-  and 1,398,936 brotli to 4,836,713 and 1,397,728; the PDF module keeps its
-  bytes (`npm run build` from git archives of main at a577589 and of this
-  change, with the build stamp `unknown`).
+  the same bytes as before. The Studio module goes from 4,837,151 bytes raw
+  and 1,397,974 brotli to 4,837,401 and 1,397,990, 250 bytes raw and 16
+  brotli more; the PDF module keeps its 3,497,039 bytes raw and 1,328,623
+  brotli (CI's `npm run build` of main at a577589 and of this change at
+  254b954, each stamped with its commit).
 
 - The v5 renderer draws a rotated element whole (story E3-21b, decisions 17
   and 19 of the E3 stories). It drew a rotated part on a layer the size of
