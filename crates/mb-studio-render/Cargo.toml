@@ -127,7 +127,8 @@ hash-count = []
 # rustybuzz for text, wuff for WOFF fonts, image and resvg for the images and
 # drawings, and hayro for `import-pdf`. The projection adds libm, already in
 # the tree for rustybuzz and ttf-parser, so that its drawings compute the
-# same sines and cosines natively and in WebAssembly (story E3-02).
+# same sines and cosines natively and in WebAssembly (story E3-02), and the
+# scene computes the corners of polygons and stars with it too (story E4-05).
 [dependencies]
 barcoders = { version = "2", default-features = false, optional = true }
 base64 = { version = "0.22", optional = true }
