@@ -340,10 +340,11 @@ try {
   }
   // measureText (story E4-14), as in Node: after the puts of
   // fixtures/engine-text.json, each call returns the result it records, as
-  // {metrics, clusters} (decision 23 of the E4 stories): the JSON without the
-  // clusters, and for a request with table: true a Float64Array of six
-  // numbers a cluster equal to the listed clusters, the lengths after
-  // Math.fround.
+  // {metrics, clusters, cells} (decisions 19 and 23 of the E4 stories): the
+  // JSON without the clusters or the cells; for a request with table: true a
+  // Float64Array of six numbers a cluster equal to the listed clusters, the
+  // lengths after Math.fround; and with a piece in the bitmap face a
+  // Uint8Array of eight bytes a cell equal to the rows its pieces list.
   {
     const engineText = await fetch("../../fixtures/engine-text.json").then(response => response.json());
     for (const [, , bytes] of engineText.puts) {
@@ -360,9 +361,20 @@ try {
       const members = isPlainObject(measured) ? Object.keys(measured).sort().join() : typeof measured;
       const result = JSON.parse(measured.metrics);
       const expected = structuredClone(test.result);
+      const listedCells = [];
+      for (const piece of expected.lines.flatMap(line => line.pieces)) {
+        if (piece.bitmap === undefined) continue;
+        if (piece.bitmap.first * 8 !== listedCells.length) throw new Error(`measureText ${test.name}: the fixture's cells`);
+        for (const rows of piece.bitmap.cells) listedCells.push(...rows);
+        delete piece.bitmap.cells;
+      }
+      const inBitmapFace = listedCells.length > 0;
+      const wanted = ["metrics", ...(test.request.table === true ? ["clusters"] : []), ...(inBitmapFace ? ["cells"] : [])].sort().join();
+      if (members !== wanted) throw new Error(`measureText ${test.name}: returned ${members}`);
+      if (inBitmapFace && (!(measured.cells instanceof Uint8Array) || measured.cells.length !== listedCells.length || listedCells.some((byte, index) => measured.cells[index] !== byte))) throw new Error(`measureText ${test.name}: the cells`);
       if (test.request.table === true) {
         tables += 1;
-        if (members !== "clusters,metrics" || !(measured.clusters instanceof Float64Array) || "clusters" in result.table) throw new Error(`measureText ${test.name}: returned ${members}`);
+        if (!(measured.clusters instanceof Float64Array) || "clusters" in result.table) throw new Error(`measureText ${test.name}: returned ${members}`);
         const listed = expected.table.clusters;
         delete expected.table.clusters;
         if (listed.length === 0 || measured.clusters.length !== listed.length * CLUSTER_MEMBERS.length) throw new Error(`measureText ${test.name}: ${measured.clusters.length} numbers`);
@@ -370,7 +382,7 @@ try {
           const want = member === "x" || member === "advance" ? Math.fround(cluster[member]) : cluster[member];
           if (measured.clusters[index * CLUSTER_MEMBERS.length + offset] !== want) throw new Error(`measureText ${test.name}: cluster ${index} ${member}`);
         }));
-      } else if (members !== "metrics") throw new Error(`measureText ${test.name}: returned ${members}`);
+      }
       if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
     }
     if (tables !== 4) throw new Error(`measureText: ${tables} calls with the table`);
