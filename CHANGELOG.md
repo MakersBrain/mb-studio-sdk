@@ -1354,6 +1354,45 @@ These changes make the first release, 0.1.0.
   module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
   build` from git archives of main at 3fc2967 and of this change, with the
   build stamp `unknown`).
+- A piece of `measureText`'s result in the built-in bitmap face carries
+  `bitmap`, what the canvas draws its cells with as the scene's `BitmapText`
+  draws them (story E4-14 after decision 19 of the E4 stories): `dot`, the
+  side of a dot in micrometres at the request's `dpi`, the scene's
+  `BitmapText::dot`; `scale`; `advance`, the dots from one cell to the next;
+  `slant`, 213 for an italic run; `underline`, the rule's thickness in dots,
+  only for an underlined run; and `cells`, each cluster's eight rows of bits
+  from font8x8, `null` for a character outside ASCII. In Rust,
+  `TextPiece::bitmap` is a `layout::BitmapPiece`, and `FrameLayout::bitmap`
+  keeps a story's `BitmapCells`, one `BitmapRun` a run; `text-layout` brings
+  font8x8, already in the lock. Drawn from the content box placed on the
+  scene's dots and clipped to the frame's box, the pieces of each frame in
+  the face of the converted goldens light the dots of the scene's
+  `BitmapText::rectangles` for that frame, built through the profile the
+  canvas shows at decision 20's dpi
+  (`the_bitmap_pieces_draw_the_dots_of_the_scene`, 32 frames); the 3 stories
+  that mix faces, `text.mbs.json`'s `runs` and `runs-shared-face` and
+  `resources.mbs.json`'s `shared-face`, wait for story E4-51. Each piece
+  carries its own cells: over the converted goldens' 36 frames in the face,
+  327 cells, the metrics grow from 8,316 characters of JSON to 19,220, where
+  a table of rows shared by the frame would take 18,855. `clusters` and the
+  outline pieces do not change, and no layout, error, thermal record or
+  golden changes. `fixtures/engine-text.json` gains a story with italic,
+  underlined and spaced runs in the face, and, after the review of decision
+  23's change, the editor's table of "mug שלום cup" in a face without
+  Hebrew, whose clusters cross flagged right to left and missing (33 and
+  37), which no call flagged before; its bitmap pieces carry `bitmap`, and
+  its description says so. `docs/engine-api.md` says that
+  `layout.bitmap_no_dpi` never reaches the module, a `builtin` font without
+  `dpi` being `document.invalid` at `/dpi` first, and bounds the difference
+  between a piece's x and a cluster's by |x| rather than the frame's width.
+  In Node, a story of 1,005 characters in the face, in three runs, 18 lines
+  and 20 pieces, writes 26,759 characters of JSON where it wrote 2,880, and
+  `measureText` with its JSON parsed takes 0.48 to 0.61 ms at the median
+  where it took 0.18 to 0.19 ms (two sets of 400 calls at a load average of
+  12 to 17). The Studio module goes from 4,833,099 to 4,835,219 bytes raw
+  and from 1,395,767 to 1,396,905 brotli; the PDF module keeps its bytes,
+  3,496,554 raw and 1,329,039 brotli (`npm run build` from git archives of
+  main at 946573c and of this change, with the build stamp `unknown`).
 
 ### Fixed
 
