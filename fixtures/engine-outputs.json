@@ -428,7 +428,7 @@
       ],
       "export": "exportDocument",
       "name": "an SVG of a converted golden with every element type",
-      "sha256": "a6c638ed999d4fbd65f3e8267c7ce7632fd97d92b36561337c33d4f86b624066"
+      "sha256": "a82fc815ad94d026f60e4de43b5bc4d454abcf026195966476695e013f814452"
     },
     {
       "args": [
@@ -449,7 +449,7 @@
       ],
       "export": "exportDocument",
       "name": "an SVG of the second record of a valid document with text in an outline face, through its label-sheet profile",
-      "sha256": "a683ee40fc3d0e48396626fd26b87a85832561fd0b4771fba53a1d0e45ad27f9"
+      "sha256": "348bd11f2cb139d5afa0e6df30c0695bc3f62a33eab400c3cdf550c0cfe6c54a"
     },
     {
       "args": [

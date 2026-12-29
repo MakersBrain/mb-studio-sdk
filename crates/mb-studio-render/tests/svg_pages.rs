@@ -18,8 +18,8 @@
 //!   (`svg_pages/safety.rs`).
 //! - A translucent shape's outline does not darken its fill; a placed SVG's
 //!   own opacity is a `<g opacity>`.
-//! - The same scene gives the same bytes, and a page whose resources cannot
-//!   be read is refused.
+//! - The same scene gives the same bytes, each page's ids are its own, and
+//!   a page whose resources cannot be read is refused.
 //!
 //! The PDF tools come from `PATH` (`tests/pdf_support`). The crate archive,
 //! which cannot build `pdf` nor `text-layout`, leaves this file and
@@ -859,8 +859,26 @@ fn square(x: f64, y: f64, side: f64, paint: Value, alpha: u16) -> Value {
 /// gradients of an ellipse with a focus that repeat and reflect, in a fill
 /// and in an outline, a linear one that repeats, dashes with an offset, a
 /// gradient from opaque to translucent, one clipped to the union of a
-/// rectangle and an even-odd path with a hole, and a background in a bleed.
+/// rectangle and an even-odd path with a hole, an image drawn twice, once
+/// cropped, a cover image that runs past its box on both sides, and a
+/// background in a bleed.
 fn exotic_scene() -> PageScene {
+    let picture = sha256_hex(&exotic_picture());
+    let image = |element: usize,
+                 bounds: [f64; 4],
+                 source: [f64; 4],
+                 target: [f64; 4],
+                 fit: &str| {
+        let rect = |[x, y, width, height]: [f64; 4]| json!({"x": x, "y": y, "width": width, "height": height});
+        json!({
+            "type": "group", "element": element,
+            "items": [{
+                "type": "image", "bounds": rect(bounds), "resource": picture,
+                "pixels": {"width": 8, "height": 4}, "source": rect(source),
+                "target": rect(target), "fit": fit, "alpha": 1000
+            }]
+        })
+    };
     let solid = |colour: &str| json!({"type": "solid", "colour": colour});
     let point = |x: f64, y: f64| json!({"x": x, "y": y});
     let stops = json!([
@@ -1026,19 +1044,57 @@ fn exotic_scene() -> PageScene {
                     "fill": solid("#2050a0"),
                     "alpha": 1000
                 }]
-            }
+            },
+            image(
+                11,
+                [28000.0, 24000.0, 8000.0, 8000.0],
+                [0.0, 0.0, 8.0, 4.0],
+                [28000.0, 24000.0, 8000.0, 8000.0],
+                "stretch"
+            ),
+            image(
+                12,
+                [40000.0, 24000.0, 8000.0, 8000.0],
+                [2.0, 0.0, 4.0, 4.0],
+                [40000.0, 24000.0, 8000.0, 8000.0],
+                "stretch"
+            ),
+            image(
+                13,
+                [52000.0, 24000.0, 10000.0, 8000.0],
+                [0.0, 0.0, 8.0, 4.0],
+                [49000.0, 24000.0, 16000.0, 8000.0],
+                "cover"
+            )
         ]
     });
     PageScene::from_json(&scene.to_string()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// The box of each element of [`exotic_scene`] that paints with a gradient
-/// or is clipped to a union, in micrometres on the page, its outline
-/// included, E4-23's and this test's: each is compared on its own, within
+/// The PNG the images of [`exotic_scene`] draw: 8 by 4 pixels, each its
+/// own colour.
+fn exotic_picture() -> Vec<u8> {
+    png(8, 4, |x, y| [(x * 24) as u8, (y * 48) as u8, 200, 255])
+}
+
+/// The document [`exotic_scene`] is drawn from: its picture, and no
+/// element.
+fn exotic_document() -> StudioDocument {
+    document(
+        20000,
+        json!([]),
+        vec![resource(&exotic_picture(), "image/png")],
+    )
+}
+
+/// The box of each element of [`exotic_scene`] that paints with a gradient,
+/// is clipped to a union or draws an image, in micrometres on the page, its
+/// outline included, E4-23's and this test's, a cover image's with what it
+/// would spill into past its box: each is compared on its own, within
 /// the tolerance but for the share, which a gradient's periods fill on
 /// their own and in which an error in one element would be lost on the
 /// page.
-const EXOTIC_BOXES: [(&str, [f64; 4]); 7] = [
+const EXOTIC_BOXES: [(&str, [f64; 4]); 9] = [
     ("radial repeat", [28_000.0, 34_000.0, 44_000.0, 50_000.0]),
     ("radial reflect", [48_000.0, 34_000.0, 64_000.0, 50_000.0]),
     ("linear repeat", [65_500.0, 23_500.0, 78_500.0, 40_500.0]),
@@ -1049,6 +1105,8 @@ const EXOTIC_BOXES: [(&str, [f64; 4]); 7] = [
     ),
     ("mask", [2_000.0, 46_000.0, 26_000.0, 60_000.0]),
     ("translucent stop", [46_000.0, 52_000.0, 66_000.0, 58_000.0]),
+    ("images", [27_000.0, 23_000.0, 49_000.0, 33_000.0]),
+    ("cover image", [48_000.0, 23_000.0, 65_500.0, 33_000.0]),
 ];
 
 /// Task 2 on what no golden draws: unions and intersections of clips, a
@@ -1064,12 +1122,17 @@ const EXOTIC_BOXES: [(&str, [f64; 4]); 7] = [
 fn clips_transforms_and_paints_no_golden_draws_draw_as_the_pdf_backend_draws_them() {
     let test = "clips_transforms_and_paints_no_golden_draws_draw_as_the_pdf_backend_draws_them";
     let scene = exotic_scene();
-    let page = document(20000, json!([]), Vec::new());
+    let page = exotic_document();
     let svg = write_svg(&scene, &SvgSources::new(&page)).unwrap();
     safety::check(&svg).unwrap();
     assert!(svg.contains("<mask "), "{svg}");
     assert!(svg.contains("gradientTransform=\"matrix("), "{svg}");
     assert!(svg.contains("spreadMethod=\"reflect\""), "{svg}");
+    // The picture drawn three times is defined once and used each time,
+    // each in a group clipped to its viewport's box.
+    assert_eq!(svg.matches("<image ").count(), 1, "{svg}");
+    assert_eq!(svg.matches("<use ").count(), 3, "{svg}");
+    assert_eq!(svg.matches("><svg ").count(), 3, "{svg}");
     let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
         return;
     };
@@ -1120,7 +1183,7 @@ fn the_same_scene_gives_the_same_bytes_and_a_page_that_cannot_be_drawn_is_refuse
     let sources = SvgSources::new(&named.document);
     let first = write_svg(&scenes[0], &sources).unwrap();
     assert_eq!(first, write_svg(&scenes[0], &sources).unwrap());
-    let page = document(20000, json!([]), Vec::new());
+    let page = exotic_document();
     let exotic = write_svg(&exotic_scene(), &SvgSources::new(&page)).unwrap();
     assert_eq!(
         exotic,
@@ -1176,4 +1239,16 @@ fn the_same_scene_gives_the_same_bytes_and_a_page_that_cannot_be_drawn_is_refuse
     sources.store = Some(&store);
     let svg = write_svg(&drawn, &sources).unwrap();
     assert_eq!(svg, write_svg(&drawn, &SvgSources::new(&whole)).unwrap());
+
+    // Each page's ids begin with a prefix of their own, so that two pages
+    // inlined in one document share none.
+    let prefix = |svg: &str| {
+        let at = svg.find(" id=\"mb-").unwrap() + " id=\"".len();
+        svg[at..at + "mb-01234567-".len()].to_owned()
+    };
+    for page in [&exotic, &svg] {
+        let own = format!(" id=\"{}", prefix(page));
+        assert_eq!(page.matches(" id=\"").count(), page.matches(&own).count());
+    }
+    assert_ne!(prefix(&exotic), prefix(&svg));
 }

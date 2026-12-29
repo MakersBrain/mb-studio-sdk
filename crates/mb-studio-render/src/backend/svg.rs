@@ -14,7 +14,9 @@
 //!   its `viewBox` the bleed box in millimetres, the trim's corner at the
 //!   origin, as mb-studio's export writes a page (`formats/svg-export.ts`).
 //!   Every length and coordinate is written to the nanometre, the scene's
-//!   own precision, without trailing zeros. A round trim is not clipped.
+//!   own precision, without trailing zeros. A round trim is not clipped,
+//!   where today's export clips a round page to it: the bleed shows, as in
+//!   the PDF backend, so that a design tool keeps it.
 //! - **Background.** The scene's background paint fills the bleed box,
 //!   under every item, as a `<rect data-mb="background">`.
 //! - **Opacity.** Each item at the top of the scene, an element's group, is
@@ -36,8 +38,10 @@
 //!   embeds as `matrix`, then its clip, in its items' coordinates. A
 //!   rectangle or a path clip is a `clipPath`; an intersection, its clips on
 //!   `<g>`s one inside the other; a union of rectangles and paths, one
-//!   `clipPath` of them all; any other union of more than one clip, a
-//!   `mask` filled in white where any of them keeps; a clip that keeps
+//!   `clipPath` of them all; any other union of more than one clip, or one
+//!   with an even-odd path, a `mask` filled in white where any of them
+//!   keeps, since librsvg reads the `clip-rule` of a clip path's first
+//!   child alone; a clip that keeps
 //!   nothing, a union of none, leaves its group out. A group that needs no
 //!   attribute and holds one item is that item.
 //! - **Shapes** are the SVG element of their kind, so that a design tool
@@ -69,8 +73,10 @@
 //!   the URL never holds anything else. The whole image is placed where the
 //!   scene's crop places it, seen through a nested `<svg>` viewport over
 //!   the crop's target within the element's box, whose `viewBox` is that
-//!   part of the image in its pixels. An image the page draws more than
-//!   once is defined once in `<defs>` and drawn with `<use>`.
+//!   part of the image in its pixels, in a `<g>` clipped to the same box:
+//!   Inkscape 1.4 does not clip a nested viewport to itself. An image the
+//!   page draws more than once is defined once in `<defs>` and drawn with
+//!   `<use>`.
 //! - **Placed SVGs** are written as the scene holds them, the shapes,
 //!   paths, groups and images the scene read from their usvg tree, never as
 //!   their own markup: their scripts, links, styles and references are not
@@ -101,9 +107,11 @@
 //!
 //! # Determinism
 //!
-//! The same scene and sources give the same bytes: ids are numbered in the
-//! order the page first uses them, and nothing else, such as a date, is
-//! written.
+//! The same scene and sources give the same bytes: each id is `mb-`, the
+//! first eight hex digits of the SHA-256 of the scene's JSON and `-`, so
+//! that two pages inlined in one document share none, then a letter for its
+//! kind and a number in the order the page first uses it; nothing else,
+//! such as a date, is written.
 //!
 //! The module needs no fork: the crate archive has it, without the glyph
 //! runs of the text layout.

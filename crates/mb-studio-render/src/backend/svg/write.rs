@@ -4,6 +4,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use sha2::{Digest, Sha256};
+
 use crate::backend::geometry::{bands, bitmap_pitch, commands_area};
 use crate::model::Element;
 use crate::scene::{
@@ -25,7 +27,36 @@ pub(super) struct Writer<'a, 's> {
     pub(super) defs: String,
     /// The id each image drawn more than once is defined under in `defs`.
     shared: BTreeMap<String, String>,
+    /// What every id of the page begins with ([`id_prefix`]).
+    prefix: String,
     next: usize,
+}
+
+/// What every id of `scene`'s SVG begins with: `mb-` and the first eight
+/// hex digits of the SHA-256 of the scene's JSON, then `-`. The SVGs of two
+/// pages inlined in one document then share no id, and the same scene
+/// gives the same ids.
+fn id_prefix(scene: &PageScene) -> String {
+    /// Hashes what is written to it.
+    struct Hashing(Sha256);
+    impl std::io::Write for Hashing {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.update(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut hashing = Hashing(Sha256::new());
+    // A scene's JSON is always written: its numbers are finite or written
+    // as null, and its maps have string keys.
+    let _ = serde_json::to_writer(&mut hashing, scene);
+    let digest = hashing.0.finalize();
+    format!(
+        "mb-{:02x}{:02x}{:02x}{:02x}-",
+        digest[0], digest[1], digest[2], digest[3]
+    )
 }
 
 /// The SVG of `scene`, whose images and faces `resources` holds.
@@ -35,6 +66,7 @@ pub(super) fn page(scene: &PageScene, sources: &SvgSources<'_>, resources: &Reso
         resources,
         defs: String::new(),
         shared: BTreeMap::new(),
+        prefix: id_prefix(scene),
         next: 0,
     };
     let bleed = scene.bleed_box();
@@ -117,10 +149,10 @@ fn first_alpha(item: &Item) -> Option<u16> {
 }
 
 impl Writer<'_, '_> {
-    /// A new id, `mb-` and a letter for its kind and a number.
+    /// A new id: the page's prefix, a letter for its kind and a number.
     pub(super) fn id(&mut self, kind: char) -> String {
         self.next += 1;
-        format!("mb-{kind}{}", self.next)
+        format!("{}{kind}{}", self.prefix, self.next)
     }
 
     /// One item, inside the element whose index is `element`.
@@ -290,8 +322,10 @@ impl Writer<'_, '_> {
     /// the user space of the group it clips: a `clip-path` for a rectangle,
     /// a path or a union of them, one more for each clip of an
     /// intersection, and a `mask` for a union of more than one clip that
-    /// any of is itself a union or an intersection. Empty for a clip that
-    /// keeps everything; `None` for one that keeps nothing.
+    /// any of is itself a union or an intersection, or an even-odd path,
+    /// since librsvg reads the `clip-rule` of a clip path's first child
+    /// alone. Empty for a clip that keeps everything; `None` for one that
+    /// keeps nothing.
     fn clip(&mut self, clip: &Clip) -> Option<Vec<String>> {
         match clip {
             Clip::Rect(_) | Clip::Path { .. } => {
@@ -308,9 +342,16 @@ impl Writer<'_, '_> {
             Clip::Union { clips } => match clips.as_slice() {
                 [] => None,
                 [only] => self.clip(only),
-                _ if clips
-                    .iter()
-                    .all(|each| matches!(each, Clip::Rect(_) | Clip::Path { .. })) =>
+                _ if clips.iter().all(|each| {
+                    matches!(
+                        each,
+                        Clip::Rect(_)
+                            | Clip::Path {
+                                fill_rule: FillRule::Nonzero,
+                                ..
+                            }
+                    )
+                }) =>
                 {
                     let shapes: String = clips
                         .iter()
@@ -511,8 +552,9 @@ impl Writer<'_, '_> {
     /// An image: the whole image where its crop places it, seen through a
     /// nested viewport, an `<svg>` over the crop's target within the
     /// element's box, whose `viewBox` is that part of the image in its
-    /// pixels. An image the page draws more than once is defined once and
-    /// used from there.
+    /// pixels, inside a group clipped to the same box, since Inkscape (1.4)
+    /// does not clip a nested viewport to itself. An image the page draws
+    /// more than once is defined once and used from there.
     fn image(&mut self, out: &mut String, image: &Image) {
         let Some(data) = self.resources.images.get(&image.resource) else {
             return;
@@ -533,14 +575,18 @@ impl Writer<'_, '_> {
         let scale_x = target.width / source.width;
         let scale_y = target.height / source.height;
         let pixel = |value: f64| Decimal { value, places: 6 };
-        let _ = write!(
-            out,
-            "<svg x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" viewBox=\"{} {} {} {}\" \
-             preserveAspectRatio=\"none\" overflow=\"hidden\">",
+        let viewport = format!(
+            "x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"",
             mm(left),
             mm(top),
             mm(right - left),
-            mm(bottom - top),
+            mm(bottom - top)
+        );
+        let clip = self.clip_path(&format!("<rect {viewport}/>"));
+        let _ = write!(
+            out,
+            "<g{clip}><svg {viewport} viewBox=\"{} {} {} {}\" \
+             preserveAspectRatio=\"none\" overflow=\"hidden\">",
             pixel(source.x + (left - target.x) / scale_x),
             pixel(source.y + (top - target.y) / scale_y),
             pixel((right - left) / scale_x),
@@ -568,7 +614,7 @@ impl Writer<'_, '_> {
         } else {
             let _ = write!(out, "{element} xlink:href=\"{}\"/>", data.url);
         }
-        out.push_str("</svg>");
+        out.push_str("</svg></g>");
     }
 
     /// Bitmap text: the dots it lights, filled in its colour as one path,
