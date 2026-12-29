@@ -1011,7 +1011,11 @@ These changes make the first release, 0.1.0.
   fixtures. A red run is red in an RGBA render and in a PDF rendered by
   poppler, both written by test-only writers from the glyph outlines until
   stories E4-18 and E4-23. No backend draws a scene yet, so no output,
-  record or golden changes.
+  record or golden changes. The Studio module, which does not call the
+  scene, goes from 3,456,549 bytes raw and 977,017 brotli to 3,456,594 and
+  976,776, and the PDF module keeps its 3,496,167 bytes raw and 1,328,736
+  brotli (`npm run build` from git archives of main at 499590d and of this
+  change, with the build stamp `unknown`).
 
 ### Fixed
 
