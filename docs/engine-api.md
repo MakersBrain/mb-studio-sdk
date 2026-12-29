@@ -63,7 +63,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue>` (story E2-35; `Vec<u8>` since story E2-46, so the block wasm-bindgen copies the `Uint8Array` into is the block the store keeps) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.retainResources` | both | `retain_resources(keep_json: &str) -> Result<(), JsValue>` (story E2-47; JSON text, as the module's other exports take their requests: the host writes `keep` as a JSON array) | `store::ResourceStore::retain` |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
-| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`), after `template::materialize`'s evaluation of the story where the request gives a record |
+| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `js_name = measureText` (story E4-14), `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`, each line with its pieces), with the module's text engine, after `template::resolve_derived` and `template::fill_story`, the evaluation `template::materialize` makes, where the request gives a record |
 | `Engine.fields` | inline; worker too | `fields(document: &[u8]) -> Result<String, JsValue>` (story E3-04; see "The v6 functions") | `template::fields` (story E3-03) |
 | `Engine.resolveRecord` | inline; worker too | `resolve_record(document: &[u8], record_json: &str, options_json: &str) -> Result<String, JsValue>`, `js_name = resolveRecord` (story E3-04) | `template::resolve_record`, or `template::resolve_record_lenient` for `"lenient": true` (story E3-04) |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
@@ -887,8 +887,9 @@ record, locale and date: a `template.*` code, or `request.too_large`, and
 `request.invalid_json` for a context that does not parse or has another key
 (`fixtures/engine-errors.json`).
 
-`measureText` is not exported yet: E4 adds it. It takes one text frame's
-request, the JSON of mb-studio's `TextFrameRequest`, never the document.
+`measureText` is exported since story E4-14 (`src/text.rs`). It takes one
+text frame's request, the JSON of mb-studio's `TextFrameRequest`, never the
+document.
 mb-studio's story E2-41 (`docs/spikes/e2-41-measure-text.md` there) measured
 a 200-page document at 4x CPU throttling: reading it straight into the model
 types (`serde_json::from_slice::<StudioDocument>`, no schema, no rules)
@@ -901,40 +902,136 @@ The request holds:
   path element of the same page, only for text set along a path. v6.0 has
   no named styles and no font fallback (an italic is a synthetic slant), so
   the fonts the story names are all that its layout reads. Threaded frames
-  are refused in v6.0; flow mode will need the thread's frames.
-- `dpi`, the dpi of the output profile the canvas shows, required when a
-  font in `fonts` is `builtin`: `bitmap-8x8` lays out in whole dots, so its
-  line breaks depend on the dpi. Outline faces ignore it.
+  are refused in v6.0; flow mode will need the thread's frames. A frame on
+  a path is laid out in its box until story E4-13 sets it along the path.
+- `dpi`, the dpi of the output profile the canvas shows, an integer from 72
+  to 2400 as the profile holds it, required when a font in `fonts` is
+  `builtin`: `bitmap-8x8` lays out in whole dots, so its line breaks depend
+  on the dpi. Outline faces ignore it.
 - `record`, the selected record whose values the canvas shows, with
   `derived` (the document's `data.derived`), `locale` and `currentDate`,
   which default to `en` and `1970-01-01` as `evaluate` takes them. With a
   record, the story's text and runs are evaluated as
   `template::materialize` evaluates a record (the record's fields, then the
-  derived columns in order, each run keeping its style) and then laid out.
-  Without one, the story is laid out as written, each `{{...}}`
-  unsubstituted. The offsets of `TextMetrics` count UTF-16 code units of the
-  text laid out.
+  derived columns in order, each run keeping its style, runs left empty
+  dropped and neighbours of one style merged) and then laid out. Without
+  one, the story is laid out as written, each `{{...}}` unsubstituted.
+- `scale`, the editor's fallback for a shrink-to-fit frame whose search
+  misses the keystroke budget (story E4-10, mb-studio's E4-40 record): the
+  frame is laid out at this scale, in permille, in one layout, instead of
+  searched. Any other frame ignores it.
+
+It returns the JSON of `TextMetrics`, each line with its pieces:
+
+```json
+{ "lines": [{ "start": 0, "end": 14, "baseline": 4000.0, "width": 29150.39,
+  "pieces": [{ "start": 0, "end": 14, "x": 0.0, "width": 29150.39, "run": 0,
+    "wordSpacing": 0.0, "hyphen": "\u2010" }] }],
+  "height": 8000.0, "overflows": false }
+```
+
+- Offsets (`start`, `end`) count UTF-16 code units of the story laid out.
+  Lengths are the layout's `f32` micrometres, each written as the shortest
+  decimal that reads back as that `f32`: x from the content box's left
+  edge, the line's alignment included, and a baseline below the content
+  box's top. `height` is the story's height plus both insets, `overflows`
+  whether a line is dropped, the story is shrunk or a kept line is wider
+  than a frame that clips, and `scale` a shrink-to-fit frame's, from 1 to
+  1000; `lines` are the lines the frame keeps (story E4-10).
+- `pieces` are spike S2's piece mode, which the canvas draws one SVG
+  `<text>` per piece in (E4-37) and from which the agent route builds its
+  v5 text (E4-35): each line's clusters left to right, grouped while they
+  have one run and either all have a glyph in the run's face or none has.
+  A piece covers its characters as the text holds them, the line's
+  trailing spaces and its soft hyphens (U+00AD) included; its `width`, from
+  its first cluster's left edge to its last one's right edge, includes
+  letter spacing, justification, the hyphen the line ends with, and those
+  trailing spaces, which the line's `width` leaves out. `run` is the index in the story's `runs` of
+  its run, absent when the story has no runs. `wordSpacing` is the extra
+  advance justification gives each word separator of the line, the same on
+  every piece of a line, 0 but on a justified line that is not its
+  paragraph's last. `hyphen`, on the piece that ends at the soft hyphen its
+  line wraps at and on no other, is what the line ends with there:
+  `"\u2010"`, `"-"` in a face without U+2010, or `""` in a face with
+  neither. `missing`, present and `true` only then, marks a piece whose
+  characters its run's face has no glyph for, which the layout draws as the
+  face's `.notdef` (decision 10): the canvas draws them in its fallback
+  face, and the text inspector shows its notice (E4-37).
+- `story`, only when the request has a `record`: the story laid out, filled
+  with the record, which the offsets and `run` indices count in. Without a
+  record they count in the request's story.
 
 It rejects with:
 
-- `request.invalid_json` for text that does not parse or has another key at
-  the top, and `request.too_large` over the encoded input limit;
+- `request.too_large` over the encoded input limit, and
+  `request.invalid_json` for text that is not I-JSON, is not an object,
+  lacks `frame`, `story` or `fonts`, has another member at the top, or
+  whose `record` (an object of strings), `locale`, `currentDate` (strings)
+  or `scale` (an integer) has another type or is `null`;
 - `document.invalid`, with `details.field` a JSON pointer into the request
   such as `/story/runs` or `/dpi`, for a part that fails its schema
-  definition (`textFrame`, `story`, `font`, `path`; `dpi` a positive
-  integer), for rule 4 on the story, and for a reference inside the request
-  that does not resolve: `frame.story` is not `story.id`, a font the story
-  names is not in `fonts`, `frame.path` without `path` or naming another id,
-  or a `builtin` font without `dpi`;
-- the `template.*` codes for the story's `{{...}}` expressions:
-  `template.unclosed` for an unclosed `{{`, `template.unknown_transform`,
-  and with a record what `evaluate` gives for the same text, such as
-  `template.unknown_field`; the canvas then lays the story out as written,
-  as mb-studio's canvas falls back today;
-- `resource.missing` for a font whose bytes the inline store lacks, with
-  `details.field` `/fonts/<i>/source/resource`.
+  definition (`textFrame`, `story`, the document's `fonts`, `path`,
+  `data.derived`, and the profile's `dpi`), for rule 4 on the story and its
+  reserved `frames` (`model::check_story`), and for a reference inside the
+  request that does not resolve: `frame.story` is not `story.id`, a font id
+  given twice, a font the story names is not in `fonts`, `frame.path`
+  without `path` or naming another id, or a `builtin` font without `dpi`;
+- the `template.*` codes for the story's `{{...}}` expressions, at
+  `/story/text`: `template.unclosed` for an unclosed `{{`,
+  `template.unknown_transform`, and with a record what `evaluate` gives for
+  the same text, such as `template.unknown_field`, or for a derived column
+  at `/derived/<i>/expression`; the canvas then lays the story out as
+  written, as mb-studio's canvas falls back today;
+- the layout's own refusals of a valid request: `resource.missing` for a
+  font whose bytes the inline store lacks, `layout.font_unreadable` for
+  bytes that are not a TrueType, OpenType, WOFF or WOFF2 face and
+  `layout.font_too_large` for a WOFF or WOFF2 face that unwraps past the
+  50 MiB of a resource, each at `/fonts/<i>/source/resource`;
+  `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story in
+  the bitmap face, which story E4-11 lays out (it keeps the code for a
+  story that mixes the bitmap face with an outline face); and
+  `layout.out_of_range` at `/scale` for a fixed scale outside 1 to 1000 on
+  a shrink-to-fit frame. The layout's other codes, `layout.unknown_font`,
+  `layout.story_runs` and `resource.hash_mismatch`, are refused by the
+  request's checks first, as validation refuses such a document, and would
+  be `document.invalid` (`src/text.rs`, `LAYOUT_ERRORS`).
 
-`fixtures/engine-errors.json` gains a case for each when the export lands.
+`fixtures/engine-errors.json` holds a case for each, its fonts put into the
+store first (a case's `puts`), and `fixtures/engine-text.json` what
+`measureText` returns natively for E4-10's 20 fixture frames and for a
+missing character, soft hyphens, a justified paragraph, a record with
+derived columns and a fixed scale, which the Node and Chromium runs hold the
+module to and mb-studio's inline host can hold itself to (story E4-15).
+`tests/measure_text.rs` holds each fixture frame to the `TextMetrics` that
+E4-10's `layouts.json` records, and each text frame of the converted
+goldens to what `layout_frame` gives the frame in its document, filled with
+its preview record: every one is in the bitmap face, or in the corpus's
+stand-in face, which is no face the layout reads, so until story E4-11
+they give `layout.bitmap_pending` or `layout.font_unreadable`.
+
+The module keeps one text engine (`layout::TextEngine`) for its instance
+beside its store: the faces it has read, by the SHA-256 of their resource,
+and its bounded caches of paragraph layouts and of what shrink-to-fit
+searches measured, so a keystroke lays out only the paragraph it changes
+and a frame measured again lays out nothing. A face stays in the engine
+after `retainResources` drops its bytes, but a frame that names it is then
+`resource.missing`, as the engine asks the store on every layout.
+
+`scripts/perf_measure_text.mjs` times `measureText` in headless Chromium at
+4x CPU throttling, as spike S2 timed its layouts, with
+`crates/mb-studio-wasm/perf-measure-text.html`: S2's 200 frames as
+requests (font 0 and 1 DejaVu Sans Book and Bold), the 155 that do not
+shrink measured first, then each of S2's 30 keystroke states once after a
+frame, then each of the 45 shrink-to-fit frames searched once without a
+fixed scale. Over 10 page loads of the package's module (Chrome for
+Testing 147, on a desktop CPU of 2023), a keystroke's call took 1.57 ms at
+the median and 2.20 ms at the p95 (2.27 ms with the request written and
+the result read), under the 6 ms of a keystroke, and a search 0.46 ms at
+the median and 1.07 ms at the p95 (1.12 ms with the JSON), the slowest 2.29
+ms, so decision 15's closed-form first probe is not needed. Measured again,
+from the engine's caches, they took 0.71 ms and 0.59 ms at the p95. A
+second set of 10 loads gave 2.56 ms and 1.67 ms. CI does not run it: its
+times depend on the machine.
 
 ## What crosses as bytes
 
@@ -1034,6 +1131,7 @@ module. The codes:
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
 | export (E3-05) | `export.unsupported`: an `exportDocument` to `svg` or `cut`, until E4 and E6b |
+| text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), `layout.bitmap_pending` (`/fonts/<i>/source/builtin`), from `measureText` ("Synchronous calls on the inline host") |
 
 The materialization, zone batch and sheet codes are those the five structured
 functions returned before. Three sheet codes that no request could reach
@@ -1076,10 +1174,19 @@ call that needs it, so the call's outcome does not change.
 
 Story E3-06 added `print.too_large`, index 49 of the fixture's codes,
 story E3-05 `export.unsupported`, "This export format is not available
-yet.", index 50, and story E3-21 `render.unsupported`, index 51, the last.
-The `layout.*` codes of the text layout (story E4-09) are not in the
-fixture yet: story E4-14, whose `measureText` returns them, adds them after
-it.
+yet.", index 50, and story E3-21 `render.unsupported`, index 51. Story
+E4-14 added the four codes of the text layout (story E4-09) that a valid
+`measureText` request can reach beside `resource.missing`, after it:
+
+| Index | Code | Message | `details.field` |
+| --- | --- | --- | --- |
+| 52 | `layout.font_unreadable` | A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font. | `/fonts/<i>/source/resource` |
+| 53 | `layout.font_too_large` | A font of this text is larger than the label engine accepts. | `/fonts/<i>/source/resource` |
+| 54 | `layout.out_of_range` | The text's shrink-to-fit scale is out of range. | `/scale` |
+| 55 | `layout.bitmap_pending` | The label engine cannot lay out text in the bitmap font yet. | `/fonts/<i>/source/builtin` |
+
+mb-studio's `STUDIO_ERROR_CODES` follows in the story that pins this
+release.
 
 ## Open for E2 and E4
 
@@ -1091,7 +1198,15 @@ it.
   the render module fills from the scene.
 - **`measureText` per keystroke.** Settled by mb-studio's story E2-41: it
   takes one frame's request, not the document ("Synchronous calls on the
-  inline host").
+  inline host"), and exported by story E4-14, whose result adds each line's
+  pieces and, with a record, the story laid out. `engine.ts` follows in
+  mb-studio's E4-15: `TextLine` gains `pieces` (`TextPiece`: `start`,
+  `end`, `x`, `width`, `run?`, `wordSpacing`, `hyphen?` and `missing?`),
+  `TextMetrics` gains `story?`, and `TextFrameRequest` gains `scale?`.
+- **Faces in the inline engine.** The module's text engine keeps every face
+  it has read for the instance's life; `retainResources` drops the bytes
+  but not the parsed face. An editor session reads few fonts, so nothing
+  drops them yet; a later story can when sessions open many.
 - **Printing on the page.** Settled by mb-studio's story E2-45a: `prepare`
   and `plan` run in the engine worker beside the Studio module, and only
   `execute` and the other printer calls stay on the page (`Engine.planPrint`,
@@ -1173,11 +1288,12 @@ Functions that `bindings.rs` exported before E2 and no longer does:
 
 ## The Studio module's functions
 
-Each of the 30 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
+Each of the 31 functions that `crates/mb-studio-wasm/src/wasm/bindings.rs`
 exports (story E2-12; `putResource` since story E2-35, `validate` since
 story E2-40, `retainResources` since story E2-47, the seven v6 functions
 since story E3-04, `projectForPrint` since story E3-06, the three v6 output
-functions since story E3-05), in the order of that file, and the `Engine`
+functions since story E3-05, `measureText` since story E4-14), in the order
+of that file, and the `Engine`
 methods that
 replace it or that it is. `normalizePdf` and
 `extractLaPostePdf` moved to the PDF module (story E2-38, below). Fifteen
@@ -1192,7 +1308,8 @@ may reject with `resource.missing` ("Resource store" above). `putResource`,
 store or a v6 validation. So are the seven v6 functions of story E3-04
 ("The v6 functions" above), which are the `Engine` methods themselves, and
 `projectForPrint` (story E3-06, "The print form until C2" above), which C2
-deletes, and the three of story E3-05 ("The v6 outputs" above).
+deletes, the three of story E3-05 ("The v6 outputs" above), and
+`measureText` (story E4-14, "Synchronous calls on the inline host" above).
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
 takes. `extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
@@ -1232,6 +1349,7 @@ story E2-18 on.
 | `exportDocument` | `Engine.export` (story E3-05) |
 | `planSheetV6` | `Engine.planSheet` (story E3-05) |
 | `renderMonoPageV6` | `Engine.planPrint`, which renders each page with it (story E3-05) |
+| `measureText` | `Engine.measureText`, which the inline host calls (story E4-14) |
 
 ## The PDF module's functions
 
