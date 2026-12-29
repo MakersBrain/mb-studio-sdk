@@ -824,8 +824,9 @@ These changes make the first release, 0.1.0.
   text, as v5's resvg is), filters, masks, blend modes, patterns and
   embedded GIF and WebP images, it draws without and reports
   (`PageScene::leftOut`). An SVG that refers outside itself is refused as v5
-  refuses it, with `scene.resource`, as is one that does not parse, and an
-  `<image>` whose reference is not a data URL is never read. A page's
+  refuses it, with `scene.resource`, as is one that does not parse, and the
+  scene parses with v5's `safe_svg_options`, so an `<image>` whose
+  reference is not a data URL is never read. A page's
   placed SVGs draw at most 1,000,000 path commands and images
   (`scene::MAX_SVG_COMMANDS`) and nest at most 32 deep
   (`scene::MAX_SVG_NESTING`), past which `scene.limit`; bytes in neither
@@ -844,12 +845,12 @@ These changes make the first release, 0.1.0.
   `label-thermal` and `shape-sampler-sheets` of the valid documents). No
   backend draws the scene yet, so no thermal record, golden or output
   changes, and the WebAssembly engine does not call the scene: the Studio
-  module grows 406 bytes raw, 3,453,711 from 3,453,305 on main, from v5's
-  external-reference check, which moves into a function the scene shares
-  (`v5::resources::refers_outside`), and the PDF module keeps its bytes
-  (`npm run build` from git archives, each stamped with its own commit,
-  which alone moves the brotli size by some 600 bytes: 976,109 from
-  975,903).
+  module, which holds none of the scene, grows 510 bytes raw, 3,453,943
+  from 3,453,433 on main, where v5's external-reference check moves into a
+  function the scene shares (`v5::resources::refers_outside`), and the PDF
+  module keeps its bytes (`npm run build` from git archives, each stamped
+  with its own commit, which alone moves the brotli size by some 600
+  bytes: 976,124 from 976,073).
 
 ### Fixed
 
