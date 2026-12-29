@@ -15,8 +15,8 @@
 mod corpus;
 
 use mb_studio_render::layout::{
-    ClusterFlags, FontSources, FrameContext, FrameLayout, LayoutError, LayoutErrorCode, LineEnd,
-    Overflow, TextEngine, TextFrame, TextOffset, TextRange, VerticalAlign, layout_frame,
+    Align, ClusterFlags, FontSources, FrameContext, FrameLayout, LayoutError, LayoutErrorCode,
+    LineEnd, Overflow, TextEngine, TextFrame, TextOffset, TextRange, VerticalAlign, layout_frame,
 };
 use mb_studio_render::model::{Container, DocumentLimits, Element, Font, Story, validate};
 use mb_studio_render::scene::{Item, SceneOptions, build_page_partial_by_id};
@@ -315,6 +315,28 @@ fn an_auto_height_frame_keeps_every_line() {
         &story,
     );
     assert_eq!((laid.height, laid.frame_height), (800.0, 4000.0));
+}
+
+/// `justify` sets a story's lines left, as v5 could not justify them, and
+/// its paragraphs report the alignment their lines are placed by: `Left`.
+#[test]
+fn a_justified_story_is_set_left() {
+    let text = "ab cd ef";
+    let frame = frame(2400, 4000, Overflow::WordWrap, VerticalAlign::Top);
+    let plain = story(json!({ "align": "justify" }), text, Value::Null);
+    let runs = story(
+        json!({ "align": "justify" }),
+        text,
+        json!([{ "text": text }]),
+    );
+    for story in [plain, runs] {
+        let laid = at254(&frame, &story);
+        assert_eq!(line_texts(&laid, text), ["ab", "cd", "ef"]);
+        for (paragraph, line) in laid.story.lines() {
+            assert_eq!(paragraph.layout.align, Align::Left);
+            assert_eq!(line.x, 0.0);
+        }
+    }
 }
 
 /// Every text frame in the bitmap face of the goldens: the cells its scene

@@ -15,7 +15,8 @@
 //!   text's first characters on one line, its line feeds as empty cells, and
 //!   one that wraps breaks it at white space, line feeds included, its words
 //!   one space apart. A story with runs has one paragraph per line feed, as
-//!   any story.
+//!   any story. `justify` sets the lines left, as v5 could not justify them,
+//!   and the paragraph's [`ParagraphLayout::align`] says so: `Left`.
 //! - **Spans and clusters.** Each span's face is `bitmap-8x8`; its size is
 //!   the em its cells are drawn at, `8 x scale` dots, its ascent that and its
 //!   descent 0. Each character is one cluster, one cell wide; a character
@@ -252,7 +253,11 @@ fn story_layout(
             groups.push(Group {
                 range: paragraph.range.clone(),
                 runs: paragraph.runs.clone(),
-                align: paragraph.align,
+                // The face sets `justify` left.
+                align: match paragraph.align {
+                    Align::Justify => Align::Left,
+                    align => align,
+                },
                 lines: &laid.lines[first..first + count],
             });
             first += count;
@@ -260,10 +265,9 @@ fn story_layout(
         groups
     } else {
         let align = match story.defaults.align {
-            None | Some(StoryDefaultsAlign::Left) => Align::Left,
+            None | Some(StoryDefaultsAlign::Left | StoryDefaultsAlign::Justify) => Align::Left,
             Some(StoryDefaultsAlign::Center) => Align::Center,
             Some(StoryDefaultsAlign::Right) => Align::Right,
-            Some(StoryDefaultsAlign::Justify) => Align::Justify,
         };
         vec![Group {
             range: 0..text.len(),
