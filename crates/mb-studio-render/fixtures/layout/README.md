@@ -137,6 +137,36 @@ frame's position plus the content box's offset and the line's `x` and
 auto-height frame drawn `frameHeight` tall. A change to a frame's layout
 shows in `layouts.json` first, and in the scene fixture only through it.
 
+### Shrink-to-fit against v5
+
+`frames/shrink-v5.json` compares E4-10's scale with v5's dot stepping on
+S2's 45 shrink-to-fit frames (from `s2/frames-200.json`), one frame per
+line, as the unit test `layout::shrink_v5` (feature `v5` too) computes
+them: the frame's box and size; E4-10's permille, size, widest line, story
+height and what binds it; v5's start and fitted size in dots at 203 dpi
+(`text_embedded`'s loop, which starts at the size in dots or the box's
+height if smaller, and steps down one dot while the advance is wider than
+the box or the size taller than it), its size in micrometres and what
+binds it; S2's closed-form
+scale; and v5's size over E4-10's. The test checks what follows and
+`UPDATE_LAYOUT=1` rewrites the file.
+
+- Both shrink the same 24 frames, each for its width; no frame binds on
+  height in either, and the other 21 fit at 1000 in both.
+- E4-10's permille is S2's closed-form scale rounded down to a permille
+  in every frame (439 for label-0's 0.43937): one line per paragraph, the
+  width scales with the size, so the bisection lands on the closed form.
+- v5's size is smaller by less than one dot (125 um at 203 dpi) where it
+  shrinks, 0.93 to 0.999 of E4-10's (median 0.986), because v5 rounds the
+  size down to whole dots and E4-10 to a permille. The ratio is lowest
+  where the fitted size is smallest: label-91 fits at 12 dots, 1501.5 um,
+  against 1614.4 um at 220 permille, a dot being 8 % of the size there.
+  Where both fit at 1000, v5's size differs only by its rounding of the
+  size to whole dots, 0.987 to 1.006.
+
+v5 measures with rustybuzz advances rounded to dots and E4-10 with
+parley's in `f32`; on these frames that moves no frame across a dot.
+
 ### Timing
 
 `five_thousand_words_shrink_into_an_a6_frame` shrinks 5,000 words into an

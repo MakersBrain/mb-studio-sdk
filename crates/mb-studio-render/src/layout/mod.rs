@@ -47,6 +47,8 @@ mod error;
 mod fonts;
 mod frame;
 mod paragraph;
+#[cfg(all(test, feature = "v5"))]
+mod shrink_v5;
 mod story;
 mod types;
 
