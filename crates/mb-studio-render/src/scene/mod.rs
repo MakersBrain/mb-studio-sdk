@@ -53,12 +53,15 @@
 //!   draws it (`v5/render.rs`, `zone_clones`). A page holds at most
 //!   [`MAX_PLACEMENTS`] such groups ([`SceneErrorCode::Limit`]).
 //! - **Rotation**, in millidegrees, clockwise, about the centre of the
-//!   element's box: its group's [`Transform::Rotate`].
-//! - **Clips.** Every text frame but an `auto-height` one clips its group to
-//!   its box ([`Clip::Rect`]), as v5 clips text and the canvas clips it (see
-//!   "Text", below); a frame all in the bitmap face carries its clip in dots
-//!   instead ([`BitmapText::clip`]), whatever its overflow (see "Text in the
-//!   bitmap face", below). Everything is clipped to the page's
+//!   element's box: its group's [`Transform::Rotate`]; not for a text frame
+//!   set along a path, whose glyphs turn with the path (see "Text along a
+//!   path", below).
+//! - **Clips.** Every text frame but an `auto-height` one and one set along
+//!   a path clips its group to its box ([`Clip::Rect`]), as v5 clips text
+//!   and the canvas clips it (see "Text", below); a frame all in the bitmap
+//!   face carries its clip in dots instead ([`BitmapText::clip`]), whatever
+//!   its overflow (see "Text in the bitmap face", below), along a path or
+//!   not. Everything is clipped to the page's
 //!   [`bleed_box`](PageScene::bleed_box); the dots backend draws the page
 //!   alone, as v5 does.
 //! - **The background**, any paint (the projection takes only a solid one),
@@ -158,22 +161,21 @@
 //! [`Shape::outline`], which starts where the canvas's SVG starts it.
 //!
 //! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below.
-//! Text frames are drawn as story E4-12 says, in "Text", below, and a frame
-//! all in the bitmap face as story E4-11 says, in "Text in the bitmap face".
+//!
+//! Text frames are drawn as story E4-12 says, in "Text", below, a frame all
+//! in the bitmap face as story E4-11 says, in "Text in the bitmap face", and
+//! text along a path as story E4-13 says, in "Text along a path".
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
-//! lands: text along a path
-//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13); a text
-//! frame that mixes the bitmap face with an outline face, the layout's
-//! `layout.bitmap_pending` ([`SceneErrorCode::Layout`], E4-51); and in a
-//! build without the `text-layout` feature, the crate archive's while the
-//! parley fork is patched in, every text frame but one all in the bitmap
-//! face ([`TextPending`](SceneErrorCode::TextPending)).
+//! lands: a text frame that mixes the bitmap face with an outline face,
+//! the layout's `layout.bitmap_pending` ([`SceneErrorCode::Layout`],
+//! E4-51); and in a build without the `text-layout` feature, the crate
+//! archive's while the parley fork is patched in, every text frame but one
+//! all in the bitmap face ([`TextPending`](SceneErrorCode::TextPending)).
 //! [`build_page_partial`] builds the scene anyway, with each such element's
 //! group in its place and empty, a text frame's clip kept, and lists them:
-//! the scene fixtures are
-//! built that way until story E4-13, which leaves none.
+//! the scene fixtures are built that way until story E4-51 leaves none.
 //!
 //! # Text
 //!
@@ -231,6 +233,62 @@
 //! ([`GlyphOutlines`], from
 //! [`TextEngine::face_data`](crate::layout::TextEngine::face_data)), so that
 //! every backend draws the same curves.
+//!
+//! # Text along a path
+//!
+//! With the `text-layout` feature (story E4-13), a text frame with a `path`
+//! is set along the path element it names, as mb-studio's canvas sets it,
+//! an SVG `textPath` whose `startOffset` is the frame's offset
+//! (`ui/canvas/ElementLayer.svelte`), and as SVG places the characters of a
+//! `textPath`: its story laid out on one line by
+//! [`layout_on_path`](crate::layout::layout_on_path), its line feeds,
+//! carriage returns, tabs and line and paragraph separators as spaces, as
+//! the glyph runs' [`text`](GlyphRun::text) holds them, and its alignment
+//! ignored, and each character, a cluster or a ligature's, placed from the
+//! offset, in permille of the path's length, so that the middle of its
+//! advance lies on the path and its baseline runs along the path's tangent
+//! there. Each glyph keeps its place in its character, along that baseline
+//! and square to it, and turns with it ([`Glyph::rotation`], whole
+//! millidegrees), so a run's glyphs each have an angle of their own. A
+//! character whose middle lies past the path's end is not drawn, nor is its
+//! text or the text after it in its run's [`text`](GlyphRun::text); the
+//! layout [`overflows`](crate::layout::PathLayout::overflows). One that a
+//! negative letter spacing moves before the path's start is not drawn
+//! either, but its text stays, and the characters after it are drawn.
+//!
+//! - **The path** is measured along its curves, every subpath one after the
+//!   other, a move adding nothing and a close the line back to its start,
+//!   as SVG measures it; text does not wrap round a closed path, as
+//!   Chromium does not wrap it. Its box is placed as the element's own, and
+//!   turned about its centre by its rotation, as the canvas turns it; it is
+//!   drawn from the frame's own origin when both lie in the same zone, so
+//!   that a zone's clone of the frame follows the clone of the path, else
+//!   from the path's own zone. The path is not drawn for being carried
+//!   along, and a hidden path, a guide, still carries the text, as on the
+//!   canvas.
+//! - **The frame's box** plays no part, nor do its inset, overflow and
+//!   vertical alignment, as on the canvas: its group is neither turned by
+//!   its rotation nor clipped to its box, and its story is never shrunk.
+//! - **Underline.** An underlined run is preceded by one [`Shape`] path of
+//!   quadrilaterals, one along each of its characters' advances, its top the
+//!   face's underline position below the baseline and as thick as the
+//!   face's underline, as Chromium draws a `textPath`'s underline,
+//!   one turned segment per character.
+//! - **Spaces** are kept as the story holds them, and a run's colour, size,
+//!   font, letter spacing, italic and underline are its own, as mb-studio's
+//!   SVG export draws them; the canvas draws the story's defaults only and
+//!   collapses its spaces, which the canvas's story E4-37 is to change.
+//! - **The bitmap face.** A story with a run in the bitmap face is set
+//!   straight in its frame, as v5 prints it (E1 decision T8): one all in the
+//!   bitmap face in whole dots, its clip in dots (see "Text in the bitmap
+//!   face", below), and one that mixes it with an outline face clipped to
+//!   its box and `layout.bitmap_pending` until story E4-51.
+//!
+//! A path that names nothing, or an element that is not a path, is
+//! [`SceneErrorCode::Reference`]; a path without length draws nothing.
+//! Right-to-left text is set in the visual order of its line, as Chromium
+//! sets it in a left-to-right `<text>`, and is not tested (decision 11 of
+//! the E4 stories).
 //!
 //! # Images and placed SVGs
 //!
@@ -396,8 +454,9 @@
 //! copies from the document, such as a box, a page's size and bleed, a
 //! radius or an outline's width, are whole micrometres; those it computes,
 //! such as a path's points, a polygon's corners, a rectangle's radius cut to
-//! half its box, a rotation's centre, a line's ends, an image's target or
-//! anything of a placed SVG, are rounded to whole nanometres; an
+//! half its box, a rotation's centre, a line's ends, an image's target, a
+//! glyph's origin or anything of a placed SVG, are rounded to whole
+//! nanometres, and a glyph's angle along a path to whole millidegrees; an
 //! image's source is a whole number of thousandths of a pixel, and the
 //! ratios of a [`Transform::Matrix`] are rounded to 10^-9. So each is
 //! written in at most fifteen significant digits and three decimals, and
@@ -434,6 +493,8 @@ mod paint;
 pub(crate) mod shapes;
 mod svg;
 mod types;
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+mod walk;
 
 pub use error::{SceneError, SceneErrorCode};
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
@@ -600,6 +661,37 @@ pub fn build_page_partial_by_id(
         find_profile(document, page, profile)?,
         options,
     )
+}
+
+/// The length of the path element `path` in micrometres, every subpath's,
+/// as a text frame set along it measures it (story E4-13; see "Text along a
+/// path" in the module documentation): its commands in its box, unturned.
+/// `None` for an element that is not a path, or a path whose points lie
+/// further than [`MAX_COORDINATE`] from the page.
+///
+/// It is the length [`layout_on_path`](crate::layout::layout_on_path) lays
+/// a story out along, for a caller that lays out a frame without building
+/// its page's scene, such as the editor's `measureText`.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+#[must_use]
+pub fn path_length(path: &crate::model::Element) -> Option<f64> {
+    let crate::model::Element::Path {
+        commands,
+        transform,
+        ..
+    } = path
+    else {
+        return None;
+    };
+    #[allow(clippy::cast_precision_loss)]
+    let bounds = Rect {
+        x: build::coordinate(transform.x.0 as f64)?,
+        y: build::coordinate(transform.y.0 as f64)?,
+        width: build::coordinate(transform.width.0.get() as f64)?,
+        height: build::coordinate(transform.height.0.get() as f64)?,
+    };
+    let commands = build::path_commands(commands, bounds)?;
+    Some(walk::PathWalk::new(&commands).length())
 }
 
 /// The document's profile whose id is `profile`, once the page is found, so

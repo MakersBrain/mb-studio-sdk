@@ -1,0 +1,687 @@
+{
+  "format": "makersbrain.studio",
+  "version": 6,
+  "id": "fixture-scene-text-path",
+  "title": "Text along a path (story E4-13)",
+  "createdAt": "2026-12-29T10:00:00Z",
+  "modifiedAt": "2026-12-29T10:00:00Z",
+  "display": {
+    "unit": "mm"
+  },
+  "pages": [
+    {
+      "id": "p1",
+      "size": {
+        "width": 200000,
+        "height": 200000
+      },
+      "elements": [
+        {
+          "id": "path-arch",
+          "type": "path",
+          "name": "arch path",
+          "transform": {
+            "x": 10000,
+            "y": 20000,
+            "width": 80000,
+            "height": 20000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "Q",
+              "values": [
+                0.5,
+                -1,
+                1,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-arch",
+          "type": "text",
+          "name": "arch text",
+          "transform": {
+            "x": 10000,
+            "y": 20000,
+            "width": 80000,
+            "height": 20000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-arch",
+            "offset": 50
+          },
+          "story": "s-arch"
+        },
+        {
+          "id": "path-circle",
+          "type": "path",
+          "name": "circle path",
+          "transform": {
+            "x": 110000,
+            "y": 10000,
+            "width": 40000,
+            "height": 40000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0,
+                0.2238576251,
+                0.2238576251,
+                0,
+                0.5,
+                0
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.7761423749,
+                0,
+                1,
+                0.2238576251,
+                1,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                1,
+                0.7761423749,
+                0.7761423749,
+                1,
+                0.5,
+                1
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.2238576251,
+                1,
+                0,
+                0.7761423749,
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-circle",
+          "type": "text",
+          "name": "circle text",
+          "transform": {
+            "x": 110000,
+            "y": 10000,
+            "width": 40000,
+            "height": 40000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-circle",
+            "offset": 900
+          },
+          "story": "s-circle"
+        },
+        {
+          "id": "path-corner",
+          "type": "path",
+          "name": "corner path",
+          "transform": {
+            "x": 10000,
+            "y": 60000,
+            "width": 60000,
+            "height": 30000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.5,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-corner",
+          "type": "text",
+          "name": "corner text",
+          "transform": {
+            "x": 10000,
+            "y": 60000,
+            "width": 60000,
+            "height": 30000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-corner"
+          },
+          "story": "s-corner"
+        },
+        {
+          "id": "path-subpaths",
+          "type": "path",
+          "name": "subpaths path",
+          "transform": {
+            "x": 110000,
+            "y": 70000,
+            "width": 60000,
+            "height": 20000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.3,
+                0
+              ]
+            },
+            {
+              "kind": "M",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-subpaths",
+          "type": "text",
+          "name": "subpaths text",
+          "transform": {
+            "x": 110000,
+            "y": 70000,
+            "width": 60000,
+            "height": 20000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-subpaths"
+          },
+          "story": "s-subpaths"
+        },
+        {
+          "id": "path-spacing",
+          "type": "path",
+          "name": "spacing path",
+          "transform": {
+            "x": 10000,
+            "y": 110000,
+            "width": 80000,
+            "height": 20000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.3,
+                -0.5,
+                0.7,
+                1.5,
+                1,
+                0.5
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-spacing",
+          "type": "text",
+          "name": "spacing text",
+          "transform": {
+            "x": 10000,
+            "y": 110000,
+            "width": 80000,
+            "height": 20000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-spacing"
+          },
+          "story": "s-spacing"
+        },
+        {
+          "id": "path-rotated",
+          "type": "path",
+          "name": "rotated path",
+          "transform": {
+            "x": 110000,
+            "y": 110000,
+            "width": 60000,
+            "height": 10000,
+            "rotation": 30000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.2
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0.9
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-rotated",
+          "type": "text",
+          "name": "rotated text",
+          "transform": {
+            "x": 110000,
+            "y": 110000,
+            "width": 60000,
+            "height": 10000,
+            "rotation": 45000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-rotated",
+            "offset": 100
+          },
+          "story": "s-rotated"
+        },
+        {
+          "id": "path-backwards",
+          "type": "path",
+          "name": "backwards path",
+          "transform": {
+            "x": 10000,
+            "y": 150000,
+            "width": 80000,
+            "height": 30000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                1,
+                0
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.6,
+                0,
+                0.4,
+                1,
+                0,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-backwards",
+          "type": "text",
+          "name": "backwards text",
+          "transform": {
+            "x": 10000,
+            "y": 150000,
+            "width": 80000,
+            "height": 30000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-backwards"
+          },
+          "story": "s-backwards"
+        },
+        {
+          "id": "path-breaks",
+          "type": "path",
+          "name": "breaks path",
+          "transform": {
+            "x": 110000,
+            "y": 150000,
+            "width": 80000,
+            "height": 10000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-breaks",
+          "type": "text",
+          "name": "breaks text",
+          "transform": {
+            "x": 110000,
+            "y": 150000,
+            "width": 80000,
+            "height": 10000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-breaks"
+          },
+          "story": "s-breaks"
+        },
+        {
+          "id": "path-ligatures",
+          "type": "path",
+          "name": "ligatures path",
+          "transform": {
+            "x": 110000,
+            "y": 175000,
+            "width": 80000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "Q",
+              "values": [
+                0.5,
+                0,
+                1,
+                1
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#999999"
+            },
+            "width": 100
+          }
+        },
+        {
+          "id": "text-ligatures",
+          "type": "text",
+          "name": "ligatures text",
+          "transform": {
+            "x": 110000,
+            "y": 175000,
+            "width": 80000,
+            "height": 15000
+          },
+          "overflow": "no-wrap",
+          "path": {
+            "element": "path-ligatures"
+          },
+          "story": "s-ligatures"
+        }
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "s-arch",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "Handmade with care",
+      "runs": [
+        {
+          "text": "Handmade ",
+          "font": "f700",
+          "size": 6000
+        },
+        {
+          "text": "with care"
+        }
+      ]
+    },
+    {
+      "id": "s-circle",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "Round and round the label goes"
+    },
+    {
+      "id": "s-corner",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "Turning two corners here"
+    },
+    {
+      "id": "s-subpaths",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "Two pieces of one path"
+    },
+    {
+      "id": "s-spacing",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "letterSpacing": 500
+      },
+      "text": "AVAV WAVE To"
+    },
+    {
+      "id": "s-rotated",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "Turned thirty degrees"
+    },
+    {
+      "id": "s-backwards",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "Upside down, right to left"
+    },
+    {
+      "id": "s-breaks",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "center"
+      },
+      "text": "Line one\nLine\ttwo\r\nthree four"
+    },
+    {
+      "id": "s-ligatures",
+      "defaults": {
+        "font": "f400",
+        "size": 4000
+      },
+      "text": "office fluff ffi"
+    }
+  ],
+  "fonts": [
+    {
+      "id": "f400",
+      "family": "DejaVu Sans",
+      "weight": 400,
+      "style": "normal",
+      "source": {
+        "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+      }
+    },
+    {
+      "id": "f700",
+      "family": "DejaVu Sans",
+      "weight": 700,
+      "style": "normal",
+      "source": {
+        "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "sha256": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64",
+      "name": "dejavu-sans-400.ttf",
+      "mediaType": "font/ttf",
+      "byteLength": 43176
+    },
+    {
+      "sha256": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27",
+      "name": "dejavu-sans-700.ttf",
+      "mediaType": "font/ttf",
+      "byteLength": 39720
+    }
+  ],
+  "outputs": [
+    {
+      "id": "o-pdf",
+      "name": "PDF",
+      "kind": "pdf",
+      "colour": {
+        "space": "srgb"
+      }
+    }
+  ]
+}

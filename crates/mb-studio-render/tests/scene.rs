@@ -578,14 +578,40 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
             .unwrap();
     assert!(pending.is_empty(), "{pending:?}");
 
-    // Text along a path, the other code the scene has not drawn yet.
+    // Text along a path is drawn (story E4-13), along the flourish, its
+    // first edge sloping down by 0.465 degrees, neither turned by the frame
+    // nor clipped to its box; a build that cannot lay text out leaves it
+    // pending, as any text frame.
     let mut value = read_value("sticker-print-and-cut.json");
     value["pages"][0]["elements"][1]["path"] = json!({"element": "flourish"});
+    value["pages"][0]["elements"][1]["transform"]["rotation"] = json!(30_000);
     let document = validated(value);
-    let error =
-        build_page_by_id(&document, "sticker", "o-pdf", &SceneOptions::default()).unwrap_err();
-    assert_eq!(error.code, SceneErrorCode::TextPathPending);
-    assert_eq!(error.element, Some(1));
+    #[cfg(feature = "text-layout")]
+    {
+        let scene =
+            build_page_by_id(&document, "sticker", "o-pdf", &SceneOptions::default()).unwrap();
+        let Item::Group(group) = &scene.items[1] else {
+            panic!("not a group");
+        };
+        assert_eq!((group.transform, group.clip.clone()), (None, None));
+        let [Item::GlyphRun(run)] = group.items.as_slice() else {
+            panic!("{:?}", group.items);
+        };
+        assert_eq!(run.text, "Handmade");
+        assert_eq!(run.glyphs.len(), 8);
+        // Its last two characters turn the flourish's end and run back
+        // along its lower edge, upside down, as Chromium sets them.
+        let turns: Vec<i64> = run.glyphs.iter().map(|glyph| glyph.rotation).collect();
+        assert_eq!(turns, [465, 465, 465, 465, 465, 465, 180_064, 180_064]);
+        assert_eq!(run.glyphs[0].x, 15_000.0);
+    }
+    #[cfg(not(feature = "text-layout"))]
+    {
+        let error =
+            build_page_by_id(&document, "sticker", "o-pdf", &SceneOptions::default()).unwrap_err();
+        assert_eq!(error.code, SceneErrorCode::TextPending);
+        assert_eq!(error.element, Some(1));
+    }
 }
 
 /// A document whose profile outputs only its large page, with printable

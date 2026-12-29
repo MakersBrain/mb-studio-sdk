@@ -45,6 +45,11 @@
 //! placed by its `verticalAlign` ([`FrameLayout`], and [`TextMetrics`] for
 //! the editor); a story in the bitmap face, in whole dots at the frame's
 //! dpi, as v5 lays it out (story E4-11).
+//!
+//! [`layout_on_path`] lays out a text frame set along a path (story E4-13):
+//! its story on one line, each character placed along the path from the
+//! frame's start offset by the middle of its advance, as SVG's `textPath`
+//! places it ([`PathLayout`]); the scene turns each to the path's tangent.
 
 mod bitmap;
 mod cache;
@@ -52,6 +57,7 @@ mod error;
 mod fonts;
 mod frame;
 mod paragraph;
+mod path;
 #[cfg(all(test, feature = "v5"))]
 mod shrink_v5;
 mod story;
@@ -69,6 +75,7 @@ pub use frame::{
     ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS, Overflow, TableCluster, TableLine,
     TextFrame, TextLine, TextMetrics, TextPiece, TextTable, VerticalAlign, layout_frame,
 };
+pub use path::{AlongPath, PathCharacter, PathLayout, layout_on_path};
 pub use types::{
     Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Piece,
     PlacedParagraph, Span, StoryLayout, TextOffset, TextRange,

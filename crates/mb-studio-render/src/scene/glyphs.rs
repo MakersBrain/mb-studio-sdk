@@ -8,7 +8,8 @@ use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions, OutlineGlyphs, 
 use read_fonts::types::GlyphId;
 
 use super::build::point;
-use super::types::{GlyphRun, PathCommand, Point};
+use super::paint::sin_cos;
+use super::types::{Glyph, GlyphRun, PathCommand, Point};
 
 /// The glyph outlines of one face, read unhinted from its font file with
 /// the font model of read-fonts 0.47, the read-fonts that the parley fork
@@ -46,14 +47,24 @@ impl GlyphOutlines {
     /// that the face cannot draw.
     #[must_use]
     pub fn glyph(&self, id: u32, size: f64) -> Vec<PathCommand> {
-        self.draw(&self.font.outline_glyphs(), id, size, 0.0, 0.0, 0)
+        let glyph = Glyph {
+            id,
+            x: 0.0,
+            y: 0.0,
+            cluster: 0,
+            rotation: 0,
+        };
+        self.draw(&self.font.outline_glyphs(), &glyph, size, 0)
     }
 
     /// The outlines of every glyph of `run`, each at its origin, at the
     /// run's size, slanted by its [`slant`](GlyphRun::slant) about its
     /// baseline (each point moved right by its height above the baseline
-    /// times the slant, as v5 slants, `v5/render.rs`, `slant`): the path a
-    /// backend fills, with the nonzero rule, in the run's colour. Each
+    /// times the slant, as v5 slants, `v5/render.rs`, `slant`), then turned
+    /// about its origin by its [`rotation`](Glyph::rotation), with the sine
+    /// and cosine of the gradients, exact at each quarter turn (story
+    /// E4-13): the path a backend fills, with the nonzero rule, in the run's
+    /// colour. Each
     /// point is rounded to whole nanometres, as the scene's are; a glyph
     /// whose points would lie further from the page than
     /// [`MAX_COORDINATE`](super::MAX_COORDINATE) is left out.
@@ -64,30 +75,30 @@ impl GlyphOutlines {
         let outlines = self.font.outline_glyphs();
         let mut path = Vec::new();
         for glyph in &run.glyphs {
-            path.extend(self.draw(&outlines, glyph.id, run.size, glyph.x, glyph.y, run.slant));
+            path.extend(self.draw(&outlines, glyph, run.size, run.slant));
         }
         path
     }
 
-    /// The outline of glyph `id` of `outlines`, this face's, at `size`, its
-    /// origin at (`x`, `y`), slanted by `slant` permille about its baseline.
+    /// The outline of `glyph` in `outlines`, this face's, at `size`, at its
+    /// origin, slanted by `slant` permille about its baseline and turned by
+    /// its rotation.
     fn draw(
         &self,
         outlines: &OutlineGlyphs<'_>,
-        id: u32,
+        glyph: &Glyph,
         size: f64,
-        x: f64,
-        y: f64,
         slant: u16,
     ) -> Vec<PathCommand> {
-        let Some(outline) = outlines.get(GlyphId::new(id)) else {
+        let Some(outline) = outlines.get(GlyphId::new(glyph.id)) else {
             return Vec::new();
         };
         let mut sink = Sink {
             scale: size / self.units_per_em,
-            x,
-            y,
+            x: glyph.x,
+            y: glyph.y,
             slant: f64::from(slant) / 1000.0,
+            turn: (glyph.rotation.rem_euclid(360_000) != 0).then(|| sin_cos(glyph.rotation)),
             commands: Vec::new(),
             out_of_range: false,
         };
@@ -110,6 +121,8 @@ struct Sink {
     y: f64,
     /// The slant, as a ratio.
     slant: f64,
+    /// The sine and cosine of the glyph's rotation, unless it is 0.
+    turn: Option<(f64, f64)>,
     commands: Vec<PathCommand>,
     out_of_range: bool,
 }
@@ -118,7 +131,16 @@ impl Sink {
     fn point(&mut self, x: f32, y: f32) -> Point {
         let up = f64::from(y) * self.scale;
         let across = f64::from(x) * self.scale + up * self.slant;
-        point(self.x + across, self.y - up).unwrap_or_else(|| {
+        // Turned clockwise on the page, whose y runs down: along the
+        // baseline by `across`, and up, square to it, by `up`.
+        let (x, y) = match self.turn {
+            None => (self.x + across, self.y - up),
+            Some((sin, cos)) => (
+                self.x + across * cos + up * sin,
+                self.y + across * sin - up * cos,
+            ),
+        };
+        point(x, y).unwrap_or_else(|| {
             self.out_of_range = true;
             Point { x: 0.0, y: 0.0 }
         })

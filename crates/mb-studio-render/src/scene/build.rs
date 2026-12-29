@@ -24,10 +24,11 @@ use crate::bitmap::{Align, Overflow};
 use crate::model::Story;
 use crate::model::generated::{
     Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
-    ElementOverflow, ElementSymbology, ElementVerticalAlign, OutputProfile, OutputProfileKind,
-    Page, PageTrimShape, Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand,
-    PathGenerator, RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash,
-    StrokeJoin, StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
+    ElementOverflow, ElementSymbology, ElementVerticalAlign, FontSource, OutputProfile,
+    OutputProfileKind, Page, PageTrimShape, Paint as DocumentPaint, PaintPattern,
+    PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
+    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
+    Transform as DocumentTransform,
 };
 
 /// The dpi of text in the bitmap face when no profile of the document gives
@@ -904,8 +905,17 @@ impl<'d> Builder<'d> {
                 .map_err(|refusal| self.refusal(refusal, at))?;
                 vec![Item::Group(group)]
             }
-            Element::Text { path: Some(_), .. } => {
-                self.pending(index, SceneErrorCode::TextPathPending)?
+            // Set along its path, neither turned by its own rotation nor
+            // clipped to its box, as the canvas sets it (story E4-13). A
+            // story with a run in the bitmap face is set straight in its
+            // box instead, as v5 prints it (E1 decision T8).
+            Element::Text {
+                path: Some(along),
+                story,
+                ..
+            } if !self.in_bitmap_face(story.as_str()) => {
+                group.transform = None;
+                self.text_on_path(index, element, along, origin, alpha)?
             }
             // A frame whose every run is in the bitmap face, in whole dots
             // (story E4-11).
@@ -1080,6 +1090,50 @@ impl<'d> Builder<'d> {
         _alpha: u16,
     ) -> Result<Vec<Item>, SceneError> {
         self.pending(index, SceneErrorCode::TextPending)
+    }
+
+    /// A text frame set along a path, in a build without `text-layout`:
+    /// [`SceneErrorCode::TextPending`], as any text frame. With it,
+    /// `text.rs` sets the frame along its path (story E4-13).
+    #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
+    fn text_on_path(
+        &mut self,
+        index: usize,
+        _element: &Element,
+        _along: &crate::model::generated::TextOnPath,
+        _origin: [i64; 2],
+        _alpha: u16,
+    ) -> Result<Vec<Item>, SceneError> {
+        self.pending(index, SceneErrorCode::TextPending)
+    }
+
+    /// Whether the story whose id is `story` has a run in the bitmap face:
+    /// the font of one of its runs, or of its defaults when it has none, is
+    /// the built-in face. Not for a story the document lacks, nor for a font
+    /// it lacks, which the frame reports when it is laid out.
+    fn in_bitmap_face(&self, story: &str) -> bool {
+        let document = self.document;
+        let Some(story) = document
+            .stories
+            .iter()
+            .find(|candidate| candidate.id.as_str() == story)
+        else {
+            return false;
+        };
+        let builtin = |font: &str| {
+            document
+                .fonts
+                .iter()
+                .find(|candidate| candidate.id.as_str() == font)
+                .is_some_and(|font| matches!(font.source, FontSource::Builtin(_)))
+        };
+        if story.runs.is_empty() {
+            return builtin(story.defaults.font.as_str());
+        }
+        story
+            .runs
+            .iter()
+            .any(|run| builtin(run.font.as_ref().unwrap_or(&story.defaults.font).as_str()))
     }
 
     /// A shape of every kind but a path, as one item, its paints laid out
@@ -1351,7 +1405,10 @@ impl<'d> Builder<'d> {
 /// A path's commands in micrometres: its coordinates are fractions of the
 /// element's box (W5), x of its width and y of its height. `None` when a
 /// point lies more than [`MAX_COORDINATE`] from the origin.
-fn path_commands(commands: &[DocumentCommand], bounds: Rect) -> Option<Vec<PathCommand>> {
+pub(super) fn path_commands(
+    commands: &[DocumentCommand],
+    bounds: Rect,
+) -> Option<Vec<PathCommand>> {
     let at = |x: f64, y: f64| point(bounds.x + x * bounds.width, bounds.y + y * bounds.height);
     commands
         .iter()
