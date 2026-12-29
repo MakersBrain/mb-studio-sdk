@@ -38,21 +38,22 @@
 //!   line's text being its largest size tall and centred in its line box.
 //!   Without a line height that is the story's height; with one, the
 //!   story's height less the half-leading above its first line and below
-//!   its last. One line fits when its largest size is as short as the box,
-//!   as v5 fits a text without runs (`v5/render.rs`, `text_embedded`) and
-//!   the canvas fits every text (`text-fit.ts`, `fittedFontSize` and
-//!   `runsFit`); v5's text with runs fits whole line boxes (`runs.rs`), so
-//!   such a frame bound by its height takes the canvas's size, larger than
-//!   v5 printed it. The scale's layouts are measured, not read back, and
-//!   only the scale found is read back; a failing layout stops at its first
-//!   paragraph that does not fit, and the engine keeps what each layout
-//!   measured, in a cache of its own beside the paragraph cache, so laying
-//!   the frame out again lays out nothing. When the story does not fit at 1
-//!   permille it is laid out there, and drops its lines as above.
-//!   [`FrameContext::scale`] lays a shrink-to-fit frame out at a scale the
-//!   caller gives instead, in one layout: the editor's fallback for a frame
-//!   whose search misses the keystroke budget, such as a story of many
-//!   paragraphs (mb-studio's E4-40 record).
+//!   its last (at a line height of 1000 or more; below it, the lowest bottom
+//!   of any line's text). One line fits when its largest size is as short as
+//!   the box, as v5 fits a text without runs (`v5/render.rs`,
+//!   `text_embedded`) and the canvas fits every text (`text-fit.ts`,
+//!   `fittedFontSize` and `runsFit`); v5's text with runs fits whole line
+//!   boxes (`runs.rs`), so such a frame bound by its height takes the
+//!   canvas's size, larger than v5 printed it. The scale's layouts are
+//!   measured, not read back, and only the scale found is read back; a
+//!   failing layout stops at its first paragraph that does not fit, and the
+//!   engine keeps what each layout measured, in a cache of its own beside
+//!   the paragraph cache, so laying the frame out again lays out nothing.
+//!   When the story does not fit at 1 permille it is laid out there, and
+//!   drops its lines as above. [`FrameContext::scale`] lays a shrink-to-fit
+//!   frame out at a scale the caller gives instead, in one layout: the
+//!   editor's fallback for a frame whose search misses the keystroke budget,
+//!   such as a story of many paragraphs (mb-studio's E4-40 record).
 //! - **Overflow.** [`FrameLayout::overflows`] is true when a line is
 //!   dropped, when the story is shrunk, or when a frame that clips keeps a
 //!   line wider than its content box, which the clip cuts.
