@@ -245,7 +245,8 @@ fn a_code_without_a_dpi_fills_its_box() {
 }
 
 /// What the scene cannot draw of a code is an error of its own, with the
-/// engine's sentence: data its barcode type cannot encode, QR data that is
+/// engine's sentence: data its barcode type cannot encode (among them a
+/// Code 39's that hold `*`, its start and stop character), QR data that is
 /// empty or too long, and a fitted QR code with fewer dots than its modules
 /// and quiet zone, which gives the dots it needs.
 #[test]
@@ -264,9 +265,16 @@ fn what_a_code_cannot_draw_is_an_error_of_its_own() {
     };
     let barcode = json!({"id": "b", "type": "barcode", "transform": transform(0, 0, 30000, 10000),
                          "data": "590123412345", "symbology": "ean13"});
+    let mut star = barcode.clone();
+    star["data"] = json!("MB*42");
+    star["symbology"] = json!("code39");
     for dpi in [Some(203), None] {
         assert_eq!(
             refused(barcode.clone(), dpi),
+            at(SceneErrorCode::Barcode, None)
+        );
+        assert_eq!(
+            refused(star.clone(), dpi),
             at(SceneErrorCode::Barcode, None)
         );
     }

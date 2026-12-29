@@ -342,6 +342,21 @@ fn retail_barcode_check_digits_are_enforced() {
         .replace("MB-42", "4006381333930");
     assert!(render::render(&Document::from_json(&bad).unwrap(), Default::default()).is_err())
 }
+/// `*` is Code 39's start and stop character: data that holds one is
+/// refused, as data with a character Code 39 does not have is.
+#[test]
+fn code39_data_cannot_hold_its_start_and_stop_character() {
+    for data in ["MB*42", "*", "mb-42*"] {
+        let source = DOC.replace("MB-42", data);
+        let error =
+            render::render(&Document::from_json(&source).unwrap(), Default::default()).unwrap_err();
+        assert!(matches!(error, render::RenderError::Barcode(_)), "{data}");
+        assert_eq!(
+            error.to_string(),
+            "invalid barcode data: unsupported Code 39 character * (the start and stop character)"
+        );
+    }
+}
 
 /// Wraps an sfnt font in an uncompressed WOFF1 container, so the decoder can be exercised without a fixture file.
 fn woff1(sfnt: &[u8]) -> Vec<u8> {
