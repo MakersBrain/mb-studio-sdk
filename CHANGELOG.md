@@ -1138,8 +1138,9 @@ These changes make the first release, 0.1.0.
 - The scene sets a text frame with a `path` along the path element it
   names (story E4-13), as mb-studio's canvas sets it, an SVG `textPath`
   whose `startOffset` is the frame's offset. With `text-layout`,
-  `layout::layout_on_path` lays the story out on one line, its line feeds
-  laid out as spaces, as Chromium lays them out, and its alignment and
+  `layout::layout_on_path` lays the story out on one line, its line feeds,
+  carriage returns, tabs and line and paragraph separators laid out as a
+  space each, as Chromium lays them out in SVG text, and its alignment and
   paragraph settings ignored, as the canvas gives the `textPath` no
   `text-anchor`; it places each character, a cluster or a ligature's, its
   letter spacing included, from the offset, in permille of the path's
@@ -1149,14 +1150,17 @@ These changes make the first release, 0.1.0.
   `GlyphOutlines` turns each glyph's outline by. The path is measured along
   its curves, each subpath in turn, a move adding nothing and a close the
   line back to its start, by an adaptive five-point Gauss-Legendre rule
-  (`scene/walk.rs`) that uses only operations IEEE 754 rounds exactly, and
-  libm's arctangent, so that a native and a WebAssembly scene agree;
-  `scene::path_length` gives a path element's length. A character whose
-  middle lies past the path's end, on an open or a closed path, is not
-  drawn, nor is its text or the text after it in its run, and
-  `PathLayout::overflows` is set: text does not wrap round a closed path,
-  as Chromium does not wrap it, and on a path without length nothing is
-  drawn. The path's rotation turns the text about the centre of the
+  (`scene/walk.rs`), each curve cut first where it turns along either
+  axis, so that a cusp, or a turn back along its own line, ends a piece;
+  it uses only operations IEEE 754 rounds exactly, and libm's arctangent,
+  so that a native and a WebAssembly scene agree; `scene::path_length`
+  gives a path element's length. A character whose middle lies past the
+  path's end, on an open or a closed path, is not drawn, nor is its text or
+  the text after it in its run, and `PathLayout::overflows` is set: text
+  does not wrap round a closed path, as Chromium does not wrap it, and on a
+  path without length nothing is drawn. One that a negative letter spacing
+  moves before the path's start is not drawn either, but its text stays.
+  The path's rotation turns the text about the centre of the
   path's box, and the path is drawn from the frame's origin when both lie
   in the same zone, so that a zone's clone of the frame follows the clone
   of the path; the frame's own rotation, box, inset, overflow and vertical
@@ -1171,24 +1175,27 @@ These changes make the first release, 0.1.0.
   `scene.reference`. `SceneErrorCode::TextPathPending`
   (`scene.text_path_pending`) is removed; in a build without
   `text-layout`, such a frame is `scene.text_pending`, as any text frame.
-  `fixtures/scene/text-path/` holds nine frames along nine paths and where
-  Chromium 156's `textPath` places each of their characters, measured in
-  micrometre user units by its `chromium.html` and written by
-  `scripts/generate_text_path_fixture.sh`; `tests/scene_text_path.rs` holds
-  each glyph within 1 µm and 0.01 degrees of Chromium's start and rotation
-  (at most 0.19 µm and 0.0008 degrees on these frames) and of the test's
-  own walk of the path. The corpus's one frame along a path, in the `text`
+  `docs/engine-api.md` says that `measureText` still lays a frame on a
+  path out in its box. `fixtures/scene/text-path/` holds nine frames along
+  nine paths and where Chromium 156's `textPath` places each of their
+  characters, measured in micrometre user units by its `chromium.html` and
+  written by `scripts/generate_text_path_fixture.sh`;
+  `tests/scene_text_path.rs` holds each glyph within 1 µm and 0.01 degrees
+  of Chromium's start and rotation (at most 0.19 µm and 0.0008 degrees on
+  these frames' 167 characters) and of the test's own walk of the path.
+  The corpus's one frame along a path, in the `text`
   golden, is in the bitmap face, so its scene now reports
   `layout.bitmap_pending` and is clipped to its box; no other scene
   fixture, output, record or golden changes, and the projection prints
-  such text straight until story E4-17. Neither WebAssembly module
-  changes: both are byte for byte those of main at 816e8a3, the Studio
-  module, which does not call the scene, 3,456,594 bytes raw and 978,135
-  brotli, and the PDF module 3,496,167 bytes raw and 1,328,736 brotli
-  (`npm run build` from git archives of 816e8a3 and of this change, with
-  the build stamp `unknown`); main at 5019442, whose schema descriptions
-  grew, builds them at 3,459,042 and 978,636, and 3,496,167 and
-  1,328,333.
+  such text straight until story E4-17. The PDF module is byte for byte
+  that of main at 315bf39, 3,496,554 bytes raw and 1,329,039 brotli. The
+  Studio module, which carries the text layout since story E4-14 but
+  reaches neither `layout_on_path` nor the scene, keeps its 4,808,215 bytes
+  raw and differs from main's in one byte, the line of a panic location in
+  `layout/mod.rs`, whose module documentation this change lengthens:
+  1,387,342 bytes brotli against 1,386,892 (`npm run build` from git
+  archives of 315bf39 and of this change, with the build stamp
+  `unknown`).
 
 ### Fixed
 
@@ -1231,3 +1238,12 @@ These changes make the first release, 0.1.0.
   carries the header check, goes from 3,453,402 bytes raw and 976,313
   brotli to 3,455,257 and 976,885 (`npm run build` with the build stamp
   `unknown`, before and after); the PDF module keeps its bytes.
+- A path's box, which its gradients and patterns are laid out in (story
+  E4-06), now reaches the extreme of a quadratic curve drawn as a cubic,
+  as an editor that knows only cubics draws one. A cubic's turns along an
+  axis were found as `(-b +- sqrt(b^2 - 4ac)) / 2a`, which loses the root
+  where `a` is zero but for rounding, as it is for such a curve: the box of
+  one fell 2.7 mm short of its extreme. They are now found as `q / a` and
+  `c / q`, with `q` taking the square root at `b`'s sign, which subtracts
+  no two near numbers; the walk along a path for story E4-13 finds a
+  curve's turns the same way. No fixture, record or golden changes.
