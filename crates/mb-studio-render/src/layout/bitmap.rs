@@ -152,6 +152,7 @@ pub(super) fn layout_frame(
         story: story_layout,
         bitmap: Some(BitmapCells {
             dot: dot(dpi),
+            dpi,
             runs: laid.styles.iter().map(bitmap_run).collect(),
             cells,
         }),
