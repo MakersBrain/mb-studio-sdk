@@ -129,16 +129,14 @@ The data of `tests/layout_frame.rs` (story E4-10), the frames that
 
 ### Scene fixtures
 
-The scene cannot draw text until story E4-12, so the fixture of each
-overflow mode and vertical alignment is the frame layout that the scene
-will draw: `layouts.json` gives, for each frame of the page, the lines it
-draws and where. E4-12 builds the page of `document.json` with
-`scene::build_page` and records its scene as the other scene fixtures are
-recorded (`tests/scene.rs`), for example in `fixtures/scene/frames/`; each
-frame's drawn lines are then the kept lines of `layouts.json`, at the
-frame's position plus the content box's offset and the line's `x` and
-`baseline`, clipped to the frame where `clipped` is true, and an
-auto-height frame drawn `frameHeight` tall. A change to a frame's layout
+Story E4-12 draws the page of `document.json` with `scene::build_page`,
+its faces from the store, and `fixtures/scene/frames/document.json` holds
+its scene, as the other scene fixtures are held (`tests/scene_text.rs`;
+`UPDATE_SCENES=1` writes it again). Each frame's glyph runs are the kept
+lines of `layouts.json`, at the frame's position plus the content box's
+offset and the line's `x` and `baseline`, which the test checks; the frame
+is clipped to its box where `clipped` is true, and an auto-height frame is
+drawn `frameHeight` tall, below its box. A change to a frame's layout
 shows in `layouts.json` first, and in the scene fixture only through it.
 
 ### Shrink-to-fit against v5
