@@ -21,10 +21,22 @@
 //!   text parley lays out, and an override of parley's breaks takes away the
 //!   opportunities on either side of every word joiner, which UAX #14 gives
 //!   none of anyway. So a line breaks inside text in the bitmap face only
-//!   where its text has a break opportunity, as in an outline run. A box is
-//!   never broken: a piece wider than the line overflows it, where an
-//!   outline word would break anywhere, and the spaces a piece ends with
-//!   count in its line's width, where an outline line's hang past it.
+//!   where its text has a break opportunity, as in an outline run.
+//! - **Long words.** In a frame that wraps, a piece whose characters, its
+//!   trailing white space left out, are wider than the frame's content box
+//!   is cut into one box per character, its trailing white space with its
+//!   last character, word joiners between them: parley breaks a line between
+//!   two of them only where nothing else on the line can break, as it breaks
+//!   an outline word anywhere, so that such a word starts a line of its own
+//!   and each of its lines holds as many whole cells as fit, as v5 breaks it
+//!   (`bitmap::wrap`).
+//! - **Direction.** A box is left to right, as v5 draws the face. In a
+//!   paragraph that holds right-to-left text, each stretch of boxes stands
+//!   between two U+200E LEFT-TO-RIGHT MARKs, so that the bidi algorithm sets
+//!   its boxes left to right, in their order, and the paragraph's direction
+//!   is set as its own text gives it, the text in the face included. The
+//!   override keeps each mark with its box and breaks before the first mark
+//!   and after the last one only where the paragraph's text breaks.
 //! - **Read back** (`paragraph.rs`), each box becomes one cluster per
 //!   character, each in its run's span, of the face `bitmap-8x8`, its size
 //!   the cells' height, its ascent that height and its descent 0, as E4-11's
@@ -32,15 +44,17 @@
 //!   a line's start, has its left edge rounded to the nearest dot of the
 //!   content box, and each cell then follows the one before by its advance
 //!   in whole dots, so that the boxes of a line that touch keep their cells
-//!   touching. Outline glyphs keep parley's positions; the outline cluster
-//!   before a box ends where the box's first cell starts, and the one after
-//!   it starts where its last cell ends, so that a line's clusters still
-//!   tile it. The word joiners draw nothing and are left out of the
+//!   touching. The outline cluster before a box ends where the box's first
+//!   cell starts, and the one after it starts where its last cell ends, so
+//!   that a line's clusters still tile it; outline glyphs keep parley's x,
+//!   and move up or down by less than half a dot with their line's
+//!   baseline, which a line with a box sets on a whole dot (`frame.rs`).
+//!   The word joiners and marks draw nothing and are left out of the
 //!   clusters, and every offset is the paragraph's text's.
 
 use std::ops::Range;
 
-use parley::{LineBreakContext, LineBreakOverrideFn};
+use parley::{BaseDirection, LineBreakContext, LineBreakOverrideFn};
 use parley_engine::{Analysis, AnalysisDataSources, AnalysisOptions, Analyzer};
 
 use super::story::ResolvedRun;
@@ -52,6 +66,9 @@ const OBJECT: char = '\u{FFFC}';
 /// The character that keeps a box and the outline text beside it on one
 /// line.
 const JOINER: char = '\u{2060}';
+
+/// The character that sets a stretch of boxes left to right.
+const MARK: char = '\u{200E}';
 
 /// The schema's largest length, in micrometres, within which sizes and
 /// letter spacing are read, as story E4-11 reads them.
@@ -117,6 +134,8 @@ enum Kind {
     Text,
     /// A word joiner, which is not in the paragraph's text.
     Joiner,
+    /// A left-to-right mark, which is not in the paragraph's text.
+    Mark,
     /// The box of this index, in place of its characters.
     Box(usize),
 }
@@ -126,11 +145,12 @@ enum Kind {
 struct Segment {
     /// Its byte range in the text parley lays out.
     laid: Range<usize>,
-    /// Its byte range in the paragraph's text: empty for a word joiner.
+    /// Its byte range in the paragraph's text: empty for a word joiner or
+    /// a mark.
     paragraph: Range<usize>,
     kind: Kind,
-    /// The span it is styled as: a word joiner, as the outline text it
-    /// keeps the box beside.
+    /// The span it is styled as: a word joiner, as the text it keeps the
+    /// box beside, a mark as its box.
     span: usize,
 }
 
@@ -172,14 +192,14 @@ impl BitmapBox {
 pub(crate) enum Cluster {
     /// Text of the paragraph, at this byte range of it.
     Text(Range<usize>),
-    /// Word joiners only, which draw nothing.
-    Joiner,
+    /// Word joiners and marks only, which draw nothing.
+    Added,
     /// The box of this index.
     Box(usize),
 }
 
 /// A paragraph with text in the bitmap face as parley lays it out: its text
-/// with each box's U+FFFC and the word joiners, and the boxes.
+/// with each box's U+FFFC, the word joiners and the marks, and the boxes.
 #[derive(Debug, Clone)]
 pub(crate) struct Boxes {
     /// The text parley lays out.
@@ -189,28 +209,51 @@ pub(crate) struct Boxes {
     /// Whether a word joiner stands in the text, so that the override of
     /// parley's breaks is needed.
     pub(crate) joined: bool,
+    /// The paragraph's direction, as its own text gives it, when the text
+    /// holds right-to-left text: then each stretch of boxes stands between
+    /// two marks, and [`MARKED`] overrides parley's breaks.
+    pub(crate) direction: Option<BaseDirection>,
     /// The paragraph's text's length in bytes.
     len: usize,
 }
 
+/// Where [`Boxes::new`] cuts a paragraph's text in the bitmap face.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Cut {
+    /// The width of the frame's content box in micrometres, when the frame
+    /// wraps: a piece wider than it is cut into one box per character.
+    pub(crate) width: Option<f32>,
+    /// The dpi of the cells.
+    pub(crate) dpi: u16,
+}
+
+/// The pieces of one stretch of runs in the bitmap face, before they are
+/// boxes.
+type Pieces = Vec<(Vec<BoxCharacter>, Range<usize>)>;
+
 impl Boxes {
     /// The boxes of `text`, a paragraph's text, whose spans have the byte
-    /// ranges and, in the bitmap face, the cells of `spans`; `None` when no
-    /// span in the bitmap face holds a character.
-    pub(crate) fn new(text: &str, spans: &[(Range<usize>, Option<Cells>)]) -> Option<Self> {
+    /// ranges and, in the bitmap face, the cells of `spans`, cut as `cut`
+    /// says; `None` when no span in the bitmap face holds a character.
+    pub(crate) fn new(
+        text: &str,
+        spans: &[(Range<usize>, Option<Cells>)],
+        cut: Cut,
+    ) -> Option<Self> {
         let has_box = spans
             .iter()
             .any(|(range, cells)| cells.is_some() && !range.is_empty());
         if !has_box {
             return None;
         }
-        let opportunities = opportunities(text);
-        let opportunity = |at: usize| opportunities.binary_search(&at).is_ok();
+        let analysed = analyse(text);
+        let opportunity = |at: usize| analysed.opportunities.binary_search(&at).is_ok();
         let mut boxes = Self {
             text: String::with_capacity(text.len() + 8),
             segments: Vec::new(),
             boxes: Vec::new(),
             joined: false,
+            direction: analysed.direction,
             len: text.len(),
         };
         let mut index = 0;
@@ -230,21 +273,25 @@ impl Boxes {
             if !stretch.is_empty() {
                 // After outline text, where the text has no opportunity.
                 if stretch.start > 0 && !opportunity(stretch.start) {
-                    boxes.push(
-                        Kind::Joiner,
-                        stretch.start..stretch.start,
-                        JOINER.encode_utf8(&mut [0; 4]),
-                        index - 1,
-                    );
+                    boxes.added(Kind::Joiner, stretch.start, index - 1);
                 }
-                boxes.cut(text, &spans[index..end], index, &opportunity);
+                let pieces = pieces(text, &spans[index..end], index, &opportunity);
+                let first = pieces
+                    .first()
+                    .and_then(|(characters, _)| characters.first())
+                    .map_or(index, |character| character.span as usize);
+                if boxes.direction.is_some() {
+                    boxes.added(Kind::Mark, stretch.start, first);
+                }
+                for (characters, range) in pieces {
+                    boxes.piece(characters, range, cut);
+                }
+                if boxes.direction.is_some() {
+                    let last = boxes.boxes.last().map_or(first, BitmapBox::span);
+                    boxes.added(Kind::Mark, stretch.end, last);
+                }
                 if stretch.end < text.len() && !opportunity(stretch.end) {
-                    boxes.push(
-                        Kind::Joiner,
-                        stretch.end..stretch.end,
-                        JOINER.encode_utf8(&mut [0; 4]),
-                        end,
-                    );
+                    boxes.added(Kind::Joiner, stretch.end, end);
                 }
             }
             index = end;
@@ -252,37 +299,44 @@ impl Boxes {
         Some(boxes)
     }
 
-    /// Cuts the characters of `spans`, the spans in the bitmap face from
-    /// `first` on, at their text's break opportunities, each piece a box.
-    fn cut(
-        &mut self,
-        text: &str,
-        spans: &[(Range<usize>, Option<Cells>)],
-        first: usize,
-        opportunity: &impl Fn(usize) -> bool,
-    ) {
-        let mut characters: Vec<BoxCharacter> = Vec::new();
-        let mut start = spans.first().map_or(0, |(range, _)| range.start);
-        for (offset, (range, cells)) in spans.iter().enumerate() {
-            let advance = cells.map_or(0, Cells::advance);
-            for (at, character) in text[range.clone()].char_indices() {
-                let at = range.start + at;
-                if at > start && opportunity(at) {
-                    self.close(std::mem::take(&mut characters), start..at);
-                    start = at;
-                }
-                characters.push(BoxCharacter {
-                    range: at..at + character.len_utf8(),
-                    character,
-                    span: (first + offset) as u32,
-                    advance,
-                });
-            }
+    /// Adds a word joiner or a mark, at `at` of the paragraph's text, in
+    /// span `span`.
+    fn added(&mut self, kind: Kind, at: usize, span: usize) {
+        let character = if kind == Kind::Mark { MARK } else { JOINER };
+        self.push(kind, at..at, character.encode_utf8(&mut [0; 4]), span);
+    }
+
+    /// Adds the box of `characters`, at `range` of the paragraph's text; in
+    /// a frame that wraps, if they are wider than its content box, their
+    /// trailing white space left out, one box per character, word joiners
+    /// between them, the trailing white space with the last.
+    fn piece(&mut self, mut characters: Vec<BoxCharacter>, range: Range<usize>, cut: Cut) {
+        let trailing = characters
+            .iter()
+            .rev()
+            .take_while(|character| character.character.is_whitespace())
+            .count();
+        let words = characters.len() - trailing;
+        let wide = cut.width.is_some_and(|width| {
+            let cells = characters[..words]
+                .iter()
+                .map(|character| character.advance)
+                .fold(0, i64::saturating_add);
+            micrometres(cells, cut.dpi) > width
+        });
+        if !wide || words < 2 {
+            self.close(characters, range);
+            return;
         }
-        if let Some(last) = characters.last() {
-            let end = last.range.end;
-            self.close(characters, start..end);
+        let tail = characters.split_off(words - 1);
+        for character in characters {
+            let span = character.span as usize;
+            let range = character.range.clone();
+            self.close(vec![character], range.clone());
+            self.added(Kind::Joiner, range.end, span);
         }
+        let start = tail.first().map_or(range.end, |last| last.range.start);
+        self.close(tail, start..range.end);
     }
 
     /// Adds the box of `characters`, at `range` of the paragraph's text.
@@ -346,7 +400,7 @@ impl Boxes {
             .find(|segment| segment.paragraph.end > at || segment.paragraph.start >= at)
             .map_or(self.text.len(), |segment| match segment.kind {
                 Kind::Text => segment.laid.start + at.saturating_sub(segment.paragraph.start),
-                Kind::Joiner | Kind::Box(_) => segment.laid.start,
+                Kind::Joiner | Kind::Mark | Kind::Box(_) => segment.laid.start,
             })
     }
 
@@ -361,7 +415,7 @@ impl Boxes {
             None => self.len,
             Some(segment) => match segment.kind {
                 Kind::Text => segment.paragraph.start + (laid - segment.laid.start),
-                Kind::Joiner => segment.paragraph.start,
+                Kind::Joiner | Kind::Mark => segment.paragraph.start,
                 Kind::Box(_) if laid == segment.laid.start => segment.paragraph.start,
                 Kind::Box(_) => segment.paragraph.end,
             },
@@ -386,22 +440,66 @@ impl Boxes {
         {
             return Cluster::Box(*index);
         }
-        let joiners = self.segments[first.min(self.segments.len())..]
+        let added = self.segments[first.min(self.segments.len())..]
             .iter()
             .take_while(|segment| segment.laid.start < laid.end)
-            .all(|segment| segment.kind == Kind::Joiner);
-        if joiners && !laid.is_empty() {
-            Cluster::Joiner
+            .all(|segment| matches!(segment.kind, Kind::Joiner | Kind::Mark));
+        if added && !laid.is_empty() {
+            Cluster::Added
         } else {
             Cluster::Text(self.paragraph_range(laid))
         }
     }
 }
 
-/// The byte offsets of `text` before which it has a soft wrap opportunity,
-/// in order, by parley's own analysis, as parley breaks a text with the
-/// default line break settings.
-fn opportunities(text: &str) -> Vec<usize> {
+/// The characters of `spans`, the spans in the bitmap face from `first` on,
+/// cut at their text's break opportunities, each piece with its byte range
+/// in `text`.
+fn pieces(
+    text: &str,
+    spans: &[(Range<usize>, Option<Cells>)],
+    first: usize,
+    opportunity: &impl Fn(usize) -> bool,
+) -> Pieces {
+    let mut pieces = Vec::new();
+    let mut characters: Vec<BoxCharacter> = Vec::new();
+    let mut start = spans.first().map_or(0, |(range, _)| range.start);
+    for (offset, (range, cells)) in spans.iter().enumerate() {
+        let advance = cells.map_or(0, Cells::advance);
+        for (at, character) in text[range.clone()].char_indices() {
+            let at = range.start + at;
+            if at > start && opportunity(at) {
+                pieces.push((std::mem::take(&mut characters), start..at));
+                start = at;
+            }
+            characters.push(BoxCharacter {
+                range: at..at + character.len_utf8(),
+                character,
+                span: (first + offset) as u32,
+                advance,
+            });
+        }
+    }
+    if let Some(last) = characters.last() {
+        let end = last.range.end;
+        pieces.push((characters, start..end));
+    }
+    pieces
+}
+
+/// What [`analyse`] finds in a paragraph's text.
+struct Analysed {
+    /// The byte offsets before which the text has a soft wrap opportunity,
+    /// in order.
+    opportunities: Vec<usize>,
+    /// The paragraph's direction, when the text holds right-to-left text.
+    direction: Option<BaseDirection>,
+}
+
+/// The soft wrap opportunities of `text` and its direction, by parley's own
+/// analysis, as parley breaks a text with the default line break settings
+/// and sets its direction from its first strong character.
+fn analyse(text: &str) -> Analysed {
     let mut analysis = Analysis::new();
     Analyzer::new().analyze(
         text,
@@ -409,22 +507,67 @@ fn opportunities(text: &str) -> Vec<usize> {
         &mut analysis,
         &AnalysisDataSources::new(None),
     );
-    text.char_indices()
+    let opportunities = text
+        .char_indices()
         .zip(analysis.char_info())
         .filter(|(_, info)| info.is_soft_wrap_opportunity())
         .map(|((at, _), _)| at)
-        .collect()
+        .collect();
+    // parley keeps no levels for a text all left to right.
+    let direction = (!analysis.bidi_levels().is_empty()).then(|| {
+        if analysis.paragraph_level().is_rtl() {
+            BaseDirection::Rtl
+        } else {
+            BaseDirection::Ltr
+        }
+    });
+    Analysed {
+        opportunities,
+        direction,
+    }
 }
 
 /// parley's override of its breaks: no opportunity on either side of a
 /// word joiner, which keeps a box beside its outline text where that text
 /// has none (UAX #14 gives a word joiner none either, LB11).
 fn joined(context: LineBreakContext) -> Option<bool> {
-    (context.before == JOINER || context.after == JOINER).then_some(false)
+    join(context.before, context.after)
+}
+
+/// [`joined`] between `before` and `after`.
+fn join(before: char, after: char) -> Option<bool> {
+    (before == JOINER || after == JOINER).then_some(false)
 }
 
 /// [`joined`], as parley's builder takes it.
 pub(crate) static JOINED: &LineBreakOverrideFn = &(joined as fn(LineBreakContext) -> Option<bool>);
+
+/// parley's override of its breaks in a paragraph whose stretches of boxes
+/// stand between marks: [`joined`]'s, and none between a mark and its box.
+/// Before a stretch's first mark and after its last one, where no word
+/// joiner stands, the paragraph's text has an opportunity, which UAX #14
+/// would move or take away (LB9 joins a mark to the character before it).
+/// A mark of the paragraph's own text, before which UAX #14 gives no
+/// opportunity, has one there too.
+fn marked(context: LineBreakContext) -> Option<bool> {
+    mark(context.before_before, context.before, context.after)
+}
+
+/// [`marked`] between `before`, after `before_before`, and `after`.
+fn mark(before_before: Option<char>, before: char, after: char) -> Option<bool> {
+    if let Some(join) = join(before, after) {
+        Some(join)
+    } else if (before == MARK && after == OBJECT) || (before == OBJECT && after == MARK) {
+        Some(false)
+    } else if after == MARK || (before == MARK && before_before == Some(OBJECT)) {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// [`marked`], as parley's builder takes it.
+pub(crate) static MARKED: &LineBreakOverrideFn = &(marked as fn(LineBreakContext) -> Option<bool>);
 
 #[cfg(test)]
 mod tests {
@@ -435,6 +578,21 @@ mod tests {
             scale: 1,
             spacing: 0,
         })
+    }
+
+    /// A frame that does not wrap, at 254 dpi, where a dot is 100 µm.
+    const UNWRAPPED: Cut = Cut {
+        width: None,
+        dpi: 254,
+    };
+
+    /// Each box's characters.
+    fn texts(boxes: &Boxes) -> Vec<String> {
+        boxes
+            .boxes
+            .iter()
+            .map(|b| b.characters.iter().map(|c| c.character).collect())
+            .collect()
     }
 
     /// A box per piece between break opportunities, the pieces of two runs
@@ -450,7 +608,7 @@ mod tests {
             (11..16, cells()),
             (16..18, None),
         ];
-        let boxes = Boxes::new(text, &spans).expect("boxes");
+        let boxes = Boxes::new(text, &spans, UNWRAPPED).expect("boxes");
         // ` ` | `plain ` | `words, `: no opportunity after `AA`, before the
         // space, so a joiner; one after the last space, before `AA`.
         assert_eq!(boxes.text, "AA\u{2060}\u{FFFC}\u{FFFC}\u{FFFC}AA");
@@ -470,7 +628,7 @@ mod tests {
         assert_eq!(boxes.paragraph_offset(8), 3);
         assert_eq!(boxes.paragraph_offset(14), 16);
         assert_eq!(boxes.paragraph_offset(boxes.text.len()), 18);
-        assert_eq!(boxes.cluster(2..5), Cluster::Joiner);
+        assert_eq!(boxes.cluster(2..5), Cluster::Added);
         assert_eq!(boxes.cluster(5..8), Cluster::Box(0));
         assert_eq!(boxes.cluster(0..1), Cluster::Text(0..1));
         assert_eq!(boxes.cluster(1..5), Cluster::Text(1..2));
@@ -488,9 +646,115 @@ mod tests {
     /// face has no boxes.
     #[test]
     fn a_box_after_a_space_needs_no_joiner() {
-        let boxes = Boxes::new("AA BB", &[(0..3, None), (3..5, cells())]).expect("boxes");
+        let boxes =
+            Boxes::new("AA BB", &[(0..3, None), (3..5, cells())], UNWRAPPED).expect("boxes");
         assert_eq!(boxes.text, "AA \u{FFFC}");
         assert!(!boxes.joined);
-        assert!(Boxes::new("AA", &[(0..2, None), (2..2, cells())]).is_none());
+        assert!(Boxes::new("AA", &[(0..2, None), (2..2, cells())], UNWRAPPED).is_none());
+    }
+
+    /// In a paragraph that holds right-to-left text, each stretch of boxes
+    /// stands between two marks, inside the word joiners, each mark styled
+    /// as its box, and the paragraph takes the direction its own text gives
+    /// it; a paragraph all left to right has no marks.
+    #[test]
+    fn a_stretch_of_boxes_beside_right_to_left_text_stands_between_marks() {
+        // `שלום` is 8 bytes; `abc d` in the face, cut after its space.
+        let text = "שלום abc d";
+        let boxes = Boxes::new(text, &[(0..9, None), (9..14, cells())], UNWRAPPED).expect("boxes");
+        assert_eq!(boxes.direction, Some(BaseDirection::Rtl));
+        assert_eq!(boxes.text, "שלום \u{200E}\u{FFFC}\u{FFFC}\u{200E}");
+        assert_eq!(texts(&boxes), ["abc ", "d"]);
+        assert!(!boxes.joined);
+        // The marks map to where they stand and draw nothing.
+        assert_eq!(boxes.cluster(9..12), Cluster::Added);
+        assert_eq!(boxes.paragraph_offset(9), 9);
+        assert_eq!(boxes.paragraph_offset(18), 14);
+        assert_eq!(boxes.span_range(1, &(9..14)), 9..21);
+        // Text in the face first: left to right, as its own text is.
+        let text = "abcשלום";
+        let boxes = Boxes::new(text, &[(0..3, cells()), (3..11, None)], UNWRAPPED).expect("boxes");
+        assert_eq!(boxes.direction, Some(BaseDirection::Ltr));
+        assert_eq!(boxes.text, "\u{200E}\u{FFFC}\u{200E}\u{2060}שלום");
+        assert!(boxes.joined);
+        assert_eq!(boxes.cluster(0..3), Cluster::Added);
+        assert_eq!(boxes.cluster(6..12), Cluster::Added);
+        assert_eq!(boxes.cluster(12..14), Cluster::Text(3..5));
+        // The joiner is styled as the text after the box, a mark as its box.
+        assert_eq!(boxes.span_range(0, &(0..3)), 0..9);
+        assert_eq!(boxes.span_range(1, &(3..11)), 9..20);
+        let text = "שלוםabc";
+        let boxes = Boxes::new(text, &[(0..8, None), (8..11, cells())], UNWRAPPED).expect("boxes");
+        assert_eq!(boxes.text, "שלום\u{2060}\u{200E}\u{FFFC}\u{200E}");
+        assert_eq!(boxes.span_range(0, &(0..8)), 0..11);
+        assert_eq!(boxes.span_range(1, &(8..11)), 11..20);
+        let boxes =
+            Boxes::new("ab cd", &[(0..3, None), (3..5, cells())], UNWRAPPED).expect("boxes");
+        assert_eq!(boxes.direction, None);
+        assert_eq!(boxes.text, "ab \u{FFFC}");
+    }
+
+    /// In a frame that wraps, a piece wider than the content box, its
+    /// trailing white space left out, is one box per character, word
+    /// joiners between them, the white space with the last; one as wide as
+    /// the box, one of a character, and any in a frame that does not wrap,
+    /// stay whole.
+    #[test]
+    fn a_piece_wider_than_the_frame_is_a_box_per_character() {
+        // `abcdef ` in the face: six cells of 8 dots, 4.8 mm at 254 dpi.
+        let text = "xx abcdef yy";
+        let spans = [(0..3, None), (3..10, cells()), (10..12, None)];
+        let cut = |width: f32| Cut {
+            width: Some(width),
+            dpi: 254,
+        };
+        let boxes = Boxes::new(text, &spans, cut(4799.0)).expect("boxes");
+        assert_eq!(
+            boxes.text,
+            "xx \u{FFFC}\u{2060}\u{FFFC}\u{2060}\u{FFFC}\u{2060}\u{FFFC}\u{2060}\u{FFFC}\u{2060}\u{FFFC}yy"
+        );
+        assert_eq!(texts(&boxes), ["a", "b", "c", "d", "e", "f "]);
+        assert!(boxes.joined);
+        assert_eq!(boxes.boxes[5].width, 16);
+        // Each box maps back to its characters, each joiner to where it
+        // stands.
+        assert_eq!(boxes.paragraph_range(3..6), 3..4);
+        assert_eq!(boxes.cluster(6..9), Cluster::Added);
+        assert_eq!(boxes.paragraph_offset(6), 4);
+        assert_eq!(boxes.paragraph_range(33..36), 8..10);
+        for width in [4800.0, 100_000.0] {
+            let boxes = Boxes::new(text, &spans, cut(width)).expect("boxes");
+            assert_eq!(texts(&boxes), ["abcdef "], "{width}");
+        }
+        let boxes = Boxes::new(text, &spans, UNWRAPPED).expect("boxes");
+        assert_eq!(texts(&boxes), ["abcdef "]);
+        let boxes = Boxes::new(
+            "xx a yy",
+            &[(0..3, None), (3..5, cells()), (5..7, None)],
+            cut(1.0),
+        )
+        .expect("boxes");
+        assert_eq!(texts(&boxes), ["a "]);
+    }
+
+    /// The overrides of parley's breaks: none beside a word joiner; with
+    /// marks, none between a mark and its box, and one before the first
+    /// mark and after the last; elsewhere, UAX #14's.
+    #[test]
+    fn the_overrides_break_beside_joiners_and_marks() {
+        for (before, after) in [(JOINER, 'a'), ('a', JOINER), (JOINER, MARK), (MARK, JOINER)] {
+            assert_eq!(join(before, after), Some(false));
+            assert_eq!(mark(Some(OBJECT), before, after), Some(false));
+        }
+        assert_eq!(join('a', 'b'), None);
+        assert_eq!(join(OBJECT, MARK), None);
+        assert_eq!(mark(None, MARK, OBJECT), Some(false));
+        assert_eq!(mark(None, OBJECT, MARK), Some(false));
+        assert_eq!(mark(None, ' ', MARK), Some(true));
+        assert_eq!(mark(Some(OBJECT), MARK, 'a'), Some(true));
+        assert_eq!(mark(Some('a'), MARK, 'b'), None);
+        assert_eq!(mark(None, MARK, 'b'), None);
+        assert_eq!(mark(None, 'a', 'b'), None);
+        assert_eq!(mark(None, OBJECT, OBJECT), None);
     }
 }

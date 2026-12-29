@@ -2,8 +2,8 @@
 //! Story E4-51 in the layout and the scene: a story that mixes the built-in
 //! bitmap face with an outline face, laid out by `layout_frame` at 203 dpi
 //! and drawn by the scene. Where its lines break, the characters its glyph
-//! runs and pieces hold, the direction of its text in the bitmap face
-//! beside right-to-left text, and how a line ends in that face.
+//! runs and pieces hold, and the direction of its text in the bitmap face
+//! beside right-to-left text.
 //!
 //! The outline faces are subsets of DejaVu Sans in `fixtures/layout/fonts/`
 //! (that folder's README): `dejavu-sans-400.ttf`, and
@@ -16,7 +16,7 @@ use mb_studio_render::layout::{
     ClusterFlags, FontSources, FrameContext, FrameLayout, TextEngine, TextFrame, layout_frame,
 };
 use mb_studio_render::model::{Container, DocumentLimits, Element, StudioDocument, validate_value};
-use mb_studio_render::scene::{Item, SceneOptions, build_page_by_id};
+use mb_studio_render::scene::{BitmapText, Item, SceneOptions, build_page_by_id};
 use mb_studio_render::store::sha256_hex;
 use serde_json::{Value, json};
 
@@ -250,4 +250,202 @@ fn an_outline_character_beside_bitmap_text_keeps_its_glyph_in_a_face_without_a_j
             }
         }
     }
+}
+
+/// Each line's clusters' texts, in visual order, and whether their x run
+/// left to right, each cluster starting where the one before ends.
+fn visual(laid: &FrameLayout, text: &str) -> Vec<String> {
+    laid.story
+        .lines()
+        .map(|(paragraph, line)| {
+            let clusters = &paragraph.layout.clusters
+                [line.clusters.start as usize..line.clusters.end as usize];
+            for pair in clusters.windows(2) {
+                let end = pair[0].x + pair[0].advance;
+                assert!(
+                    (end - pair[1].x).abs() < 0.05,
+                    "{text}: {end} {}",
+                    pair[1].x
+                );
+            }
+            clusters
+                .iter()
+                .map(|cluster| &text[cluster.text.offset_by(paragraph.start).bytes()])
+                .collect()
+        })
+        .collect()
+}
+
+/// The review of story E4-51: text in the bitmap face beside right-to-left
+/// text reads left to right, in its order, and the paragraph takes the
+/// direction its own text gives it, its text in the face included: each
+/// line holds its characters in the order the same text all in an outline
+/// face holds them, its clusters tiling it.
+#[test]
+fn bitmap_text_beside_right_to_left_text_reads_left_to_right() {
+    let cases = [
+        (
+            "שלום abc def עולם",
+            json!([{ "text": "שלום " }, { "text": "abc def", "font": "bm" }, { "text": " עולם" }]),
+        ),
+        (
+            "abc שלום",
+            json!([{ "text": "abc ", "font": "bm" }, { "text": "שלום" }]),
+        ),
+        (
+            "שלוםabcעולם",
+            json!([{ "text": "שלום" }, { "text": "abc", "font": "bm" }, { "text": "עולם" }]),
+        ),
+        (
+            "abcשלום def",
+            json!([{ "text": "abc", "font": "bm" }, { "text": "שלום " }, { "text": "def", "font": "bm" }]),
+        ),
+    ];
+    for (text, runs) in cases {
+        let mixed = lay(&document(80_000, "word-wrap", json!({}), text, runs));
+        let outline = lay(&document(80_000, "word-wrap", json!({}), text, Value::Null));
+        assert_eq!(visual(&mixed, text), visual(&outline, text), "{text}");
+    }
+    // Set right to left, the line's cells in the face still follow one
+    // another left to right: `abc def` is seven cells of 24 dots.
+    let text = "שלום abc def עולם";
+    let laid = lay(&document(
+        80_000,
+        "word-wrap",
+        json!({}),
+        text,
+        json!([{ "text": "שלום " }, { "text": "abc def", "font": "bm" }, { "text": " עולם" }]),
+    ));
+    let metrics = laid.metrics();
+    let cells: Vec<i64> = metrics.lines[0]
+        .pieces
+        .iter()
+        .filter_map(|piece| piece.bitmap.as_ref())
+        .map(|bitmap| bitmap.x)
+        .collect();
+    let [x] = cells[..] else {
+        panic!("{cells:?}");
+    };
+    let piece = metrics.lines[0]
+        .pieces
+        .iter()
+        .find(|piece| piece.bitmap.is_some())
+        .expect("a piece in the face");
+    assert_eq!(piece.bitmap.as_ref().unwrap().cells.len(), 7);
+    assert!(x > 0);
+}
+
+/// The scene's glyph runs of the frame of `document`, each with its first
+/// glyph's y, and its bitmap texts.
+fn drawn(document: &StudioDocument) -> (Vec<(String, f64)>, Vec<BitmapText>) {
+    let scene = build_page_by_id(document, "p1", "o-thermal", &SceneOptions::default())
+        .expect("the page builds");
+    let mut runs = Vec::new();
+    let mut texts = Vec::new();
+    for item in &scene.items {
+        let Item::Group(group) = item else { continue };
+        for item in &group.items {
+            match item {
+                Item::GlyphRun(run) => runs.push((run.text.clone(), run.glyphs[0].y)),
+                Item::BitmapText(text) => texts.push(text.clone()),
+                _ => {}
+            }
+        }
+    }
+    (runs, texts)
+}
+
+/// The review of story E4-51: where the paragraph's text has no break
+/// opportunity between text in the bitmap face and the outline text beside
+/// it, the line does not break there, though parley gives every box one on
+/// both sides: the word joiner between them keeps them on one line, which
+/// the scene draws, the cells on the baseline of the outline text beside
+/// them, a line below the first.
+#[test]
+fn a_line_breaks_beside_bitmap_text_only_where_its_text_breaks() {
+    let cases = [
+        (
+            20_000,
+            "Total EUR12,50",
+            json!([{ "text": "Total " }, { "text": "EUR", "font": "bm" }, { "text": "12,50" }]),
+            ["Total ", "EUR12,50"],
+            "12,50",
+        ),
+        (
+            25_000,
+            "one two Mug,cup;tea",
+            json!([{ "text": "one two Mug," }, { "text": "cup", "font": "bm" }, { "text": ";tea" }]),
+            ["one two ", "Mug,cup;tea"],
+            "Mug,",
+        ),
+    ];
+    for (width, text, runs, expected, beside) in cases {
+        let document = document(width, "word-wrap", json!({}), text, runs);
+        let laid = lay(&document);
+        assert_eq!(lines(&laid, text), expected, "{text}");
+        let (runs, texts) = drawn(&document);
+        let [cells] = texts.as_slice() else {
+            panic!("{text}: {texts:?}");
+        };
+        let first = cells.cells[0];
+        let baseline = (first.y + 8 * i64::from(cells.scale)) as f64 * cells.dot;
+        let y = |name: &str| {
+            runs.iter()
+                .find(|(run, _)| run == name)
+                .unwrap_or_else(|| panic!("{text}: {runs:?}"))
+                .1
+        };
+        assert!(
+            (baseline - y(beside)).abs() <= cells.dot,
+            "{text}: {baseline} {runs:?}"
+        );
+        assert!(runs[0].1 < y(beside) - 1000.0, "{text}: {runs:?}");
+    }
+}
+
+/// The review of story E4-51: in a frame that wraps, a word in the bitmap
+/// face wider than the frame starts a line of its own and breaks where the
+/// line is full, as many whole cells to a line as fit, as v5 breaks a word
+/// longer than a line (`bitmap::wrap`); its trailing space stays on its
+/// last line. A frame that does not wrap keeps it whole on one line.
+#[test]
+fn a_bitmap_word_wider_than_the_frame_breaks_between_its_cells() {
+    // 3 mm is 24 dots at 203 dpi, a cell 3.003 mm wide: 20 mm, 159.8 dots,
+    // holds six; `xx ` and five would fit the first line.
+    let text = "xx abcdefghijklmn yy";
+    let runs = json!([
+        { "text": "xx " },
+        { "text": "abcdefghijklmn ", "font": "bm" },
+        { "text": "yy" },
+    ]);
+    let laid = lay(&document(
+        20_000,
+        "word-wrap",
+        json!({}),
+        text,
+        runs.clone(),
+    ));
+    assert_eq!(lines(&laid, text), ["xx ", "abcdef", "ghijkl", "mn yy"]);
+    // Each of the word's lines starts at the content box's left edge.
+    let metrics = laid.metrics();
+    for line in &metrics.lines[1..] {
+        let bitmap = line.pieces[0].bitmap.as_ref().expect("cells");
+        assert_eq!(bitmap.x, 0);
+    }
+    // v5's breaker gives the same lines to the text all in the face, which
+    // leave out the white space they break at.
+    let all = lay(&document(
+        20_000,
+        "word-wrap",
+        json!({ "font": "bm" }),
+        text,
+        Value::Null,
+    ));
+    let trimmed: Vec<String> = lines(&laid, text)
+        .iter()
+        .map(|line| line.trim_end().to_owned())
+        .collect();
+    assert_eq!(lines(&all, text), trimmed);
+    let laid = lay(&document(20_000, "no-wrap", json!({}), text, runs));
+    assert_eq!(lines(&laid, text), [text]);
 }

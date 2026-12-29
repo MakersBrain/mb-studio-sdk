@@ -253,7 +253,14 @@ pub(super) fn build(
     let boxes = if cells.iter().any(Option::is_some) {
         let spans: Vec<(Range<usize>, Option<Cells>)> =
             ranges.iter().cloned().zip(cells.iter().copied()).collect();
-        Boxes::new(text, &spans)
+        Boxes::new(
+            text,
+            &spans,
+            mixed::Cut {
+                width: frame.wrap.then_some(frame.width),
+                dpi,
+            },
+        )
     } else {
         None
     };
@@ -320,7 +327,10 @@ pub(super) fn build(
                 vertical_align: VerticalAlign::BASELINE,
             });
         }
-        if boxes.joined {
+        if let Some(direction) = boxes.direction {
+            builder.set_base_direction(direction);
+            builder.set_line_break_override(Some(mixed::MARKED));
+        } else if boxes.joined {
             builder.set_line_break_override(Some(mixed::JOINED));
         }
     }
@@ -410,7 +420,7 @@ pub(super) fn measure(built: &Built, paragraph: &Paragraph<'_>) -> Fit {
                     .map(|(boxes, _)| boxes.cluster(cluster.text_range()))
                 {
                     None | Some(mixed::Cluster::Text(_)) => used.push(cluster.style().brush),
-                    Some(mixed::Cluster::Joiner) => {}
+                    Some(mixed::Cluster::Added) => {}
                     Some(mixed::Cluster::Box(index)) => {
                         let boxes = &built.boxes.as_ref().expect("boxes").0;
                         used.extend(
@@ -478,13 +488,13 @@ pub(super) fn read(
         let line_x = x;
         let mut word_spacing = 0.0f32;
         // The clusters, in visual order, and the cluster of each glyph:
-        // [`DROPPED`] for a word joiner's, which is left out.
+        // [`DROPPED`] for a word joiner's or a mark's, which is left out.
         let mut owners: Vec<u32> = Vec::new();
         let mut kept = 0u32;
         // Where the box before ends, in dots, while the clusters are a box's.
         let mut box_end: Option<i64> = None;
-        // The glyphs of the word joiners just read, left to right, which the
-        // next cluster may take.
+        // The glyphs of the word joiners and marks just read, left to right,
+        // which the next cluster may take.
         let mut pending: Option<Carried> = None;
         for run in line.runs() {
             for cluster in run.visual_clusters() {
@@ -497,11 +507,12 @@ pub(super) fn read(
                 {
                     None => cluster.text_range(),
                     Some(mixed::Cluster::Text(range)) => range,
-                    Some(mixed::Cluster::Joiner) => {
+                    Some(mixed::Cluster::Added) => {
                         // Shaped into the character before it, as a ligature
                         // of two clusters sharing its advance, a word joiner
-                        // gives its share back to that character's cluster;
-                        // after a box, the cluster after the box takes it.
+                        // or a mark gives its share back to that
+                        // character's cluster; after a box, the cluster
+                        // after the box takes it.
                         if box_end.is_none()
                             && let Some(before) = out.clusters[cluster_start as usize..].last_mut()
                         {
@@ -674,7 +685,7 @@ pub(super) fn read(
                 });
             }
             if out.glyphs.len() as u32 == first && boxes.is_some() {
-                // A run of word joiners alone.
+                // A run of word joiners or marks alone.
                 continue;
             }
             out.glyph_runs.push(GlyphRun {
@@ -755,11 +766,11 @@ pub(super) fn read(
     out
 }
 
-/// The owner of a word joiner's glyph, which is left out.
+/// The owner of the glyph of a word joiner or a mark, which is left out.
 const DROPPED: u32 = u32::MAX;
 
-/// The glyphs of word joiners, which the character a face shaped them into
-/// takes.
+/// The glyphs of word joiners and marks, which the character a face shaped
+/// them into takes.
 struct Carried {
     /// Their places among the line's owners of glyphs, [`DROPPED`] until a
     /// cluster takes them.
