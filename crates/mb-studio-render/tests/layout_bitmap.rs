@@ -317,6 +317,116 @@ fn an_auto_height_frame_keeps_every_line() {
     assert_eq!((laid.height, laid.frame_height), (800.0, 4000.0));
 }
 
+/// The rows font8x8 gives `character`.
+fn rows(character: char) -> Option<[u8; 8]> {
+    font8x8::UnicodeFonts::get(&font8x8::BASIC_FONTS, character)
+}
+
+/// Each piece carries what its cells are drawn with (story E4-14, decision
+/// 19 of the E4 stories), as the scene draws them: the dot, its run's scale,
+/// its cells' advance with the letter spacing, the slant of an italic run
+/// and the underline of an underlined one, `scale` dots thick, and each
+/// character's rows, none for one outside ASCII, which is a piece of its
+/// own.
+#[test]
+fn each_piece_carries_its_cells() {
+    let text = "Ab c\u{e9}d";
+    let laid = at254(
+        &frame(20_000, 2000, Overflow::NoWrap, VerticalAlign::Top),
+        &story(
+            json!({}),
+            text,
+            json!([
+                { "text": "Ab ", "size": 1600, "letterSpacing": 200 },
+                { "text": "c\u{e9}d", "italic": true, "underline": true },
+            ]),
+        ),
+    );
+    let metrics = laid.metrics();
+    let pieces = &metrics.lines[0].pieces;
+    let drawn: Vec<_> = pieces
+        .iter()
+        .map(|piece| {
+            let bitmap = piece.bitmap.as_ref().expect("a piece in the face");
+            assert_eq!(bitmap.dot, 100.0);
+            (
+                piece.x,
+                piece.missing,
+                bitmap.scale,
+                bitmap.advance,
+                bitmap.slant,
+                bitmap.underline,
+                bitmap.cells.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        drawn,
+        [
+            // Cells of 16 dots and 2 of spacing.
+            (
+                0.0,
+                false,
+                2,
+                18,
+                0,
+                None,
+                vec![rows('A'), rows('b'), rows(' ')]
+            ),
+            (5400.0, false, 1, 8, 213, Some(1), vec![rows('c')]),
+            (6200.0, true, 1, 8, 213, Some(1), vec![None]),
+            (7000.0, false, 1, 8, 213, Some(1), vec![rows('d')]),
+        ]
+    );
+    assert_eq!(rows(' '), Some([0; 8]));
+    assert_eq!(rows('\u{e9}'), None);
+    // The layout keeps them with its runs and its clusters.
+    let bitmap = laid.bitmap.as_ref().unwrap();
+    assert_eq!(bitmap.runs.len(), 2);
+    assert_eq!(bitmap.cells.len(), 1);
+    assert_eq!(bitmap.cells[0].len(), 6);
+}
+
+/// Without runs, the defaults draw the cells, at the scale shrink-to-fit
+/// keeps; and where a frame that wraps sets one space for the white space
+/// between two words, or for a line feed, that space is one cell that
+/// lights nothing, as the scene draws it, though the piece's text covers
+/// all of that white space.
+#[test]
+fn a_story_without_runs_draws_its_defaults_cells() {
+    let text = "ab  cd\nef";
+    let laid = at254(
+        &frame(8000, 2000, Overflow::WordWrap, VerticalAlign::Top),
+        &story(json!({ "italic": true }), text, Value::Null),
+    );
+    let metrics = laid.metrics();
+    assert_eq!(metrics.lines.len(), 1);
+    let piece = &metrics.lines[0].pieces[0];
+    assert_eq!(metrics.lines[0].pieces.len(), 1);
+    assert_eq!((piece.text.start.utf16, piece.text.end.utf16), (0, 9));
+    let bitmap = piece.bitmap.as_ref().unwrap();
+    assert_eq!((bitmap.scale, bitmap.advance, bitmap.slant), (1, 8, 213));
+    assert_eq!(bitmap.underline, None);
+    let characters: Vec<Option<[u8; 8]>> = "ab cd ef".chars().map(rows).collect();
+    assert_eq!(bitmap.cells, characters);
+    // A scale of 3 shrunk to 1: its cells are drawn at 1.
+    let laid = at254(
+        &frame(4000, 1600, Overflow::ShrinkToFit, VerticalAlign::Top),
+        &story(
+            json!({ "size": 2400, "underline": true }),
+            "abcde",
+            Value::Null,
+        ),
+    );
+    let metrics = laid.metrics();
+    let bitmap = metrics.lines[0].pieces[0].bitmap.as_ref().unwrap();
+    assert_eq!(
+        (bitmap.scale, bitmap.advance, bitmap.underline),
+        (1, 8, Some(1))
+    );
+    assert_eq!(bitmap.cells.len(), 5);
+}
+
 /// `justify` sets a story's lines left, as v5 could not justify them, and
 /// its paragraphs report the alignment their lines are placed by: `Left`.
 #[test]

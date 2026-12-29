@@ -72,8 +72,9 @@ pub use cache::{MAX_CACHED_BYTES, MAX_CACHED_PARAGRAPHS};
 pub use error::{LayoutError, LayoutErrorCode};
 pub use fonts::FontSources;
 pub use frame::{
-    ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS, Overflow, TableCluster, TableLine,
-    TextFrame, TextLine, TextMetrics, TextPiece, TextTable, VerticalAlign, layout_frame,
+    BitmapCells, BitmapPiece, BitmapRun, ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS,
+    Overflow, TableCluster, TableLine, TextFrame, TextLine, TextMetrics, TextPiece, TextTable,
+    VerticalAlign, layout_frame,
 };
 pub use path::{AlongPath, PathCharacter, PathLayout, layout_on_path};
 pub use types::{
