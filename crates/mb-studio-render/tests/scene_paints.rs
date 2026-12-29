@@ -990,3 +990,63 @@ fn a_background_is_laid_out_in_the_bleed_box() {
     };
     assert_eq!(tile.origin, at(-3_000.0, 23_000.0));
 }
+
+/// A stop that lies before an earlier one is moved onto the largest offset
+/// before it, as CSS and SVG move it, so every backend draws the same hard
+/// edge; stops keep the document's order and their colours.
+#[test]
+fn a_stop_before_an_earlier_one_is_moved_onto_it() {
+    let document: StudioDocument = serde_json::from_value(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "stops",
+        "title": "Stops",
+        "createdAt": "2026-12-29T12:00:00Z",
+        "modifiedAt": "2026-12-29T12:00:00Z",
+        "pages": [{"id": "p", "size": {"width": 30000, "height": 20000}, "elements": [{
+            "id": "r",
+            "type": "rectangle",
+            "transform": {"x": 5000, "y": 2500, "width": 20000, "height": 15000},
+            "fill": {"type": "radial", "stops": [
+                {"offset": 300, "color": "#000000"},
+                {"offset": 800, "color": "#B87333"},
+                {"offset": 200, "color": "#2E5E4E"},
+                {"offset": 1000, "color": "#FFFFFF80"}
+            ]}
+        }]}],
+        "stories": [],
+        "fonts": [],
+        "resources": [],
+        "outputs": [{"id": "o", "name": "O", "kind": "pdf", "colour": {"space": "srgb"}}]
+    }))
+    .unwrap();
+    let scene = build_page(
+        &document,
+        "p",
+        &document.outputs[0],
+        &SceneOptions::default(),
+    )
+    .unwrap();
+    let Some(Item::Group(group)) = scene.items.first() else {
+        panic!();
+    };
+    let [Item::Shape(shape)] = group.items.as_slice() else {
+        panic!();
+    };
+    let Some(Paint::Elliptical { stops, .. }) = &shape.fill else {
+        panic!("{:?}", shape.fill);
+    };
+    let stops: Vec<(u16, [u8; 4])> = stops
+        .iter()
+        .map(|stop| (stop.offset, stop.colour.rgba))
+        .collect();
+    assert_eq!(
+        stops,
+        [
+            (300, [0, 0, 0, 255]),
+            (800, [0xb8, 0x73, 0x33, 255]),
+            (800, [0x2e, 0x5e, 0x4e, 255]),
+            (1000, [255, 255, 255, 0x80]),
+        ]
+    );
+}

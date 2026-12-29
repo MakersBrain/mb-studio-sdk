@@ -1124,16 +1124,21 @@ impl<'d> Builder<'d> {
         })
     }
 
+    /// A gradient's stops in the document's order, each offset at least the
+    /// largest before it, as CSS (CSS Images 3, "color stop fixup") and SVG
+    /// move a stop that lies before an earlier one onto it.
     fn stops(
         &self,
         stops: &[crate::model::generated::GradientStop],
         at: Option<usize>,
     ) -> Result<Vec<Stop>, SceneError> {
+        let mut largest = 0;
         stops
             .iter()
             .map(|stop| {
+                largest = largest.max(permille(stop.offset.0));
                 Ok(Stop {
-                    offset: permille(stop.offset.0),
+                    offset: largest,
                     colour: self.colour(&stop.color, at)?,
                 })
             })

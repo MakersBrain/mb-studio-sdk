@@ -722,7 +722,10 @@ pub enum Spread {
 /// A gradient stop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Stop {
-    /// Where it lies along the gradient, in permille.
+    /// Where it lies along the gradient, in permille: never less than the
+    /// offset of a stop before it, as CSS and SVG move a stop that lies
+    /// before an earlier one onto it. Two stops at one offset make a hard
+    /// edge, the earlier colour before it and the later one after.
     pub offset: u16,
     /// Its colour; transparency comes from the colour's alpha.
     pub colour: Colour,
