@@ -235,6 +235,45 @@ fn sampler() -> Value {
             "Translucent text at half opacity",
             Value::Null,
         ),
+        // Cut by the box on the left: a line with runs, right-aligned and
+        // wider than its box; a cell wider than its box, centred.
+        (
+            at(40000, 52000, 20000, 4000),
+            "no-wrap",
+            "top",
+            json!({ "align": "right" }),
+            "Cut on the left",
+            json!([{ "text": "Cut on the " }, { "text": "left", "italic": true }]),
+        ),
+        (
+            at(64000, 52000, 3000, 6000),
+            "no-wrap",
+            "top",
+            json!({ "size": 4000, "align": "center" }),
+            "W",
+            Value::Null,
+        ),
+        // Cut by the box at the bottom: a box lower than its cells, its
+        // underlines wholly below it.
+        (
+            at(2000, 58000, 30000, 2000),
+            "clip",
+            "top",
+            json!({ "italic": true, "underline": true }),
+            "Cut at the bottom",
+            Value::Null,
+        ),
+        (
+            at(34000, 58000, 30000, 2000),
+            "clip",
+            "top",
+            json!({}),
+            "Runs cut at the bottom",
+            json!([
+                { "text": "Runs cut ", "underline": true },
+                { "text": "at the bottom", "italic": true },
+            ]),
+        ),
     ];
     let mut extra = vec![json!({}); frames.len()];
     extra[12] = json!({ "opacity": 500 });

@@ -819,6 +819,130 @@ mod tests {
         assert_eq!(wrap("   ", 3), [Vec::new()]);
     }
 
+    /// Every text is at least 8 dots, as v5 sizes it (`.max(8)`): a line
+    /// height in permille scales those 8 dots, not the size's own 6.
+    #[test]
+    fn a_size_under_8_dots_is_8() {
+        // 800 µm at 203 dpi is 6 dots.
+        assert_eq!(dots(800, 203), 6);
+        let size = text_size(800, 203);
+        assert_eq!(size, 8);
+        let styles = [BitmapStyle { size, spacing: 0 }];
+        let lines = build_lines(
+            &paragraphs([("a", 0)], Some(1500)),
+            &styles,
+            &BitmapFaces,
+            100,
+            false,
+        );
+        assert_eq!(lines[0].pitch, 12);
+    }
+
+    /// Where a line, or the lines, start in a box: a half dot rounded
+    /// towards zero, as v5 rounds `(w - line_width) / 2`, also for a line
+    /// wider than the box.
+    #[test]
+    fn a_centred_line_rounds_its_half_dot_towards_zero() {
+        assert_eq!(offset(Align::Middle, 3), 1);
+        assert_eq!(offset(Align::Middle, -3), -1);
+        assert_eq!(offset(Align::End, -3), -3);
+        assert_eq!(offset(Align::Start, -3), 0);
+    }
+
+    /// Shrink-to-fit without runs keeps a scale whose line fits the box
+    /// exactly, across and down, and steps down where it passes it by a
+    /// dot, as v5's `> w` and `> h` do.
+    #[test]
+    fn shrink_without_runs_keeps_an_exact_fit() {
+        let settings = |width, height| Settings {
+            width,
+            height,
+            overflow: Overflow::ShrinkToFit,
+            line_height: None,
+        };
+        // `AB` at 24 dots, a scale of 3: two cells of 24 dots, 24 high.
+        assert_eq!(plain("AB", 24, 0, settings(48, 24)).scale, 3);
+        assert_eq!(plain("AB", 24, 0, settings(47, 24)).scale, 2);
+        assert_eq!(plain("AB", 24, 0, settings(48, 23)).scale, 2);
+    }
+
+    /// The runs' breaker keeps a word on a row that it fills exactly, and
+    /// breaks a word longer than a row where a character would pass the
+    /// row's width, as v5's `<= width` and `> width` do.
+    #[test]
+    fn runs_wrap_and_break_words_at_an_exact_fit() {
+        let styles = [BitmapStyle {
+            size: 8,
+            spacing: 0,
+        }];
+        let rows = |text: &str, width: i64| -> Vec<String> {
+            build_lines(
+                &paragraphs([(text, 0)], None),
+                &styles,
+                &BitmapFaces,
+                width,
+                true,
+            )
+            .iter()
+            .map(|line| {
+                line.pieces
+                    .iter()
+                    .map(|piece| piece.text.as_str())
+                    .collect()
+            })
+            .collect()
+        };
+        // Cells of 8 dots: `ab cd` is 40.
+        assert_eq!(rows("ab cd", 40), ["ab cd"]);
+        assert_eq!(rows("ab cd", 39), ["ab", "cd"]);
+        // `abcdef` is 48, broken into rows that three cells fill exactly.
+        assert_eq!(rows("abcdef", 24), ["abc", "def"]);
+        assert_eq!(rows("abcdef", 23), ["ab", "cd", "ef"]);
+    }
+
+    /// A clipped box with runs keeps a line whose baseline lies on its
+    /// bottom edge, and drops it from a box a dot shorter, as v5's `> h`
+    /// does.
+    #[test]
+    fn runs_keep_a_line_whose_baseline_is_on_the_box_bottom() {
+        let styles = [BitmapStyle {
+            size: 8,
+            spacing: 0,
+        }];
+        let paragraphs = paragraphs([("a\nb", 0)], None);
+        let kept = |height| {
+            let settings = Settings {
+                width: 100,
+                height,
+                overflow: Overflow::Clip,
+                line_height: None,
+            };
+            lay_out(settings, &paragraphs, &styles, &BitmapFaces).kept
+        };
+        // Lines of 8 dots, each baseline at its bottom: the second's at 16.
+        assert_eq!(kept(16), 2);
+        assert_eq!(kept(15), 1);
+    }
+
+    /// v5's slant, 213 permille: the dot 61 rows above the baseline moves
+    /// 12 dots right, 12.993 rounded towards zero, where 214 would move it
+    /// 13.
+    #[cfg(feature = "v5")]
+    #[test]
+    fn an_italic_row_moves_by_213_permille_of_its_height() {
+        let mut rows = [0u8; 8];
+        rows[0] = 1;
+        let mut lit = Vec::new();
+        glyph_dots(&rows, 0, 0, 8, i64::from(SLANT_PERMILLE), |x, y| {
+            lit.push((x, y));
+        });
+        let left = |row: i64| lit.iter().filter(|(_, y)| *y == row).map(|(x, _)| *x).min();
+        // The top row of bits covers the rows of dots 0 to 7, 64 to 57 dots
+        // above the baseline at 64.
+        assert_eq!(left(0), Some(13));
+        assert_eq!(left(3), Some(12));
+    }
+
     #[cfg(feature = "v5")]
     #[test]
     fn a_glyph_slants_about_its_cell_bottom() {

@@ -307,6 +307,14 @@ fn an_auto_height_frame_keeps_every_line() {
     assert_eq!(laid.top, -800.0);
     assert!(!laid.overflows);
     assert!(!laid.clipped);
+    // A box taller than its story keeps its height, as v5 measures it
+    // (`auto_height_dots`, `height.max(placement.h)`).
+    let story = self::story(json!({}), "ab", Value::Null);
+    let laid = at254(
+        &frame(3200, 4000, Overflow::AutoHeight, VerticalAlign::Top),
+        &story,
+    );
+    assert_eq!((laid.height, laid.frame_height), (800.0, 4000.0));
 }
 
 /// Every text frame in the bitmap face of the goldens: the cells its scene
