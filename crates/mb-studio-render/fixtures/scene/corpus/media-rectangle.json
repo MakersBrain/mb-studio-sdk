@@ -48,6 +48,22 @@
                   "height": 20000.0
                 },
                 "resource": "389c71fbe92a6498666cdd8d1e71df7bcccf052f43e9cce2751652fd56f7c824",
+                "pixels": {
+                  "width": 8,
+                  "height": 8
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 8.0,
+                  "height": 8.0
+                },
+                "target": {
+                  "x": 4000.0,
+                  "y": 10000.0,
+                  "width": 20000.0,
+                  "height": 20000.0
+                },
                 "fit": "contain",
                 "hint": {
                   "dither": "atkinson",

@@ -1292,7 +1292,7 @@ fn crop_axis(start: i64, size: NonZeroU64, pixels: u32) -> (i64, i64) {
 
 /// An image's width and height from its header, as the `image` crate reads
 /// it before decoding: the size v5 decodes the image at.
-fn header_size(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn header_size(bytes: &[u8]) -> Option<(u32, u32)> {
     image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()?
@@ -1302,7 +1302,7 @@ fn header_size(bytes: &[u8]) -> Option<(u32, u32)> {
 
 /// [`header_size`] of base64 bytes, decoding only as much as the header
 /// needs: 4 KiB of the text, then 64 KiB, then 1 MiB, then all of it.
-fn base64_header_size(data: &str) -> Option<(u32, u32)> {
+pub(crate) fn base64_header_size(data: &str) -> Option<(u32, u32)> {
     let text = data.as_bytes();
     let mut length = 4096usize;
     loop {
