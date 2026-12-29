@@ -858,33 +858,45 @@ These changes make the first release, 0.1.0.
   from a document. `word-wrap` and `auto-height` wrap; `no-wrap`, `clip`
   and `shrink-to-fit` lay out one line per paragraph, as the canvas does
   and v5 does a text with runs, so a label set to shrink keeps its one
-  line (v5 draws a text without runs on one line, its line feeds included;
-  no corpus frame has one). Every mode but
-  `auto-height` keeps the lines whose baseline lies in the content box, and
-  always the first, and is drawn clipped to its box, as v5 keeps them;
-  `auto-height` keeps every line and is as tall as its story plus both
-  insets. `verticalAlign` places the kept lines. Shrink-to-fit bisects the
-  largest scale in permille, at most 1000, in at most 11 layouts, measuring
-  each without reading it back, stopping a failing one at its first
-  paragraph that does not fit, and keeping each measured paragraph's fit in
-  a cache of fits beside the paragraph cache, with bounds of its own so
-  that it never pushes a layout out, so a frame laid out again lays out
-  nothing; a 5,000-word story of 50 paragraphs shrinks into an A6 frame in
-  29 ms in a release build, which the test checks in release builds only. `FrameContext::scale` lays a shrink-to-fit frame out at a
-  given scale in one layout, the editor's fallback while the user types
-  (mb-studio's E4-40 record). `FrameLayout::metrics` gives mb-studio's
-  `TextMetrics`: the kept lines, the height, `overflows` (a line dropped,
-  the story shrunk, or a kept line wider than the clip) and the scale. On
-  S2's 45 shrink-to-fit frames the scale is S2's closed form rounded down
-  to a permille, and v5's dot stepping shrinks the same 24 frames to less
-  than one dot below it (`fixtures/layout/frames/`, with the layouts of a
-  page of every overflow mode at every vertical alignment, which story
-  E4-12's scene fixtures draw). No backend draws text yet, so no output,
-  record or golden changes, and `fixtures/rebaseline-e4.json` stays empty.
-  The Studio module, which does not call the layout, keeps its 3,455,766
-  bytes raw and goes from 976,411 bytes brotli on main to 976,709 (`npm run
-  build` of each tree's git archive, build stamp `unknown`, with E4-07
-  merged); the PDF module keeps its bytes.
+  line, and shrink-to-fit never wraps (decision 14 of the E4 stories; v5
+  draws a text without runs on one line, its line feeds included; no
+  corpus frame has one). Every mode but `auto-height` keeps the lines
+  whose baseline lies in the content box, and always the first, and is
+  drawn clipped to its box, as v5 keeps them; `auto-height` keeps every
+  line and is as tall as its story plus both insets. `verticalAlign`
+  places the kept lines. Shrink-to-fit bisects the largest scale in
+  permille, at most 1000, in at most 11 layouts, measuring each without
+  reading it back, stopping a failing one at its first paragraph that does
+  not fit, and keeping each measured paragraph's fit in a cache of fits
+  beside the paragraph cache, with bounds of its own so that it never
+  pushes a layout out, so a frame laid out again lays out nothing. A story
+  fits when its lines are as narrow as the content box, none is dropped,
+  and its text height, each line's text its largest size centred in its
+  line box, is as short as it; one line fits by its size, as v5 fits a
+  text without runs and the canvas fits every text (decision 16 of the E4
+  stories), so "Mug" at 4 mm with a line height of 1200 keeps its size in
+  a 4 mm box, where fitting the line box would have shrunk it to 833
+  permille. A 5,000-word story of 50 paragraphs shrinks into an A6 frame
+  in 29 ms in a release build, which the test checks in release builds
+  only; the search stays a bisection without a closed-form first probe
+  (decision 15). `FrameContext::scale` lays a shrink-to-fit frame out at a
+  given scale in one layout, the editor's fallback for a frame whose
+  search misses the keystroke budget (mb-studio's E4-40 record).
+  `FrameLayout::metrics` gives mb-studio's `TextMetrics`: the kept lines,
+  the height, `overflows` (a line dropped, the story shrunk, or a kept line
+  wider than the clip) and the scale. On S2's 45 shrink-to-fit frames the
+  scale is S2's closed form rounded down to a permille, and v5's dot
+  stepping shrinks the same 24 frames to less than one dot below it; on
+  nine one-line frames bound by their height, at line heights of 1000 to
+  1200, v5's size is within one dot of E4-10's (`fixtures/layout/frames/`,
+  with the layouts of a page of every overflow mode at every vertical
+  alignment, which story E4-12's scene fixtures draw). No backend draws
+  text yet, so no output, record or golden changes, and
+  `fixtures/rebaseline-e4.json` stays empty. The Studio module, which does
+  not call the layout, keeps its 3,455,766 bytes raw and goes from 976,411
+  bytes brotli on main to 976,709 (`npm run build` of each tree's git
+  archive, build stamp `unknown`, with E4-07 merged); the PDF module keeps
+  its bytes.
 
 ### Fixed
 
