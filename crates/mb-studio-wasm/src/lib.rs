@@ -22,7 +22,9 @@
 //! code of [`ErrorCode`] with its fixed English message and bounded
 //! [`ErrorDetails`], which the bindings send as the wire error of section 8.2
 //! of the architecture review plan. [`StudioError::text`] keeps the text the
-//! functions returned before, which never leaves WebAssembly.
+//! functions returned before, which never leaves WebAssembly. An export
+//! returns its file with its [`Notice`]s (story E4-24), what the file could
+//! not keep as the document asks, in the wire error's shape.
 //!
 //! The crate makes two WebAssembly modules (story E2-38): the Studio module,
 //! from the default feature `studio`, and the PDF module, from the feature
@@ -66,6 +68,8 @@ use std::num::NonZeroU16;
 
 mod error;
 pub use error::{ErrorCode, ErrorDetails, Limit, StudioError};
+mod notice;
+pub use notice::{MAX_NOTICE_FONT_CHARS, Notice, NoticeCode, NoticeDetails};
 mod outputs;
 mod print;
 pub use print::{DEFAULT_DOCUMENT_BYTES, DEFAULT_REQUEST_BYTES, project_for_print_json};
@@ -80,7 +84,9 @@ pub use text::{
     BITMAP_CELL_BYTES, MeasuredText, TABLE_CLUSTER_STRIDE, measure_text, text_engine_faces,
 };
 mod v6;
-pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
+pub use outputs::{
+    DEFAULT_EXPORT_DPI, ExportedFile, export_document, plan_sheet_v6_json, render_mono_page_v6,
+};
 pub use v6::{
     RgbaPage, fields_json, layout_version, limits as v6_limits, materialize_json,
     materialize_zone_batch_v6_json, measure_json, plan_zone_batch_v6_json, render_page,
@@ -1172,6 +1178,9 @@ mod bindings;
 #[cfg(target_arch = "wasm32")]
 #[path = "wasm/error_types.rs"]
 mod error_types;
+#[cfg(all(target_arch = "wasm32", feature = "studio"))]
+#[path = "wasm/export_types.rs"]
+mod export_types;
 #[cfg(all(target_arch = "wasm32", feature = "studio", feature = "hash-count"))]
 #[path = "wasm/hash_count.rs"]
 mod hash_count;

@@ -668,7 +668,9 @@ for (const test of engineV6.calls) {
 // The outputs of a v6 document (story E3-05), against
 // fixtures/engine-outputs.json, which crates/mb-studio-wasm/tests/engine_outputs.rs
 // holds to the native code, to today's PDFs and to the v5 exports: each call
-// returns the bytes, or the text, whose SHA-256 the fixture records natively.
+// returns the bytes, or the text, whose SHA-256 the fixture records natively,
+// an export as an ExportedFile, its bytes a Uint8Array beside the notices the
+// fixture records (story E4-24).
 {
   const engineOutputs = readJson("fixtures/engine-outputs.json");
   const readForm = value => {
@@ -680,7 +682,13 @@ for (const test of engineV6.calls) {
   };
   for (const test of engineOutputs.calls) {
     const result = wasm[test.export](...test.args.map(readForm));
-    if (!(typeof result === "string" || result instanceof Uint8Array) || sha256(result) !== test.sha256) throw new Error(`v6 output diverged: ${test.name}`);
+    if (test.export === "exportDocument") {
+      if (!(result.bytes instanceof Uint8Array) || !Array.isArray(result.notices) || Object.keys(result).sort().join() !== "bytes,notices") throw new Error(`v6 output ${test.name}: not an ExportedFile`);
+      if (sha256(result.bytes) !== test.sha256) throw new Error(`v6 output diverged: ${test.name}`);
+      if (JSON.stringify(result.notices) !== JSON.stringify(test.notices)) throw new Error(`v6 output ${test.name}: the notices ${JSON.stringify(result.notices)}`);
+      continue;
+    }
+    if (typeof result !== "string" || sha256(result) !== test.sha256) throw new Error(`v6 output diverged: ${test.name}`);
   }
   // renderMonoPageV6 draws the page renderPage draws, packed eight dots to a
   // byte, with the same dpi and media.
@@ -752,7 +760,7 @@ for (const test of engineV6.calls) {
   if (bytes.length < 5300000) throw new Error(`the large document is ${bytes.length} bytes`);
   const started = Date.now();
   const before = process.memoryUsage().rss;
-  const exported = wasm.exportDocument(bytes, JSON.stringify({format: "pdf", profile: "sheet", copies: 1000}));
+  const exported = wasm.exportDocument(bytes, JSON.stringify({format: "pdf", profile: "sheet", copies: 1000})).bytes;
   const growth = process.memoryUsage().rss - before;
   if (!(exported instanceof Uint8Array) || Buffer.from(exported.subarray(0, 5)).toString("latin1") !== "%PDF-") throw new Error("the large sheet export wrote no PDF");
   if (growth > 1024 * 1024 * 1024) throw new Error(`the large sheet export grew the memory by ${growth} bytes`);
