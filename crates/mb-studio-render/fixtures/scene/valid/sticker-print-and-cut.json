@@ -36,7 +36,23 @@
                   "kind": "ellipse"
                 },
                 "fill": {
-                  "type": "radial",
+                  "type": "elliptical",
+                  "centre": {
+                    "x": 35000.0,
+                    "y": 35000.0
+                  },
+                  "radiusX": {
+                    "x": 45254.834,
+                    "y": 0.0
+                  },
+                  "radiusY": {
+                    "x": 0.0,
+                    "y": 45254.834
+                  },
+                  "focus": {
+                    "x": 35000.0,
+                    "y": 35000.0
+                  },
                   "stops": [
                     {
                       "offset": 0,
@@ -46,7 +62,8 @@
                       "offset": 1000,
                       "colour": "#b87333"
                     }
-                  ]
+                  ],
+                  "spread": "pad"
                 },
                 "alpha": 1000
               }

@@ -69,9 +69,9 @@
 //!   `colour`): a swatch reference becomes its swatch's colour, and a spot
 //!   swatch's colour keeps the swatch's id, its spot name and role
 //!   ([`Spot`]), its colour being the fallback. A colour keeps its alpha,
-//!   which the projection drops. Gradients and patterns keep their angle,
-//!   stops, tile and scale as the document writes them; an outline's dashes
-//!   are the canvas's, in micrometres ([`Stroke::dash`]).
+//!   which the projection drops. Gradients and patterns are laid out on
+//!   the page as the canvas lays them out, in "Gradients, patterns and
+//!   dashes", below.
 //!
 //! # What the scene draws, and what it does not draw yet
 //!
@@ -112,8 +112,47 @@
 //! Fills and outlines are drawn with their colour's alpha, the fill and the
 //! outline sharing the path, as the canvas draws them. An outline 0 wide
 //! draws nothing and is left out, and a shape with neither a fill nor an
-//! outline draws nothing: it leaves its element's group empty. Story E4-06
-//! draws gradients, patterns and dashes, which the scene holds already.
+//! outline draws nothing: it leaves its element's group empty.
+//!
+//! ## Gradients, patterns and dashes
+//!
+//! Story E4-06 lays each gradient and pattern out on the page, in the
+//! element's own coordinates, as the canvas lays it out, so that no backend
+//! needs the element's box or the canvas's rules to draw it. A fill and an
+//! outline are laid out alike, in the same box; the canvas draws a gradient
+//! or pattern outline in one colour (E3-11's limit) and the scene draws it
+//! as the paint it is.
+//!
+//! - **A linear gradient** of a rectangle, an ellipse, a triangle, a polygon
+//!   or a star is the canvas's CSS `linear-gradient` of the element's box: at
+//!   0 it points up and it turns clockwise, its ends where the lines square to
+//!   it through two opposite corners of the box cross it. A path's is the
+//!   canvas's SVG gradient in the unit square of the box its geometry spans,
+//!   from its left edge to its right turned about its centre by the angle, so
+//!   that in a box that is not square the gradient is turned and sheared with
+//!   it. Each is a [`Paint::Axial`], padded past its ends.
+//! - **A radial gradient** of the same kinds is CSS's
+//!   `radial-gradient(circle)` of the box, from its centre to its farthest
+//!   corner. A path's is the ellipse inscribed in the box its geometry spans,
+//!   as SVG draws one (the canvas draws it as a linear gradient, a defect of
+//!   the canvas). Each is a [`Paint::Elliptical`].
+//! - **A pattern** is a [`Tile`], repeated over the area: its side the scale
+//!   within 0.5 and 20 mm, its marks the foreground the canvas's CSS
+//!   background draws in one tile, over the background. Dots start from the
+//!   top-left corner of the box, a dot at least a CSS pixel in radius;
+//!   diagonal stripes and the grid start from its bottom-left corner. A
+//!   path's pattern is laid out in the box its geometry spans (the canvas
+//!   fills the path with the foreground, a defect of the canvas).
+//! - **The page's background** is laid out in the bleed box as a
+//!   rectangle's is in its box.
+//!
+//! Stops keep their offsets and their colours' alpha, and colours are mixed
+//! with straight alpha, as SVG and PDF mix them; the canvas's CSS mixes
+//! premultiplied colours, which differs where both the colour and the alpha
+//! change between two stops. An outline's dashes are the canvas's, in
+//! micrometres, whatever its width: 3 mm on and 2 mm off, or 0.6 mm on and
+//! 1.4 mm off ([`Stroke::dash`]), from the start of each subpath of
+//! [`Shape::outline`], which starts where the canvas's SVG starts it.
 //!
 //! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below.
 //!
@@ -267,6 +306,7 @@ mod error;
 mod image;
 mod media;
 mod outline;
+mod paint;
 pub(crate) mod shapes;
 mod svg;
 mod types;
@@ -277,7 +317,7 @@ pub use types::{
     BitmapCell, BitmapText, Cap, Clip, Code, Colour, DEFAULT_MITER_LIMIT, Dither, EmbeddedImage,
     ErrorCorrection, FillRule, Fit, Geometry, Glyph, GlyphRun, Group, Image, Item, Join, LeftOut,
     PageScene, Paint, PathCommand, Pattern, PixelSize, Point, RasterHint, Rect, Shape, Size, Spot,
-    SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Transform, Trim,
+    SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Tile, Transform, Trim,
 };
 
 use crate::model::{OutputProfile, StudioDocument};
