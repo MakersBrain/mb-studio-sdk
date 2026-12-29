@@ -197,6 +197,11 @@ fn one_line(story: &Story) -> Cow<'_, Story> {
 
 /// The characters of `laid`, each line's in visual order, the first from
 /// `start` along a path `length` long.
+///
+/// The story is laid out unwrapped, every separator a space, so it has one
+/// paragraph of one line: the engine breaks no line at the other characters
+/// Unicode breaks a line at (U+000B, U+000C, U+0085). Should it ever break
+/// one, the next line starts where the one before it ends, as the pen says.
 fn place(laid: &StoryLayout, start: f64, length: f64) -> Vec<PathCharacter> {
     let mut characters = Vec::new();
     let mut pen = start;

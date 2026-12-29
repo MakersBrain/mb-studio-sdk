@@ -818,6 +818,47 @@ fn breaks_and_tabs_are_spaces_and_the_text_carries_on() {
     assert_eq!(glyphs(group).len(), 29);
 }
 
+/// A paragraph separator is laid out as a space too, as Chromium lays it
+/// out, and the text after it carries on along the path; and the other
+/// characters Unicode breaks a line at, a vertical tab, a form feed and a
+/// next line, break none along a path either: each story is one line.
+#[test]
+fn a_paragraph_separator_is_a_space_and_nothing_breaks_the_line() {
+    let store = store();
+    for text in [
+        "one\u{2029}two",
+        "one\u{b}two",
+        "one\u{c}two",
+        "one\u{85}two",
+    ] {
+        let mut broken = value();
+        broken["stories"][2]["text"] = json!(text);
+        let document = package(broken);
+        let index = index_of(&document, "text-corner");
+        let laid = laid_out(&document, &store, index);
+        assert_eq!(laid.story.paragraphs.len(), 1, "{text:?}");
+        assert_eq!(laid.story.paragraphs[0].layout.lines.len(), 1, "{text:?}");
+        assert_eq!(laid.characters.len(), 7, "{text:?}");
+        for pair in laid.characters.windows(2) {
+            assert!((pair[1].at - (pair[0].at + pair[0].advance)).abs() < 0.001);
+        }
+        let scene = scene(&document, &store);
+        let group = group(&scene, index);
+        let drawn: String = runs(group).iter().map(|run| run.text.as_str()).collect();
+        assert_eq!(drawn, laid.text, "{text:?}");
+        if text.contains('\u{2029}') {
+            assert_eq!(laid.text, "one two");
+            let space = {
+                let mut value = value();
+                value["stories"][2]["text"] = json!("one two");
+                laid_out(&package(value), &store, index).characters[3].advance
+            };
+            assert!((laid.characters[3].advance - space).abs() < 0.001);
+            assert_eq!(glyphs(group).len(), 7);
+        }
+    }
+}
+
 /// A character whose middle lies at the path's end, to the micrometre, is
 /// drawn, and the one after it is not: three H at 2.048 mm, whose advances
 /// are the face's 2048 units to the em in whole micrometres, along a line
