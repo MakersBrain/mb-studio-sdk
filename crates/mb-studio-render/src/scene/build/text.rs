@@ -122,6 +122,9 @@ struct Style {
 /// What every line of a frame is drawn with.
 struct Frame<'a> {
     story: &'a Story,
+    /// The story's text as it is laid out: its own, or, along a path, with
+    /// its line feeds spaces.
+    text: &'a str,
     /// The x of the content box's left edge on the page.
     left: f64,
     /// The y of the story's top on the page.
@@ -192,6 +195,7 @@ impl Builder<'_> {
         };
         let place = Frame {
             story,
+            text: story.text.as_str(),
             left: bounds.x + f64::from(laid.content.x),
             top: bounds.y + f64::from(laid.content.y) + f64::from(laid.top),
             alpha,
@@ -216,7 +220,7 @@ impl Builder<'_> {
     ) -> Result<(), SceneError> {
         let out_of_range = self.error(SceneErrorCode::OutOfRange, frame.at);
         let layout = &paragraph.layout;
-        let text = frame.story.text.as_str();
+        let text = frame.text;
         // The story's text from the paragraph's start: the layout's offsets
         // count from there. The layout lays out each extra soft hyphen as a
         // character of the same length (story E4-09), so its offsets are the
@@ -501,6 +505,7 @@ impl<'d> Builder<'d> {
         };
         let frame = Frame {
             story,
+            text: &laid.text,
             left: 0.0,
             top: 0.0,
             alpha,
@@ -520,7 +525,7 @@ impl<'d> Builder<'d> {
                     .count();
                 let (own, rest) = characters.split_at(count);
                 characters = rest;
-                self.path_line(&frame, &path, &laid.text, paragraph, line, own, &mut items)?;
+                self.path_line(&frame, &path, paragraph, line, own, &mut items)?;
             }
         }
         Ok(items)
@@ -594,13 +599,11 @@ impl<'d> Builder<'d> {
     }
 
     /// The items of `line`, of `paragraph`, whose characters are
-    /// `characters`, set along `path`, added to `items`; `text` is the
-    /// story's text as it is laid out, its line feeds spaces.
+    /// `characters`, set along `path`, added to `items`.
     fn path_line(
         &self,
         frame: &Frame<'_>,
         path: &Along,
-        text: &str,
         paragraph: &PlacedParagraph,
         line: &Line,
         characters: &[PathCharacter],
@@ -608,6 +611,7 @@ impl<'d> Builder<'d> {
     ) -> Result<(), SceneError> {
         let out_of_range = self.error(SceneErrorCode::OutOfRange, frame.at);
         let layout = &paragraph.layout;
+        let text = frame.text;
         let start = paragraph.start.byte as usize;
         let slice = |from: u32, to: u32| text.get(start + from as usize..start + to as usize);
         let first = line.clusters.start;
