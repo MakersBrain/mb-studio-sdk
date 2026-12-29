@@ -55,11 +55,13 @@ pub(super) fn resolve_runs(
 ) -> Result<Vec<ResolvedRun>, LayoutError> {
     let text = story.text.as_str();
     let defaults = &story.defaults;
-    let resolve = |range: Range<usize>,
-                   index: Option<usize>,
-                   font: Option<&str>,
-                   size: Option<u64>,
-                   letter_spacing: Option<i64>| {
+    // One face for all the runs in a font.
+    let mut faces: Vec<Option<Arc<str>>> = vec![None; fonts.len()];
+    let mut resolve = |range: Range<usize>,
+                       index: Option<usize>,
+                       font: Option<&str>,
+                       size: Option<u64>,
+                       letter_spacing: Option<i64>| {
         let error = |code| LayoutError {
             run: index,
             ..LayoutError::new(code)
@@ -70,8 +72,14 @@ pub(super) fn resolve_runs(
             .position(|candidate| candidate.id.as_str() == id)
             .ok_or(error(LayoutErrorCode::UnknownFont))?;
         let (face, in_bitmap) = match &fonts[font].source {
-            FontSource::Resource(sha256) => (Arc::from(sha256.as_str()), false),
-            FontSource::Builtin(_) if bitmap => (Arc::from(BITMAP_FACE), true),
+            FontSource::Resource(sha256) => (
+                Arc::clone(faces[font].get_or_insert_with(|| Arc::from(sha256.as_str()))),
+                false,
+            ),
+            FontSource::Builtin(_) if bitmap => (
+                Arc::clone(faces[font].get_or_insert_with(|| Arc::from(BITMAP_FACE))),
+                true,
+            ),
             FontSource::Builtin(_) => {
                 return Err(LayoutError {
                     font: Some(font),
