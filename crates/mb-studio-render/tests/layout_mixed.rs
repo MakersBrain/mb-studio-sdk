@@ -375,6 +375,65 @@ fn bitmap_text_beside_right_to_left_text_reads_left_to_right() {
     assert!(x > 0);
 }
 
+/// The review of story E4-51: in a paragraph with right-to-left text, whose
+/// stretches of boxes stand between marks, a line breaks beside text in the
+/// bitmap face only where its text breaks, at its spaces, as without the
+/// marks: never between `abc,`, `cup` in the face and `;def`, nor inside a
+/// word, and inside a stretch in the face at its spaces. The one limit, as
+/// `mixed.rs` records it: a left-to-right mark of the text's own has an
+/// opportunity before it, where the text has none.
+#[test]
+fn beside_right_to_left_text_a_line_breaks_only_where_its_text_breaks() {
+    let cases = [
+        (
+            25_000,
+            "שלום abc,cup;def ghi",
+            json!([{ "text": "שלום abc," }, { "text": "cup", "font": "bm" }, { "text": ";def ghi" }]),
+            vec!["שלום ", "abc,cup;def ", "ghi"],
+        ),
+        (
+            25_000,
+            "abc,cup;def שלום ghi",
+            json!([{ "text": "abc," }, { "text": "cup", "font": "bm" }, { "text": ";def שלום ghi" }]),
+            vec!["abc,cup;def ", "שלום ghi"],
+        ),
+        (
+            25_000,
+            "שלום abc cup tea mug def ghi",
+            json!([
+                { "text": "שלום abc " },
+                { "text": "cup tea mug", "font": "bm" },
+                { "text": " def ghi" },
+            ]),
+            vec!["שלום abc ", "cup tea ", "mug def ghi"],
+        ),
+    ];
+    for (width, text, runs, expected) in cases {
+        let laid = lay(&document(width, "word-wrap", json!({}), text, runs));
+        let lines = lines(&laid, text);
+        assert_eq!(lines, expected, "{text}");
+        for line in &lines[..lines.len() - 1] {
+            assert!(line.ends_with(' '), "{text}: {lines:?}");
+        }
+    }
+    // The limit: `abcdef\u{200E}ghijkl` breaks before its mark, where the
+    // same text all in the outline face breaks at its spaces.
+    let text = "שלום abcdef\u{200E}ghijkl cup";
+    let laid = lay(&document(
+        20_000,
+        "word-wrap",
+        json!({}),
+        text,
+        json!([{ "text": "שלום abcdef\u{200E}ghijkl " }, { "text": "cup", "font": "bm" }]),
+    ));
+    assert_eq!(lines(&laid, text), ["שלום abcdef", "\u{200E}ghijkl cup"]);
+    let outline = lay(&document(20_000, "word-wrap", json!({}), text, Value::Null));
+    assert_eq!(
+        lines(&outline, text),
+        ["שלום ", "abcdef\u{200E}ghijkl ", "cup"]
+    );
+}
+
 /// The scene's glyph runs of the frame of `document`, each with its first
 /// glyph's y, and its bitmap texts.
 fn drawn(document: &StudioDocument) -> (Vec<(String, f64)>, Vec<BitmapText>) {
@@ -730,4 +789,53 @@ fn a_shrunk_mixed_frame_scales_its_cells_with_its_outline_text() {
         "{shrunk:?}"
     );
     assert!(shrunk.iter().all(|scale| *scale == 3), "{shrunk:?}");
+}
+
+/// The review of story E4-51: in a story that mixes the faces, a line with
+/// a cell in the face, the bitmap text alone on it or not, sits on whole
+/// dots, in any paragraph, wherever the frame's vertical alignment places
+/// the story; a line all in the outline face stays where it was laid out,
+/// its baseline in its paragraph that of the same text all in the outline
+/// face.
+#[test]
+fn only_a_line_with_a_cell_in_the_face_moves_onto_dots() {
+    let text = "Speckled mug\nCUP 350\nCone glaze";
+    let runs = json!([
+        { "text": "Speckled mug\n" },
+        { "text": "CUP 350", "font": "bm" },
+        { "text": "\nCone glaze" },
+    ]);
+    for vertical in ["top", "middle", "bottom"] {
+        let mixed = lay(&aligned(
+            40_000,
+            vertical,
+            "word-wrap",
+            json!({}),
+            text,
+            runs.clone(),
+        ));
+        let outline = lay(&aligned(
+            40_000,
+            vertical,
+            "word-wrap",
+            json!({}),
+            text,
+            Value::Null,
+        ));
+        let lines: Vec<_> = mixed.story.lines().collect();
+        let plain: Vec<_> = outline.story.lines().collect();
+        assert_eq!((lines.len(), plain.len()), (3, 3), "{vertical}");
+        // The second paragraph, the bitmap text alone, on whole dots.
+        let (paragraph, line) = lines[1];
+        assert!(paragraph.top > 0.0);
+        let dots = f64::from(mixed.top + paragraph.top + line.baseline) * 203.0 / 25_400.0;
+        assert!((dots - dots.round()).abs() < 0.001, "{vertical}: {dots}");
+        // The first and third, all in the outline face, unmoved.
+        for index in [0, 2] {
+            assert_eq!(
+                lines[index].1.baseline, plain[index].1.baseline,
+                "{vertical}"
+            );
+        }
+    }
 }

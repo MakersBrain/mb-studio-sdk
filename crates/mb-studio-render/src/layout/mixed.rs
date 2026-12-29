@@ -682,6 +682,33 @@ mod tests {
         assert_eq!(boxes.span_range(3, &(16..18)), 14..16);
     }
 
+    /// A word of two characters wider than a frame that wraps is a box per
+    /// character, a word joiner between them; one character alone stays one
+    /// box, however wide. At 254 dpi a cell of scale 1 is 800 µm wide.
+    #[test]
+    fn a_word_of_two_characters_wider_than_the_frame_is_a_box_per_character() {
+        let narrow = Cut {
+            width: Some(1000.0),
+            dpi: 254,
+        };
+        let boxes = Boxes::new("ab", &[(0..2, cells())], narrow).expect("boxes");
+        assert_eq!(texts(&boxes), ["a", "b"]);
+        assert_eq!(boxes.text, "\u{FFFC}\u{2060}\u{FFFC}");
+        let wide = Cut {
+            width: Some(1600.0),
+            dpi: 254,
+        };
+        let boxes = Boxes::new("ab", &[(0..2, cells())], wide).expect("boxes");
+        assert_eq!(texts(&boxes), ["ab"]);
+        let one = Cut {
+            width: Some(500.0),
+            dpi: 254,
+        };
+        let boxes = Boxes::new("a", &[(0..1, cells())], one).expect("boxes");
+        assert_eq!(texts(&boxes), ["a"]);
+        assert_eq!(boxes.text, "\u{FFFC}");
+    }
+
     /// A span in the face that starts no box, inside one or empty at the end
     /// of its stretch, styles the empty range of the text parley lays out
     /// where it stands: after the box it falls in, before the outline text
