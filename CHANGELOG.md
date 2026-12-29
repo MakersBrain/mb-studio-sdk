@@ -1614,11 +1614,11 @@ These changes make the first release, 0.1.0.
   a cell; in a paragraph with right-to-left text, a left-to-right mark of
   its own text has a break opportunity before it, and the white space that
   ends a line's last box does not hang. No thermal record or golden changes.
-  The Studio module goes from 4,848,946 to 4,876,093 bytes raw and from
-  1,400,650 to 1,411,575 brotli; the PDF module, whose error codes lose
-  `layout.bitmap_pending`, goes from 3,492,192 to 3,492,099 bytes raw and
-  from 1,329,870 to 1,329,668 brotli (`npm run build` from git archives of
-  main at a577589 and of this change, with the build stamp `unknown`).
+  The Studio module goes from 5,028,169 to 5,063,651 bytes raw and from
+  1,461,728 to 1,473,381 brotli; the PDF module, whose error codes lose
+  `layout.bitmap_pending`, goes from 3,496,554 to 3,496,449 bytes raw and
+  from 1,329,039 to 1,327,908 brotli (`npm run build` from git archives of
+  main at b10eca5 and of this change, with the build stamp `unknown`).
 - A line feed starts a paragraph in a story without runs in the bitmap
   face (decision 21 of the E4 stories, story E4-51), as it does in every
   other story; v5 keeps it on its line. Each paragraph is laid out by v5's
