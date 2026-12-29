@@ -16,7 +16,7 @@ try {
   if (info.name !== "mb-studio-wasm" || "protocolSourceCommit" in info) throw new Error("buildInfo");
   const exportCount = Object.keys(wasm).filter(name => name !== "default" && name !== "initSync" && typeof wasm[name] === "function").length;
   const v6Exports = ["renderPage", "measure", "materialize", "planZoneBatchV6", "materializeZoneBatchV6", "fields", "resolveRecord", "exportDocument", "planSheetV6", "renderMonoPageV6"];
-  if (exportCount !== 30 || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.projectForPrint !== "function" || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
+  if (exportCount !== 31 || typeof wasm.measureText !== "function" || v6Exports.some(name => typeof wasm[name] !== "function") || typeof wasm.projectForPrint !== "function" || typeof wasm.retainResources !== "function" || "plan" in wasm || "normalizePdf" in wasm || typeof wasm.putResource !== "function") throw new Error(`export count ${exportCount}`);
   const pdfExports = Object.keys(pdfModule).filter(name => name !== "default" && name !== "initSync" && typeof pdfModule[name] === "function").sort();
   if (pdfExports.join() !== "extractLaPostePdf,importLaPoste,importPdf,normalizePdf") throw new Error(`PDF module exports ${pdfExports.join()}`);
   // One allocation per put (story E2-46): the module keeps the block the glue
@@ -327,6 +327,8 @@ try {
     if (test.feature !== undefined) continue;
     const module = pdfExportNames.includes(test.export) ? pdfModule : wasm;
     if (typeof module[test.export] !== "function") throw new Error(`error case ${test.name}: no export ${test.export}`);
+    // The resources a case puts first (story E4-14).
+    for (const put of test.puts ?? []) wasm.putResource(...readForms(put));
     let caught;
     try { module[test.export](...readForms(test.args)); } catch (error) { caught = error; }
     if (!isPlainObject(caught) || JSON.stringify(caught) !== JSON.stringify(test.error)) throw new Error(`error case ${test.name}: ${JSON.stringify(caught)}`);
@@ -335,6 +337,22 @@ try {
   for (const test of engineErrors.validationCases) {
     const {document, ...recorded} = JSON.parse(wasm.validate(...readForms(test.args)));
     if (JSON.stringify(recorded) !== JSON.stringify(test.result) || recorded.valid !== (document !== undefined)) throw new Error(`validation case ${test.name}: ${JSON.stringify(recorded)}`);
+  }
+  // measureText (story E4-14), as in Node: after the puts of
+  // fixtures/engine-text.json, each call returns the result it records.
+  {
+    const engineText = await fetch("../../fixtures/engine-text.json").then(response => response.json());
+    for (const [, , bytes] of engineText.puts) {
+      if (!files.has(bytes.$file)) files.set(bytes.$file, new Uint8Array(await fetch(`../../${bytes.$file}`).then(response => response.arrayBuffer())));
+    }
+    const canonical = value => Array.isArray(value)
+      ? value.map(canonical)
+      : isPlainObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+    for (const put of engineText.puts) wasm.putResource(...readForms(put));
+    for (const test of engineText.calls) {
+      const result = JSON.parse(wasm.measureText(JSON.stringify(test.request)));
+      if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(test.result))) throw new Error(`measureText ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
+    }
   }
   // The v6 functions (story E3-04), as in Node: renderPage gives each
   // converted golden the raster of its thermal record, from its data and from

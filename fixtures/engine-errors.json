@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, and importPdf and importLaPoste, which story E3-05 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the case of render.unsupported (story E3-21), a valid document the v6 projection cannot draw yet, is renderPage's too; the two cases of print.too_large (story E3-06), projectForPrint's, have the limit the job is over in details.limit, request or document, its size in details.bytes and the limit in details.limitBytes; the cases of normalizePdf and extractLaPostePdf, and of importPdf and importLaPoste (story E3-05), are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
+  "description": "The error codes of the Studio module, mb-studio-wasm and @makersbrain/studio-sdk (story E2-36): every code with its fixed English message in codes; in hostCodes the codes that no export returns but mb-studio's hosts add, with their messages; and in cases a request to an export that fails with one of them, the wire error of section 8.2 of the architecture review plan that the export rejects with, and the text the export threw before story E2-36 (for request.empty_batch, which story E2-36 split from a batch over the limits, a text of its own; for evaluate, which story E2-39 added, the Rust error's text, as for the others; for retainResources, which story E2-47 added, and importPdf and importLaPoste, which story E3-05 added, the text the export gives). A request's args are the export's arguments in its order, as JSON; {\"$bytes\": hex}, {\"$zeros\": n} and {\"$utf8\": text} are Uint8Arrays (of those bytes, of n zero bytes, of the text's UTF-8 bytes, the text a string or a form that gives one, so that {\"$utf8\": {\"$json\": document}} is a v6 document's bytes, story E3-04), {\"$pdf\": document} is the Uint8Array that renderPdf returns for the document, {\"$string\": text, \"$times\": n} is the text n times over, {\"$repeat\": value, \"$times\": n} an array of n such values and {\"$json\": value} the JSON text of the value, with the forms in it read first. Every request puts the marker e2-36-marker where a value of the request could reach a message, except the three cases that tests/engine_errors.rs names (UNMARKED), which cannot carry it. In validationCases (story E2-40), validate's argument pairs, a v6 document and its options, and the result it returns: {\"valid\": true} for an accepted document (the test checks the document returned), or {\"valid\": false, \"errors\": [...]}, the wire errors of the codes of mb_studio_render::model::ErrorCode; {\"$file\": path} is the Uint8Array of the bytes of the file at the path from the repository's root, and {\"$packaged\": path} the Uint8Array of the UTF-8 JSON of the file's document without the dataBase64 of its resources. Every v6 fixture of fixtures/v6 is in one, the valid ones and those of fixtures/v6/invalid in two, each of fixtures/v6/invalid-semantic with the container and codes of SEMANTIC in crates/mb-studio-render/tests/validate.rs, and no error holds the fixtures' marker USERDATA-7f3a. crates/mb-studio-wasm/tests/engine_errors.rs runs every case through the Rust functions and checks the codes, and wasm-node-equivalence.cjs runs every case in Node; a case with a feature (resource.store_full, story E2-47, whose store of 1 KiB only the small-store feature of mb-studio-wasm makes) runs natively in a build with that feature, and the Node and Chromium runs of the shipped build skip it; the case of render.qr_too_small (story E3-02), which ran the v6 projection alone until story E3-04, is renderPage's; the case of render.unsupported (story E3-21), a valid document the v6 projection cannot draw yet, is renderPage's too; the two cases of print.too_large (story E3-06), projectForPrint's, have the limit the job is over in details.limit, request or document, its size in details.bytes and the limit in details.limitBytes; a case's puts (story E4-14) are putResource's argument triples, in the same forms, which the harnesses put into the module's store before the request, the fonts that measureText reads from the store alone, each bytes no other case names; the cases of normalizePdf and extractLaPostePdf, and of importPdf and importLaPoste (story E3-05), are the PDF module's (story E2-38), @makersbrain/studio-sdk/pdf, which throws the same wire errors, and run there; run the Rust test with UPDATE_ENGINE_ERRORS=1 to rewrite the codes, the cases' texts and errors and the validation results.",
   "codes": [
     {
       "code": "request.too_large",
@@ -209,6 +209,22 @@
     {
       "code": "render.unsupported",
       "message": "This design is valid, but part of it cannot be previewed or printed until a later update draws it."
+    },
+    {
+      "code": "layout.font_unreadable",
+      "message": "A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font."
+    },
+    {
+      "code": "layout.font_too_large",
+      "message": "A font of this text is larger than the label engine accepts."
+    },
+    {
+      "code": "layout.out_of_range",
+      "message": "The text's shrink-to-fit scale is out of range."
+    },
+    {
+      "code": "layout.bitmap_pending",
+      "message": "The label engine cannot lay out this text in the bitmap font yet."
     }
   ],
   "hostCodes": [
@@ -5219,6 +5235,800 @@
         "version": 1,
         "code": "request.invalid_json",
         "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a text frame request over the encoded input limit",
+      "export": "measureText",
+      "args": [
+        {
+          "$string": "e2-36-marker",
+          "$times": 1398102
+        }
+      ],
+      "native": true,
+      "text": "request exceeds encoded input limit",
+      "error": {
+        "version": 1,
+        "code": "request.too_large",
+        "message": "The request is larger than the label engine accepts."
+      }
+    },
+    {
+      "name": "a text frame request that is not JSON",
+      "export": "measureText",
+      "args": [
+        "{\"frame\": \"e2-36-marker\""
+      ],
+      "native": true,
+      "text": "The document is not I-JSON.",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a text frame request with a member it does not have",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "marker": "e2-36-marker",
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "the request has an unknown member",
+      "error": {
+        "version": 1,
+        "code": "request.invalid_json",
+        "message": "The request is not JSON of the form the label engine reads."
+      }
+    },
+    {
+      "name": "a text frame that fails its schema definition",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "e2-36-marker",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "document does not match the v6 schema: A value is not one of the allowed values.",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid.",
+        "details": {
+          "field": "/frame/overflow"
+        }
+      }
+    },
+    {
+      "name": "a text frame request whose story's runs do not join to its text",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "runs": [
+                {
+                  "text": "Mug"
+                }
+              ],
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "document.story_runs: A story's runs do not join to its text. (at /runs)",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid.",
+        "details": {
+          "field": "/story/runs"
+        }
+      }
+    },
+    {
+      "name": "a text frame request without a font its story names",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "other",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "the story names a font the request does not give",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid.",
+        "details": {
+          "field": "/story/defaults/font"
+        }
+      }
+    },
+    {
+      "name": "a text frame request with the bitmap face and no dpi",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Built-in e2-36-marker",
+                "id": "bitmap",
+                "source": {
+                  "builtin": "bitmap-8x8"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "bitmap",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "a builtin font needs the dpi",
+      "error": {
+        "version": 1,
+        "code": "document.invalid",
+        "message": "The label document is invalid.",
+        "details": {
+          "field": "/dpi"
+        }
+      }
+    },
+    {
+      "name": "a text frame request with an unclosed expression",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "e2-36-marker {{name"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "unclosed expression",
+      "error": {
+        "version": 1,
+        "code": "template.unclosed",
+        "message": "A template expression is not closed.",
+        "details": {
+          "field": "/story/text"
+        }
+      }
+    },
+    {
+      "name": "a text frame request with an unknown transform",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "{{name | e2-36-marker}}"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown transform",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_transform",
+        "message": "A template expression uses a transform that the label engine does not know.",
+        "details": {
+          "field": "/story/text"
+        }
+      }
+    },
+    {
+      "name": "a text frame request whose record lacks a field",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "record": {},
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "{{e2-36-marker}}"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "unknown field: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_field",
+        "message": "A template expression names a field that the record does not have.",
+        "details": {
+          "field": "/story/text"
+        }
+      }
+    },
+    {
+      "name": "a text frame request whose derived column does not evaluate",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "derived": [
+              {
+                "expression": "{{e2-36-marker}}",
+                "name": "total"
+              }
+            ],
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "record": {},
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "derived column 0: unknown field: e2-36-marker",
+      "error": {
+        "version": 1,
+        "code": "template.unknown_field",
+        "message": "A template expression names a field that the record does not have.",
+        "details": {
+          "field": "/derived/0/expression"
+        }
+      }
+    },
+    {
+      "name": "a text frame request whose font is not in the store",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "resource.missing: The engine does not hold the font's resource. (font 0)",
+      "error": {
+        "version": 1,
+        "code": "resource.missing",
+        "message": "A resource the call refers to is not in the label engine.",
+        "details": {
+          "field": "/fonts/0/source/resource"
+        }
+      }
+    },
+    {
+      "name": "a text frame request whose font is not a face",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "810449068e13e819572747dd37a6e8738c690933b2de7ee16f4e7db9affaea84"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "puts": [
+        [
+          "810449068e13e819572747dd37a6e8738c690933b2de7ee16f4e7db9affaea84",
+          "font/ttf",
+          {
+            "$utf8": "e2-36-marker"
+          }
+        ]
+      ],
+      "native": true,
+      "text": "layout.font_unreadable: The font is not a TrueType, OpenType, WOFF or WOFF2 face. (font 0)",
+      "error": {
+        "version": 1,
+        "code": "layout.font_unreadable",
+        "message": "A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font.",
+        "details": {
+          "field": "/fonts/0/source/resource"
+        }
+      }
+    },
+    {
+      "name": "a text frame request whose font unwraps past the resource limit",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "95abf9f5abbc16380ee12ebeb9b11960b567e42e1ebe4cb0ba00c10d115b369c"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "puts": [
+        [
+          "95abf9f5abbc16380ee12ebeb9b11960b567e42e1ebe4cb0ba00c10d115b369c",
+          "font/woff",
+          {
+            "$bytes": "774f4646000100000000002c00000000ffffffff000000000000000000000000000000000000000000000000"
+          }
+        ]
+      ],
+      "native": true,
+      "text": "layout.font_too_large: The font unwraps to more bytes than the engine accepts. (font 0)",
+      "error": {
+        "version": 1,
+        "code": "layout.font_too_large",
+        "message": "A font of this text is larger than the label engine accepts.",
+        "details": {
+          "field": "/fonts/0/source/resource"
+        }
+      }
+    },
+    {
+      "name": "a shrink-to-fit frame request at a scale out of range",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "shrink-to-fit",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "scale": 0,
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "text": "Mug e2-36-marker"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "layout.out_of_range: The layout's width or scale is out of range.",
+      "error": {
+        "version": 1,
+        "code": "layout.out_of_range",
+        "message": "The text's shrink-to-fit scale is out of range.",
+        "details": {
+          "field": "/scale"
+        }
+      }
+    },
+    {
+      "name": "a text frame request mixing the bitmap face with an outline face",
+      "export": "measureText",
+      "args": [
+        {
+          "$json": {
+            "dpi": 203,
+            "fonts": [
+              {
+                "family": "Face e2-36-marker",
+                "id": "face",
+                "source": {
+                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
+                },
+                "style": "normal",
+                "weight": 400
+              },
+              {
+                "family": "Built-in e2-36-marker",
+                "id": "bitmap",
+                "source": {
+                  "builtin": "bitmap-8x8"
+                },
+                "style": "normal",
+                "weight": 400
+              }
+            ],
+            "frame": {
+              "id": "frame-e2-36-marker",
+              "overflow": "word-wrap",
+              "story": "story-e2-36-marker",
+              "transform": {
+                "height": 10000,
+                "width": 40000,
+                "x": 0,
+                "y": 0
+              },
+              "type": "text"
+            },
+            "story": {
+              "defaults": {
+                "font": "face",
+                "size": 4000
+              },
+              "id": "story-e2-36-marker",
+              "runs": [
+                {
+                  "text": "e2-36-marker "
+                },
+                {
+                  "font": "bitmap",
+                  "text": "mug"
+                }
+              ],
+              "text": "e2-36-marker mug"
+            }
+          }
+        }
+      ],
+      "native": true,
+      "text": "layout.bitmap_pending: The layout does not lay out the bitmap face yet. (font 1, run 1)",
+      "error": {
+        "version": 1,
+        "code": "layout.bitmap_pending",
+        "message": "The label engine cannot lay out this text in the bitmap font yet.",
+        "details": {
+          "field": "/fonts/1/source/builtin"
+        }
       }
     }
   ],

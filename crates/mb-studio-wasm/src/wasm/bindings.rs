@@ -311,3 +311,12 @@ pub fn render_mono_page_v6(
     let page = super::render_mono_page_v6(document, page, options_json).map_err(wire)?;
     Ok(mono_page_value(&page))
 }
+// Story E4-14.
+/// `Engine.measureText` (story E4-14), synchronous, for the canvas on the
+/// inline host: the JSON `TextMetrics` of the text frame of `requestJson`
+/// (`TextFrameRequest`), each line with its pieces, laid out with the fonts
+/// of the module's store. Throws a `StudioError` when it fails.
+#[wasm_bindgen(js_name=measureText)]
+pub fn measure_text(request_json: &str) -> Result<String, JsValue> {
+    super::measure_text_json(request_json).map_err(wire)
+}
