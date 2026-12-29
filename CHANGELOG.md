@@ -1072,6 +1072,45 @@ These changes make the first release, 0.1.0.
 
 ### Fixed
 
+- The v5 renderer draws a rotated element whole (story E3-21b, decision 17
+  of the E3 stories). It drew a rotated part on a layer the size of the
+  canvas and turned it from there, so whatever its unrotated placement held
+  beyond the canvas was lost before it was turned. A diagonal line, which v6
+  writes since story E3-52 as a box of no height along the diagonal, longer
+  than its box is wide, lost the end nearest the label's left or right edge:
+  the 12 by 12 mm review line of E3-52, 0.3 mm wide from (2, 2) mm, printed
+  374 dots from (2.252, 2.377) mm at 203 dpi, where the canvas shows it from
+  (1.876, 1.876) mm. A rotated part is now drawn on a layer that holds every
+  dot of its ink that can turn onto the canvas: its box, grown by the reach
+  of its stroke (open below auto-height text and across a barcode or QR code
+  larger than its box), within the canvas dots the turn reads, turned back.
+  The review line now prints its first row from (1.876, 1.876) mm, and the
+  390 dots E3-52 recorded, the same dots as 1 mm to the right; v5's square
+  brush, 3 dots wide for 0.3 mm, reaches one dot further left in the row
+  below, so its measured bounds start at (1.751, 1.876) mm. A point halfway
+  between two dots of the layer goes to the dot on the right or below on
+  both sides of the canvas's left and top edges, as it did on the canvas, so
+  a part turned across those edges skips no column or row. The square of
+  canvas dots a part is turned onto, which held the circle of its box's
+  diagonal, now holds the circle of its box grown by the reach of its
+  stroke, so the ends of a wide line and the corners of a wide outline print
+  whole wherever the part is: the square cut a line's ends from a stroke 8
+  dots wide (1 mm at 203 dpi) turned a right angle, wider at other angles,
+  and a triangle outline's corners from 6 dots turned 30 degrees. The
+  measure's canvas grows with the square. The layer never holds more than
+  the turned image of the canvas, however large the part: like the canvas it
+  is refused as too large past `ProcessingLimits::max_canvas_pixels` and
+  counts in `max_total_pixels`, and a glyph is still held to the canvas's
+  pixels. `tests/v5_rotation.rs` checks the review line, as v6 and as the v5
+  it projects to, every element kind turned 30, 90, 135 and 300 degrees
+  across each edge of a label against the same element on a larger label,
+  wide strokes turned a right angle, a huge turned element and the errors
+  and measure of a turned part. No thermal record, golden or fixture
+  changes, and `fixtures/rebaseline-e4.json` stays empty: every corpus file,
+  v5 and projected v6, prints and measures the same bytes. The Studio module
+  goes from 3,459,042 bytes raw and 978,636 brotli to 3,461,075 and 978,905
+  (`npm run build` from git archives, so with the build stamp `unknown`,
+  before and after); the PDF module keeps its bytes.
 - A placed SVG can no longer make a native build read a local file. v5
   parsed placed SVGs with usvg's default options, which read an `<image>`
   or `<feImage>` whose reference has no scheme from the file system; the
