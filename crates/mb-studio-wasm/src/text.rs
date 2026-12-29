@@ -79,7 +79,7 @@ const PARTS: [(&str, &str); 6] = [
 ];
 
 /// Where a refusal of the layout is reported: the field of the font or run
-/// it names, or of the request's scale.
+/// it names, or of the request's scale or dpi.
 #[derive(Debug, Clone, Copy)]
 enum At {
     /// The source of the font at fault: `/fonts/<i>/source/resource`, or
@@ -91,15 +91,18 @@ enum At {
     Runs,
     /// The request's `scale`.
     Scale,
+    /// The request's `dpi`.
+    Dpi,
 }
 
 /// How [`measure_text`] reports each refusal of the layout: the wire
 /// code and the field. The first five a valid request can reach; the other
-/// three its own checks refuse first, as `validate` refuses such a document
-/// (story E4-09), so they are `document.invalid` should they come. A code
-/// not listed, such as one a later layout adds, is `document.invalid`
-/// without a field.
-const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 8] = [
+/// four its own checks refuse first, as `validate` refuses such a document
+/// (story E4-09), and as a `builtin` font without the request's `dpi` is
+/// refused before the layout (story E2-41), so they are `document.invalid`
+/// should they come. A code not listed, such as one a later layout adds, is
+/// `document.invalid` without a field.
+const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 9] = [
     (
         LayoutErrorCode::ResourceMissing,
         ErrorCode::ResourceMissing,
@@ -139,6 +142,11 @@ const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 8] = [
         LayoutErrorCode::ResourceHashMismatch,
         ErrorCode::DocumentInvalid,
         At::FontSource,
+    ),
+    (
+        LayoutErrorCode::BitmapNoDpi,
+        ErrorCode::DocumentInvalid,
+        At::Dpi,
     ),
 ];
 
@@ -362,7 +370,8 @@ fn utf16(range: TextRange) -> (u32, u32) {
 /// at `/derived/<i>/expression`; and the layout's refusals, as
 /// `LAYOUT_ERRORS` maps them: `resource.missing`, `layout.font_unreadable` and
 /// `layout.font_too_large` at `/fonts/<i>/source/resource`,
-/// `layout.bitmap_pending` at `/fonts/<i>/source/builtin`, and
+/// `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
+/// mixes the bitmap face with an outline face (story E4-51), and
 /// `layout.out_of_range` at `/scale`.
 pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
     enforce_json_wire(&[request_json])?;
@@ -456,7 +465,13 @@ pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
     // A scale outside 1 to 1000, or outside what `u16` holds, is out of
     // range for a shrink-to-fit frame; any other frame ignores it.
     let scale = filling.scale.map(|scale| u16::try_from(scale).unwrap_or(0));
-    let (frame_layout, counters) = lay_out(&frame_box, laid_out, &fonts, scale)
+    // The schema holds the dpi to 72 to 2400, which `u16` holds; the bitmap
+    // face is laid out at it (story E4-11).
+    let dpi = dpi
+        .as_ref()
+        .and_then(Value::as_u64)
+        .and_then(|dpi| u16::try_from(dpi).ok());
+    let (frame_layout, counters) = lay_out(&frame_box, laid_out, &fonts, scale, dpi)
         .map_err(|error| layout_failure(&error, laid_out, &fonts))?;
     let metrics = frame_layout.metrics();
     let (table, clusters) = filling
@@ -485,13 +500,15 @@ pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
 }
 
 /// `frame` laid out with `story` and `fonts` by the module's engine, the
-/// fonts' bytes read from the module's store, with how many paragraphs the
-/// layout laid out and took from the engine's cache.
+/// fonts' bytes read from the module's store, a story in the bitmap face at
+/// `dpi`, with how many paragraphs the layout laid out and took from the
+/// engine's cache.
 fn lay_out(
     frame: &TextFrame,
     story: &Story,
     fonts: &[Font],
     scale: Option<u16>,
+    dpi: Option<u16>,
 ) -> Result<(FrameLayout, layout::LayoutCounters), LayoutError> {
     STORE.with(|store| {
         let store = store.borrow();
@@ -505,6 +522,7 @@ fn lay_out(
                     resources: &[],
                 },
                 scale,
+                dpi,
             };
             let laid = layout::layout_frame(frame, story, fonts, &mut context)?;
             let after = engine.counters();
@@ -683,6 +701,7 @@ fn layout_failure(error: &LayoutError, story: &Story, fonts: &[Font]) -> StudioE
         }),
         At::Runs => Some("/story/runs".to_owned()),
         At::Scale => Some("/scale".to_owned()),
+        At::Dpi => Some("/dpi".to_owned()),
     };
     StudioError::new(code, error.to_string()).with_details(ErrorDetails {
         field,
@@ -707,6 +726,7 @@ mod tests {
             LayoutErrorCode::BitmapPending,
             LayoutErrorCode::StoryRuns,
             LayoutErrorCode::OutOfRange,
+            LayoutErrorCode::BitmapNoDpi,
         ];
         for code in codes {
             assert_eq!(
@@ -717,5 +737,24 @@ mod tests {
             );
         }
         assert_eq!(LAYOUT_ERRORS.len(), codes.len());
+    }
+
+    /// A story in the bitmap face laid out without a dpi, which the
+    /// request's checks refuse first, would be `document.invalid` at the
+    /// request's `dpi` (story E4-11).
+    #[test]
+    fn a_bitmap_story_without_a_dpi_is_invalid_at_the_dpi() {
+        let error = LayoutError {
+            code: LayoutErrorCode::BitmapNoDpi,
+            font: None,
+            run: None,
+        };
+        let story: Story = serde_json::from_value(serde_json::json!({
+            "id": "s", "defaults": { "font": "b", "size": 3000 }, "text": "AB",
+        }))
+        .unwrap();
+        let failure = layout_failure(&error, &story, &[]);
+        assert_eq!(failure.code(), ErrorCode::DocumentInvalid);
+        assert_eq!(failure.details().field.as_deref(), Some("/dpi"));
     }
 }

@@ -9,9 +9,11 @@
 //!   (`tools/convert-v5/fixtures/expected`) gives what `layout_frame` gives
 //!   the frame of the document natively, the story filled with the
 //!   document's preview record: of their 40 text frames, the one in the
-//!   corpus's stand-in face, which the layout reads since story E4-12, gives
-//!   its lines, and the 39 in the bitmap face give `layout.bitmap_pending`
-//!   until story E4-11.
+//!   corpus's stand-in face, which the layout reads since story E4-12, and
+//!   the 36 in the bitmap face alone, which it lays out on whole dots at the
+//!   request's dpi since story E4-11, give their lines, and the 3 that mix
+//!   the bitmap face with an outline face give `layout.bitmap_pending` until
+//!   story E4-51.
 //! - A character that the run's face lacks is a `missing` piece of its
 //!   own, and a control character a `control` piece; a ligature across two
 //!   runs is one piece; a line that wraps at a soft hyphen gives the hyphen
@@ -319,14 +321,17 @@ fn golden(path: &str) -> (StudioDocument, Value) {
 
 /// Acceptance: each text frame of the converted goldens gives through the
 /// request what `layout_frame` gives the frame in its document, filled with
-/// the document's preview record: its lines, as the frame in the corpus's
-/// stand-in face does since story E4-12, or the same refusal at the same
-/// font's source, as `layout.bitmap_pending` for the frames in the bitmap
-/// face until story E4-11.
+/// the document's preview record, at the request's dpi: its lines, as the
+/// frame in the corpus's stand-in face does since story E4-12 and the
+/// frames in the bitmap face alone since story E4-11, or the same refusal
+/// at the same font's source, as `layout.bitmap_pending` for a story that
+/// mixes the bitmap face with an outline face until story E4-51.
 #[test]
 fn every_golden_text_frame_gives_the_native_lines() {
     let mut frames = 0;
-    let mut outline = 0;
+    let mut laid_out = 0;
+    // The frames laid out in the bitmap face alone, at the request's dpi.
+    let mut bitmap = 0;
     // The frames refused in the bitmap face and for an unreadable font.
     let mut refused_by = [0; 2];
     let mut entries: Vec<_> = fs::read_dir(workspace().join(CORPUS))
@@ -399,11 +404,16 @@ fn every_golden_text_frame_gives_the_native_lines() {
                             resources: &[],
                         },
                         scale: None,
+                        // The request's dpi, the first profile's.
+                        dpi: request["dpi"]
+                            .as_u64()
+                            .map(|dpi| u16::try_from(dpi).unwrap()),
                     },
                 );
                 match native {
                     Ok(laid) => {
-                        outline += 1;
+                        laid_out += 1;
+                        bitmap += usize::from(request.get("dpi").is_some());
                         let metrics = measure(&request);
                         let lines: Vec<Value> = laid
                             .metrics()
@@ -450,15 +460,35 @@ fn every_golden_text_frame_gives_the_native_lines() {
                             .unwrap();
                         let font = &filled.fonts[error.font.unwrap()];
                         assert_eq!(request["fonts"][index]["id"], font.id.as_str(), "{at}");
+                        // Only a story that mixes the bitmap face with an
+                        // outline face is pending (story E4-51).
+                        if source == "builtin" {
+                            let resource = request["fonts"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .any(|font| font["source"].get("resource").is_some());
+                            assert!(resource, "{at}: the bitmap face alone is pending");
+                        }
                         refused_by[usize::from(source == "resource")] += 1;
                     }
                 }
             }
         }
     }
-    eprintln!("{frames} text frames: {outline} laid out, {refused_by:?} refused");
+    eprintln!(
+        "{frames} text frames: {laid_out} laid out, {bitmap} of them in the bitmap face, \
+         {refused_by:?} refused"
+    );
     assert!(frames > 30, "{frames} text frames");
-    assert!(outline > 0, "no golden text frame is laid out");
+    assert!(
+        laid_out > bitmap,
+        "no golden text frame in an outline face is laid out"
+    );
+    assert!(
+        bitmap > 30,
+        "{bitmap} golden text frames in the bitmap face are laid out"
+    );
 }
 
 fn frame_value(overflow: &str, width: u64, height: u64) -> Value {

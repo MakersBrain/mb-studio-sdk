@@ -190,9 +190,9 @@ pub enum ErrorCode {
     /// frame's own lengths never reach it: the layout clamps a content box
     /// at 0 (story E4-10).
     LayoutOutOfRange,
-    /// `layout.bitmap_pending`: a story in the built-in bitmap face, which
-    /// the layout does not lay out yet, or, once story E4-11 lays the face
-    /// out, a story that mixes it with an outline face; `details.field` is
+    /// `layout.bitmap_pending`: a story that mixes the built-in bitmap face
+    /// with an outline face, which the layout lays out from story E4-51
+    /// (story E4-11 lays out a story in the face alone); `details.field` is
     /// `/fonts/<i>/source/builtin`.
     LayoutBitmapPending,
 }

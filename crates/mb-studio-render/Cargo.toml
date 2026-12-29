@@ -27,7 +27,10 @@ publish = false
 # `tests/layout.rs` and `fixtures/layout/` its tests; `src/backend/pdf` is the
 # PDF backend (story E4-23); `src/scene/build/text.rs` and
 # `src/scene/glyphs.rs` draw text frames in the scene (story E4-12), and
-# `tests/scene_text.rs` and `fixtures/scene/frames/` are their tests.
+# `tests/scene_text.rs` and `fixtures/scene/frames/` are their tests. The
+# bitmap face's rules, which v5's renderer and the scene share with the
+# layout (story E4-11), live in `src/bitmap.rs` and `src/bitmap/`, which
+# the archive keeps.
 # The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
 # converted goldens of tools/convert-v5, outside the crate, so the archive
 # leaves it out, and the scenes it holds them to with it. The thermal identity
@@ -49,6 +52,7 @@ exclude = [
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
     "/tests/layout.rs",
+    "/tests/layout_bitmap.rs",
     "/tests/layout_frame.rs",
     "/tests/scene_corpus.rs",
     "/tests/scene_text.rs",
@@ -325,6 +329,12 @@ required-features = ["text-layout"]
 [[test]]
 name = "layout_frame"
 required-features = ["text-layout"]
+
+# The bitmap face's frames of story E4-11, on the fork too, held to the
+# scene's cells (v5).
+[[test]]
+name = "layout_bitmap"
+required-features = ["text-layout", "v5"]
 
 # The text frames the scene draws (story E4-12), on the parley fork too; the
 # test of their PDF needs the krilla fork as well.

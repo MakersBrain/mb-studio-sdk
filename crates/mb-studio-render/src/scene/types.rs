@@ -1066,24 +1066,191 @@ pub struct Glyph {
 }
 
 /// Characters of the built-in 8x8 bitmap face, laid out in whole dots as v5
-/// lays them out. Story E4-11 fills it for text frames, and may add to it;
-/// story E4-08 fills it for a barcode's human-readable line.
+/// lays them out. Story E4-11 fills it for text frames (see "Text in the
+/// bitmap face" in the module documentation); story E4-08 fills it for a
+/// barcode's human-readable line. Every backend draws the dots that
+/// [`rectangles`](BitmapText::rectangles) gives: the dots backend sets them,
+/// and the PDF and SVG backends fill each as a rectangle [`dot`](Self::dot)
+/// micrometres to a dot.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BitmapText {
-    /// The side of one dot at the scene's [`dpi`](PageScene::dpi), in
-    /// micrometres. In a scene without one, a barcode's human-readable line
-    /// sets its own dot (see "Codes" in the module documentation).
+    /// The side of one dot in micrometres, at the dpi its text is laid out
+    /// at: the scene's; in a scene without one, decision 20's for a text
+    /// frame, and its own for a barcode's human-readable line.
     pub dot: f64,
     /// The dots each of a cell's 8 by 8 bits covers, across and down.
     pub scale: u32,
     /// The colour, its swatch resolved.
     pub colour: Colour,
-    /// The characters.
+    /// How far an italic run's glyphs lean, as v5 slants them: each row of
+    /// dots moves right by its height above the bottom of its cell, its
+    /// baseline, times `slant / 1000`, rounded towards zero (v5 slants by
+    /// 213). 0, upright, is left out of the JSON form.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub slant: u16,
+    /// The characters that light a dot, each in its cell; of a text frame,
+    /// those that can show on the page, off which v5 draws nothing.
     pub cells: Vec<BitmapCell>,
+    /// The underlines, in the colour: each a rectangle of whole dots. None
+    /// is left out of the JSON form.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<DotRect>,
+    /// The box the cells and the underlines are clipped to, in dots: a text
+    /// frame's box, its inset included (decision 22 of the E4 stories),
+    /// placed on dots as v5 places a box, as v5 clips every text to its
+    /// box. `None`, left out of the JSON form, for a barcode's
+    /// human-readable line, whose cells keep only the bits inside its box.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<DotClip>,
     /// Its element's alpha, in permille, at which its element's group is
     /// composited (see [`Group`]).
     pub alpha: u16,
+}
+
+impl BitmapText {
+    /// The dots the text lights, as rectangles of whole dots from the
+    /// page's corner, clipped to its [`clip`](Self::clip): v5's dots
+    /// (`v5/render.rs`, `text`; `v5/render/runs.rs`, `draw_bitmap`). Each
+    /// cell's bits of one row that touch become one rectangle `scale` dots
+    /// high, or with a [`slant`](Self::slant), one per row of dots, each
+    /// moved by its own shift; then each underline. Rectangles may overlap,
+    /// in one colour. A cell that lies outside the clip is passed over, and
+    /// of a slanted cell only the rows of dots inside the clip are visited,
+    /// so the work grows with the cells the clip meets and, slanted, with
+    /// their rows inside it. The scene keeps a text frame's cells on the
+    /// page, each no larger than the page ([`SceneErrorCode::Limit`]).
+    ///
+    /// [`SceneErrorCode::Limit`]: super::SceneErrorCode::Limit
+    #[must_use]
+    pub fn rectangles(&self) -> Vec<DotRect> {
+        let scale = i64::from(self.scale.max(1));
+        let slant = i64::from(self.slant);
+        let side = scale.saturating_mul(8);
+        // A cell lights dots up to `side` dots right of it, and a slanted
+        // one further by its top row's shift.
+        let reach = side.saturating_add(side.saturating_mul(slant) / 1000);
+        let mut rectangles = Vec::new();
+        let mut push = |rectangle: DotRect| {
+            if let Some(rectangle) = self.clipped(rectangle) {
+                rectangles.push(rectangle);
+            }
+        };
+        for cell in &self.cells {
+            let baseline = cell.y.saturating_add(side);
+            if !self.meets(cell.x, cell.x.saturating_add(reach), cell.y, baseline) {
+                continue;
+            }
+            for (row, bits) in (0_i64..).zip(cell.rows) {
+                let top = cell.y.saturating_add(row.saturating_mul(scale));
+                let mut column: i64 = 0;
+                while column < 8 {
+                    if bits & (1 << column) == 0 {
+                        column += 1;
+                        continue;
+                    }
+                    let first = column;
+                    while column < 8 && bits & (1 << column) != 0 {
+                        column += 1;
+                    }
+                    let x = cell.x.saturating_add(first.saturating_mul(scale));
+                    let width = (column - first).saturating_mul(scale);
+                    if slant == 0 {
+                        push(DotRect {
+                            x,
+                            y: top,
+                            width,
+                            height: scale,
+                        });
+                        continue;
+                    }
+                    let (start, end) = self.rows(top, top.saturating_add(scale));
+                    for y in start..end {
+                        let shift = baseline.saturating_sub(y).saturating_mul(slant) / 1000;
+                        push(DotRect {
+                            x: x.saturating_add(shift),
+                            y,
+                            width,
+                            height: 1,
+                        });
+                    }
+                }
+            }
+        }
+        for rule in &self.rules {
+            push(*rule);
+        }
+        rectangles
+    }
+
+    /// Whether the clip meets the dots from `left` to `right` and from `top`
+    /// to `bottom`, the latter excluded.
+    fn meets(&self, left: i64, right: i64, top: i64, bottom: i64) -> bool {
+        let (top, bottom) = self.rows(top, bottom);
+        top < bottom
+            && self
+                .clip
+                .is_none_or(|clip| left < clip.x.saturating_add(clip.width) && right > clip.x)
+    }
+
+    /// The rows of dots from `top` to `bottom`, the latter excluded, that
+    /// lie in the clip.
+    fn rows(&self, top: i64, bottom: i64) -> (i64, i64) {
+        match self.clip {
+            None => (top, bottom),
+            Some(clip) => (
+                top.max(clip.y),
+                clip.height
+                    .map_or(bottom, |height| bottom.min(clip.y.saturating_add(height))),
+            ),
+        }
+    }
+
+    /// `rectangle` within the clip; `None` when nothing of it is.
+    fn clipped(&self, rectangle: DotRect) -> Option<DotRect> {
+        let mut left = rectangle.x;
+        let mut right = rectangle.x.saturating_add(rectangle.width);
+        let (top, bottom) = self.rows(rectangle.y, rectangle.y.saturating_add(rectangle.height));
+        if let Some(clip) = self.clip {
+            left = left.max(clip.x);
+            right = right.min(clip.x.saturating_add(clip.width));
+        }
+        (left < right && top < bottom).then_some(DotRect {
+            x: left,
+            y: top,
+            width: right - left,
+            height: bottom - top,
+        })
+    }
+}
+
+/// A rectangle of whole dots from the page's corner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DotRect {
+    /// Its left edge.
+    pub x: i64,
+    /// Its top edge.
+    pub y: i64,
+    /// Its width.
+    pub width: i64,
+    /// Its height.
+    pub height: i64,
+}
+
+/// The box a [`BitmapText`] is clipped to, in whole dots from the page's
+/// corner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DotClip {
+    /// Its left edge.
+    pub x: i64,
+    /// Its top edge.
+    pub y: i64,
+    /// Its width.
+    pub width: i64,
+    /// Its height; `None`, left out of the JSON form, for an `auto-height`
+    /// frame, whose text v5 does not clip below.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<i64>,
 }
 
 /// One character of a [`BitmapText`].

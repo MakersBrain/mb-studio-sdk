@@ -4,16 +4,17 @@
 //! settings (alignment, line height, overflow) come from the element. Lines wrap across run
 //! boundaries, every run on a line shares one baseline, and a line is as tall as its largest
 //! run. Elements without runs never come here, so their output is unchanged.
+//!
+//! The breakers, shrink-to-fit and the bitmap face's cells are the rules the text layout
+//! shares (story E4-11, `bitmap.rs`); this module measures, places and paints.
 
 use super::{
-    BASIC_FONTS, Ink, RenderError, TextLayout, embedded_advance, glyph_within_canvas,
-    micrometres_to_dots, paint, sfnt_bytes, slant, underline_rule,
+    Ink, RenderError, TextLayout, embedded_advance, glyph_within_canvas, horizontal,
+    micrometres_to_dots, paint, paint_dot, sfnt_bytes, slant, underline_rule, vertical, within_i32,
 };
-use crate::v5::document::{
-    Document, FontStyle, HorizontalAlign, TextOverflow, TextRun, VerticalAlign,
-};
+use crate::bitmap::{self, Faces as _};
+use crate::v5::document::{Document, FontStyle, TextRun};
 use crate::v5::limits::ProcessingLimits;
-use font8x8::UnicodeFonts;
 
 /// What a text element contributes beyond its box: the defaults every run falls back to.
 pub(super) struct Defaults<'a> {
@@ -56,18 +57,17 @@ pub(super) fn draw(
     let styles = styles(defaults, runs, &fonts, &faces, doc.media.dpi);
     let laid = lay_out(layout, runs, &styles, &faces);
     let clip = Clip::of(layout);
-    let mut top = match layout.vertical {
-        VerticalAlign::Top => layout.y,
-        VerticalAlign::Middle => layout.y + (layout.h - laid.height) / 2,
-        VerticalAlign::Bottom => layout.y + layout.h - laid.height,
-    };
-    for line in &laid.lines {
-        let baseline = top + line.baseline;
-        let mut pen = match layout.horizontal {
-            HorizontalAlign::Left => layout.x,
-            HorizontalAlign::Center => layout.x + (layout.w - line.width) / 2,
-            HorizontalAlign::Right => layout.x + layout.w - line.width,
-        };
+    let mut top = i64::from(layout.y)
+        + bitmap::offset(vertical(layout.vertical), i64::from(layout.h) - laid.height);
+    for line in &laid.lines[..laid.kept] {
+        let baseline = within_i32(top + line.baseline);
+        let mut pen = within_i32(
+            i64::from(layout.x)
+                + bitmap::offset(
+                    horizontal(layout.horizontal),
+                    i64::from(layout.w) - line.width,
+                ),
+        );
         for piece in &line.pieces {
             let style = &laid.styles[piece.style];
             let advance = advance(&faces[style.face], style, &piece.text);
@@ -117,7 +117,7 @@ pub(super) fn draw(
                     Face::Bitmap => {
                         draw_bitmap(canvas, painted, clip, &piece.text, pen, baseline)?;
                         if style.underline {
-                            let scale = (style.size / 8).max(1);
+                            let scale = within_i32(bitmap::scale(i64::from(style.size)));
                             underline_rule(canvas, painted, pen, advance, baseline, scale);
                         }
                     }
@@ -141,7 +141,7 @@ pub(super) fn height(
     let fonts = Fonts::load(defaults, runs, doc, limits)?;
     let faces = fonts.faces()?;
     let styles = styles(defaults, runs, &fonts, &faces, doc.media.dpi);
-    Ok(lay_out(layout, runs, &styles, &faces).height)
+    Ok(within_i32(lay_out(layout, runs, &styles, &faces).height))
 }
 
 /// The decoded font resources the runs use, in the order `Style::face` counts them (after the
@@ -228,15 +228,23 @@ impl Face<'_> {
                     (-i64::from(shaper.descender()) * size / units) as i32,
                 )
             }
-            // The 8x8 cell has no descender: its bottom is the baseline.
-            Self::Bitmap => (8 * (size / 8).max(1), 0),
+            Self::Bitmap => {
+                let (ascent, descent) = bitmap::BitmapFaces.extent(&bitmap::BitmapStyle {
+                    size: i64::from(size),
+                    spacing: 0,
+                });
+                (within_i32(ascent), within_i32(descent))
+            }
         }
     }
     /// The em box a line of this face takes without a line height, as v4 stacked them.
     fn em(&self, size: i32) -> i32 {
         match self {
             Self::Embedded { .. } => size,
-            Self::Bitmap => 8 * (size / 8).max(1),
+            Self::Bitmap => within_i32(bitmap::BitmapFaces.em(&bitmap::BitmapStyle {
+                size: i64::from(size),
+                spacing: 0,
+            })),
         }
     }
 }
@@ -276,8 +284,7 @@ fn styles(
             };
             Style {
                 face,
-                size: micrometres_to_dots(run.font_size.unwrap_or(defaults.font_size), dpi).max(8)
-                    as i32,
+                size: bitmap::text_size(run.font_size.unwrap_or(defaults.font_size), dpi) as i32,
                 ink: Ink::from_colour(run.color.as_ref().or(defaults.color)),
                 italic: italic && upright,
                 underline: run.underline.unwrap_or(defaults.underline),
@@ -290,295 +297,88 @@ fn styles(
         .collect()
 }
 
-/// Text of one style on one line.
-#[derive(Clone)]
-struct Piece {
-    style: usize,
-    text: String,
-}
-struct Line {
-    pieces: Vec<Piece>,
-    /// Advance of the pieces, without the spaces a wrap left at its end.
-    width: i32,
-    /// Baseline-to-baseline distance from this line to the next.
-    pitch: i32,
-    /// Where the baseline sits below the top of the line.
-    baseline: i32,
-}
-struct Laid {
-    lines: Vec<Line>,
-    height: i32,
-    /// The styles the lines were laid out with; shrink-to-fit scales their sizes.
-    styles: Vec<Style>,
-}
-
 fn advance(face: &Face<'_>, style: &Style, text: &str) -> i32 {
     match face {
         Face::Embedded { shaper, .. } => embedded_advance(shaper, text, style.size, style.spacing),
-        Face::Bitmap => {
-            text.chars().count() as i32 * (8 * (style.size / 8).max(1) + style.spacing).max(1)
-        }
+        Face::Bitmap => within_i32(bitmap::BitmapFaces.advance(
+            &bitmap::BitmapStyle {
+                size: i64::from(style.size),
+                spacing: i64::from(style.spacing),
+            },
+            text,
+        )),
     }
 }
 
-fn lay_out(layout: TextLayout, runs: &[TextRun], styles: &[Style], faces: &[Face<'_>]) -> Laid {
+/// The element's faces, as the shared breakers measure them.
+struct Measured<'f, 'a> {
+    faces: &'f [Face<'a>],
+}
+impl bitmap::Faces for Measured<'_, '_> {
+    type Style = Style;
+    fn size(&self, style: &Style) -> i64 {
+        i64::from(style.size)
+    }
+    fn resized(&self, style: &Style, size: i64) -> Style {
+        Style {
+            size: within_i32(size),
+            ..*style
+        }
+    }
+    fn advance(&self, style: &Style, text: &str) -> i64 {
+        i64::from(advance(&self.faces[style.face], style, text))
+    }
+    fn extent(&self, style: &Style) -> (i64, i64) {
+        let (ascent, descent) = self.faces[style.face].extent(style.size);
+        (i64::from(ascent), i64::from(descent))
+    }
+    fn em(&self, style: &Style) -> i64 {
+        i64::from(self.faces[style.face].em(style.size))
+    }
+}
+
+/// The runs laid out in the box by the breakers the text layout shares ([`bitmap::lay_out`]).
+fn lay_out(
+    layout: TextLayout,
+    runs: &[TextRun],
+    styles: &[Style],
+    faces: &[Face<'_>],
+) -> bitmap::Laid<Style> {
     // Runs that resolve to the same style share one index, so they join and shape as one.
     let same: Vec<usize> = styles
         .iter()
         .map(|style| styles.iter().position(|other| other == style).unwrap_or(0))
         .collect();
-    let paragraphs = paragraphs(runs, &same);
-    let wrap = matches!(
-        layout.overflow,
-        TextOverflow::WordWrap | TextOverflow::AutoHeight
+    let paragraphs = bitmap::paragraphs(
+        runs.iter().map(|run| run.text.as_str()).zip(same),
+        layout.line_height_permille.map(i64::from),
     );
-    let mut styles = styles.to_vec();
-    if matches!(layout.overflow, TextOverflow::ShrinkToFit) {
-        // Every run shrinks by the same factor, a dot of the largest size at a time.
-        let largest = styles.iter().map(|style| style.size).max().unwrap_or(1);
-        for target in (1..=largest).rev() {
-            let scaled: Vec<Style> = styles
-                .iter()
-                .map(|style| Style {
-                    size: (i64::from(style.size) * i64::from(target) / i64::from(largest)).max(1)
-                        as i32,
-                    ..*style
-                })
-                .collect();
-            let lines = build_lines(&paragraphs, &scaled, faces, layout.w, false, layout);
-            let wide = lines.iter().any(|line| line.width > layout.w);
-            let tall = lines.iter().map(|line| line.pitch).sum::<i32>() > layout.h;
-            if target == 1 || !(wide || tall) {
-                styles = scaled;
-                break;
-            }
-        }
-    }
-    let mut lines = build_lines(&paragraphs, &styles, faces, layout.w, wrap, layout);
-    if !matches!(layout.overflow, TextOverflow::AutoHeight) {
-        // A clipped box keeps every line whose baseline lies inside it, and at least one.
-        let mut top = 0;
-        let mut keep = 0;
-        for line in &lines {
-            if keep > 0 && top + line.baseline > layout.h {
-                break;
-            }
-            top += line.pitch;
-            keep += 1;
-        }
-        lines.truncate(keep);
-    }
-    let height = lines.iter().map(|line| line.pitch).sum();
-    Laid {
-        lines,
-        height,
-        styles,
-    }
-}
-
-/// One paragraph per `\n`: its pieces, and the style an empty paragraph takes its height from.
-fn paragraphs(runs: &[TextRun], styles: &[usize]) -> Vec<(Vec<Piece>, usize)> {
-    let mut paragraphs = vec![(Vec::new(), 0)];
-    for (run, style) in runs.iter().zip(styles.iter().copied()) {
-        for (index, part) in run.text.split('\n').enumerate() {
-            if index > 0 {
-                paragraphs.push((Vec::new(), style));
-            }
-            let current = paragraphs.last_mut().expect("starts with one paragraph");
-            if current.0.is_empty() {
-                current.1 = style;
-            }
-            if !part.is_empty() {
-                current.0.push(Piece {
-                    style,
-                    text: part.to_owned(),
-                });
-            }
-        }
-    }
-    paragraphs
-}
-
-/// Words and the spaces between them, each split where the style changes.
-fn tokens(pieces: &[Piece]) -> Vec<(bool, Vec<Piece>)> {
-    let mut tokens: Vec<(bool, Vec<Piece>)> = Vec::new();
-    for piece in pieces {
-        for character in piece.text.chars() {
-            let space = character.is_whitespace();
-            if tokens.last().is_none_or(|(kind, _)| *kind != space) {
-                tokens.push((space, Vec::new()));
-            }
-            let parts = &mut tokens.last_mut().expect("just pushed").1;
-            match parts.last_mut() {
-                Some(last) if last.style == piece.style => last.text.push(character),
-                _ => parts.push(Piece {
-                    style: piece.style,
-                    text: character.to_string(),
-                }),
-            }
-        }
-    }
-    tokens
-}
-
-fn build_lines(
-    paragraphs: &[(Vec<Piece>, usize)],
-    styles: &[Style],
-    faces: &[Face<'_>],
-    width: i32,
-    wrap: bool,
-    layout: TextLayout,
-) -> Vec<Line> {
-    let measure = |pieces: &[Piece]| -> i32 {
-        pieces
-            .iter()
-            .map(|piece| {
-                let style = &styles[piece.style];
-                advance(&faces[style.face], style, &piece.text)
-            })
-            .sum()
-    };
-    let mut lines = Vec::new();
-    for (pieces, empty_style) in paragraphs {
-        let mut rows: Vec<Vec<Piece>> = Vec::new();
-        if !wrap {
-            let mut row = Vec::new();
-            append(&mut row, pieces.clone());
-            rows.push(row);
-        } else {
-            // Spaces are kept inside a line, as `white-space: pre-wrap` does; where a line
-            // wraps, the spaces at the break are dropped. Rows are measured whole, as drawn.
-            let mut row: Vec<Piece> = Vec::new();
-            let mut spaces: Vec<Piece> = Vec::new();
-            let mut first = true;
-            for (space, parts) in tokens(pieces) {
-                if space {
-                    spaces = parts;
-                    continue;
-                }
-                let gap = std::mem::take(&mut spaces);
-                if first {
-                    // The paragraph's leading spaces stay.
-                    first = false;
-                    append(&mut row, gap);
-                    break_word(parts, &mut row, &mut rows, width, &measure);
-                    continue;
-                }
-                let mut candidate = row.clone();
-                append(&mut candidate, gap);
-                append(&mut candidate, parts.clone());
-                if !row.is_empty() && measure(&candidate) <= width {
-                    row = candidate;
-                    continue;
-                }
-                if !row.is_empty() {
-                    rows.push(std::mem::take(&mut row));
-                }
-                break_word(parts, &mut row, &mut rows, width, &measure);
-            }
-            rows.push(row);
-        }
-        for row in rows {
-            let used: Vec<usize> = if row.is_empty() {
-                vec![*empty_style]
-            } else {
-                row.iter().map(|piece| piece.style).collect()
-            };
-            let size = used.iter().map(|&s| styles[s].size).max().unwrap_or(1);
-            let (ascent, descent) = used.iter().fold((0, 0), |(a, d), &s| {
-                let (sa, sd) = faces[styles[s].face].extent(styles[s].size);
-                (a.max(sa), d.max(sd))
-            });
-            let (pitch, baseline) = match layout.line_height_permille {
-                // CSS centres the tallest ascent plus descent in the line box (half-leading).
-                Some(permille) => {
-                    let pitch = (size * permille / 1000).max(1);
-                    (pitch, (pitch - ascent - descent) / 2 + ascent)
-                }
-                // Stacked em boxes with the baseline at their bottom, as v4 printed.
-                None => {
-                    let em = used
-                        .iter()
-                        .map(|&s| faces[styles[s].face].em(styles[s].size))
-                        .max()
-                        .unwrap_or(1)
-                        .max(1);
-                    (em, em)
-                }
-            };
-            let width = measure(&row);
-            lines.push(Line {
-                pieces: row,
-                width,
-                pitch,
-                baseline,
-            });
-        }
-    }
-    lines
-}
-
-/// Places a word character by character, starting new rows where it overflows.
-fn break_word(
-    parts: Vec<Piece>,
-    row: &mut Vec<Piece>,
-    rows: &mut Vec<Vec<Piece>>,
-    width: i32,
-    measure: &impl Fn(&[Piece]) -> i32,
-) {
-    let mut whole = row.clone();
-    append(&mut whole, parts.clone());
-    if measure(&whole) <= width {
-        *row = whole;
-        return;
-    }
-    for piece in parts {
-        for character in piece.text.chars() {
-            let single = vec![Piece {
-                style: piece.style,
-                text: character.to_string(),
-            }];
-            let mut candidate = row.clone();
-            append(&mut candidate, single.clone());
-            if !row.is_empty() && measure(&candidate) > width {
-                rows.push(std::mem::take(row));
-                *row = single;
-            } else {
-                *row = candidate;
-            }
-        }
-    }
-}
-
-/// Adds pieces to a row, joining neighbours of one style so they are shaped together.
-fn append(row: &mut Vec<Piece>, pieces: Vec<Piece>) {
-    for piece in pieces {
-        match row.last_mut() {
-            Some(last) if last.style == piece.style => last.text.push_str(&piece.text),
-            _ => row.push(piece),
-        }
-    }
+    bitmap::lay_out(layout.settings(), &paragraphs, styles, &Measured { faces })
 }
 
 /// The box glyphs are clipped to; auto-height text may run below it.
 #[derive(Clone, Copy)]
 struct Clip {
-    x: i32,
-    y: i32,
-    right: i32,
-    bottom: Option<i32>,
+    x: i64,
+    y: i64,
+    right: i64,
+    bottom: Option<i64>,
 }
 impl Clip {
     fn of(layout: TextLayout) -> Self {
+        let (x, y) = (i64::from(layout.x), i64::from(layout.y));
         Self {
-            x: layout.x,
-            y: layout.y,
-            right: layout.x + layout.w,
-            bottom: (!matches!(layout.overflow, TextOverflow::AutoHeight))
-                .then_some(layout.y + layout.h),
+            x,
+            y,
+            right: x + i64::from(layout.w),
+            bottom: layout
+                .settings()
+                .overflow
+                .clips()
+                .then_some(y + i64::from(layout.h)),
         }
     }
-    fn contains(self, x: i32, y: i32) -> bool {
+    fn contains(self, x: i64, y: i64) -> bool {
         x >= self.x && x < self.right && y >= self.y && self.bottom.is_none_or(|bottom| y < bottom)
     }
 }
@@ -614,7 +414,7 @@ fn draw_embedded(
                 let py = gy + yy as i32;
                 let px = gx + xx as i32 + slant(layout.italic, baseline, py);
                 let alpha = bitmap[yy * metrics.width + xx];
-                if alpha > 0 && clip.contains(px, py) {
+                if alpha > 0 && clip.contains(i64::from(px), i64::from(py)) {
                     paint(canvas, px, py, layout.ink, alpha)
                 }
             }
@@ -625,6 +425,8 @@ fn draw_embedded(
     Ok(())
 }
 
+/// Draws `text` in the bitmap face from `origin` on `baseline`, each character in its cell
+/// ([`bitmap::glyph_dots`]).
 fn draw_bitmap(
     canvas: &mut super::GrayRaster,
     layout: TextLayout,
@@ -633,32 +435,26 @@ fn draw_bitmap(
     origin: i32,
     baseline: i32,
 ) -> Result<(), RenderError> {
-    let scale = (layout.size / 8).max(1);
-    let cell = (8 * scale + layout.spacing).max(1);
-    let top = baseline - 8 * scale;
-    let mut x = origin;
+    let scale = bitmap::scale(i64::from(layout.size));
+    let cell = bitmap::cell(scale, i64::from(layout.spacing));
+    let top = i64::from(baseline) - bitmap::GLYPH * scale;
+    let slant = if layout.italic {
+        i64::from(bitmap::SLANT_PERMILLE)
+    } else {
+        0
+    };
+    let mut x = i64::from(origin);
     for character in text.chars() {
-        if let Some(glyph) = BASIC_FONTS.get(character) {
+        if let Some(glyph) = bitmap::glyph(character) {
             if glyph.iter().any(|bits| *bits != 0) {
-                let side = 8 * u64::try_from(scale).unwrap_or(0);
+                let side = u64::try_from(bitmap::GLYPH * scale).unwrap_or(0);
                 glyph_within_canvas(canvas, side, side)?;
             }
-            for (row, bits) in glyph.iter().enumerate() {
-                for column in 0..8 {
-                    if bits & (1 << column) == 0 {
-                        continue;
-                    }
-                    for yy in 0..scale {
-                        for xx in 0..scale {
-                            let py = top + row as i32 * scale + yy;
-                            let px = x + column * scale + xx + slant(layout.italic, baseline, py);
-                            if clip.contains(px, py) {
-                                paint(canvas, px, py, layout.ink, 255)
-                            }
-                        }
-                    }
+            bitmap::glyph_dots(&glyph, x, top, scale, slant, |px, py| {
+                if clip.contains(px, py) {
+                    paint_dot(canvas, px, py, layout.ink)
                 }
-            }
+            });
         }
         x += cell;
     }

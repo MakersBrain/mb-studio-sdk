@@ -39,7 +39,9 @@ pub enum SceneErrorCode {
     /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
     /// again in every zone that clones its own; or its placed SVGs draw more
     /// path commands than [`MAX_SVG_COMMANDS`](super::MAX_SVG_COMMANDS) or
-    /// nest deeper than [`MAX_SVG_NESTING`](super::MAX_SVG_NESTING).
+    /// nest deeper than [`MAX_SVG_NESTING`](super::MAX_SVG_NESTING); or a
+    /// text frame in the bitmap face draws a glyph whose cell has more dots
+    /// than the page, which v5 refuses as `render.too_large` (story E4-11).
     Limit,
     /// The bytes of an image's or a placed SVG's resource are neither in the
     /// document's `dataBase64` nor in the resource store
@@ -67,7 +69,9 @@ pub enum SceneErrorCode {
     /// A text frame, in a build without the `text-layout` feature, which
     /// lays text out: the crate archive, while the parley fork is patched
     /// in (decision 8 of the E4 stories). With it, the scene draws text
-    /// frames (story E4-12) and never gives this code.
+    /// frames (story E4-12) and never gives this code. A frame all in the
+    /// bitmap face is drawn in every build (story E4-11); one that mixes it
+    /// with an outline face is pending in every build until story E4-51.
     TextPending,
     /// A text frame set along a path, which story E4-13 draws.
     TextPathPending,
@@ -75,10 +79,11 @@ pub enum SceneErrorCode {
     /// layout's own error, with the index of the font or the run it is on.
     /// Its code is the layout's ([`LayoutErrorCode::as_str`]), such as
     /// `resource.missing` for a font whose bytes are not available or
-    /// `layout.font_unreadable`. `layout.bitmap_pending`, a story with a run
-    /// in the bitmap face, which story E4-11 lays out when the story is all
-    /// in it and story E4-51 when it mixes it with an outline face, is one
-    /// of what the scene does not draw yet ([`is_pending`](Self::is_pending)).
+    /// `layout.font_unreadable`. `layout.bitmap_pending`, a story that mixes
+    /// the bitmap face with an outline face, which story E4-51 lays out, is
+    /// one of what the scene does not draw yet
+    /// ([`is_pending`](Self::is_pending)); a story all in the bitmap face
+    /// never reaches the layout here (story E4-11).
     #[cfg(all(feature = "text-layout", mb_studio_forks))]
     Layout(LayoutError),
 }
@@ -128,8 +133,8 @@ impl SceneErrorCode {
                  a valid document holds."
             }
             Self::Limit => {
-                "The page draws more elements, or its placed SVGs more paths, than the scene \
-                 holds."
+                "The page draws more elements, its placed SVGs more paths, or its bitmap text \
+                 larger glyphs than the scene holds."
             }
             Self::ResourceMissing => "An image's or an SVG's bytes are not available.",
             Self::Resource => "An image or an SVG cannot be read.",
