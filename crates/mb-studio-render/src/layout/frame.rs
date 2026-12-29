@@ -321,6 +321,7 @@ fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
             // the hyphen it draws belongs to its cluster.
             hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
             missing: piece.missing,
+            control: piece.control,
         })
         .collect()
 }
@@ -392,6 +393,12 @@ pub struct TextPiece {
     /// draws as the face's `.notdef` (decision 10): the canvas draws them in
     /// its fallback face, and the text inspector shows its notice (E4-37).
     pub missing: bool,
+    /// Whether its characters are control characters only
+    /// ([`ClusterFlags::CONTROL`](super::ClusterFlags::CONTROL)), such as a
+    /// tab: they take the advance of the face's `.notdef` and draw nothing,
+    /// in the scene (story E4-12) and on the canvas. Never
+    /// [`missing`](TextPiece::missing).
+    pub control: bool,
 }
 
 /// Lays out `story`, the story `frame` shows, whose runs name `fonts`, in the
