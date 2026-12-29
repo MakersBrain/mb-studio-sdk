@@ -116,8 +116,17 @@ import-pdf = ["v5", "dep:hayro"]
 # unwraps WOFF and WOFF2 faces with wuff, as v5 does. The scene draws text
 # frames with it (story E4-12), its glyphs' outlines read with read-fonts.
 # Each piece of a story in the built-in bitmap face carries its cells' bits,
-# from font8x8 as the scene draws them (story E4-14).
-text-layout = ["model", "dep:font8x8", "dep:parley", "dep:read-fonts", "dep:wuff"]
+# from font8x8 as the scene draws them (story E4-14). Text in the bitmap face
+# beside an outline face breaks where parley_engine's line break analysis of
+# its text finds an opportunity (story E4-51).
+text-layout = [
+    "model",
+    "dep:font8x8",
+    "dep:parley",
+    "dep:parley_engine",
+    "dep:read-fonts",
+    "dep:wuff",
+]
 # PDF pages with krilla (story E4-02; spike S4), from the MakersBrain fork that
 # the workspace's [patch.crates-io] pins, whose `Surface::push_overprint` lets
 # a spot colour overprint. The crate archive cannot build it: there it is a
@@ -162,6 +171,9 @@ libm = { version = "0.2.16", optional = true }
 # come from the document) and without `complex-scripts` (decision 11 of the E4
 # stories: Latin, Greek and Cyrillic in 1.0).
 parley = { version = "0.14", optional = true, default-features = false, features = ["std"] }
+# parley's own analysis of a text's line break opportunities, from the crate
+# the parley fork already brings (story E4-51).
+parley_engine = { version = "0.14", optional = true, default-features = false, features = ["std"] }
 png = { version = "0.18", optional = true }
 # The glyph outlines of the scene's glyph runs (story E4-12), read unhinted
 # from the font model of the read-fonts that the parley fork already brings,

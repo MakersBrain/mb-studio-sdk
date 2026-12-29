@@ -44,14 +44,18 @@ tracing = "0.1"
 # branch makersbrain/soft-hyphen-first-opportunity, which is the head of
 # linebender/parley#999 (a soft hyphen at a line end draws a hyphen and counts
 # its width) plus one commit that keeps a line whose first break opportunity is
-# a soft hyphen in its box when overflow-wrap allows emergency breaks. Only
-# `parley` is patched: the fork's parley takes fontique, parlance,
-# parley_engine, parley_data and parley_emoji from its own workspace by path.
-# Return to crates.io when a parley release carries #999 and the fix: bump the
-# version in crates/mb-studio-render/Cargo.toml and drop this patch.
+# a soft hyphen in its box when overflow-wrap allows emergency breaks. `parley`
+# is patched, and `parley_engine`, whose line break analysis mb-studio-render
+# reads for text in the bitmap face beside an outline face (story E4-51): the
+# fork's parley takes fontique, parlance, parley_engine, parley_data and
+# parley_emoji from its own workspace by path, so the patched parley_engine is
+# the one it takes. Return to crates.io when a parley release carries #999 and
+# the fix: bump the versions in crates/mb-studio-render/Cargo.toml and drop
+# these patches.
 [patch.crates-io]
 krilla = { git = "https://github.com/MakersBrain/krilla", rev = "cff03cf408d9c4997906ed38386faed07ebf9a92" }
 parley = { git = "https://github.com/MakersBrain/parley", rev = "29fd529c2a32b1a7af5052aa7cf28c822a4256b5" }
+parley_engine = { git = "https://github.com/MakersBrain/parley", rev = "29fd529c2a32b1a7af5052aa7cf28c822a4256b5" }
 
 # The WebAssembly package, as scripts/build_wasm_packages.sh builds it: spike
 # S3 measured this profile plus wasm-opt -Oz at 38 % less raw and 14 % less

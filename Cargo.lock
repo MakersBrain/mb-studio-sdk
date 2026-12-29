@@ -1071,6 +1071,7 @@ dependencies = [
  "libm",
  "mb-printer-core",
  "parley",
+ "parley_engine",
  "png 0.18.1",
  "qrcode",
  "read-fonts 0.47.0",
