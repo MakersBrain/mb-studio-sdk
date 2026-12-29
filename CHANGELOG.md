@@ -1123,12 +1123,13 @@ These changes make the first release, 0.1.0.
   `measureText` takes 2.20 ms at the p95 for the edited frame of S2's
   keystroke set, and 1.07 ms at the p95 to search each of S2's 45
   shrink-to-fit frames without a fixed scale, so the closed-form first
-  probe of decision 15 is not needed; with the table, control pieces and
-  E4-12 merged, on a machine loaded by other builds, 10 loads gave 3.43 ms
-  and 2.22 ms, and runs alternating with the earlier build under the same
-  load gave the same times (`scripts/perf_measure_text.mjs`, which CI does
-  not run, and `s2/frames-keystroke.json`, S2's keystroke set, in
-  `fixtures/layout/`). The Studio module, which now carries the text
+  probe of decision 15 is not needed; with control pieces and E4-12
+  merged, on a machine loaded by other builds, 10 loads of the call
+  without the table gave 3.43 ms and 2.22 ms, and runs alternating with the
+  earlier build under the same load gave the same times; the call with the
+  table is timed since decision 23, below (`scripts/perf_measure_text.mjs`,
+  which CI does not run, and `s2/frames-keystroke.json`, S2's keystroke
+  set, in `fixtures/layout/`). The Studio module, which now carries the text
   layout (parley, its shaper and its font readers), grows from 3,459,042
   to 4,808,215 bytes raw and from 978,636 to 1,386,892 brotli, within its
   ceilings of 6,100,000 and 2,000,000; the PDF module, whose error codes
@@ -1246,6 +1247,46 @@ These changes make the first release, 0.1.0.
   4,808,215 bytes raw and 1,386,892 brotli to 4,831,036 and 1,394,647; the
   PDF module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
   build` from git archives of main at 315bf39 and of this change, with the
+  build stamp `unknown`).
+- `measureText` returns `{ metrics, clusters }` (decision 23 of the E4
+  stories, after story E4-14's review): `metrics` is the JSON of
+  `TextMetrics` it returned before, except that with `table: true` its
+  `table` holds the lines, `layouts` and `cached` and no clusters, and
+  `clusters`, present only with `table: true`, is one `Float64Array` of six
+  numbers a cluster in the table's order (start, end, line, x, advance,
+  flags), each exact, x and advance the layout's `f32`; a story in the
+  bitmap face gives its table's clusters the same way. Without the table
+  the result is `{ metrics }`, no longer a string. In Rust, `measure_text`
+  replaces `measure_text_json` and returns `MeasuredText` (`metrics` and
+  `clusters: Option<Vec<f64>>`, with `TABLE_CLUSTER_STRIDE`), and the
+  package's types declare `MeasuredText`. No layout, piece, line, error,
+  thermal record or golden changes: on S2's 30 keystroke states the
+  metrics without the table are the same text as before, and the table's
+  lines and 121,590 cluster numbers equal the objects the module returned
+  before, the lengths through `Math.fround`. There a keystroke with the
+  table writes 4,052 characters of JSON beside a 32,424-byte array, where
+  it wrote 55,492 (2,440 without the table). At 4x CPU throttling in
+  headless Chromium, in rounds that load the page without the table and
+  with it in turn, two sets of 10 rounds at a load average falling from 11
+  to 3 gave the call with the table, its JSON parsed and its clusters
+  taken, 2.70 ms and 2.64 ms at the p95, under the 6 ms of a keystroke,
+  against 2.46 ms and 2.39 ms without it, the medians 0.15 ms and 0.13 ms
+  apart (decision 23 measured about 0.2 ms); three earlier sets at load
+  averages of 6 to 30 gave 5.36, 11.65 and 4.19 ms with the table, the
+  second while the call without it took 4.92 ms.
+  `fixtures/engine-text.json` keeps listing a table's clusters as objects,
+  which the native, Node and Chromium runs compare with the numbers, the
+  lengths through `Math.fround`, after checking that the JSON holds none;
+  its description changes, and it gains the table of a story in the bitmap
+  face. `scripts/perf_measure_text.mjs` loads its page without the table
+  and with it in each round. The tests now hold the table in a centred
+  frame aligned to its middle or bottom, and count the faces and font
+  families `retainResources` leaves the text engine
+  (`TextEngine::registered_families` and `mb_studio_wasm::text_engine_faces`,
+  both hidden from the docs). The Studio module goes from 4,831,036 to
+  4,831,086 bytes raw and from 1,394,647 to 1,395,044 brotli; the PDF
+  module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
+  build` from git archives of main at 3fc2967 and of this change, with the
   build stamp `unknown`).
 
 ### Fixed
