@@ -1082,7 +1082,8 @@ fn a_red_run_is_red_in_the_pdf() {
         &sources,
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let path = pdf_support::scratch(test).join("text.pdf");
     std::fs::write(&path, bytes).unwrap();
     let render = tools.render_rgb(&path, 1, 254);

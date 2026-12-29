@@ -8,6 +8,14 @@
 //!   millimetre as the reference render of its scene draws it, within the
 //!   tolerance of [`Comparison`]. The reference (`pdf_pages/reference.rs`)
 //!   stands in for story E4-18's render, which does not exist yet.
+//! - Story E4-24: in each of those PDFs, every font `pdffonts` lists is
+//!   embedded, a subset and has a `ToUnicode` map, one for each face the
+//!   document's glyph runs draw, and `pdftotext -raw` gives each page the
+//!   text its glyph runs carry, in the order they are drawn
+//!   (`support/drawn_text.rs`), white space aside; `tests/scene_text.rs`
+//!   holds the glyph runs' text to the stories'. Text in the built-in bitmap
+//!   face is drawn as dots (decision 19), not glyph runs, and gives no text.
+//!   `tests/pdf_text.rs` holds the rest of E4-24.
 //! - In the `groups` golden each translucent element is composited once
 //!   where they overlap, and a translucent shape's outline does not darken
 //!   its fill.
@@ -35,6 +43,8 @@
 
 #[path = "support/corpus.rs"]
 mod corpus;
+#[path = "support/drawn_text.rs"]
+mod drawn_text;
 #[allow(dead_code)]
 mod pdf_support;
 #[path = "pdf_pages/reference.rs"]
@@ -61,6 +71,7 @@ use mb_studio_render::store::sha256_hex;
 use resvg::tiny_skia::Pixmap;
 use serde_json::{Value, json};
 
+use drawn_text::{drawn_text, glyph_runs, letters};
 use pdf_support::{PdfTools, Rgb, Tool};
 use scene_support::{Named, profile_for, read_documents};
 
@@ -383,12 +394,22 @@ fn images(items: &[Item]) -> Vec<&mb_studio_render::scene::Image> {
 #[test]
 fn every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene() {
     let test = "every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene";
-    let Some(tools) = PdfTools::find(test, &[Tool::Qpdf, Tool::Pdfinfo, Tool::Pdftoppm]) else {
+    let Some(tools) = PdfTools::find(
+        test,
+        &[
+            Tool::Qpdf,
+            Tool::Pdfinfo,
+            Tool::Pdftoppm,
+            Tool::Pdffonts,
+            Tool::Pdftotext,
+        ],
+    ) else {
         return;
     };
     let folder = pdf_support::scratch(test);
     let mut failures = Vec::new();
     let mut pages = 0;
+    let mut with_text = BTreeSet::new();
     for (index, named) in documents().into_iter().enumerate() {
         let document = &named.document;
         let engine = RefCell::new(TextEngine::new());
@@ -399,7 +420,8 @@ fn every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene() {
             sources.text = Some(&engine);
         }
         let bytes = write_pdf(&scenes, &sources, &PdfOptions::default())
-            .unwrap_or_else(|error| panic!("{}: {error}", named.name));
+            .unwrap_or_else(|error| panic!("{}: {error}", named.name))
+            .bytes;
         let pdf = write(&folder, &format!("{}.pdf", named.name), &bytes);
         let check = tools.run_text(Tool::Qpdf, ["--check".into(), pdf.display().to_string()]);
         assert!(
@@ -407,6 +429,37 @@ fn every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene() {
             "{}: {check}",
             named.name
         );
+        // Story E4-24: each face the glyph runs draw is one embedded subset
+        // font with its `ToUnicode` map, and each page's text is its glyph
+        // runs'.
+        let faces: BTreeSet<&str> = scenes
+            .iter()
+            .flat_map(|scene| glyph_runs(&scene.items))
+            .map(|run| run.font.as_str())
+            .collect();
+        let fonts = tools.fonts(&pdf);
+        assert_eq!(fonts.len(), faces.len(), "{}: {fonts:?}", named.name);
+        for font in &fonts {
+            let tag = font.name.split_once('+').map_or("", |(tag, _)| tag);
+            assert!(
+                font.embedded
+                    && font.subset
+                    && font.unicode
+                    && font.encoding == "Identity-H"
+                    && tag.len() == 6
+                    && tag.bytes().all(|byte| byte.is_ascii_uppercase()),
+                "{}: {font:?}",
+                named.name
+            );
+        }
+        for (page, scene) in scenes.iter().enumerate() {
+            let drawn = letters(&drawn_text(&scene.items));
+            let extracted = letters(&tools.text(&pdf, page as u32 + 1));
+            assert_eq!(extracted, drawn, "{} page {page}", named.name);
+            if !drawn.is_empty() {
+                with_text.insert(named.name.clone());
+            }
+        }
         let found = boxes(&tools, &pdf, scenes.len());
         let face = |hash: &str| GlyphOutlines::new(engine.face_data(hash).unwrap()).unwrap();
         let reference_sources = reference::Sources {
@@ -453,6 +506,16 @@ fn every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene() {
         pages, 25,
         "the corpus's 18 pages and the valid documents' 7"
     );
+    // The documents with text in outline faces today; story E4-51 adds the
+    // stories that mix the bitmap face with them.
+    for name in [
+        "text",
+        "leaflet-a5",
+        "price-tags-batch",
+        "sticker-print-and-cut",
+    ] {
+        assert!(with_text.contains(name), "{name}: {with_text:?}");
+    }
     assert!(
         failures.is_empty(),
         "poppler's render is not within tolerance of the reference (renders in {}): {failures:#?}",
@@ -484,7 +547,8 @@ fn the_groups_golden_composites_each_translucent_element_once_where_they_overlap
         &PdfSources::new(&named.document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "groups.pdf", &bytes);
     let render = tools.render_rgb(&pdf, 1, 254);
@@ -604,7 +668,8 @@ fn a_translucent_shape_s_outline_does_not_darken_its_fill() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "shape.pdf", &bytes);
     let render = tools.render_rgb(&pdf, 1, 254);
@@ -639,7 +704,8 @@ fn a_placed_svg_adds_no_image_but_those_it_embeds() {
             &PdfSources::new(&named.document),
             &PdfOptions::default(),
         )
-        .unwrap();
+        .unwrap()
+        .bytes;
         let pdf = write(&folder, &format!("{name}.pdf"), &bytes);
         let drawn: usize = scenes.iter().map(|scene| images(&scene.items).len()).sum();
         let listed = listed(&tools, &pdf);
@@ -677,7 +743,8 @@ fn a_placed_svg_adds_no_image_but_those_it_embeds() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let pdf = write(&folder, "embedding.pdf", &bytes);
     let listed = listed(&tools, &pdf);
     let drawn: Vec<(u32, u32, &str)> = listed
@@ -712,8 +779,11 @@ fn an_image_drawn_on_ten_pages_is_embedded_once() {
         &sources,
         &PdfOptions::default(),
     )
-    .unwrap();
-    let ten = write_pdf(&vec![page.clone(); 10], &sources, &PdfOptions::default()).unwrap();
+    .unwrap()
+    .bytes;
+    let ten = write_pdf(&vec![page.clone(); 10], &sources, &PdfOptions::default())
+        .unwrap()
+        .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "ten.pdf", &ten);
     let listed = listed(&tools, &pdf);
@@ -789,7 +859,8 @@ fn a_jpeg_keeps_its_bytes_and_a_png_its_pixels() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "images.pdf", &bytes);
     let listed = listed(&tools, &pdf);
@@ -872,7 +943,8 @@ fn an_image_is_drawn_whole_and_clipped_to_its_crop() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "crop.pdf", &bytes);
     let listed = listed(&tools, &pdf);
@@ -931,7 +1003,8 @@ fn an_image_cropped_on_one_side_is_clipped_on_that_side() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "one-side.pdf", &bytes);
     let render = tools.render_rgb(&pdf, 1, 254);
@@ -1007,7 +1080,8 @@ fn an_image_is_clipped_to_its_target_or_its_box_whichever_is_inside() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "targets.pdf", &bytes);
     let render = tools.render_rgb(&pdf, 1, 254);
@@ -1403,7 +1477,8 @@ fn clips_transforms_and_paints_no_golden_draws_draw_as_the_reference_draws_them(
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "exotic.pdf", &bytes);
     let check = tools.run_text(Tool::Qpdf, ["--check".into(), pdf.display().to_string()]);
@@ -1463,8 +1538,12 @@ fn the_same_pages_give_the_same_bytes_and_a_date_only_when_given() {
     let engine = RefCell::new(TextEngine::new());
     let scenes = scenes(&named.document, &engine);
     let sources = PdfSources::new(&named.document);
-    let first = write_pdf(&scenes, &sources, &PdfOptions::default()).unwrap();
-    let second = write_pdf(&scenes, &sources, &PdfOptions::default()).unwrap();
+    let first = write_pdf(&scenes, &sources, &PdfOptions::default())
+        .unwrap()
+        .bytes;
+    let second = write_pdf(&scenes, &sources, &PdfOptions::default())
+        .unwrap()
+        .bytes;
     assert_eq!(first, second);
     let id = |bytes: &[u8]| {
         let text = String::from_utf8_lossy(bytes).into_owned();
@@ -1472,7 +1551,9 @@ fn the_same_pages_give_the_same_bytes_and_a_date_only_when_given() {
         let end = start + text[start..].find(']').unwrap();
         text[start..end].to_owned()
     };
-    let other = write_pdf(&[exotic_scene()], &sources, &PdfOptions::default()).unwrap();
+    let other = write_pdf(&[exotic_scene()], &sources, &PdfOptions::default())
+        .unwrap()
+        .bytes;
     assert_ne!(id(&first), id(&other));
     let created = PdfOptions {
         created: Some(PdfDate {
@@ -1484,8 +1565,8 @@ fn the_same_pages_give_the_same_bytes_and_a_date_only_when_given() {
             second: 9,
         }),
     };
-    let dated = write_pdf(&scenes, &sources, &created).unwrap();
-    assert_eq!(dated, write_pdf(&scenes, &sources, &created).unwrap());
+    let dated = write_pdf(&scenes, &sources, &created).unwrap().bytes;
+    assert_eq!(dated, write_pdf(&scenes, &sources, &created).unwrap().bytes);
     let folder = pdf_support::scratch(test);
     let info = |name: &str, bytes: &[u8]| {
         let pdf = write(&folder, name, bytes);
@@ -1560,8 +1641,9 @@ fn a_page_that_cannot_be_drawn_is_refused_and_the_writer_goes_on() {
     writer.add_page(&page, &PdfSources::new(&whole)).unwrap();
     writer.add_page(&page, &PdfSources::new(&whole)).unwrap();
     assert_eq!(writer.pages(), 2);
-    let bytes = writer.finish().unwrap();
-    assert!(bytes.starts_with(b"%PDF-1.7"));
+    let file = writer.finish().unwrap();
+    assert!(file.bytes.starts_with(b"%PDF-1.7"));
+    assert!(file.notices.is_empty());
 
     let empty = PdfWriter::new(&PdfOptions::default()).finish().unwrap_err();
     assert_eq!((empty.code, empty.page), (PdfErrorCode::NoPages, None));

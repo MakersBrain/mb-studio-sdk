@@ -343,6 +343,53 @@ impl PdfTools {
         Rgb::read_ppm(&file)
     }
 
+    /// The fonts `pdffonts` lists for `pdf`, every page's, each font object
+    /// once (story E4-24).
+    pub fn fonts(&self, pdf: &Path) -> Vec<PdfFont> {
+        let text = self.run_text(Tool::Pdffonts, [pdf]);
+        text.lines()
+            .skip(2)
+            .map(|line| {
+                // The name may hold spaces; the six columns after the type
+                // and encoding are single words, counted from the right.
+                let words: Vec<&str> = line.split_whitespace().collect();
+                let yes = |word: &str| match word {
+                    "yes" => true,
+                    "no" => false,
+                    _ => panic!("pdffonts wrote {word:?} where yes or no goes: {line}"),
+                };
+                let n = words.len();
+                assert!(n >= 8, "a pdffonts line of fewer than 8 columns: {line}");
+                PdfFont {
+                    name: words[0].to_owned(),
+                    kind: words[1..n - 6].join(" "),
+                    encoding: words[n - 6].to_owned(),
+                    embedded: yes(words[n - 5]),
+                    subset: yes(words[n - 4]),
+                    unicode: yes(words[n - 3]),
+                }
+            })
+            .collect()
+    }
+
+    /// The text of page `page` (from 1) of `pdf` as `pdftotext -raw` reads
+    /// it, in the order the page's content draws it (story E4-24).
+    pub fn text(&self, pdf: &Path, page: u32) -> String {
+        let page = page.to_string();
+        let args: Vec<OsString> = vec![
+            "-raw".into(),
+            "-enc".into(),
+            "UTF-8".into(),
+            "-f".into(),
+            page.clone().into(),
+            "-l".into(),
+            page.into(),
+            pdf.into(),
+            "-".into(),
+        ];
+        self.run_text(Tool::Pdftotext, &args)
+    }
+
     /// The bytes of pdftoppm's render of page `page` of `pdf` with `args`,
     /// written next to `pdf` with `name` in its file name.
     fn pdftoppm(&self, pdf: &Path, page: u32, name: &str, args: &[OsString]) -> Vec<u8> {
@@ -367,6 +414,23 @@ impl PdfTools {
         fs::read(&file)
             .unwrap_or_else(|error| panic!("pdftoppm wrote no {}: {error}", file.display()))
     }
+}
+
+/// One font of a PDF, as `pdffonts` lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfFont {
+    /// Its `/BaseFont`, with the six capitals and `+` of a subset's tag.
+    pub name: String,
+    /// Its type, such as `CID TrueType`.
+    pub kind: String,
+    /// Its encoding, such as `Identity-H`.
+    pub encoding: String,
+    /// Whether the PDF holds the font's program.
+    pub embedded: bool,
+    /// Whether the program is a subset of the font's glyphs.
+    pub subset: bool,
+    /// Whether it has a `ToUnicode` map.
+    pub unicode: bool,
 }
 
 /// Whether the value of [`REQUIRE`] asks for every tool: set, and neither

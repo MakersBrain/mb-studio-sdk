@@ -615,7 +615,8 @@ fn a_pdf_of_bitmap_text_shows_the_dots_of_its_thermal_print() {
             &PdfSources::new(&document),
             &PdfOptions::default(),
         )
-        .unwrap_or_else(|error| panic!("{name}: {error}"));
+        .unwrap_or_else(|error| panic!("{name}: {error}"))
+        .bytes;
         let path = folder.join(format!("{name}.pdf"));
         std::fs::write(&path, bytes).unwrap();
         // v5 prints the whole dots of the page, poppler a pixel more where
@@ -721,7 +722,8 @@ fn a_pdf_of_bitmap_text_far_along_a_long_label_keeps_to_its_dots() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let path = pdf_support::scratch(test).join("long.pdf");
     std::fs::write(&path, bytes).unwrap();
     let render = tools.render_grey_aliased(&path, 1, 600);

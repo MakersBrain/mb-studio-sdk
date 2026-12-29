@@ -642,14 +642,19 @@ fn bands(rectangles: &[DotRect]) -> Vec<Band> {
     bands
 }
 
-/// A glyph run: its glyphs' outlines filled in its colour.
+/// A glyph run: text in its face, or its glyphs' outlines filled in its
+/// colour where the face is drawn as outlines.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 fn draw_glyphs(surface: &mut Surface<'_>, run: &crate::scene::GlyphRun, resources: &Resources) {
-    let Some(outlines) = resources.face(&run.font) else {
-        return;
-    };
-    if let Some(path) = path(&outlines.run(run)) {
-        fill_colour(surface, &path, &run.colour);
+    use super::resources::Face;
+    match resources.face(&run.font) {
+        Some(Face::Text(font)) => text::draw(surface, run, font),
+        Some(Face::Outlines(outlines)) => {
+            if let Some(path) = path(&outlines.run(run)) {
+                fill_colour(surface, &path, &run.colour);
+            }
+        }
+        None => {}
     }
 }
 
@@ -657,6 +662,327 @@ fn draw_glyphs(surface: &mut Surface<'_>, run: &crate::scene::GlyphRun, resource
 /// with a glyph run ([`Resources::read`]).
 #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
 fn draw_glyphs(_: &mut Surface<'_>, _: &crate::scene::GlyphRun, _: &Resources) {}
+
+/// Glyph runs as text in their fonts (story E4-24).
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+mod text {
+    use std::ops::Range;
+
+    use krilla::geom::{Point as PdfPoint, Transform as PdfTransform};
+    use krilla::paint::{Fill, FillRule as PdfFillRule};
+    use krilla::surface::Surface;
+    use krilla::text::{Font, GlyphId};
+
+    use crate::scene::{Glyph, GlyphRun, sin_cos};
+
+    use super::super::paint::{Layer, solid};
+
+    /// How far, in micrometres, a glyph may lie off the baseline of the
+    /// first glyph of its group and still be drawn in its text object: a
+    /// nanometre, the scene's rounding, so that only glyphs the layout put
+    /// on one baseline share one.
+    const SAME_BASELINE: f64 = 0.001;
+
+    /// One glyph as krilla shows it: its id, its text, and its place along
+    /// its group's baseline, in ems of the run's size.
+    struct Shown {
+        id: GlyphId,
+        text: Range<usize>,
+        /// Its origin's distance from its group's origin along the
+        /// baseline, in ems.
+        x: f32,
+    }
+
+    impl krilla::text::Glyph for Shown {
+        fn glyph_id(&self) -> GlyphId {
+            self.id
+        }
+
+        fn text_range(&self) -> Range<usize> {
+            self.text.clone()
+        }
+
+        // Every glyph is placed by its offset from its group's origin, so
+        // none moves the pen: krilla positions each from the one before it
+        // by the difference of their offsets less the font's advance, and
+        // no error adds up along a line.
+        fn x_advance(&self, _size: f32) -> f32 {
+            0.0
+        }
+
+        fn x_offset(&self, size: f32) -> f32 {
+            self.x * size
+        }
+
+        fn y_offset(&self, _size: f32) -> f32 {
+            0.0
+        }
+
+        fn y_advance(&self, _size: f32) -> f32 {
+            0.0
+        }
+
+        fn location(&self) -> Option<krilla::surface::Location> {
+            None
+        }
+    }
+
+    /// The text of each glyph of `run`, as a range of bytes of its text: from
+    /// its cluster to the next greater cluster of the run, else to the end
+    /// of its text, as [`Glyph::cluster`] says. A cluster that is not the
+    /// start of a character of the text, which the scene never writes, has
+    /// no text.
+    fn texts(run: &GlyphRun) -> Vec<Range<usize>> {
+        let mut clusters: Vec<usize> = run
+            .glyphs
+            .iter()
+            .filter_map(|glyph| usize::try_from(glyph.cluster).ok())
+            .collect();
+        clusters.sort_unstable();
+        clusters.dedup();
+        run.glyphs
+            .iter()
+            .map(|glyph| {
+                let Ok(start) = usize::try_from(glyph.cluster) else {
+                    return 0..0;
+                };
+                let next = clusters.partition_point(|&cluster| cluster <= start);
+                let end = clusters.get(next).copied().unwrap_or(run.text.len());
+                if start <= end
+                    && run.text.is_char_boundary(start)
+                    && run.text.is_char_boundary(end)
+                {
+                    start..end
+                } else {
+                    0..0
+                }
+            })
+            .collect()
+    }
+
+    /// Glyphs drawn in one text object: consecutive glyphs of the run that
+    /// turn alike and lie on the baseline of the first, whose origin is the
+    /// group's.
+    struct Group {
+        /// The run's glyphs `range` holds.
+        range: Range<usize>,
+        /// The first glyph's origin.
+        origin: (f64, f64),
+        /// The turn, in millidegrees clockwise.
+        rotation: i64,
+    }
+
+    /// Where `glyph` lies in the frame of a group whose origin is `origin`
+    /// and whose baseline turns by the sine and cosine `turn`: along the
+    /// baseline and below it, in micrometres.
+    fn local(glyph: &Glyph, origin: (f64, f64), (sin, cos): (f64, f64)) -> (f64, f64) {
+        let (dx, dy) = (glyph.x - origin.0, glyph.y - origin.1);
+        (dx * cos + dy * sin, dy * cos - dx * sin)
+    }
+
+    /// The groups of `run`'s glyphs, in order.
+    fn groups(run: &GlyphRun) -> Vec<Group> {
+        let mut groups: Vec<Group> = Vec::new();
+        for (index, glyph) in run.glyphs.iter().enumerate() {
+            if let Some(group) = groups.last_mut() {
+                let (_, below) = local(glyph, group.origin, sin_cos(group.rotation));
+                if group.rotation == glyph.rotation && below.abs() <= SAME_BASELINE {
+                    group.range.end = index + 1;
+                    continue;
+                }
+            }
+            groups.push(Group {
+                range: index..index + 1,
+                origin: (glyph.x, glyph.y),
+                rotation: glyph.rotation,
+            });
+        }
+        groups
+    }
+
+    /// The transform of a group's text object: its origin, its turn, then
+    /// the run's slant about its baseline, each point moved right by its
+    /// height above the baseline times the slant, as
+    /// [`GlyphOutlines::run`](crate::scene::GlyphOutlines::run) slants and
+    /// turns a glyph's outline.
+    #[allow(clippy::cast_possible_truncation)]
+    fn transform(group: &Group, slant: f64) -> PdfTransform {
+        let (sin, cos) = sin_cos(group.rotation);
+        // Turned: x' = cos u - sin v, y' = sin u + cos v; slanted first:
+        // u' = u - slant v, the frame's y running down.
+        PdfTransform::from_row(
+            cos as f32,
+            sin as f32,
+            (-slant * cos - sin) as f32,
+            (cos - slant * sin) as f32,
+            group.origin.0 as f32,
+            group.origin.1 as f32,
+        )
+    }
+
+    /// Draws `run` as text in `font`, filled in its colour.
+    #[allow(clippy::cast_possible_truncation)]
+    pub(super) fn draw(surface: &mut Surface<'_>, run: &GlyphRun, font: &Font) {
+        let Some(Layer { paint, opacity }) = solid(&run.colour) else {
+            return;
+        };
+        if run.glyphs.is_empty() || run.size <= 0.0 || !run.size.is_finite() {
+            return;
+        }
+        let texts = texts(run);
+        let slant = f64::from(run.slant) / 1000.0;
+        surface.set_fill(Some(Fill {
+            paint,
+            opacity,
+            rule: PdfFillRule::NonZero,
+        }));
+        surface.set_stroke(None);
+        for group in groups(run) {
+            let turn = sin_cos(group.rotation);
+            let shown: Vec<Shown> = group
+                .range
+                .clone()
+                .map(|index| {
+                    let glyph = &run.glyphs[index];
+                    let (along, _) = local(glyph, group.origin, turn);
+                    Shown {
+                        id: GlyphId::new(glyph.id),
+                        text: texts[index].clone(),
+                        x: (along / run.size) as f32,
+                    }
+                })
+                .collect();
+            surface.push_transform(&transform(&group, slant));
+            surface.draw_glyphs(
+                PdfPoint::from_xy(0.0, 0.0),
+                &shown,
+                font.clone(),
+                &run.text,
+                run.size as f32,
+                false,
+            );
+            surface.pop();
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::ops::Range;
+
+        use super::{groups, texts};
+        use crate::scene::{Colour, Glyph, GlyphRun};
+
+        fn run(text: &str, glyphs: &[(u32, f64, f64, u32, i64)]) -> GlyphRun {
+            GlyphRun {
+                font: String::new(),
+                size: 1_000.0,
+                colour: Colour {
+                    rgba: [0, 0, 0, 255],
+                    spot: None,
+                },
+                slant: 0,
+                glyphs: glyphs
+                    .iter()
+                    .map(|&(id, x, y, cluster, rotation)| Glyph {
+                        id,
+                        x,
+                        y,
+                        cluster,
+                        rotation,
+                    })
+                    .collect(),
+                text: text.to_owned(),
+                alpha: 1000,
+            }
+        }
+
+        /// A glyph's text runs to the next greater cluster, else the end:
+        /// a ligature's glyph takes both characters, two glyphs of one
+        /// cluster share it, and a right-to-left run's clusters fall.
+        #[test]
+        fn each_glyph_s_text_runs_to_the_next_greater_cluster() {
+            let ligature = run(
+                "office",
+                &[
+                    (1, 0.0, 0.0, 0, 0),
+                    (2, 1.0, 0.0, 1, 0),
+                    (3, 2.0, 0.0, 4, 0),
+                    (4, 3.0, 0.0, 5, 0),
+                ],
+            );
+            assert_eq!(texts(&ligature), [0..1, 1..4, 4..5, 5..6]);
+            let marks = run(
+                "e\u{301}x",
+                &[
+                    (1, 0.0, 0.0, 0, 0),
+                    (2, 0.0, 0.0, 0, 0),
+                    (3, 1.0, 0.0, 3, 0),
+                ],
+            );
+            assert_eq!(texts(&marks), [0..3, 0..3, 3..4]);
+            let backwards = run(
+                "abc",
+                &[
+                    (3, 0.0, 0.0, 2, 0),
+                    (2, 1.0, 0.0, 1, 0),
+                    (1, 2.0, 0.0, 0, 0),
+                ],
+            );
+            assert_eq!(texts(&backwards), [2..3, 1..2, 0..1]);
+            // A tab keeps its text and draws no glyph: the glyph before it
+            // carries it.
+            let tab = run("a\tb", &[(1, 0.0, 0.0, 0, 0), (2, 2.0, 0.0, 2, 0)]);
+            assert_eq!(texts(&tab), [0..2, 2..3]);
+            // A cluster inside a character has no text.
+            let inside = run("\u{e9}", &[(1, 0.0, 0.0, 1, 0)]);
+            assert_eq!(texts(&inside), vec![Range { start: 0, end: 0 }]);
+        }
+
+        /// A straight line is one group; a glyph off its baseline, or turned
+        /// otherwise, starts another.
+        #[test]
+        fn a_group_turns_alike_and_keeps_one_baseline() {
+            let line = run(
+                "abc",
+                &[
+                    (1, 0.0, 5.0, 0, 0),
+                    (2, 1.0, 5.0, 1, 0),
+                    (3, 2.0, 5.0, 2, 0),
+                ],
+            );
+            let found: Vec<_> = groups(&line).into_iter().map(|group| group.range).collect();
+            assert_eq!(found, vec![Range { start: 0, end: 3 }]);
+            let raised = run(
+                "abc",
+                &[
+                    (1, 0.0, 5.0, 0, 0),
+                    (2, 1.0, 4.0, 1, 0),
+                    (3, 2.0, 5.0, 2, 0),
+                ],
+            );
+            let found: Vec<_> = groups(&raised)
+                .into_iter()
+                .map(|group| group.range)
+                .collect();
+            assert_eq!(found, [0..1, 1..2, 2..3]);
+            // Two glyphs along a baseline turned a quarter turn, then one
+            // turned otherwise.
+            let turned = run(
+                "abc",
+                &[
+                    (1, 0.0, 0.0, 0, 90_000),
+                    (2, 0.0, 3.0, 1, 90_000),
+                    (3, 0.0, 6.0, 2, 45_000),
+                ],
+            );
+            let found: Vec<_> = groups(&turned)
+                .into_iter()
+                .map(|group| group.range)
+                .collect();
+            assert_eq!(found, [0..2, 2..3]);
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
