@@ -56,6 +56,8 @@ exclude = [
     "/tests/layout.rs",
     "/tests/layout_bitmap.rs",
     "/tests/layout_frame.rs",
+    "/tests/pdf_pages.rs",
+    "/tests/pdf_pages/",
     "/tests/scene_corpus.rs",
     "/tests/scene_text.rs",
     "/tests/scene_text_path.rs",
@@ -350,6 +352,12 @@ required-features = ["text-layout", "v5"]
 [[test]]
 name = "scene_text"
 required-features = ["model", "v5", "text-layout"]
+
+# The PDF backend's pages (story E4-23), on both forks, the corpus's text
+# laid out; the archive leaves the test out.
+[[test]]
+name = "pdf_pages"
+required-features = ["model", "v5", "pdf", "text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's
 # krilla lacks; the archive leaves the test out.

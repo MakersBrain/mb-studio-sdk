@@ -179,7 +179,7 @@ impl Faces {
 /// as v5 unwraps one (`v5/render.rs`, `sfnt_bytes`), the first face of a
 /// collection on its own, any other bytes as they are; given a `name` table
 /// if it has none ([`with_name_table`]).
-fn sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, LayoutErrorCode> {
+pub(super) fn sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, LayoutErrorCode> {
     let bytes = unwrap_woff(bytes)?;
     let bytes = if bytes.starts_with(b"ttcf") {
         first_face(&bytes)?
