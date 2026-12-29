@@ -30,9 +30,11 @@ jobs:
     timeout-minutes: 30
     # The PDF tests (tests/pdf_support in mb-studio-render) skip where a PDF
     # tool is missing; here, where the tools are installed, a missing one
-    # fails them instead (story E4-47).
+    # fails them instead (story E4-47). The barcode scan test
+    # (tests/barcode_scan.rs) does the same for zbar's zbarimg.
     env:
       MB_STUDIO_REQUIRE_PDF_TOOLS: 1
+      MB_STUDIO_REQUIRE_SCAN_TOOLS: 1
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - id: toolchain
@@ -69,12 +71,13 @@ jobs:
           cargo clippy --manifest-path tools/generate-types/Cargo.toml --all-targets --locked -- -D warnings
           cargo run --manifest-path tools/generate-types/Cargo.toml --locked -- --check
       # Ghostscript, poppler's tools (pdfinfo, pdffonts, pdftotext, pdftoppm,
-      # pdfimages) and qpdf, which the PDF tests check their files with.
-      - name: Install the PDF tools
+      # pdfimages) and qpdf, which the PDF tests check their files with, and
+      # zbar's zbarimg, which the barcode scan test reads the barcodes with.
+      - name: Install the PDF tools and zbar
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends ghostscript poppler-utils qpdf
-          dpkg-query --show ghostscript poppler-utils qpdf
+          sudo apt-get install --yes --no-install-recommends ghostscript poppler-utils qpdf zbar-tools
+          dpkg-query --show ghostscript poppler-utils qpdf zbar-tools
       # mb-studio-render's tests that need mb-printer-core build it from the
       # git revision of mb-printer-sdk main that Cargo.lock names.
       - run: cargo test --workspace --all-features --locked

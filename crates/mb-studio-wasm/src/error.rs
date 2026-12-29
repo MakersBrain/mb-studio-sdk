@@ -162,7 +162,9 @@ pub enum ErrorCode {
     PrintTooLarge,
     // Story E3-05.
     /// `export.unsupported`: an export to a format the module does not
-    /// write yet, `svg` or `cut` (story E3-05), until E4 and E6b.
+    /// write yet (story E3-05): `cut`, until E6b, and `svg` in a build
+    /// without the Studio module's text layout; the Studio module writes
+    /// `svg` from story E4-29.
     ExportUnsupported,
     // Story E3-21.
     /// `render.unsupported`: a valid v6 document that the module cannot

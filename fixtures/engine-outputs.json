@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "The outputs of a v6 document (story E3-05) against the native code, for the Node and Chromium runs of @makersbrain/studio-sdk: crates/mb-studio-wasm/tests/engine_outputs.rs holds the native functions to today's PDFs (fixtures/engine-outputs-today.json), to the v5 exports and to the documents, and wasm-node-equivalence.cjs and browser-equivalence.html hold the module to the SHA-256 of what each call returns natively: the bytes of an export, the UTF-8 of a plan. documents.template is the template golden (tools/convert-v5/fixtures/expected/template.mbs.json) with a third record, a label-sheet profile of 3 x 12 labels of 60 x 22 mm on A4 from slot 1, and a pdf profile without dpi. Arguments are {\"$document\": name}, the JSON of a document here, as bytes; {\"$file\": path}, a file's bytes; and {\"$json\": value}, the value's JSON text.",
+  "description": "The outputs of a v6 document (story E3-05) against the native code, for the Node and Chromium runs of @makersbrain/studio-sdk: crates/mb-studio-wasm/tests/engine_outputs.rs holds the native functions to today's PDFs (fixtures/engine-outputs-today.json), to the v5 exports and to the documents, and wasm-node-equivalence.cjs and browser-equivalence.html hold the module to the SHA-256 of what each call returns natively: the bytes of an export, the UTF-8 of a plan; an SVG export (story E4-29) is the first written from the page's scene. documents.template is the template golden (tools/convert-v5/fixtures/expected/template.mbs.json) with a third record, a label-sheet profile of 3 x 12 labels of 60 x 22 mm on A4 from slot 1, and a pdf profile without dpi. Arguments are {\"$document\": name}, the JSON of a document here, as bytes; {\"$file\": path}, a file's bytes; and {\"$json\": value}, the value's JSON text.",
   "documents": {
     "template": {
       "createdAt": "2026-12-21T09:00:00.000Z",
@@ -392,6 +392,64 @@
       "export": "exportDocument",
       "name": "a PNG of a converted golden with images",
       "sha256": "5419062b48e024825390b804ca6480056857a9aa98f326ddca12209121fc8787"
+    },
+    {
+      "args": [
+        {
+          "$document": "template"
+        },
+        {
+          "$json": {
+            "format": "svg",
+            "profile": "pdf",
+            "records": {
+              "indices": [
+                1
+              ]
+            }
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "an SVG of the second record through the pdf profile",
+      "sha256": "428eff312ac044c643fefaee553e915917e774f647412f3ee8535e2f25dd5a58"
+    },
+    {
+      "args": [
+        {
+          "$file": "tools/convert-v5/fixtures/expected/elements.mbs.json"
+        },
+        {
+          "$json": {
+            "format": "svg",
+            "profile": "thermal"
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "an SVG of a converted golden with every element type",
+      "sha256": "30424895d96987b6f83c759b101a290c25c5bce82a42f5867e52eca51f17c46b"
+    },
+    {
+      "args": [
+        {
+          "$file": "fixtures/v6/valid/price-tags-batch.json"
+        },
+        {
+          "$json": {
+            "format": "svg",
+            "profile": "o-a4",
+            "records": {
+              "indices": [
+                1
+              ]
+            }
+          }
+        }
+      ],
+      "export": "exportDocument",
+      "name": "an SVG of the second record of a valid document with text in an outline face, through its label-sheet profile",
+      "sha256": "5f3cadd61220b1b50f410d515ce434480b670b9e7d43474579e2782429c90c22"
     },
     {
       "args": [

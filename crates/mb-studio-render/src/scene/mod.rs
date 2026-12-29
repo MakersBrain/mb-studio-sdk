@@ -517,10 +517,9 @@ pub use error::{SceneError, SceneErrorCode};
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 pub use glyphs::GlyphOutlines;
 pub use image::{DecodedImage, ImageCache, decode_image};
-// For the backends (story E4-23): a resource's bytes as the scene read
-// them, and the sines and cosines a rotation is drawn with, so that every
-// backend turns an element alike.
-#[cfg(all(feature = "pdf", mb_studio_forks))]
+// For the backends (stories E4-23 and E4-29): a resource's bytes as the
+// scene read them, and the sines and cosines a rotation is drawn with, so
+// that every backend turns an element alike.
 pub(crate) use media::resource_bytes;
 #[cfg(all(feature = "pdf", mb_studio_forks))]
 pub(crate) use paint::sin_cos;

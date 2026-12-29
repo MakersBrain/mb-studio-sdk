@@ -1465,6 +1465,85 @@ These changes make the first release, 0.1.0.
   functions more and none of the backend's code or error texts (`npm run
   build` from git archives of main at 50989da and of this change, with the
   build stamp `unknown`).
+- `mb-studio-render` writes SVG pages from page scenes (story E4-29):
+  `backend::svg`, with `model` and `v5` and no fork, writes a `PageScene`
+  as one SVG of the page, sized in millimetres, its `viewBox` the bleed
+  box (`write_svg`, with `SvgSources` naming the document, the resource
+  store, with `text-layout` the text engine, and the stored page whose
+  template expressions the codes keep). Shapes are the SVG elements of
+  their kinds with their fill rules, caps, joins, miter limits and dashes;
+  gradients and patterns are in `<defs>` in `userSpaceOnUse` units at the
+  scene's page-space points (decision 18), each gradient's stops split
+  into eight as today's export splits them (E4-50), an ellipse that is no
+  circle written as the unit circle and a `gradientTransform`; clips are
+  clip paths, and a union holding an intersection or an even-odd path a
+  mask, since librsvg reads the `clip-rule` of a clip path's first child
+  alone. Each element's
+  group carries the element's alpha as `opacity`, the compositing unit of
+  decision 9 after E4-04's review, a colour's alpha its `fill-opacity`,
+  `stroke-opacity` or `stop-opacity`, and a placed SVG's own opacity a
+  `<g opacity>` inside it. Images are data URLs of their PNG or JPEG
+  bytes, checked by their signature and encoded again, seen through a
+  nested viewport over their crop in a group clipped to the same box, as
+  Inkscape 1.4 does not clip a nested viewport, and defined once when
+  drawn twice; a placed SVG is written as the scene holds it, never as its
+  markup. Each
+  QR code and barcode carries the `data-mb` markers today's export writes
+  and today's import reads (`formats/svg-export.ts`, `formats/imports.ts`).
+  Bitmap text is its dots at their size on the grid of its dpi, and glyph
+  runs are their outlines until story E4-30. A round trim is not clipped,
+  where today's export clips a round page to it: the bleed shows, as in
+  the PDF, and a design tool keeps it. The same scene gives the same
+  bytes, and each id begins with `mb-` and eight hex digits of the SHA-256
+  of the page's own markup, so that two pages inlined in one document
+  share none. Errors are the internal codes `svg.page_size`,
+  `svg.resource_missing` and `svg.resource` with the element's index. The
+  crate archive keeps the module; without `text-layout` it refuses a page
+  with a glyph run. `backend::geometry` holds what both backends draw from
+  (a path's box, the grid of bitmap text and its bands of rows, a radial
+  gradient's ellipse), moved from the PDF backend unchanged;
+  `layout::face_sfnt` and `scene::resource_bytes` are built without `pdf`.
+  `tests/svg_pages.rs` holds resvg's render of every page of the 18
+  goldens, `fixtures/v6/valid` and the shape sampler at 4 pixels a
+  millimetre to poppler's render of the PDF backend's page of the same
+  scene, which stands in for story E4-18's render and shares no code with
+  this backend, within E4-23's tolerance (at most 3, 53.4 and 3.8 % on the
+  corpus with poppler 26.06 and resvg 0.45.1), and checks every gradient's
+  units and points against the scene; a page of the clips, transforms and
+  paints no golden draws, with an image drawn three times and defined
+  once and a cover image past its box, is held to it on the page and in
+  each gradient's, union's and image's box; where Inkscape is on `PATH`
+  (`MB_STUDIO_REQUIRE_INKSCAPE` makes it required; CI has none), its render
+  of every page but the sampler's `paints`, whose dashed square's first
+  corner Inkscape 1.4.4 fills, is held to poppler's the same way. It reads
+  each code's group back with today's reader, written again in
+  `tests/svg_pages/reader.rs`
+  (today's reader takes one code per graphic, and refuses a barcode's
+  drawn human-readable line and a fitted QR code's white square, which
+  story E5-15's reader is to read), and holds every SVG, and those of
+  hostile placed SVGs and code data, to an allow-list of elements and
+  attributes with no script, no reference outside the file and no placed
+  SVG's markup (`tests/svg_pages/safety.rs`). `exportDocument` writes
+  `svg` in the Studio module: one page of at most one record, once, built
+  through the profile with the module's text engine and store, its codes'
+  template expressions from the stored page; a scene that cannot be built
+  takes the projection's codes at the element. The PDF module, without the
+  text layout, still refuses it with `export.unsupported`, and both refuse
+  `cut`. `fixtures/engine-errors.json` loses its `svg` case, and
+  `fixtures/engine-outputs.json` gains three SVG calls for the Node and
+  Chromium runs; no golden, scene record or thermal record changes. The
+  SHA-256 of its call "an SVG of a converted golden with every element
+  type", whose page holds the Code 39 `MB-42`, is recorded with the fixed
+  Code 39 table (see Fixed; `UPDATE_ENGINE_OUTPUTS`), and no other call
+  changes with it.
+  The Studio module, which now reaches `scene::build_page` and
+  `backend::svg`, goes from 4,837,151 to 5,028,588 bytes raw and from
+  1,397,974 to 1,460,590 brotli, within story E2-05's ceilings and under
+  spike S3's trigger, with no new crate; the PDF module keeps its
+  3,497,039 bytes raw and 1,328,623 brotli (CI's `npm run build` of main
+  at a577589 and of this change at 41c5ec6, each stamped with its commit;
+  local builds, stamped `unknown`, gave brotli sizes 590 to 1,227 bytes
+  away from CI's).
 - `mb-studio-render` lays out a story that mixes the built-in bitmap face
   with an outline face (story E4-51), which was `layout.bitmap_pending`.
   `layout_frame` lays it out with parley at the frame's dpi
@@ -1550,6 +1629,63 @@ These changes make the first release, 0.1.0.
   still wraps. No corpus document or record has the case.
 
 ### Fixed
+
+- Printed Code 39 barcodes now scan. The Code 39 table listed `*`, the start
+  and stop character, last, where the standard and the patterns beside it
+  put it after the space, so five characters printed another's pattern: `*`
+  printed as `%`, `$` as `*`, `/` as `$`, `+` as `/` and `%` as `+`. Every
+  Code 39 therefore started and stopped with `%`, and no scanner read one:
+  zbar reads none of them, while it reads the SDK's EAN-13, UPC-A and Code
+  128. That reached the thermal print, its preview and the PNG and PDF
+  exports, in the v5 renderer and the scene alike, in every version: the
+  table came with the first v5 renderer in mb-printer-sdk, so mb-studio-sdk
+  0.1.0 and every build of `main` before this change have it, and so does
+  mb-printer-cli, which pins this SDK, until it moves its pin past this
+  change. The table now follows the standard's order, and every Code 39
+  starts and stops with `*` and prints each character as the standard draws
+  it. A barcode keeps its width, since every Code 39 character is 15
+  modules: only the bars inside its first and last character, and inside any
+  `$`, `/`, `+` and `%`, move. Data that holds `*` is now refused, as a
+  character Code 39 does not have is, with the text `unsupported Code 39
+  character * (the start and stop character)`, so `render.barcode` from the
+  Studio module and `scene.barcode` from the scene; before, it printed as
+  `%`, and with the fixed table it would print a stop inside the barcode.
+  `codes/barcode.rs` holds all 44 characters to the standard's table,
+  written out in the test, and `tests/barcode_scan.rs` draws Code 39s that
+  hold every character but `*`, with EAN-13, UPC-A and Code 128 as controls,
+  at 203 and 300 dpi through the projection onto v5 and through the scene:
+  it reads the start, the stop and the five characters from the dots, and
+  has zbar's `zbarimg` read every barcode's PNG as its data. That scan skips
+  where `zbarimg` is not on `PATH` and fails there with
+  `MB_STUDIO_REQUIRE_SCAN_TOOLS` set, as CI's `rust-tests` job now sets it
+  after installing Ubuntu's `zbar-tools`. `tests/v5_render.rs`,
+  `tests/scene_codes.rs` and a new case of `fixtures/engine-errors.json`
+  check the refusal.
+- This deliberately changes the thermal bytes of every label with a Code
+  39, and the records of such labels are written again, each with its own
+  switch: the `editor`, `saved` and `v6` rasters of `elements` in
+  `tools/convert-v5/fixtures/expected/elements.thermal.json`
+  (`UPDATE_THERMAL_RECORDS`; 1,120 more dots each, at the same 719 by 384
+  dots), the 33 plan records of `v5/elements`, `golden/codes` and
+  `thermal-plan/tape-12mm` in `fixtures/thermal-plan/records.json` whose
+  label prints (`UPDATE_THERMAL_PLANS`; each head raster keeps its size),
+  the three plans of `v5/elements` in `fixtures/engine-print.json`
+  (`UPDATE_ENGINE_PRINT`), the `elements` page and those three records in
+  `fixtures/engine-scene.json` (`UPDATE_SCENE_RECORDS`), the `elements`
+  page of `fixtures/engine-v6.json` (`UPDATE_ENGINE_V6`), the Code 39's
+  modules in `crates/mb-studio-render/fixtures/scene/corpus/elements.json`
+  (`UPDATE_SCENES`; 111 modules before and after), and the SHA-256 of the
+  `codes` case of `fixtures/wasm/render-goldens.json` and of its copy in
+  `crates/mb-studio-render/fixtures/wasm/`. `fixtures/rebaseline-e4.json`
+  stays empty: it lists only where the scene prints other dots than the
+  projection path, and the two print the fixed Code 39 alike. The PDF
+  import's input, `fixtures/pdf-import/render-goldens.pdf`, keeps its
+  bytes. No API or error code changes, and EAN-13, UPC-A and Code 128 print
+  the same bytes as before. The Studio module goes from 4,837,151 bytes raw
+  and 1,397,974 brotli to 4,837,401 and 1,397,990, 250 bytes raw and 16
+  brotli more; the PDF module keeps its 3,497,039 bytes raw and 1,328,623
+  brotli (CI's `npm run build` of main at a577589 and of this change at
+  254b954, each stamped with its commit).
 
 - The v5 renderer draws a rotated element whole (story E3-21b, decisions 17
   and 19 of the E3 stories). It drew a rotated part on a layer the size of

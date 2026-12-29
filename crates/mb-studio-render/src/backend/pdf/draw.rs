@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! A scene's items drawn on a PDF page.
 
-use std::collections::BTreeMap;
-
 use krilla::geom::{Path, PathBuilder, Rect as PdfRect, Size, Transform as PdfTransform};
 use krilla::mask::{Mask, MaskType};
 use krilla::num::NormalizedF32;
@@ -11,13 +9,14 @@ use krilla::paint::{
 };
 use krilla::surface::Surface;
 
+use crate::backend::geometry::{Area, bands, bitmap_pitch, commands_area};
 use crate::scene::{
     BitmapText, Cap, Clip, Colour, DotRect, FillRule, Group, Image, Item, Join, PageScene, Paint,
-    PathCommand, Point, Rect, Shape, Stroke, Transform, sin_cos,
+    PathCommand, Rect, Shape, Stroke, Transform, sin_cos,
 };
 
 use super::POINTS_PER_MICROMETRE;
-use super::paint::{Area, Layer, layers, solid};
+use super::paint::{Layer, layers, solid};
 use super::resources::Resources;
 
 /// Draws `scene` on the page `surface` draws, whose size is the scene's
@@ -333,39 +332,6 @@ fn stroke_area(area: Area, stroke: &Stroke) -> Area {
     }
 }
 
-/// The box of every point of `commands`, their control points included.
-fn commands_area(commands: &[PathCommand]) -> Option<Area> {
-    let mut area: Option<Area> = None;
-    let mut add = |point: Point| {
-        let grown = area.get_or_insert(Area {
-            left: point.x,
-            top: point.y,
-            right: point.x,
-            bottom: point.y,
-        });
-        grown.left = grown.left.min(point.x);
-        grown.top = grown.top.min(point.y);
-        grown.right = grown.right.max(point.x);
-        grown.bottom = grown.bottom.max(point.y);
-    };
-    for command in commands {
-        match *command {
-            PathCommand::MoveTo(to) | PathCommand::LineTo(to) => add(to),
-            PathCommand::QuadTo(control, to) => {
-                add(control);
-                add(to);
-            }
-            PathCommand::CubicTo(first, second, to) => {
-                add(first);
-                add(second);
-                add(to);
-            }
-            PathCommand::Close => {}
-        }
-    }
-    area
-}
-
 /// Fills `path` with each layer of `paint`.
 fn fill(
     surface: &mut Surface<'_>,
@@ -539,21 +505,6 @@ fn draw_bitmap(surface: &mut Surface<'_>, text: &BitmapText) {
     }
 }
 
-/// The pitch of the grid bitmap text of dot `dot` lies on, in micrometres:
-/// that of the dpi it was laid out at. `dot` is that pitch rounded to a
-/// thousandth of a micrometre, which over a page would draw the grid a
-/// fraction of a dot away from that dpi's pixels: at 600 dpi, past the
-/// inset within 4 cm. A dot that is no dpi's, a barcode's own, is its own
-/// pitch.
-fn bitmap_pitch(dot: f64) -> f64 {
-    let dpi = (25_400.0 / dot).round();
-    if dpi >= 1.0 && (25_400.0 / dpi - dot).abs() <= 0.0005 {
-        25_400.0 / dpi
-    } else {
-        dot
-    }
-}
-
 /// The union of the dots `rectangles` light, on a grid of `pitch`
 /// micrometres, as rectangles, each its left, top, right and bottom edge
 /// in micrometres: by rows of dots, each run of lit dots of a band of rows
@@ -599,47 +550,6 @@ fn bitmap_outline(rectangles: &[DotRect], pitch: f64) -> Vec<[f64; 4]> {
         }
     }
     outline
-}
-
-/// Rows of dots `top` to `bottom` that light the same `runs`: each a left
-/// and a right edge in dots, in order, apart.
-#[derive(Debug, PartialEq)]
-struct Band {
-    top: i64,
-    bottom: i64,
-    runs: Vec<(i64, i64)>,
-}
-
-/// The dots `rectangles` light, which may overlap, as bands of rows in
-/// order.
-fn bands(rectangles: &[DotRect]) -> Vec<Band> {
-    let mut rows: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for rect in rectangles {
-        let right = rect.x.saturating_add(rect.width);
-        for row in rect.y..rect.y.saturating_add(rect.height) {
-            rows.entry(row).or_default().push((rect.x, right));
-        }
-    }
-    let mut bands: Vec<Band> = Vec::new();
-    for (row, mut spans) in rows {
-        spans.sort_unstable();
-        let mut runs: Vec<(i64, i64)> = Vec::with_capacity(spans.len());
-        for (left, right) in spans {
-            match runs.last_mut() {
-                Some(last) if left <= last.1 => last.1 = last.1.max(right),
-                _ => runs.push((left, right)),
-            }
-        }
-        match bands.last_mut() {
-            Some(band) if band.bottom == row && band.runs == runs => band.bottom = row + 1,
-            _ => bands.push(Band {
-                top: row,
-                bottom: row + 1,
-                runs,
-            }),
-        }
-    }
-    bands
 }
 
 /// A glyph run: its glyphs' outlines filled in its colour.

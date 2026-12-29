@@ -43,15 +43,27 @@ pub(crate) fn modules(symbology: Symbology, data: &str) -> Result<Vec<bool>, Bar
     }
 }
 
+/// Code 39: the data, upper-cased, between the start and stop character
+/// `*`, which the data cannot hold. A character's pattern gives its nine
+/// elements, bar first, from its highest bit of nine: a set bit is a wide
+/// element, three modules, a clear one a narrow one; a narrow space follows
+/// every character but the last.
 fn code39(data: &str) -> Result<Vec<bool>, BarcodeError> {
-    const CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*";
+    // The standard's order, which `PAT` follows: `*` comes after the space.
+    const CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. *$/+%";
     const PAT: [u16; 44] = [
         0x034, 0x121, 0x061, 0x160, 0x031, 0x130, 0x070, 0x025, 0x124, 0x064, 0x109, 0x049, 0x148,
         0x019, 0x118, 0x058, 0x00d, 0x10c, 0x04c, 0x01c, 0x103, 0x043, 0x142, 0x013, 0x112, 0x052,
         0x007, 0x106, 0x046, 0x016, 0x181, 0x0c1, 0x1c0, 0x091, 0x190, 0x0d0, 0x085, 0x184, 0x0c4,
         0x094, 0x0a8, 0x0a2, 0x08a, 0x02a,
     ];
-    let full = format!("*{}*", data.to_ascii_uppercase());
+    let data = data.to_ascii_uppercase();
+    if data.contains('*') {
+        return Err(BarcodeError(
+            "unsupported Code 39 character * (the start and stop character)".into(),
+        ));
+    }
+    let full = format!("*{data}*");
     let mut out = Vec::new();
     for (ch_i, ch) in full.chars().enumerate() {
         let idx = CHARS
@@ -167,5 +179,111 @@ mod tests {
             "unsupported Code 39 character {"
         );
         assert!(!refused(Symbology::Code128, "é").to_string().is_empty());
+    }
+
+    /// Code 39's 44 characters as the standard draws them, each with its
+    /// nine elements, bar first: `n` narrow, `w` wide. Written out from the
+    /// standard's table, not from `PAT`.
+    const CODE39: [(char, &str); 44] = [
+        ('0', "nnnwwnwnn"),
+        ('1', "wnnwnnnnw"),
+        ('2', "nnwwnnnnw"),
+        ('3', "wnwwnnnnn"),
+        ('4', "nnnwwnnnw"),
+        ('5', "wnnwwnnnn"),
+        ('6', "nnwwwnnnn"),
+        ('7', "nnnwnnwnw"),
+        ('8', "wnnwnnwnn"),
+        ('9', "nnwwnnwnn"),
+        ('A', "wnnnnwnnw"),
+        ('B', "nnwnnwnnw"),
+        ('C', "wnwnnwnnn"),
+        ('D', "nnnnwwnnw"),
+        ('E', "wnnnwwnnn"),
+        ('F', "nnwnwwnnn"),
+        ('G', "nnnnnwwnw"),
+        ('H', "wnnnnwwnn"),
+        ('I', "nnwnnwwnn"),
+        ('J', "nnnnwwwnn"),
+        ('K', "wnnnnnnww"),
+        ('L', "nnwnnnnww"),
+        ('M', "wnwnnnnwn"),
+        ('N', "nnnnwnnww"),
+        ('O', "wnnnwnnwn"),
+        ('P', "nnwnwnnwn"),
+        ('Q', "nnnnnnwww"),
+        ('R', "wnnnnnwwn"),
+        ('S', "nnwnnnwwn"),
+        ('T', "nnnnwnwwn"),
+        ('U', "wwnnnnnnw"),
+        ('V', "nwwnnnnnw"),
+        ('W', "wwwnnnnnn"),
+        ('X', "nwnnwnnnw"),
+        ('Y', "wwnnwnnnn"),
+        ('Z', "nwwnwnnnn"),
+        ('-', "nwnnnnwnw"),
+        ('.', "wwnnnnwnn"),
+        (' ', "nwwnnnwnn"),
+        ('*', "nwnnwnwnn"),
+        ('$', "nwnwnwnnn"),
+        ('/', "nwnwnnnwn"),
+        ('+', "nwnnnwnwn"),
+        ('%', "nnnwnwnwn"),
+    ];
+
+    /// The modules of a character's elements, `1` for a bar: a wide element
+    /// three modules, a narrow one one.
+    fn elements(pattern: &str) -> String {
+        pattern
+            .chars()
+            .enumerate()
+            .map(|(index, width)| {
+                let module = if index % 2 == 0 { "1" } else { "0" };
+                module.repeat(if width == 'w' { 3 } else { 1 })
+            })
+            .collect()
+    }
+
+    /// Every Code 39 starts and stops with `*` (0x094 in `PAT`), and each
+    /// character the data can hold is the standard's, upper-cased. The old
+    /// table drew `*` as `%`, and `$`, `/`, `+` and `%` as `*`, `$`, `/` and
+    /// `+`, so no scanner read it.
+    #[test]
+    fn code39_draws_the_standard_s_characters_between_star_and_star() {
+        let star = elements("nwnnwnwnn");
+        assert_eq!(star, "100010111011101");
+        let code39 = |data: &str| bits(&modules(Symbology::Code39, data).unwrap());
+        assert_eq!(code39(""), format!("{star}0{star}"));
+        for (character, pattern) in CODE39 {
+            if character == '*' {
+                continue;
+            }
+            let expected = format!("{star}0{}0{star}", elements(pattern));
+            assert_eq!(code39(&character.to_string()), expected, "{character:?}");
+            let lower = character.to_ascii_lowercase().to_string();
+            assert_eq!(code39(&lower), expected, "{lower:?}");
+        }
+        let data = "A$B/C+D%E MB-4.2";
+        let expected: Vec<String> = format!("*{data}*")
+            .chars()
+            .map(|character| {
+                let (_, pattern) = CODE39.iter().find(|(c, _)| *c == character).unwrap();
+                elements(pattern)
+            })
+            .collect();
+        assert_eq!(code39(data), expected.join("0"));
+    }
+
+    /// `*` is the start and stop character: data that holds one is refused,
+    /// as a character Code 39 does not have is.
+    #[test]
+    fn code39_refuses_a_star_in_the_data() {
+        for data in ["*", "A*B", "*MB-42*", "mb*"] {
+            assert_eq!(
+                modules(Symbology::Code39, data).unwrap_err().to_string(),
+                "unsupported Code 39 character * (the start and stop character)",
+                "{data:?}"
+            );
+        }
     }
 }

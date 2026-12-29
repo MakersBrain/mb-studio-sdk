@@ -304,8 +304,9 @@ pub fn project_for_print(
 // Story E3-05.
 /// `Engine.export` (story E3-05): the file that `requestJson`
 /// (`ExportRequest`) asks for of a v6 document given as the bytes of its
-/// JSON: a batch PDF, the PDF of a label sheet, or a PNG. Throws a
-/// `StudioError` when it fails, `export.unsupported` for `svg` and `cut`.
+/// JSON: a batch PDF, the PDF of a label sheet, a PNG, or the SVG of a page
+/// (story E4-29). Throws a `StudioError` when it fails, `export.unsupported`
+/// for `cut`.
 #[wasm_bindgen(js_name=exportDocument)]
 pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue> {
     super::export_document(document, request_json).map_err(wire)

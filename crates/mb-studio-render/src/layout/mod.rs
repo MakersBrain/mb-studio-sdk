@@ -348,11 +348,11 @@ impl TextEngine {
 }
 
 /// The sfnt face in a font resource's bytes, as an engine reads it
-/// ([`TextEngine::face_data`]): for the PDF backend, which draws a scene's
-/// glyph runs from the document's fonts when the engine that laid them out
-/// is not lent to it (story E4-23). `None` when the bytes hold no face the
-/// engine reads.
-#[cfg(all(feature = "v5", feature = "pdf"))]
+/// ([`TextEngine::face_data`]): for the PDF and SVG backends, which draw a
+/// scene's glyph runs from the document's fonts when the engine that laid
+/// them out is not lent to them (stories E4-23 and E4-29). `None` when the
+/// bytes hold no face the engine reads.
+#[cfg(all(feature = "model", feature = "v5"))]
 pub(crate) fn face_sfnt(bytes: Vec<u8>) -> Option<Vec<u8>> {
     fonts::sfnt(bytes).ok()
 }

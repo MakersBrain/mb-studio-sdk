@@ -1498,6 +1498,62 @@
       }
     },
     {
+      "name": "Code 39 data that hold its start and stop character",
+      "export": "renderPacked",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "data": "e2-36-marker*",
+                "id": "e2-36-marker",
+                "symbology": "code39",
+                "transform": {
+                  "height": 3500,
+                  "width": 9000,
+                  "x": 500,
+                  "y": 500
+                },
+                "type": "barcode",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid barcode data: unsupported Code 39 character * (the start and stop character)",
+      "error": {
+        "version": 1,
+        "code": "render.barcode",
+        "message": "A barcode's data cannot be encoded in its barcode type."
+      }
+    },
+    {
       "name": "QR code data that is too long",
       "export": "renderPdf",
       "args": [
@@ -5082,28 +5138,6 @@
           "bytes": 712,
           "limitBytes": 100
         }
-      }
-    },
-    {
-      "name": "an svg export of a v6 document",
-      "export": "exportDocument",
-      "args": [
-        {
-          "$utf8": "e2-36-marker"
-        },
-        {
-          "$json": {
-            "format": "svg",
-            "profile": "e2-36-marker"
-          }
-        }
-      ],
-      "native": true,
-      "text": "the svg export is not written until E4",
-      "error": {
-        "version": 1,
-        "code": "export.unsupported",
-        "message": "This export format is not available yet."
       }
     },
     {
