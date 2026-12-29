@@ -46,7 +46,7 @@ pub struct Comparison {
     flat: (u8, (u32, u32)),
     /// The largest difference of the averaged renders, and where.
     blurred: (f64, (u32, u32)),
-    /// The share of the page where the averaged renders differ by more
+    /// The share of the region where the averaged renders differ by more
     /// than 16.
     blurred_share: f64,
 }
@@ -59,9 +59,22 @@ const BLURRED_TOLERANCE: f64 = 64.0;
 const BLURRED_SHARE: f64 = 0.05;
 
 impl Comparison {
+    /// The comparison of the whole page.
     pub fn of(poppler: &Rgb, svg: &Pixmap) -> Comparison {
+        let region = [0, 0, svg.width(), svg.height()];
+        Comparison::within(poppler, svg, region)
+    }
+
+    /// The comparison of the pixels of `region`, its left, top, right and
+    /// bottom edges in pixels, each render averaged with the pixels about
+    /// it, inside or outside the region, as E4-23's review compares each
+    /// element's box.
+    pub fn within(poppler: &Rgb, svg: &Pixmap, region: [u32; 4]) -> Comparison {
         let (width, height) = (svg.width(), svg.height());
         assert_eq!((poppler.width, poppler.height), (width, height));
+        let [left, top, right, bottom] = region;
+        let (right, bottom) = (right.min(width), bottom.min(height));
+        assert!(left < right && top < bottom, "{region:?}");
         let renders: [Vec<[u8; 3]>; 2] = [
             (0..height)
                 .flat_map(|y| (0..width).map(move |x| poppler.at(x, y)))
@@ -121,8 +134,8 @@ impl Comparison {
             blurred_share: 0.0,
         };
         let mut over = 0;
-        for y in 0..height {
-            for x in 0..width {
+        for y in top..bottom {
+            for x in left..right {
                 if flat(&renders[0], x, y) && flat(&renders[1], x, y) {
                     let difference = distance(renders[0][at(x, y)], renders[1][at(x, y)]);
                     if difference > comparison.flat.0 {
@@ -143,13 +156,19 @@ impl Comparison {
                 }
             }
         }
-        comparison.blurred_share = f64::from(over) / f64::from(width * height);
+        comparison.blurred_share = f64::from(over) / f64::from((right - left) * (bottom - top));
         comparison
     }
 
+    /// Within every tolerance.
     pub fn within_tolerance(&self) -> bool {
-        self.flat.0 <= FLAT_TOLERANCE
-            && self.blurred.0 <= BLURRED_TOLERANCE
-            && self.blurred_share <= BLURRED_SHARE
+        self.within_tolerance_in_a_box() && self.blurred_share <= BLURRED_SHARE
+    }
+
+    /// Within the tolerance but for the share, for a region drawn over with
+    /// a dense gradient, whose stops jump at each period: a box about one
+    /// element.
+    pub fn within_tolerance_in_a_box(&self) -> bool {
+        self.flat.0 <= FLAT_TOLERANCE && self.blurred.0 <= BLURRED_TOLERANCE
     }
 }

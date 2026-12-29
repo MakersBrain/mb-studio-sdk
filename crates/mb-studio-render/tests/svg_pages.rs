@@ -856,9 +856,10 @@ fn square(x: f64, y: f64, side: f64, paint: Value, alpha: u16) -> Value {
 /// clipped to the intersection of a rectangle and an even-odd path, one to
 /// the union of a rectangle and an intersection (a mask), an image group's
 /// matrix, a placed SVG's own opacity inside a translucent element, radial
-/// gradients of an ellipse with a focus that repeat and reflect, a linear
-/// one that repeats, dashes with an offset, a translucent stop between
-/// opaque ones, and a background in a bleed.
+/// gradients of an ellipse with a focus that repeat and reflect, in a fill
+/// and in an outline, a linear one that repeats, dashes with an offset, a
+/// gradient from opaque to translucent, one clipped to the union of a
+/// rectangle and an even-odd path with a hole, and a background in a bleed.
 fn exotic_scene() -> PageScene {
     let solid = |colour: &str| json!({"type": "solid", "colour": colour});
     let point = |x: f64, y: f64| json!({"x": x, "y": y});
@@ -978,15 +979,51 @@ fn exotic_scene() -> PageScene {
                 "type": "group", "element": 8,
                 "items": [{
                     "type": "shape",
-                    "bounds": {"x": 30000.0, "y": 52000.0, "width": 30000.0, "height": 6000.0},
+                    "bounds": {"x": 46000.0, "y": 52000.0, "width": 20000.0, "height": 6000.0},
                     "geometry": {"kind": "rect", "radius": 2000.0},
                     "fill": {
-                        "type": "axial", "start": point(30000.0, 52000.0),
-                        "end": point(60000.0, 52000.0), "spread": "pad", "stops": [
+                        "type": "axial", "start": point(46000.0, 52000.0),
+                        "end": point(66000.0, 52000.0), "spread": "pad", "stops": [
                             {"offset": 0, "colour": "#000000"},
                             {"offset": 1000, "colour": "#ffffff80"}
                         ]
                     },
+                    "alpha": 1000
+                }]
+            },
+            {
+                "type": "group", "element": 9,
+                "items": [{
+                    "type": "shape",
+                    "bounds": {"x": 69000.0, "y": 46000.0, "width": 7000.0, "height": 7000.0},
+                    "geometry": {"kind": "rect", "radius": 0.0},
+                    "stroke": {
+                        "paint": {
+                            "type": "elliptical", "centre": point(75000.0, 52000.0),
+                            "radiusX": point(1500.0, 0.0), "radiusY": point(0.0, 1200.0),
+                            "focus": point(75500.0, 52300.0), "stops": stops, "spread": "repeat"
+                        },
+                        "width": 3000.0, "cap": "butt", "join": "miter"
+                    },
+                    "alpha": 1000
+                }]
+            },
+            {
+                "type": "group", "element": 10,
+                "clip": {"kind": "union", "clips": [
+                    {"kind": "path", "fillRule": "evenodd", "commands": [
+                        {"M": point(28000.0, 52000.0)}, {"L": point(37000.0, 52000.0)},
+                        {"L": point(37000.0, 59000.0)}, {"L": point(28000.0, 59000.0)}, "Z",
+                        {"M": point(30000.0, 54000.0)}, {"L": point(35000.0, 54000.0)},
+                        {"L": point(35000.0, 57000.0)}, {"L": point(30000.0, 57000.0)}, "Z"
+                    ]},
+                    rect_clip(39000.0, 53000.0, 4000.0, 5000.0)
+                ]},
+                "items": [{
+                    "type": "shape",
+                    "bounds": {"x": 26000.0, "y": 51000.0, "width": 19000.0, "height": 9000.0},
+                    "geometry": {"kind": "rect", "radius": 0.0},
+                    "fill": solid("#2050a0"),
                     "alpha": 1000
                 }]
             }
@@ -995,13 +1032,34 @@ fn exotic_scene() -> PageScene {
     PageScene::from_json(&scene.to_string()).unwrap_or_else(|error| panic!("{error}"))
 }
 
+/// The box of each element of [`exotic_scene`] that paints with a gradient
+/// or is clipped to a union, in micrometres on the page, its outline
+/// included, E4-23's and this test's: each is compared on its own, within
+/// the tolerance but for the share, which a gradient's periods fill on
+/// their own and in which an error in one element would be lost on the
+/// page.
+const EXOTIC_BOXES: [(&str, [f64; 4]); 7] = [
+    ("radial repeat", [28_000.0, 34_000.0, 44_000.0, 50_000.0]),
+    ("radial reflect", [48_000.0, 34_000.0, 64_000.0, 50_000.0]),
+    ("linear repeat", [65_500.0, 23_500.0, 78_500.0, 40_500.0]),
+    ("radial outline", [67_500.0, 44_500.0, 77_500.0, 54_500.0]),
+    (
+        "union with a hole",
+        [26_000.0, 51_000.0, 45_000.0, 60_000.0],
+    ),
+    ("mask", [2_000.0, 46_000.0, 26_000.0, 60_000.0]),
+    ("translucent stop", [46_000.0, 52_000.0, 66_000.0, 58_000.0]),
+];
+
 /// Task 2 on what no golden draws: unions and intersections of clips, a
 /// mask among them, under a rotation, an image group's matrix, a placed
 /// SVG's opacity inside its element's, radial gradients of an ellipse with
-/// a focus that repeat and reflect, a linear one that repeats, round dashes
-/// with an offset, a gradient from opaque to translucent and a background
-/// in the bleed: resvg draws the SVG as poppler draws the PDF backend's
-/// page, within [`Comparison`]'s tolerance.
+/// a focus that repeat and reflect, in a fill and in an outline, a linear
+/// one that repeats, round dashes with an offset, a union of clips with an
+/// even-odd path, a gradient from opaque to translucent and a background in
+/// the bleed: resvg draws the SVG as poppler draws the PDF backend's page,
+/// within [`Comparison`]'s tolerance on the page and but for the share in
+/// each box of [`EXOTIC_BOXES`].
 #[test]
 fn clips_transforms_and_paints_no_golden_draws_draw_as_the_pdf_backend_draws_them() {
     let test = "clips_transforms_and_paints_no_golden_draws_draw_as_the_pdf_backend_draws_them";
@@ -1028,10 +1086,23 @@ fn clips_transforms_and_paints_no_golden_draws_draw_as_the_pdf_backend_draws_the
     let poppler = tools.render_rgb_sized(&pdf, 1, width, height);
     let resvg = render(&svg, width, height);
     resvg.save_png(folder.join("exotic-resvg.png")).unwrap();
+    let mut failures = Vec::new();
     let comparison = Comparison::of(&poppler, &resvg);
+    if !comparison.within_tolerance() {
+        failures.push(format!("the page: {comparison:?}"));
+    }
+    for (name, [left, top, right, bottom]) in EXOTIC_BOXES {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let pixel = |micrometres: f64| ((micrometres + scene.bleed) * SCALE).round() as u32;
+        let region = [pixel(left), pixel(top), pixel(right), pixel(bottom)];
+        let comparison = Comparison::within(&poppler, &resvg, region);
+        if !comparison.within_tolerance_in_a_box() {
+            failures.push(format!("{name}: {comparison:?}"));
+        }
+    }
     assert!(
-        comparison.within_tolerance(),
-        "{comparison:?} (renders in {})",
+        failures.is_empty(),
+        "{failures:#?} (renders in {})",
         folder.display()
     );
 }
