@@ -4,7 +4,7 @@
 //! same curves.
 
 use read_fonts::model::Font;
-use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions, PathSink};
+use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions, OutlineGlyphs, PathSink};
 use read_fonts::types::GlyphId;
 
 use super::build::point;
@@ -46,7 +46,7 @@ impl GlyphOutlines {
     /// that the face cannot draw.
     #[must_use]
     pub fn glyph(&self, id: u32, size: f64) -> Vec<PathCommand> {
-        self.draw(id, size, 0.0, 0.0, 0)
+        self.draw(&self.font.outline_glyphs(), id, size, 0.0, 0.0, 0)
     }
 
     /// The outlines of every glyph of `run`, each at its origin, at the
@@ -59,17 +59,28 @@ impl GlyphOutlines {
     /// [`MAX_COORDINATE`](super::MAX_COORDINATE) is left out.
     #[must_use]
     pub fn run(&self, run: &GlyphRun) -> Vec<PathCommand> {
+        // The face's outline source, found once for the run: it borrows the
+        // font, so it is not kept beside it.
+        let outlines = self.font.outline_glyphs();
         let mut path = Vec::new();
         for glyph in &run.glyphs {
-            path.extend(self.draw(glyph.id, run.size, glyph.x, glyph.y, run.slant));
+            path.extend(self.draw(&outlines, glyph.id, run.size, glyph.x, glyph.y, run.slant));
         }
         path
     }
 
-    /// The outline of glyph `id` at `size`, its origin at (`x`, `y`),
-    /// slanted by `slant` permille about its baseline.
-    fn draw(&self, id: u32, size: f64, x: f64, y: f64, slant: u16) -> Vec<PathCommand> {
-        let Some(outline) = self.font.outline_glyphs().get(GlyphId::new(id)) else {
+    /// The outline of glyph `id` of `outlines`, this face's, at `size`, its
+    /// origin at (`x`, `y`), slanted by `slant` permille about its baseline.
+    fn draw(
+        &self,
+        outlines: &OutlineGlyphs<'_>,
+        id: u32,
+        size: f64,
+        x: f64,
+        y: f64,
+        slant: u16,
+    ) -> Vec<PathCommand> {
+        let Some(outline) = outlines.get(GlyphId::new(id)) else {
             return Vec::new();
         };
         let mut sink = Sink {
