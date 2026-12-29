@@ -356,6 +356,12 @@ impl ClusterFlags {
         Self(self.0 | other.0)
     }
 
+    /// The flags of `self` that `other` does not have.
+    #[must_use]
+    pub(crate) const fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
     /// Whether `self` has every flag of `other`.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {

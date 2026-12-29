@@ -483,6 +483,9 @@ pub(super) fn read(
         let mut kept = 0u32;
         // Where the box before ends, in dots, while the clusters are a box's.
         let mut box_end: Option<i64> = None;
+        // The glyphs of the word joiners just read, left to right, which the
+        // next cluster may take.
+        let mut pending: Option<Carried> = None;
         for run in line.runs() {
             for cluster in run.visual_clusters() {
                 let span = cluster.style().brush;
@@ -504,12 +507,51 @@ pub(super) fn read(
                         {
                             before.advance += cluster.advance();
                         }
-                        owners.extend(cluster.glyphs().map(|_| DROPPED));
+                        let first = owners.len();
+                        let mut missing = false;
+                        for glyph in cluster.glyphs() {
+                            missing |= glyph.id == 0;
+                            owners.push(DROPPED);
+                        }
+                        // A face without the joiner, and without a space
+                        // to stand for it, shapes it into the character
+                        // beside it: the joiner's cluster starts the
+                        // ligature and holds its glyphs, the character's
+                        // continues it without any. The character takes
+                        // them, the cluster before this one right to left,
+                        // the next one left to right.
+                        if owners.len() > first {
+                            let carried = Carried {
+                                owners: first..owners.len(),
+                                missing,
+                            };
+                            let before = out.clusters.len() as u32;
+                            match out.clusters[cluster_start as usize..]
+                                .last_mut()
+                                .filter(|before| cluster.is_rtl() && continues(before))
+                            {
+                                Some(before_cluster) => {
+                                    kept += carried.take(before_cluster, before - 1, &mut owners);
+                                }
+                                None => {
+                                    pending = Some(match pending.take() {
+                                        Some(pending) => Carried {
+                                            owners: pending.owners.start..carried.owners.end,
+                                            missing: pending.missing || carried.missing,
+                                        },
+                                        None => carried,
+                                    });
+                                }
+                            }
+                        }
                         natural_index += usize::from(natural.is_some());
                         x += cluster.advance();
                         continue;
                     }
                     Some(mixed::Cluster::Box(piece)) => {
+                        // The glyphs of the joiners before a box are their
+                        // own, left out.
+                        pending = None;
                         let (boxes, dpi) = boxes.as_ref().expect("boxes");
                         let start = box_end.unwrap_or_else(|| {
                             // The box's left edge on the nearest dot; the
@@ -547,6 +589,15 @@ pub(super) fn read(
                     .zip(boxes.as_ref())
                     .map_or(x, |(end, (_, dpi))| mixed::micrometres(end, *dpi));
                 let mut missing = false;
+                // The glyphs of the joiners before it, if the face shaped
+                // them into this character.
+                let carried = pending.take().filter(|_| {
+                    cluster.glyphs().next().is_none() && cluster.is_ligature_continuation()
+                });
+                if let Some(carried) = &carried {
+                    missing = carried.missing;
+                    kept += carried.assign(index, &mut owners);
+                }
                 for glyph in cluster.glyphs() {
                     missing |= glyph.id == 0;
                     owners.push(index);
@@ -566,7 +617,7 @@ pub(super) fn read(
                     (cluster.is_word_boundary(), ClusterFlags::WORD_START),
                     (cluster.is_soft_line_break(), ClusterFlags::SOFT_WRAP),
                     (
-                        cluster.is_ligature_continuation(),
+                        cluster.is_ligature_continuation() && carried.is_none(),
                         ClusterFlags::LIGATURE_CONTINUATION,
                     ),
                     (missing, ClusterFlags::MISSING),
@@ -706,6 +757,41 @@ pub(super) fn read(
 
 /// The owner of a word joiner's glyph, which is left out.
 const DROPPED: u32 = u32::MAX;
+
+/// The glyphs of word joiners, which the character a face shaped them into
+/// takes.
+struct Carried {
+    /// Their places among the line's owners of glyphs, [`DROPPED`] until a
+    /// cluster takes them.
+    owners: Range<usize>,
+    /// Whether one is the face's `.notdef`.
+    missing: bool,
+}
+
+impl Carried {
+    /// Gives the glyphs to the cluster at `index`; gives how many.
+    fn assign(&self, index: u32, owners: &mut [u32]) -> u32 {
+        owners[self.owners.clone()].fill(index);
+        self.owners.len() as u32
+    }
+
+    /// Gives the glyphs to `cluster`, at `index`, the line's last cluster,
+    /// which continued their ligature and now holds them; gives how many.
+    fn take(&self, cluster: &mut Cluster, index: u32, owners: &mut [u32]) -> u32 {
+        let count = self.assign(index, owners);
+        cluster.glyphs.end += count;
+        cluster.flags = cluster.flags.without(ClusterFlags::LIGATURE_CONTINUATION);
+        if self.missing {
+            cluster.flags = cluster.flags.union(ClusterFlags::MISSING);
+        }
+        count
+    }
+}
+
+/// Whether `cluster` continues a ligature without a glyph of its own.
+fn continues(cluster: &Cluster) -> bool {
+    cluster.glyphs.is_empty() && cluster.flags.contains(ClusterFlags::LIGATURE_CONTINUATION)
+}
 
 /// `micrometres` from the content box's left edge, rounded to its nearest
 /// dot at `dpi`.
