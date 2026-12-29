@@ -278,6 +278,47 @@ pub struct FrameLayout {
     /// [`MAX_SHRINK_LAYOUTS`] for a shrink-to-fit search. The paragraphs
     /// laid out are the story's [`layouts`](StoryLayout::layouts).
     pub layouts: u32,
+    /// For a story in the built-in bitmap face, what its cells are drawn
+    /// with, which each of its pieces carries ([`TextPiece::bitmap`], story
+    /// E4-14); `None` for a story in outline faces.
+    pub bitmap: Option<BitmapCells>,
+}
+
+/// How the cells of a story in the built-in bitmap face are drawn, as the
+/// scene draws them ([`BitmapText`](crate::scene::BitmapText), story E4-11),
+/// for its pieces (story E4-14, decision 19 of the E4 stories).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BitmapCells {
+    /// The side of one dot in micrometres, at the dpi the face is laid out
+    /// at ([`FrameContext::dpi`]), to whole nanometres: the scene's
+    /// `BitmapText::dot` at that dpi.
+    pub dot: f64,
+    /// The dpi the face is laid out at ([`FrameContext::dpi`]), on whose
+    /// dots the story's lengths lie, which gives them back as whole dots
+    /// ([`BitmapPiece::x`] and [`BitmapPiece::baseline`]).
+    pub dpi: u16,
+    /// How each run draws its cells, by its index in the story's `runs`
+    /// ([`TextPiece::run`]); one, the defaults', for a story without runs.
+    pub runs: Vec<BitmapRun>,
+    /// The bits of each cluster, paragraph by paragraph
+    /// ([`StoryLayout::paragraphs`]), each paragraph's in the order of its
+    /// [`ParagraphLayout::clusters`]: the rows of the character the cluster
+    /// draws in its cell, as [`BitmapPiece::cells`] gives them.
+    pub cells: Vec<Vec<Option<[u8; 8]>>>,
+}
+
+/// How one run of a story in the bitmap face draws its cells, in dots
+/// ([`BitmapCells::runs`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BitmapRun {
+    /// [`BitmapPiece::scale`].
+    pub scale: u32,
+    /// [`BitmapPiece::advance`].
+    pub advance: i64,
+    /// [`BitmapPiece::slant`].
+    pub slant: u16,
+    /// [`BitmapPiece::underline`].
+    pub underline: Option<u32>,
 }
 
 impl FrameLayout {
@@ -354,14 +395,29 @@ impl FrameLayout {
     /// `engine.ts`), each line with its pieces (story E4-14).
     #[must_use]
     pub fn metrics(&self) -> TextMetrics {
+        let lines = self
+            .story
+            .paragraphs
+            .iter()
+            .enumerate()
+            .flat_map(|(index, paragraph)| {
+                paragraph
+                    .layout
+                    .lines
+                    .iter()
+                    .map(move |line| (index, paragraph, line))
+            })
+            .take(self.kept);
         TextMetrics {
-            lines: self
-                .lines()
-                .map(|(paragraph, line)| TextLine {
-                    text: line.text.offset_by(paragraph.start),
-                    baseline: self.baseline(paragraph, line),
-                    width: line.width,
-                    pieces: pieces(paragraph, line),
+            lines: lines
+                .map(|(index, paragraph, line)| {
+                    let baseline = self.baseline(paragraph, line);
+                    TextLine {
+                        text: line.text.offset_by(paragraph.start),
+                        baseline,
+                        width: line.width,
+                        pieces: pieces(paragraph, line, baseline, self.bitmap.as_ref(), index),
+                    }
                 })
                 .collect(),
             height: self.height,
@@ -371,8 +427,16 @@ impl FrameLayout {
     }
 }
 
-/// The pieces of `line`, of `paragraph`, as [`TextLine::pieces`] gives them.
-fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
+/// The pieces of `line`, of `paragraph`, the story's paragraph `index`, as
+/// [`TextLine::pieces`] gives them, each of a story in the bitmap face with
+/// its cells from `bitmap` and its x and the line's `baseline` in dots.
+fn pieces(
+    paragraph: &PlacedParagraph,
+    line: &Line,
+    baseline: f32,
+    bitmap: Option<&BitmapCells>,
+    index: usize,
+) -> Vec<TextPiece> {
     let hyphen = match line.end {
         LineEnd::SoftHyphen(hyphen) => Some(hyphen),
         _ => None,
@@ -380,19 +444,49 @@ fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
     paragraph
         .layout
         .pieces(line)
-        .map(|piece| TextPiece {
-            text: piece.text.offset_by(paragraph.start),
-            x: piece.x,
-            width: piece.width,
-            run: paragraph.run(piece.span),
-            word_spacing: line.word_spacing,
-            // The soft hyphen the line wraps at is its last character, and
-            // the hyphen it draws belongs to its cluster.
-            hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
-            missing: piece.missing,
-            control: piece.control,
+        .map(|piece| {
+            let run = paragraph.run(piece.span);
+            TextPiece {
+                text: piece.text.offset_by(paragraph.start),
+                x: piece.x,
+                width: piece.width,
+                run,
+                word_spacing: line.word_spacing,
+                // The soft hyphen the line wraps at is its last character,
+                // and the hyphen it draws belongs to its cluster.
+                hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
+                missing: piece.missing,
+                control: piece.control,
+                bitmap: bitmap.and_then(|bitmap| {
+                    let style = bitmap.runs.get(run.unwrap_or(0))?;
+                    let clusters = piece.clusters.start as usize..piece.clusters.end as usize;
+                    Some(BitmapPiece {
+                        dot: bitmap.dot,
+                        x: whole_dots(piece.x, bitmap.dpi),
+                        baseline: whole_dots(baseline, bitmap.dpi),
+                        scale: style.scale,
+                        advance: style.advance,
+                        slant: style.slant,
+                        underline: style.underline,
+                        cells: bitmap.cells.get(index)?.get(clusters)?.to_vec(),
+                    })
+                }),
+            }
         })
         .collect()
+}
+
+/// `micrometres`, a length of a story in the bitmap face, which lies on the
+/// dots of `dpi`, as those dots. The layout gives the face's whole dots as
+/// `f32` micrometres, within a tenth of a micrometre of the dot in a box
+/// narrower than a metre, far less than half a dot at any dpi, so rounding
+/// gives the dot back. Dividing by [`BitmapCells::dot`] would not: rounded
+/// to nanometres, the dot is off by up to half a nanometre, which adds up
+/// to nearly a dot over 300 mm at 2400 dpi.
+fn whole_dots(micrometres: f32, dpi: u16) -> i64 {
+    #[allow(clippy::cast_possible_truncation)]
+    let dots = (f64::from(micrometres) * f64::from(dpi) / 25_400.0).round() as i64;
+    dots
 }
 
 /// A frame's layout as the editor reads it: mb-studio's `TextMetrics`
@@ -468,6 +562,56 @@ pub struct TextPiece {
     /// in the scene (story E4-12) and on the canvas. Never
     /// [`missing`](TextPiece::missing).
     pub control: bool,
+    /// For a piece in the built-in bitmap face, what the canvas draws its
+    /// cells with, as the scene draws them (story E4-14, decision 19 of the
+    /// E4 stories); `None` in an outline face.
+    pub bitmap: Option<BitmapPiece>,
+}
+
+/// What a piece in the built-in bitmap face draws ([`TextPiece::bitmap`]):
+/// its cells, as the scene's [`BitmapText`](crate::scene::BitmapText) draws
+/// them (story E4-11), so that the canvas draws the dots the label prints
+/// (E4-37, decision 19 of the E4 stories).
+///
+/// Its first cell's left edge is [`x`](Self::x) dots right of the content
+/// box's left edge, and cell `i`'s `i` times [`advance`](Self::advance) dots
+/// right of that, each standing on the line's [`baseline`](Self::baseline):
+/// a cell's top-left bit's top-left dot is `8 x scale` dots above it. The
+/// dots count from the content box's top left corner, which the scene
+/// places on whole dots of the page as it places a box
+/// (`scene::code::placement`), and the frame's box, on dots too, clips
+/// them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BitmapPiece {
+    /// The side of one dot in micrometres, at the dpi the face is laid out
+    /// at, to whole nanometres: the scene's `BitmapText::dot`.
+    pub dot: f64,
+    /// The piece's [`x`](TextPiece::x) in whole dots of the dpi the face is
+    /// laid out at, from the content box's left edge.
+    pub x: i64,
+    /// Its line's [`baseline`](TextLine::baseline) in whole dots, from the
+    /// content box's top edge.
+    pub baseline: i64,
+    /// The dots each of a cell's 8 by 8 bits covers, across and down.
+    pub scale: u32,
+    /// The advance of each cell, in dots: `8 x scale` plus the run's letter
+    /// spacing in dots, at least 1.
+    pub advance: i64,
+    /// How far an italic run's cells lean, in permille: each row of dots
+    /// moves right by its height above the baseline times `slant / 1000`,
+    /// rounded towards zero; 213 for an italic run, as v5 slants it, else 0.
+    pub slant: u16,
+    /// The underline's thickness in dots, from the baseline down, across
+    /// every cell of the piece; `None` when the run is not underlined. Like
+    /// the scene's rule, it covers the piece's trailing spaces.
+    pub underline: Option<u32>,
+    /// The eight rows of bits of each character, one a cluster, left to
+    /// right: top first, the least significant bit leftmost, as the scene's
+    /// `BitmapCell::rows`; `None` for a character outside ASCII, which the
+    /// face lacks and which draws nothing. A space and a control character
+    /// light no bit. In a story without runs that wraps, one space stands
+    /// for the white space between two words, as one cluster.
+    pub cells: Vec<Option<[u8; 8]>>,
 }
 
 /// The editor's table of a frame's layout (story E4-14 task 6, mb-studio's
@@ -637,6 +781,7 @@ pub fn layout_frame(
         scale,
         layouts,
         story,
+        bitmap: None,
     })
 }
 

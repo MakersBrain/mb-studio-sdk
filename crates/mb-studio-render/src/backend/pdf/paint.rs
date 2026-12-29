@@ -176,6 +176,12 @@ impl Ellipse {
         self.radius_x.x * self.radius_y.y - self.radius_y.x * self.radius_x.y
     }
 
+    /// Whether the ellipse is flat, or too large to map back from.
+    fn is_flat(&self) -> bool {
+        let determinant = self.determinant();
+        determinant == 0.0 || !determinant.is_finite()
+    }
+
     /// A point of the page in the circle's coordinates.
     fn unit(&self, x: f64, y: f64) -> (f64, f64) {
         let determinant = self.determinant();
@@ -187,6 +193,38 @@ impl Ellipse {
     }
 }
 
+/// How many times a radial gradient that repeats or reflects lays its
+/// stops out to paint `area`: how far into the gradient its farthest corner
+/// lies, at most [`MAX_RADIAL_REPEATS`], past which it pads, and the most
+/// for a focus on or outside the circle. 1 for one that pads, or without an
+/// area.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn repeats(ellipse: &Ellipse, spread: Spread, area: Option<Area>) -> u32 {
+    let Some(area) = area.filter(|_| spread != Spread::Pad) else {
+        return 1;
+    };
+    let (fx, fy) = ellipse.unit(ellipse.focus.x, ellipse.focus.y);
+    let inside = 1.0 - libm::hypot(fx, fy);
+    let farthest = [
+        (area.left, area.top),
+        (area.right, area.top),
+        (area.left, area.bottom),
+        (area.right, area.bottom),
+    ]
+    .into_iter()
+    .map(|(x, y)| {
+        let (u, v) = ellipse.unit(x, y);
+        libm::hypot(u - fx, v - fy)
+    })
+    .fold(0.0_f64, f64::max);
+    let reach = farthest / inside;
+    if inside > 0.0 && reach.is_finite() {
+        (reach.ceil().max(1.0) as u32).min(MAX_RADIAL_REPEATS)
+    } else {
+        MAX_RADIAL_REPEATS
+    }
+}
+
 /// A radial gradient, from its focus, radius 0, to its outer circle,
 /// radius 1, in the circle's coordinates mapped to the page.
 ///
@@ -194,8 +232,9 @@ impl Ellipse {
 /// is laid out `n` times, from its focus to the circle `n` times as far,
 /// with its stops `n` times over, each period reversed in turn where it
 /// reflects; `n` is how far into the gradient the farthest corner of
-/// `area` lies, at most [`MAX_RADIAL_REPEATS`]. A point `p` lies at the
-/// gradient's `t` where `|p - f - t (c - f)| = t`, so `t` is at most
+/// `area` lies ([`repeats`]), at most [`MAX_RADIAL_REPEATS`]: past that the
+/// gradient pads with its last stop. A point `p` lies at the gradient's `t`
+/// where `|p - f - t (c - f)| = t`, so `t` is at most
 /// `|p - f| / (1 - |c - f|)` for a focus `f` inside the circle about `c`.
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn radial(
@@ -204,36 +243,11 @@ fn radial(
     spread: Spread,
     area: Option<Area>,
 ) -> Option<Layer> {
-    let determinant = ellipse.determinant();
-    let flat = determinant == 0.0 || !determinant.is_finite();
-    if let Some(layer) = degenerate(gradient, flat) {
+    if let Some(layer) = degenerate(gradient, ellipse.is_flat()) {
         return layer;
     }
     let (fx, fy) = ellipse.unit(ellipse.focus.x, ellipse.focus.y);
-    let repeats = match (spread, area) {
-        (Spread::Pad, _) | (_, None) => 1,
-        (_, Some(area)) => {
-            let inside = 1.0 - libm::hypot(fx, fy);
-            let farthest = [
-                (area.left, area.top),
-                (area.right, area.top),
-                (area.left, area.bottom),
-                (area.right, area.bottom),
-            ]
-            .into_iter()
-            .map(|(x, y)| {
-                let (u, v) = ellipse.unit(x, y);
-                libm::hypot(u - fx, v - fy)
-            })
-            .fold(0.0_f64, f64::max);
-            let reach = farthest / inside;
-            if inside > 0.0 && reach.is_finite() {
-                (reach.ceil().max(1.0) as u32).min(MAX_RADIAL_REPEATS)
-            } else {
-                MAX_RADIAL_REPEATS
-            }
-        }
-    };
+    let repeats = repeats(&ellipse, spread, area);
     let laid_out = if repeats == 1 {
         stops(gradient)
     } else {
@@ -313,4 +327,145 @@ fn pattern(surface: &mut Surface<'_>, foreground: &Colour, tile: &Tile) -> Optio
         .into(),
         opacity: alpha(foreground),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Area, Ellipse, MAX_RADIAL_REPEATS, repeats};
+    use crate::scene::{Point, Spread};
+
+    fn point(x: f64, y: f64) -> Point {
+        Point { x, y }
+    }
+
+    /// A circle of radius 1,000 about (10,000, 10,000), stretched to 2,000
+    /// across, its focus at `focus` in the circle's coordinates.
+    fn ellipse(focus: (f64, f64)) -> Ellipse {
+        Ellipse {
+            centre: point(10_000.0, 10_000.0),
+            radius_x: point(2_000.0, 0.0),
+            radius_y: point(0.0, 1_000.0),
+            focus: point(10_000.0 + 2_000.0 * focus.0, 10_000.0 + 1_000.0 * focus.1),
+        }
+    }
+
+    fn area(left: f64, top: f64, right: f64, bottom: f64) -> Area {
+        Area {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    /// The periods reach the area's farthest corner from the focus, on each
+    /// side of it, in the circle's coordinates: `ceil(|p - f| / (1 - |f|))`.
+    #[test]
+    fn a_radial_gradient_repeats_as_far_as_the_farthest_corner() {
+        // The corners 1.5 and 4 radii across, 2 and 3 down, from the centre.
+        let off_centre = area(7_000.0, 8_000.0, 18_000.0, 13_000.0);
+        for (focus, expected) in [
+            // |(4, 3) - 0| = 5.
+            ((0.0, 0.0), 5),
+            // |(-1.5, -2) - (0.5, 0)| = 2.83, |(4, 3) - (0.5, 0)| = 4.61,
+            // over 0.5: 9.22.
+            ((0.5, 0.0), 10),
+            // |(4, 3) - (-0.5, 0)| = 5.41, over 0.5: 10.82.
+            ((-0.5, 0.0), 11),
+            // |(4, 3) - (0, 0.5)| = 4.72, over 0.5: 9.43.
+            ((0.0, 0.5), 10),
+            // |(4, 3) - (0, -0.5)| = 5.32, over 0.5: 10.63.
+            ((0.0, -0.5), 11),
+        ] {
+            for spread in [Spread::Repeat, Spread::Reflect] {
+                assert_eq!(
+                    repeats(&ellipse(focus), spread, Some(off_centre)),
+                    expected,
+                    "{focus:?} {spread:?}"
+                );
+            }
+        }
+        // Each corner in turn the farthest: the area beside the centre on
+        // each side, 3 radii across and 2 down, the focus at the centre.
+        for (side, expected) in [
+            (area(4_000.0, 8_000.0, 10_000.0, 12_000.0), 4),
+            (area(10_000.0, 8_000.0, 18_000.0, 12_000.0), 5),
+            (area(8_000.0, 6_000.0, 12_000.0, 10_000.0), 5),
+            (area(8_000.0, 10_000.0, 12_000.0, 16_000.0), 7),
+        ] {
+            assert_eq!(
+                repeats(&ellipse((0.0, 0.0)), Spread::Repeat, Some(side)),
+                expected
+            );
+        }
+        // Inside the first period: once.
+        let inside = area(9_500.0, 9_800.0, 10_500.0, 10_200.0);
+        assert_eq!(
+            repeats(&ellipse((0.0, 0.0)), Spread::Repeat, Some(inside)),
+            1
+        );
+    }
+
+    /// Past 64 periods the gradient pads; a focus on or outside the circle
+    /// takes the most; a gradient that pads, or has no area, is laid out
+    /// once.
+    #[test]
+    fn a_radial_gradient_repeats_at_most_64_times() {
+        let far = area(-1_000_000.0, -1_000_000.0, 1_000_000.0, 1_000_000.0);
+        assert_eq!(
+            repeats(&ellipse((0.0, 0.0)), Spread::Repeat, Some(far)),
+            MAX_RADIAL_REPEATS
+        );
+        let near = area(9_000.0, 9_000.0, 11_000.0, 11_000.0);
+        for focus in [(1.0, 0.0), (0.0, -1.5)] {
+            assert_eq!(
+                repeats(&ellipse(focus), Spread::Reflect, Some(near)),
+                MAX_RADIAL_REPEATS,
+                "{focus:?}"
+            );
+        }
+        assert_eq!(repeats(&ellipse((0.0, 0.0)), Spread::Pad, Some(far)), 1);
+        assert_eq!(repeats(&ellipse((0.0, 0.0)), Spread::Repeat, None), 1);
+    }
+
+    /// A point's coordinates in the circle undo the map from the circle to
+    /// the page, for an ellipse turned and sheared.
+    #[test]
+    fn the_circle_s_coordinates_undo_the_map() {
+        let ellipse = Ellipse {
+            centre: point(10_000.0, 20_000.0),
+            radius_x: point(2_000.0, 500.0),
+            radius_y: point(-700.0, 1_500.0),
+            focus: point(10_000.0, 20_000.0),
+        };
+        for (u, v) in [
+            (0.0, 0.0),
+            (1.0, 0.0),
+            (0.0, 1.0),
+            (-2.5, 0.75),
+            (3.0, -4.0),
+        ] {
+            let x = ellipse.centre.x + u * ellipse.radius_x.x + v * ellipse.radius_y.x;
+            let y = ellipse.centre.y + u * ellipse.radius_x.y + v * ellipse.radius_y.y;
+            let (back_u, back_v) = ellipse.unit(x, y);
+            assert!(
+                (back_u - u).abs() < 1e-12 && (back_v - v).abs() < 1e-12,
+                "({u}, {v})"
+            );
+        }
+    }
+
+    /// An ellipse is flat when its map cannot be undone: its determinant 0,
+    /// or too large to hold.
+    #[test]
+    fn a_flat_or_endless_ellipse_is_flat() {
+        let mut flat = ellipse((0.0, 0.0));
+        assert!(!flat.is_flat());
+        flat.radius_y = point(4_000.0, 0.0);
+        assert!(flat.is_flat());
+        let mut endless = ellipse((0.0, 0.0));
+        endless.radius_x = point(1e200, 0.0);
+        endless.radius_y = point(0.0, 1e200);
+        assert!(endless.is_flat());
+    }
 }

@@ -327,6 +327,10 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
 // metrics the JSON, whose table holds no clusters, and, only for a request
 // with table: true, clusters, a Float64Array of six numbers a cluster that
 // equal the cluster objects the fixture lists, the lengths after Math.fround.
+// When a piece is in the bitmap face, it returns cells too (decision 19 of the
+// E4 stories, after its review): a Uint8Array of eight bytes a cell, each
+// piece's from its bitmap's first on, equal to the rows the fixture lists in
+// the piece's bitmap.cells, which the JSON's pieces do not hold.
 {
   const engineText = readJson("fixtures/engine-text.json");
   const canonical = value => Array.isArray(value)
@@ -334,15 +338,34 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
     : isPlainObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
   const CLUSTER_MEMBERS = ["start", "end", "line", "x", "advance", "flags"];
   let tables = 0;
+  let bitmapPieces = 0;
   for (const put of engineText.puts) wasm.putResource(...readForms(put));
   for (const test of engineText.calls) {
     const measured = wasm.measureText(JSON.stringify(test.request));
     const members = isPlainObject(measured) ? Object.keys(measured).sort().join() : typeof measured;
     const result = JSON.parse(measured.metrics);
     const expected = structuredClone(test.result);
+    const listedCells = [];
+    for (const piece of expected.lines.flatMap(line => line.pieces)) {
+      if (piece.bitmap === undefined) continue;
+      bitmapPieces += 1;
+      if (piece.bitmap.first * 8 !== listedCells.length || piece.bitmap.count !== piece.bitmap.cells.length) throw new Error(`measureText ${test.name}: the fixture's cells`);
+      for (const rows of piece.bitmap.cells) listedCells.push(...rows);
+      delete piece.bitmap.cells;
+    }
+    const inBitmapFace = listedCells.length > 0;
+    const wanted = ["metrics", ...(test.request.table === true ? ["clusters"] : []), ...(inBitmapFace ? ["cells"] : [])].sort().join();
+    if (members !== wanted) throw new Error(`measureText ${test.name}: returned ${members}`);
+    if (inBitmapFace) {
+      if (!(measured.cells instanceof Uint8Array) || measured.cells.length !== listedCells.length) throw new Error(`measureText ${test.name}: ${measured.cells?.length} bytes of cells for ${listedCells.length}`);
+      listedCells.forEach((byte, index) => {
+        if (measured.cells[index] !== byte) throw new Error(`measureText ${test.name}: cell byte ${index} ${measured.cells[index]} != ${byte}`);
+      });
+      if (result.lines.some(line => line.pieces.some(piece => piece.bitmap !== undefined && "cells" in piece.bitmap))) throw new Error(`measureText ${test.name}: the JSON holds the cells`);
+    }
     if (test.request.table === true) {
       tables += 1;
-      if (members !== "clusters,metrics" || !(measured.clusters instanceof Float64Array)) throw new Error(`measureText ${test.name}: returned ${members}`);
+      if (!(measured.clusters instanceof Float64Array)) throw new Error(`measureText ${test.name}: returned ${members}`);
       if ("clusters" in result.table) throw new Error(`measureText ${test.name}: the JSON holds the clusters`);
       const listed = expected.table.clusters;
       delete expected.table.clusters;
@@ -352,11 +375,12 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
         const number = measured.clusters[index * CLUSTER_MEMBERS.length + offset];
         if (number !== want) throw new Error(`measureText ${test.name}: cluster ${index} ${member} ${number} != ${want}`);
       }));
-    } else if (members !== "metrics") throw new Error(`measureText ${test.name}: returned ${members}`);
+    }
     if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
   }
-  if (tables !== 3) throw new Error(`measureText: ${tables} calls with the table`);
-  console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table`);
+  if (tables !== 4) throw new Error(`measureText: ${tables} calls with the table`);
+  if (bitmapPieces === 0) throw new Error("measureText: no piece in the bitmap face");
+  console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table, ${bitmapPieces} pieces in the bitmap face`);
 }
 // Store-backed variants (story E2-35): each fixture document, read as version 5
 // (only a version 5 document reads from the store), with every resource put

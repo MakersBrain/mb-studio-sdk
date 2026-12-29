@@ -56,7 +56,7 @@ pub(crate) const GLYPH: i64 = 8;
 
 /// v5's synthetic italic shears glyphs by 12 degrees, as browsers do:
 /// tan(12°) is about 213 / 1000.
-#[cfg(feature = "v5")]
+#[cfg(any(feature = "v5", feature = "text-layout"))]
 pub(crate) const SLANT_PERMILLE: i32 = 213;
 
 /// `micrometres` at `dpi`, in whole dots, halves away from zero (v5's
@@ -745,8 +745,10 @@ pub(crate) fn line_range(line: &Line, fallback: usize) -> std::ops::Range<usize>
 
 /// The 8 by 8 glyph of `character`, its rows top first, the least
 /// significant bit leftmost, as font8x8 gives them; `None` for a character
-/// outside ASCII, which the face lacks.
-#[cfg(feature = "v5")]
+/// outside ASCII, which the face lacks. The scene draws it (`v5` with
+/// `model`), and the text layout gives it to each piece in the face (story
+/// E4-14), so both features bring font8x8.
+#[cfg(any(feature = "v5", feature = "text-layout"))]
 pub(crate) fn glyph(character: char) -> Option<[u8; 8]> {
     use font8x8::{BASIC_FONTS, UnicodeFonts};
     BASIC_FONTS.get(character)

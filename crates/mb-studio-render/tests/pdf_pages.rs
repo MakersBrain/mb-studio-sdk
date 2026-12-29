@@ -14,9 +14,11 @@
 //! - A placed SVG adds no image but those it embeds, and an image drawn on
 //!   ten pages is embedded once (`pdfimages -list`); a JPEG keeps its bytes
 //!   and a PNG its pixels (`pdfimages -j`, `pdfimages -png`); an image is
-//!   drawn whole and clipped to its crop.
+//!   drawn whole and clipped to its crop, its target or the element's box,
+//!   whichever is inside, on every side.
 //! - Clips, transforms and paints that no golden draws, on a page written
-//!   for this test, draw as the reference draws them.
+//!   for this test, draw as the reference draws them: on the page, element
+//!   by element, and in the later periods of its radial gradients.
 //! - The same pages give the same bytes, with no creation date unless one
 //!   is given and an id from their content.
 //! - A page whose resources cannot be read is refused, and the writer goes
@@ -170,9 +172,21 @@ const BLURRED_TOLERANCE: f64 = 64.0;
 const BLURRED_SHARE: f64 = 0.05;
 
 impl Comparison {
+    /// The comparison of the whole page.
     fn of(poppler: &Rgb, reference: &Pixmap) -> Comparison {
+        let region = [0, 0, reference.width(), reference.height()];
+        Comparison::within(poppler, reference, region)
+    }
+
+    /// The comparison of the pixels of `region`, its left, top, right and
+    /// bottom edges in pixels, each render averaged with the pixels about
+    /// it, inside or outside the region.
+    fn within(poppler: &Rgb, reference: &Pixmap, region: [u32; 4]) -> Comparison {
         let (width, height) = (reference.width(), reference.height());
         assert_eq!((poppler.width, poppler.height), (width, height));
+        let [left, top, right, bottom] = region;
+        let (right, bottom) = (right.min(width), bottom.min(height));
+        assert!(left < right && top < bottom, "{region:?}");
         let renders: [Vec<[u8; 3]>; 2] = [
             (0..height)
                 .flat_map(|y| (0..width).map(move |x| poppler.at(x, y)))
@@ -232,8 +246,8 @@ impl Comparison {
             blurred_share: 0.0,
         };
         let mut over = 0;
-        for y in 0..height {
-            for x in 0..width {
+        for y in top..bottom {
+            for x in left..right {
                 if flat(&renders[0], x, y) && flat(&renders[1], x, y) {
                     let difference = distance(renders[0][at(x, y)], renders[1][at(x, y)]);
                     if difference > comparison.flat.0 {
@@ -254,14 +268,19 @@ impl Comparison {
                 }
             }
         }
-        comparison.blurred_share = f64::from(over) / f64::from(width * height);
+        comparison.blurred_share = f64::from(over) / f64::from((right - left) * (bottom - top));
         comparison
     }
 
     fn within_tolerance(&self) -> bool {
-        self.flat.0 <= FLAT_TOLERANCE
-            && self.blurred.0 <= BLURRED_TOLERANCE
-            && self.blurred_share <= BLURRED_SHARE
+        self.within_tolerance_in_a_box() && self.blurred_share <= BLURRED_SHARE
+    }
+
+    /// Within the tolerance but for the share, for a region drawn over with
+    /// a dense gradient, whose stops jump at each period: a box about one
+    /// element.
+    fn within_tolerance_in_a_box(&self) -> bool {
+        self.flat.0 <= FLAT_TOLERANCE && self.blurred.0 <= BLURRED_TOLERANCE
     }
 }
 
@@ -877,6 +896,156 @@ fn an_image_is_drawn_whole_and_clipped_to_its_crop() {
     }
 }
 
+/// Task 3, on one side at a time: an image cropped to its left half
+/// overflows its box to the right only, and one cropped to its top half
+/// overflows it below only; each is clipped there, and drawn whole inside.
+#[test]
+fn an_image_cropped_on_one_side_is_clipped_on_that_side() {
+    let test = "an_image_cropped_on_one_side_is_clipped_on_that_side";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let colour = |x: u32, y: u32| [(x * 32) as u8, (y * 32) as u8, 200, 255];
+    let picture = png(8, 8, colour);
+    let hash = sha256_hex(&picture);
+    let document = document(
+        40000,
+        json!([
+            image_element(
+                "left-half",
+                &hash,
+                [2000, 2000, 16000, 16000],
+                json!({"fit": "stretch", "crop": {"x": 0, "y": 0, "width": 500, "height": 1000}}),
+            ),
+            image_element(
+                "top-half",
+                &hash,
+                [22000, 2000, 16000, 16000],
+                json!({"fit": "stretch", "crop": {"x": 0, "y": 0, "width": 1000, "height": 500}}),
+            ),
+        ]),
+        vec![resource(&picture, "image/png")],
+    );
+    let bytes = write_pdf(
+        &[scene(&document)],
+        &PdfSources::new(&document),
+        &PdfOptions::default(),
+    )
+    .unwrap();
+    let folder = pdf_support::scratch(test);
+    let pdf = write(&folder, "one-side.pdf", &bytes);
+    let render = tools.render_rgb(&pdf, 1, 254);
+    let pixel = |x: u32, y: u32| {
+        let [red, green, blue, _] = colour(x, y);
+        [red, green, blue]
+    };
+    // The left half: four image pixels across, 4 mm each, and eight down,
+    // 2 mm each; the right half would follow from 18 mm.
+    for (x, y, expected) in [
+        (3.0, 3.0, pixel(0, 0)),
+        (17.0, 17.0, pixel(3, 7)),
+        (19.0, 10.0, [255, 255, 255]),
+        (21.0, 10.0, [255, 255, 255]),
+    ] {
+        let drawn = colour_at(&render, x, y);
+        assert!(distance(drawn, expected) <= 1, "({x}, {y}) mm is {drawn:?}");
+    }
+    // The top half: eight across, 2 mm each, and four down, 4 mm each;
+    // the bottom half would follow from 18 mm.
+    for (x, y, expected) in [
+        (23.0, 3.0, pixel(0, 0)),
+        (37.0, 17.0, pixel(7, 3)),
+        (30.0, 19.0, [255, 255, 255]),
+        (30.0, 25.0, [255, 255, 255]),
+    ] {
+        let drawn = colour_at(&render, x, y);
+        assert!(distance(drawn, expected) <= 1, "({x}, {y}) mm is {drawn:?}");
+    }
+}
+
+/// Task 3, where the crop's target is not the element's box: an image
+/// contained in a square box is clipped to its target, narrower or shorter
+/// than the box, where it overflows it, and an image covering a box is
+/// clipped to the box, inside its target.
+#[test]
+fn an_image_is_clipped_to_its_target_or_its_box_whichever_is_inside() {
+    let test = "an_image_is_clipped_to_its_target_or_its_box_whichever_is_inside";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let colour = |x: u32, y: u32| [(x * 32) as u8, (y * 32) as u8, 200, 255];
+    let picture = png(8, 8, colour);
+    let hash = sha256_hex(&picture);
+    let left_half = json!({"x": 0, "y": 0, "width": 500, "height": 1000});
+    let top_half = json!({"x": 0, "y": 0, "width": 1000, "height": 500});
+    let document = document(
+        40000,
+        json!([
+            image_element(
+                "contain-left-half",
+                &hash,
+                [2000, 2000, 16000, 16000],
+                json!({"fit": "contain", "crop": left_half}),
+            ),
+            image_element(
+                "contain-top-half",
+                &hash,
+                [22000, 2000, 16000, 16000],
+                json!({"fit": "contain", "crop": top_half}),
+            ),
+            image_element(
+                "cover-top-half",
+                &hash,
+                [2000, 22000, 12000, 12000],
+                json!({"fit": "cover", "crop": top_half}),
+            ),
+        ]),
+        vec![resource(&picture, "image/png")],
+    );
+    let bytes = write_pdf(
+        &[scene(&document)],
+        &PdfSources::new(&document),
+        &PdfOptions::default(),
+    )
+    .unwrap();
+    let folder = pdf_support::scratch(test);
+    let pdf = write(&folder, "targets.pdf", &bytes);
+    let render = tools.render_rgb(&pdf, 1, 254);
+    let pixel = |x: u32, y: u32| {
+        let [red, green, blue, _] = colour(x, y);
+        [red, green, blue]
+    };
+    let white = [255, 255, 255];
+    for (x, y, expected) in [
+        // The left half contained: its target 8 mm wide from 6 mm, 2 mm an
+        // image pixel; the right half would follow from 14 mm.
+        (11.0, 11.0, pixel(2, 4)),
+        (4.0, 10.0, white),
+        (15.0, 10.0, white),
+        (17.0, 10.0, white),
+        (19.0, 10.0, white),
+        // The top half contained: its target 8 mm high from 6 mm; the
+        // bottom half would follow from 14 mm.
+        (31.0, 11.0, pixel(4, 2)),
+        (30.0, 4.0, white),
+        (30.0, 15.0, white),
+        (30.0, 17.0, white),
+        (30.0, 19.0, white),
+        // The top half covering a 12 mm box: its target 24 mm wide from
+        // -4 mm, 3 mm an image pixel, clipped to the box from 2 to 14 mm.
+        (9.5, 28.5, pixel(4, 2)),
+        (2.5, 28.5, pixel(2, 2)),
+        (13.5, 28.5, pixel(5, 2)),
+        (1.0, 28.5, white),
+        (15.0, 28.5, white),
+        (17.0, 28.5, white),
+        (19.0, 28.5, white),
+    ] {
+        let drawn = colour_at(&render, x, y);
+        assert!(distance(drawn, expected) <= 1, "({x}, {y}) mm is {drawn:?}");
+    }
+}
+
 /// A shape item: a rectangle `side` square at (`x`, `y`) filled with
 /// `paint`, at `alpha`.
 fn square(x: f64, y: f64, side: f64, paint: Value, alpha: u16) -> Value {
@@ -893,8 +1062,10 @@ fn square(x: f64, y: f64, side: f64, paint: Value, alpha: u16) -> Value {
 /// degrees and clipped to the union of two rectangles, one clipped to the
 /// intersection of a rectangle and an even-odd path, an image group's
 /// matrix, a placed SVG's own opacity inside a translucent element, radial
-/// gradients with a focus that repeat and reflect, a linear one that
-/// repeats, dashes with an offset, and a background in a bleed.
+/// gradients with a focus that repeat and reflect over several periods, in
+/// a fill and in an outline, a linear one that repeats, dashes with an
+/// offset, one clipped to the union of a rectangle and an even-odd path
+/// with a hole, and a background in a bleed.
 fn exotic_scene() -> PageScene {
     let solid = |colour: &str| json!({"type": "solid", "colour": colour});
     let point = |x: f64, y: f64| json!({"x": x, "y": y});
@@ -995,19 +1166,230 @@ fn exotic_scene() -> PageScene {
                     },
                     "alpha": 1000
                 }]
+            },
+            {
+                "type": "group", "element": 7,
+                "items": [{
+                    "type": "shape",
+                    "bounds": {"x": 69000.0, "y": 46000.0, "width": 7000.0, "height": 7000.0},
+                    "geometry": {"kind": "rect", "radius": 0.0},
+                    "stroke": {
+                        "paint": {
+                            "type": "elliptical", "centre": point(75000.0, 52000.0),
+                            "radiusX": point(1500.0, 0.0), "radiusY": point(0.0, 1200.0),
+                            "focus": point(75500.0, 52300.0), "stops": stops, "spread": "repeat"
+                        },
+                        "width": 3000.0, "cap": "butt", "join": "miter"
+                    },
+                    "alpha": 1000
+                }]
+            },
+            {
+                "type": "group", "element": 8,
+                "clip": {"kind": "union", "clips": [
+                    {"kind": "path", "fillRule": "evenodd", "commands": [
+                        {"M": point(28000.0, 52000.0)}, {"L": point(37000.0, 52000.0)},
+                        {"L": point(37000.0, 59000.0)}, {"L": point(28000.0, 59000.0)}, "Z",
+                        {"M": point(30000.0, 54000.0)}, {"L": point(35000.0, 54000.0)},
+                        {"L": point(35000.0, 57000.0)}, {"L": point(30000.0, 57000.0)}, "Z"
+                    ]},
+                    rect_clip(39000.0, 53000.0, 4000.0, 5000.0)
+                ]},
+                "items": [{
+                    "type": "shape",
+                    "bounds": {"x": 26000.0, "y": 51000.0, "width": 19000.0, "height": 9000.0},
+                    "geometry": {"kind": "rect", "radius": 0.0},
+                    "fill": solid("#2050a0"),
+                    "alpha": 1000
+                }]
             }
         ]
     });
     PageScene::from_json(&scene.to_string()).unwrap_or_else(|error| panic!("{error}"))
 }
 
+/// The box of each element of [`exotic_scene`] that paints with a
+/// gradient or is clipped to a union, in micrometres on the page, its
+/// outline included: each is compared on its own, within the tolerance
+/// but for the share, which its gradient's periods fill on their own and
+/// in which an error in one would be lost on the page.
+const EXOTIC_BOXES: [(&str, [f64; 4]); 5] = [
+    ("radial repeat", [28_000.0, 34_000.0, 44_000.0, 50_000.0]),
+    ("radial reflect", [48_000.0, 34_000.0, 64_000.0, 50_000.0]),
+    ("linear repeat", [65_500.0, 23_500.0, 78_500.0, 40_500.0]),
+    ("radial outline", [67_500.0, 44_500.0, 77_500.0, 54_500.0]),
+    (
+        "union with a hole",
+        [26_000.0, 51_000.0, 45_000.0, 60_000.0],
+    ),
+];
+
+/// Pixels per micrometre of the renders of [`exotic_scene`] that its
+/// radial gradients' later periods are compared in: 20 a millimetre, some
+/// 25 pixels to a period of the smallest.
+const FINE_SCALE: f64 = 0.02;
+
+/// A radial gradient of [`exotic_scene`] that repeats or reflects, as its
+/// paint gives it, in micrometres on the page, and where it paints.
+struct Radial {
+    name: &'static str,
+    centre: (f64, f64),
+    radius_x: (f64, f64),
+    radius_y: (f64, f64),
+    focus: (f64, f64),
+    /// Whether a point of the page lies inside what it paints, at least
+    /// `margin` from each edge.
+    paints: fn(f64, f64, f64) -> bool,
+}
+
+impl Radial {
+    /// The gradient's `t` at a point of the page: in the coordinates of its
+    /// circle, the unit circle about 0 with the focus at `f`, the point `q`
+    /// lies on the circle of radius `t` about `f - t f`, so
+    /// `|q - f + t f| = t`.
+    fn t(&self, x: f64, y: f64) -> f64 {
+        let (rx, ry) = (self.radius_x, self.radius_y);
+        let determinant = rx.0 * ry.1 - ry.0 * rx.1;
+        let unit = |x: f64, y: f64| {
+            let (dx, dy) = (x - self.centre.0, y - self.centre.1);
+            (
+                (ry.1 * dx - ry.0 * dy) / determinant,
+                (rx.0 * dy - rx.1 * dx) / determinant,
+            )
+        };
+        let f = unit(self.focus.0, self.focus.1);
+        let q = unit(x, y);
+        let d = (q.0 - f.0, q.1 - f.1);
+        let along = d.0 * f.0 + d.1 * f.1;
+        let inside = 1.0 - (f.0 * f.0 + f.1 * f.1);
+        (along + (along * along + (d.0 * d.0 + d.1 * d.1) * inside).sqrt()) / inside
+    }
+}
+
+/// The radial gradients of [`exotic_scene`] that repeat or reflect:
+/// elements 4, 5 and 7.
+fn exotic_radials() -> [Radial; 3] {
+    [
+        Radial {
+            name: "radial repeat",
+            centre: (36_000.0, 42_000.0),
+            radius_x: (3_000.0, 1_000.0),
+            radius_y: (-500.0, 2_000.0),
+            focus: (36_600.0, 42_300.0),
+            paints: |x, y, margin| {
+                x >= 28_000.0 + margin
+                    && x <= 44_000.0 - margin
+                    && y >= 34_000.0 + margin
+                    && y <= 50_000.0 - margin
+            },
+        },
+        Radial {
+            name: "radial reflect",
+            centre: (56_000.0, 42_000.0),
+            radius_x: (3_000.0, 1_000.0),
+            radius_y: (-500.0, 2_000.0),
+            focus: (56_600.0, 42_300.0),
+            paints: |x, y, margin| {
+                x >= 48_000.0 + margin
+                    && x <= 64_000.0 - margin
+                    && y >= 34_000.0 + margin
+                    && y <= 50_000.0 - margin
+            },
+        },
+        Radial {
+            name: "radial outline",
+            centre: (75_000.0, 52_000.0),
+            radius_x: (1_500.0, 0.0),
+            radius_y: (0.0, 1_200.0),
+            focus: (75_500.0, 52_300.0),
+            // The rectangle's outline, 3,000 wide inside its box.
+            paints: |x, y, margin| {
+                let outer = x >= 69_000.0 + margin
+                    && x <= 76_000.0 - margin
+                    && y >= 46_000.0 + margin
+                    && y <= 53_000.0 - margin;
+                let hole = x >= 72_000.0 - margin
+                    && x <= 73_000.0 + margin
+                    && y >= 49_000.0 - margin
+                    && y <= 50_000.0 + margin;
+                outer && !hole
+            },
+        },
+    ]
+}
+
+/// Where poppler's fine render of [`exotic_scene`] differs from the
+/// reference's in the later periods of its radial gradients: at the centre
+/// of each pixel 2 or more periods out, `t` at least 2, and away from the
+/// ends of its period, each pixel held to the nearest of the other
+/// render's 3 by 3 about it, both ways, within [`FLAT_TOLERANCE`] times 4.
+/// A period counted wrong or a focus moved puts the stops elsewhere there,
+/// which the comparison of the whole box, averaged over 1.25 mm, can miss.
+fn later_periods(poppler: &Rgb, reference: &Pixmap, bleed: f64) -> Vec<String> {
+    let (width, height) = (reference.width(), reference.height());
+    assert_eq!((poppler.width, poppler.height), (width, height));
+    let nearest = |x: u32, y: u32, from_poppler: bool| {
+        let colour = if from_poppler {
+            poppler.at(x, y)
+        } else {
+            reference_at(reference, x, y)
+        };
+        (y - 1..=y + 1)
+            .flat_map(|ny| (x - 1..=x + 1).map(move |nx| (nx, ny)))
+            .map(|(nx, ny)| {
+                let other = if from_poppler {
+                    reference_at(reference, nx, ny)
+                } else {
+                    poppler.at(nx, ny)
+                };
+                distance(colour, other)
+            })
+            .min()
+            .unwrap()
+    };
+    let margin = 3.0 / FINE_SCALE;
+    let mut failures = Vec::new();
+    for radial in exotic_radials() {
+        let (mut sampled, mut worst) = (0, (0, (0, 0)));
+        for y in 1..height - 1 {
+            for x in 1..width - 1 {
+                let page = |pixel: u32| (f64::from(pixel) + 0.5) / FINE_SCALE - bleed;
+                let (px, py) = (page(x), page(y));
+                if !(radial.paints)(px, py, margin) {
+                    continue;
+                }
+                let t = radial.t(px, py);
+                let offset = t.fract();
+                if t < 2.0 || !(0.1..=0.9).contains(&offset) {
+                    continue;
+                }
+                sampled += 1;
+                let difference = nearest(x, y, true).max(nearest(x, y, false));
+                if difference > worst.0 {
+                    worst = (difference, (x, y));
+                }
+            }
+        }
+        if sampled < 1_000 || worst.0 > 4 * FLAT_TOLERANCE {
+            failures.push(format!(
+                "{}: {sampled} pixels 2 or more periods out, at worst {} at {:?}",
+                radial.name, worst.0, worst.1
+            ));
+        }
+    }
+    failures
+}
+
 /// Task 2 on what no golden draws: union and intersection clips under a
 /// rotation, an image group's matrix, a placed SVG's opacity inside its
 /// element's, radial gradients with a focus that repeat and reflect (drawn
-/// as their stops laid out again, as PDF's radial shadings only pad), a
-/// linear one that repeats, round dashes with an offset, and a background
-/// in the bleed: poppler draws them as the reference does, within
-/// [`Comparison`]'s tolerance.
+/// as their stops laid out again, as PDF's radial shadings only pad), in a
+/// fill and in an outline, a linear one that repeats, round dashes with an
+/// offset, a union of clips with an even-odd path, and a background in the
+/// bleed: poppler draws them as the reference does, within [`Comparison`]'s
+/// tolerance on the page and but for the share in each box of
+/// [`EXOTIC_BOXES`], and at 20 pixels a millimetre in the later periods of
+/// the radial gradients ([`later_periods`]).
 #[test]
 fn clips_transforms_and_paints_no_golden_draws_draw_as_the_reference_draws_them() {
     let test = "clips_transforms_and_paints_no_golden_draws_draw_as_the_reference_draws_them";
@@ -1038,13 +1420,33 @@ fn clips_transforms_and_paints_no_golden_draws_draw_as_the_reference_draws_them(
     let (width, height) = pixels(&scene);
     let poppler = tools.render_rgb_sized(&pdf, 1, width, height);
     let reference = reference::render(&scene, &sources, width, height);
-    let comparison = Comparison::of(&poppler, &reference);
     reference
         .save_png(folder.join("exotic-reference.png"))
         .unwrap();
+    let mut failures = Vec::new();
+    let comparison = Comparison::of(&poppler, &reference);
+    if !comparison.within_tolerance() {
+        failures.push(format!("the page: {comparison:?}"));
+    }
+    for (name, [left, top, right, bottom]) in EXOTIC_BOXES {
+        let pixel = |micrometres: f64| ((micrometres + scene.bleed) * SCALE).round() as u32;
+        let region = [pixel(left), pixel(top), pixel(right), pixel(bottom)];
+        let comparison = Comparison::within(&poppler, &reference, region);
+        if !comparison.within_tolerance_in_a_box() {
+            failures.push(format!("{name}: {comparison:?}"));
+        }
+    }
+    let bleed = scene.bleed_box();
+    let (fine_width, fine_height) = (
+        (bleed.width * FINE_SCALE).round() as u32,
+        (bleed.height * FINE_SCALE).round() as u32,
+    );
+    let fine_poppler = tools.render_rgb_sized(&pdf, 1, fine_width, fine_height);
+    let fine_reference = reference::render(&scene, &sources, fine_width, fine_height);
+    failures.extend(later_periods(&fine_poppler, &fine_reference, scene.bleed));
     assert!(
-        comparison.within_tolerance(),
-        "{comparison:?} (renders in {})",
+        failures.is_empty(),
+        "{failures:#?} (renders in {})",
         folder.display()
     );
 }

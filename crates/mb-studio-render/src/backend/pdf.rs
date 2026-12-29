@@ -48,11 +48,17 @@
 //!   and the scene mix them (story E4-06). A linear gradient that repeats
 //!   or reflects is drawn with krilla's PostScript functions; a radial one
 //!   with its stops laid out again as often as the area it paints needs,
-//!   at most 64 times. A gradient without stops draws nothing, one with a
-//!   single stop is that stop's colour, and one whose ends coincide or
-//!   whose ellipse is flat is its last stop's colour, as SVG paints it. A
-//!   pattern fills its background colour, then a tiling pattern of its
-//!   tile, the marks in its foreground colour, each tile clipped to itself.
+//!   at most 64 times: past its 64th period it pads with its last stop. A
+//!   gradient without stops draws nothing, one with a single stop is that
+//!   stop's colour, and one whose ends coincide or whose ellipse is flat is
+//!   its last stop's colour, as SVG paints it. A pattern fills its
+//!   background colour, then a tiling pattern of its tile, the marks in its
+//!   foreground colour, each tile clipped to itself. In a translucent
+//!   element MuPDF applies the element's alpha to a tiling pattern twice,
+//!   once in the pattern and once more at the group (black over white at
+//!   alpha 0.5 gives 193, not 127.5); poppler, Ghostscript and pdf.js paint
+//!   it once, as ISO 32000-1 11.6.6 asks. krilla writes no `/ca 1` to set
+//!   it back inside the group, as an opacity of 1 pushes nothing.
 //! - **Images** are embedded once per resource hash in the document, the
 //!   scene's [`embedded`](PageScene::embedded) images too, however many
 //!   pages and placements draw them: a JPEG as its own bytes, which krilla
@@ -68,6 +74,8 @@
 //!   that dpi without anti-aliasing, lights the dots the text lights, as
 //!   the thermal print does (decision 19 of the E4 stories); a renderer
 //!   that fills every pixel a path touches lights a pixel more otherwise.
+//!   The inset is chosen for poppler, decision 19's renderer: MuPDF's
+//!   rasteriser without anti-aliasing, at the dpi, loses dots with it.
 //! - **Glyph runs** are filled as their glyphs' outlines
 //!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), from the face the
 //!   layout read, in the run's colour, until story E4-24 writes them as text

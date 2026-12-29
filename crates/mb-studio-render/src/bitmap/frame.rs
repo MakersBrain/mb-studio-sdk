@@ -127,9 +127,27 @@ pub(crate) struct FrameText {
     /// Whether the lines follow the story's paragraphs: false for a story
     /// without runs, whose lines v5 breaks in its whole text.
     pub(crate) by_paragraph: bool,
-    /// The scale of each run's glyphs and its letter spacing, as laid out;
-    /// one for a story without runs.
-    pub(crate) styles: Vec<(i64, i64)>,
+    /// How each run's characters are drawn, as laid out; one for a story
+    /// without runs.
+    pub(crate) styles: Vec<RunCells>,
+}
+
+/// How a run's characters are drawn in a [`FrameText`]: the scale of its
+/// glyphs, its letter spacing in dots, and whether it is slanted and
+/// underlined.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RunCells {
+    pub(crate) scale: i64,
+    pub(crate) spacing: i64,
+    pub(crate) italic: bool,
+    pub(crate) underline: bool,
+}
+
+impl RunCells {
+    /// The advance of each character: [`cell`] at its scale and spacing.
+    pub(crate) fn cell(&self) -> i64 {
+        cell(self.scale, self.spacing)
+    }
 }
 
 /// One line of a [`FrameText`].
@@ -363,7 +381,13 @@ pub(crate) fn lay_out_frame(story: &Story, frame: Frame) -> FrameText {
         styles: laid
             .styles
             .iter()
-            .map(|face| (scale(face.size), face.spacing))
+            .zip(&styles)
+            .map(|(face, style)| RunCells {
+                scale: scale(face.size),
+                spacing: face.spacing,
+                italic: style.italic,
+                underline: style.underline,
+            })
             .collect(),
     }
 }
@@ -447,6 +471,11 @@ fn plain_frame(
         truncated: laid.truncated,
         layouts: 1,
         by_paragraph: false,
-        styles: vec![(laid.scale, style.face.spacing)],
+        styles: vec![RunCells {
+            scale: laid.scale,
+            spacing: style.face.spacing,
+            italic: style.italic,
+            underline: style.underline,
+        }],
     }
 }

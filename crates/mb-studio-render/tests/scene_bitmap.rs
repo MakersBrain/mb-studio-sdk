@@ -655,6 +655,110 @@ fn a_pdf_of_bitmap_text_shows_the_dots_of_its_thermal_print() {
     }
 }
 
+/// The same on a long label: 300 mm at 600 dpi, the default profile's,
+/// with text from 236 mm, 5,574 dots along, to near its end, where the
+/// scene's dot, 42.333 µm, rounded from the dpi's pitch, would have
+/// drifted by 0.04 of a dot, past the PDF's inset of 1/128. Poppler's render of the PDF at 600 dpi
+/// without anti-aliasing lights exactly the dots the scene's rectangles
+/// light.
+#[cfg(feature = "pdf")]
+#[test]
+fn a_pdf_of_bitmap_text_far_along_a_long_label_keeps_to_its_dots() {
+    use mb_studio_render::backend::pdf::{PdfOptions, PdfSources, write_pdf};
+    use pdf_support::{PdfTools, Tool};
+
+    let test = "a_pdf_of_bitmap_text_far_along_a_long_label_keeps_to_its_dots";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm]) else {
+        return;
+    };
+    let document = validated(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "long-label",
+        "title": "Long label",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": { "unit": "mm" },
+        "pages": [{
+            "id": "p1",
+            "size": { "width": 300_000, "height": 20_000 },
+            "elements": [
+                {
+                    "id": "near", "type": "text", "story": "s0",
+                    "transform": at(2_000, 3_000, 60_000, 14_000),
+                    "overflow": "clip", "verticalAlign": "top",
+                },
+                {
+                    "id": "far", "type": "text", "story": "s1",
+                    "transform": at(236_000, 3_000, 62_000, 14_000),
+                    "overflow": "clip", "verticalAlign": "top",
+                },
+            ],
+        }],
+        "stories": [
+            { "id": "s0", "defaults": { "font": "f-builtin", "size": 2_500 }, "text": "NEAR 0123\nnear" },
+            {
+                "id": "s1", "defaults": { "font": "f-builtin", "size": 2_500 },
+                "text": "FAR 456789\nfar", "runs": [{ "text": "FAR 456789\n" }, { "text": "far", "underline": true }],
+            },
+        ],
+        "fonts": [{
+            "id": "f-builtin", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+            "source": { "builtin": "bitmap-8x8" },
+        }],
+        "defaultOutput": "o-png",
+        "outputs": [
+            { "id": "o-png", "name": "PNG", "kind": "image", "colour": { "space": "srgb" }, "dpi": 600 },
+            { "id": "o-pdf", "name": "PDF", "kind": "pdf", "colour": { "space": "srgb" } },
+        ],
+    }));
+    let through_pdf = scene(&document, "o-pdf", None);
+    let texts = bitmap_texts(&through_pdf);
+    assert_eq!(texts.len(), 2);
+    assert!(texts.iter().all(|(_, text)| text.dot == 42.333));
+    let bytes = write_pdf(
+        std::slice::from_ref(&through_pdf),
+        &PdfSources::new(&document),
+        &PdfOptions::default(),
+    )
+    .unwrap();
+    let path = pdf_support::scratch(test).join("long.pdf");
+    std::fs::write(&path, bytes).unwrap();
+    let render = tools.render_grey_aliased(&path, 1, 600);
+    // 300 mm and 20 mm at 600 dpi: 7,086.6 and 472.4 dots.
+    assert_eq!((render.width, render.height), (7_087, 473));
+    let mut lit = vec![false; (render.width * render.height) as usize];
+    for (_, text) in &texts {
+        for rect in text.rectangles() {
+            for y in rect.y..rect.y + rect.height {
+                for x in rect.x..rect.x + rect.width {
+                    lit[(y * i64::from(render.width) + x) as usize] = true;
+                }
+            }
+        }
+    }
+    let far = lit
+        .iter()
+        .enumerate()
+        .filter(|(at, lit)| **lit && *at as u32 % render.width > 5_500)
+        .count();
+    assert!(far > 1_000, "{far} dots of the far frame");
+    let mut differ = Vec::new();
+    for y in 0..render.height {
+        for x in 0..render.width {
+            if lit[(y * render.width + x) as usize] != (render.at(x, y) < 128) {
+                differ.push((x, y));
+            }
+        }
+    }
+    assert!(
+        differ.is_empty(),
+        "{} dots differ, first {:?}",
+        differ.len(),
+        &differ[..differ.len().min(5)]
+    );
+}
+
 /// A story that mixes the bitmap face with an outline face is not drawn
 /// yet (story E4-51): it is pending, as the layout's `layout.bitmap_pending`
 /// on its first run in the bitmap face where the build lays text out (story

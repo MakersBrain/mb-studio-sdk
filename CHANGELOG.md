@@ -1354,6 +1354,59 @@ These changes make the first release, 0.1.0.
   module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
   build` from git archives of main at 3fc2967 and of this change, with the
   build stamp `unknown`).
+- A piece of `measureText`'s result in the built-in bitmap face carries
+  `bitmap`, what the canvas draws its cells with as the scene's `BitmapText`
+  draws them (story E4-14 after decision 19 of the E4 stories): `dot`, the
+  side of a dot in micrometres at the request's `dpi`, the scene's
+  `BitmapText::dot`; `scale`; `advance`, the dots from one cell to the next;
+  `slant`, 213 for an italic run; `underline`, the rule's thickness in dots,
+  only for an underlined run; `x` and `baseline`, the piece's x and its
+  line's baseline in whole dots, which the micrometres divided by the
+  rounded `dot` miss by a dot far out at a high dpi; and `first` and
+  `count`, where its cells are in the result's `cells`. As decision 23 holds
+  the table's clusters, the cells cross beside the JSON: `measureText`
+  returns `{ metrics, clusters?, cells? }`, `cells`, present when a piece is
+  in the face, one `Uint8Array` of eight bytes a cell, each character's rows
+  from font8x8, zeros for one outside ASCII, the pieces' cells in the
+  metrics' order. In Rust, `TextPiece::bitmap` is a `layout::BitmapPiece`,
+  `FrameLayout::bitmap` keeps a story's `BitmapCells` (its dot, its dpi, one
+  `BitmapRun` a run and each cluster's rows), `MeasuredText::cells` is an
+  `Option<Vec<u8>>` (`BITMAP_CELL_BYTES`), and the package's types declare
+  `cells`; `text-layout` brings font8x8, already in the lock. Drawn from the
+  content box placed on the scene's dots and clipped to the frame's box, the
+  pieces of each frame in the face of the converted goldens light the dots
+  of the scene's `BitmapText::rectangles` for that frame, built through the
+  profile the canvas shows at decision 20's dpi
+  (`the_bitmap_pieces_draw_the_dots_of_the_scene`, 32 frames), and so do
+  those of frames the corpus lacks: a right-aligned `x` 300 mm out at 2400
+  and 2364 dpi, underlined and slanted runs at scales 3 and 2 in two
+  paragraphs, and frames with an inset that is not whole dots. The 3 stories
+  that mix faces, `text.mbs.json`'s `runs` and `runs-shared-face` and
+  `resources.mbs.json`'s `shared-face`, wait for story E4-51. `clusters` and
+  the outline pieces do not change, and no layout, error, thermal record or
+  golden changes. `fixtures/engine-text.json` gains a story with italic,
+  underlined and spaced runs in the face, and, after the review of decision
+  23's change, the editor's table of "mug שלום cup" in a face without
+  Hebrew, whose clusters cross flagged right to left and missing (33 and
+  37), which no call flagged before; it lists each bitmap piece's cells as
+  arrays of rows, which the native, Node and Chromium runs compare with the
+  bytes, and its description says so. `docs/engine-api.md` gives the scene's
+  placement of a box on dots exactly, says that the scene leaves out the
+  cells that cannot show on the page and that `layout.bitmap_no_dpi` never
+  reaches the module, a `builtin` font without `dpi` being
+  `document.invalid` at `/dpi` first, and bounds the difference between a
+  piece's x and a cluster's by |x| rather than the frame's width. The 36
+  corpus frames in the face take 12,962 characters of JSON and 2,616 bytes
+  of cells, where they took 8,316 characters without `bitmap`. In headless
+  Chromium at 4x CPU throttling, a keystroke in a story of 1,005 characters
+  in the face, its request written and its JSON parsed, takes 0.88 and 0.91
+  ms at the median in two sets of 6 rounds, where it took 0.72 and 0.74 ms
+  before the pieces carried cells, and 1.40 and 1.50 ms with the cells in
+  the JSON as first written. The Studio module goes from 4,833,099 to
+  4,836,111 bytes raw and from 1,395,767 to 1,397,060 brotli; the PDF module
+  keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run build` from
+  git archives of main at 946573c and of this change, with the build stamp
+  `unknown`).
 - `mb-studio-render` writes PDF pages from page scenes (story E4-23):
   `backend::pdf`, with `model`, `v5` and `pdf`, writes each `PageScene` as
   one vector page at its physical size with krilla from the MakersBrain
@@ -1392,20 +1445,25 @@ These changes make the first release, 0.1.0.
   3.8 % on the corpus with poppler 26.06). It holds the `groups` golden's
   overlap composited once, a placed SVG adding no image but those it
   embeds, an image drawn on ten pages embedded once, a JPEG's bytes and a
-  PNG's pixels and alpha (`pdfimages`), the crop, a page of the clips,
-  transforms and paints no golden draws, the determinism and the errors.
-  `tests/scene_bitmap.rs` renders `label-thermal` and E4-11's sampler
-  through a `pdf` profile without a dpi, at 203 dpi without
-  anti-aliasing, to exactly v5's dots, and `tests/scene_text.rs` writes
-  its red run's PDF with the backend. E4-02's writer in
+  PNG's pixels and alpha (`pdfimages`), the crop, on every side and on
+  one, a page of the clips, transforms and paints no golden draws, each
+  gradient and union also compared in its own box and the radial
+  gradients' later periods at 20 pixels a millimetre, the determinism and
+  the errors. `tests/scene_bitmap.rs` renders `label-thermal` and E4-11's
+  sampler through a `pdf` profile without a dpi, at 203 dpi without
+  anti-aliasing, to exactly v5's dots, and text 236 mm along a 300 mm
+  label at 600 dpi to exactly its dots; unit tests hold the outline of
+  bitmap text, rasterised with anti-aliasing, to its dots, inset and
+  without a seam, and `tests/scene_text.rs` writes its red run's PDF with
+  the backend. E4-02's writer in
   `tests/separations.rs` stays until story E4-26 writes separations. No
   fixture, scene record, thermal record or golden changes, and no PDF is
-  committed. The PDF module is byte for byte main's at 946573c, 3,496,554
+  committed. The PDF module is byte for byte main's at 50989da, 3,496,554
   bytes raw and 1,329,039 brotli. The Studio module, which builds
-  `mb-studio-render` with `pdf` but reaches no backend, goes from 4,833,099
-  to 4,833,451 bytes raw and from 1,395,767 to 1,396,117 brotli, two
+  `mb-studio-render` with `pdf` but reaches no backend, goes from 4,836,111
+  to 4,836,463 bytes raw and from 1,397,060 to 1,398,936 brotli, two
   functions more and none of the backend's code or error texts (`npm run
-  build` from git archives of main at 946573c and of this change, with the
+  build` from git archives of main at 50989da and of this change, with the
   build stamp `unknown`).
 
 ### Fixed
@@ -1466,7 +1524,8 @@ These changes make the first release, 0.1.0.
   corpus file, v5 and projected v6, prints and measures the same bytes. The
   Studio module goes from 4,831,036 bytes raw and 1,395,573 brotli to
   4,833,051 and 1,396,278 (`npm run build` from git archives, so with the
-  build stamp `unknown`, before and after); the PDF module keeps its bytes.
+  build stamp `unknown`, before and after of main at d1a2b44 and of this
+  change); the PDF module keeps its bytes.
 - A placed SVG can no longer make a native build read a local file. v5
   parsed placed SVGs with usvg's default options, which read an `<image>`
   or `<feImage>` whose reference has no scheme from the file system; the
