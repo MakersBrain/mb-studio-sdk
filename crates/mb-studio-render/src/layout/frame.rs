@@ -97,7 +97,7 @@ use super::types::{
 use super::{FontSources, LayoutRequest, TextEngine, key, place};
 use crate::bitmap::frame::{StoryFaces, story_faces};
 use crate::model::generated::{ElementOverflow, ElementVerticalAlign};
-use crate::model::{Element, Font, Story};
+use crate::model::{Element, Font, FontSource, Story};
 
 /// The most layouts a shrink-to-fit search makes: one at 1000 permille, then
 /// a bisection of the 1,000 scales below it in at most ten.
@@ -792,14 +792,14 @@ pub fn layout_frame(
     let height = story.height + both_insets;
     let bitmap = match dpi {
         Some(dpi) => {
-            on_dots(&mut story, top, dpi);
+            let cells = place_mixed(&mut story, request.story, top, dpi, context.engine);
             Some(mixed_cells(
                 request.story,
                 fonts,
-                &story,
+                cells,
                 scale.map_or(1.0, scale_of),
                 dpi,
-            )?)
+            ))
         }
         None => None,
     };
@@ -822,76 +822,183 @@ pub fn layout_frame(
     })
 }
 
-/// Moves the baseline of each line of `story` with a cluster in the bitmap
-/// face, and the line's glyphs with it, to the nearest dot at `dpi` of the
-/// content box, the story's top being `top` below it (story E4-51): the
-/// cells' bottom is on whole dots, as their left edges are.
-fn on_dots(story: &mut StoryLayout, top: f32, dpi: u16) {
+/// What [`layout_frame`] keeps of a paragraph of a story that mixes the
+/// bitmap face with an outline face (story E4-51) while the engine's cache
+/// holds its layout, so that a frame laid out again from the cache neither
+/// reads its cells again nor copies it to move its lines.
+#[derive(Debug)]
+pub(super) struct Placed {
+    /// The paragraph's layout as the cache holds it: held, its address
+    /// names it ([`TextEngine::placed`]).
+    source: Arc<ParagraphLayout>,
+    /// The bits of its clusters ([`BitmapCells::cells`]).
+    cells: Vec<Option<[u8; 8]>>,
+    /// Its layout with its lines on whole dots ([`on_dots`]), for the
+    /// distance of its top below the content box's top, as bits, and the
+    /// dpi it was last placed at.
+    placed: Option<(u32, u16, Arc<ParagraphLayout>)>,
+}
+
+/// Moves each line of `story`, laid out from `source`, on whole dots at
+/// `dpi` ([`on_dots`]), the story's top being `top` below the content box's
+/// top, and gives the bits of each paragraph's clusters
+/// ([`BitmapCells::cells`]). What the engine's cache holds of a paragraph is
+/// read once: its cells, and its layout so moved for the place it was last
+/// set at, which [`TextEngine::placed`] keeps.
+fn place_mixed(
+    story: &mut StoryLayout,
+    source: &Story,
+    top: f32,
+    dpi: u16,
+    engine: &mut TextEngine,
+) -> Vec<Vec<Option<[u8; 8]>>> {
+    let text = source.text.as_str();
+    let mut cells = Vec::with_capacity(story.paragraphs.len());
     for paragraph in &mut story.paragraphs {
-        let bitmap: Vec<bool> = paragraph
-            .layout
-            .spans
-            .iter()
-            .map(|span| span.face.as_ref() == FACE)
-            .collect();
-        let shifts: Vec<f32> = paragraph
-            .layout
-            .lines
-            .iter()
-            .map(|line| {
-                let clusters = &paragraph.layout.clusters
-                    [line.clusters.start as usize..line.clusters.end as usize];
-                if !clusters
-                    .iter()
-                    .any(|cluster| bitmap.get(cluster.span as usize) == Some(&true))
-                {
-                    return 0.0;
-                }
-                let exact = top + paragraph.top + line.baseline;
-                #[allow(clippy::cast_possible_truncation)]
-                let dots = (f64::from(exact) * f64::from(dpi) / 25_400.0).round() as i64;
-                mixed::micrometres(dots, dpi) - exact
-            })
-            .collect();
-        if shifts.iter().all(|shift| *shift == 0.0) {
+        let at = top + paragraph.top;
+        let start = paragraph.start.byte as usize;
+        let paragraph_text = text.get(start..).unwrap_or_default();
+        // A layout that only this story holds is not cached: moved where it
+        // is.
+        if Arc::strong_count(&paragraph.layout) == 1 {
+            cells.push(cluster_cells(&paragraph.layout, paragraph_text));
+            on_dots(Arc::make_mut(&mut paragraph.layout), at, dpi);
             continue;
         }
-        // The cache keeps the layout as the paragraph laid it out.
-        let layout = Arc::make_mut(&mut paragraph.layout);
-        for (index, shift) in shifts.into_iter().enumerate() {
-            let line = &mut layout.lines[index];
-            line.baseline += shift;
-            let runs = line.glyph_runs.start as usize..line.glyph_runs.end as usize;
-            for run in &layout.glyph_runs[runs] {
-                for glyph in &mut layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize]
-                {
-                    glyph.y += shift;
-                }
+        let address = Arc::as_ptr(&paragraph.layout) as usize;
+        let kept = engine
+            .placed
+            .get(&address)
+            .is_some_and(|placed| Arc::ptr_eq(&placed.source, &paragraph.layout));
+        if !kept {
+            engine.placed.insert(
+                address,
+                Placed {
+                    source: Arc::clone(&paragraph.layout),
+                    cells: cluster_cells(&paragraph.layout, paragraph_text),
+                    placed: None,
+                },
+            );
+        }
+        let entry = engine.placed.get_mut(&address).expect("just kept");
+        cells.push(entry.cells.clone());
+        match &entry.placed {
+            Some((bits, placed_dpi, layout)) if *bits == at.to_bits() && *placed_dpi == dpi => {
+                paragraph.layout = Arc::clone(layout);
+            }
+            _ => {
+                let mut layout = Arc::clone(&entry.source);
+                on_dots(Arc::make_mut(&mut layout), at, dpi);
+                entry.placed = Some((at.to_bits(), dpi, Arc::clone(&layout)));
+                paragraph.layout = layout;
+            }
+        }
+    }
+    // What the cache has dropped, only this holds.
+    if engine.placed.len() > engine.cache.len() + PLACED_SLACK {
+        engine
+            .placed
+            .retain(|_, placed| Arc::strong_count(&placed.source) > 1);
+    }
+    cells
+}
+
+/// How many more paragraphs than the cache holds [`TextEngine::placed`]
+/// may keep before it drops those the cache no longer holds.
+const PLACED_SLACK: usize = 64;
+
+/// Moves the baseline of each line of `layout` with a cluster in the bitmap
+/// face, and the line's glyphs with it, to the nearest dot at `dpi` of the
+/// content box, the paragraph's top being `at` below it (story E4-51): the
+/// cells' bottom is on whole dots, as their left edges are. A line moves by
+/// less than half a dot.
+fn on_dots(layout: &mut ParagraphLayout, at: f32, dpi: u16) {
+    let bitmap: Vec<bool> = layout
+        .spans
+        .iter()
+        .map(|span| span.face.as_ref() == FACE)
+        .collect();
+    for index in 0..layout.lines.len() {
+        let line = &layout.lines[index];
+        let clusters = &layout.clusters[line.clusters.start as usize..line.clusters.end as usize];
+        if !clusters
+            .iter()
+            .any(|cluster| bitmap.get(cluster.span as usize) == Some(&true))
+        {
+            continue;
+        }
+        let exact = at + line.baseline;
+        #[allow(clippy::cast_possible_truncation)]
+        let dots = (f64::from(exact) * f64::from(dpi) / 25_400.0).round() as i64;
+        let shift = mixed::micrometres(dots, dpi) - exact;
+        if shift == 0.0 {
+            continue;
+        }
+        let line = &mut layout.lines[index];
+        line.baseline += shift;
+        let runs = line.glyph_runs.start as usize..line.glyph_runs.end as usize;
+        for run in &layout.glyph_runs[runs] {
+            for glyph in &mut layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize] {
+                glyph.y += shift;
             }
         }
     }
 }
 
-/// What the cells of `story`, laid out from `source` at `scale` and `dpi`,
+/// The bits of each cluster of `layout`, a paragraph whose text is `text`
+/// (and what follows it): the rows of the character a cluster in the
+/// bitmap face draws, `None` for a cluster in an outline face.
+fn cluster_cells(layout: &ParagraphLayout, text: &str) -> Vec<Option<[u8; 8]>> {
+    let bitmap: Vec<bool> = layout
+        .spans
+        .iter()
+        .map(|span| span.face.as_ref() == FACE)
+        .collect();
+    layout
+        .clusters
+        .iter()
+        .map(|cluster| {
+            if !bitmap.get(cluster.span as usize).copied().unwrap_or(false) {
+                return None;
+            }
+            text.get(cluster.text.start.byte as usize..)?
+                .chars()
+                .next()
+                .and_then(crate::bitmap::glyph)
+        })
+        .collect()
+}
+
+/// What the cells of a story laid out from `source` at `scale` and `dpi`,
 /// a story that mixes the bitmap face with an outline face, are drawn with
 /// (story E4-51): each run in the face as story E4-11 draws it, and each
-/// cluster in the face the bits of its character.
+/// cluster in the face the bits of its character, `cells`.
 fn mixed_cells(
     source: &Story,
     fonts: &[Font],
-    story: &StoryLayout,
+    cells: Vec<Vec<Option<[u8; 8]>>>,
     scale: f32,
     dpi: u16,
-) -> Result<BitmapCells, LayoutError> {
-    let resolved = story::resolve_runs(source, fonts, true)?;
+) -> BitmapCells {
     let defaults = &source.defaults;
-    let runs = resolved
-        .iter()
-        .enumerate()
-        .map(|(index, run)| {
-            run.bitmap.then(|| {
-                let cells = Cells::of(run, scale, dpi);
-                let own = source.runs.get(index);
+    // Each run as the layout resolved it, which it did without error.
+    let run =
+        |font: Option<&str>, size: Option<u64>, spacing: Option<i64>, index: Option<usize>| {
+            let id = font.unwrap_or(defaults.font.as_str());
+            let builtin = fonts
+                .iter()
+                .find(|candidate| candidate.id.as_str() == id)
+                .is_some_and(|font| matches!(font.source, FontSource::Builtin(_)));
+            builtin.then(|| {
+                let cells = Cells::new(
+                    size.unwrap_or(defaults.size.0.get()),
+                    spacing
+                        .or(defaults.letter_spacing.map(|spacing| spacing.0))
+                        .unwrap_or(0),
+                    scale,
+                    dpi,
+                );
+                let own = index.and_then(|index| source.runs.get(index));
                 let italic = own.and_then(|run| run.italic).or(defaults.italic);
                 let underline = own.and_then(|run| run.underline).or(defaults.underline);
                 let glyph_scale = u32::try_from(cells.scale).unwrap_or(u32::MAX);
@@ -906,37 +1013,30 @@ fn mixed_cells(
                     underline: underline.unwrap_or(false).then_some(glyph_scale),
                 }
             })
-        })
-        .collect();
-    let text = source.text.as_str();
-    let cells = story
-        .paragraphs
-        .iter()
-        .map(|paragraph| {
-            let layout = &paragraph.layout;
-            layout
-                .clusters
-                .iter()
-                .map(|cluster| {
-                    let span = layout.spans.get(cluster.span as usize)?;
-                    if span.face.as_ref() != FACE {
-                        return None;
-                    }
-                    let at = (paragraph.start.byte + cluster.text.start.byte) as usize;
-                    text.get(at..)?
-                        .chars()
-                        .next()
-                        .and_then(crate::bitmap::glyph)
-                })
-                .collect()
-        })
-        .collect();
-    Ok(BitmapCells {
+        };
+    let runs = if source.runs.is_empty() {
+        vec![run(None, None, None, None)]
+    } else {
+        source
+            .runs
+            .iter()
+            .enumerate()
+            .map(|(index, own)| {
+                run(
+                    own.font.as_ref().map(|id| id.as_str()),
+                    own.size.map(|size| size.0.get()),
+                    own.letter_spacing.map(|spacing| spacing.0),
+                    Some(index),
+                )
+            })
+            .collect()
+    };
+    BitmapCells {
         dot: bitmap::dot(dpi),
         dpi,
         runs,
         cells,
-    })
+    }
 }
 
 /// The scale `permille` stands for, as layouts and the cache take it.

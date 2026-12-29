@@ -68,6 +68,7 @@ mod shrink_v5;
 mod story;
 mod types;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use parley::fontique::{Collection, CollectionOptions, SourceCache};
@@ -136,6 +137,10 @@ pub struct TextEngine {
     cache: Cache,
     /// What shrink-to-fit searches measured ([`layout_frame`]).
     fits: Cache,
+    /// What [`layout_frame`] keeps of the cached paragraphs of stories that
+    /// mix the bitmap face with an outline face (story E4-51), by the
+    /// address of their cached layout.
+    placed: HashMap<usize, frame::Placed>,
     counters: LayoutCounters,
 }
 
@@ -166,6 +171,7 @@ impl TextEngine {
             faces: Faces::default(),
             cache: Cache::default(),
             fits: Cache::fits(),
+            placed: HashMap::new(),
             counters: LayoutCounters::default(),
         }
     }
@@ -338,6 +344,7 @@ impl TextEngine {
     pub fn clear_cache(&mut self) {
         self.cache.clear();
         self.fits.clear();
+        self.placed.clear();
     }
 }
 

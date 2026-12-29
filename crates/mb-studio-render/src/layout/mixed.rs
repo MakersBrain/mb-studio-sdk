@@ -97,9 +97,12 @@ impl Cells {
     /// then rounded to dots with a minimum of 8, as E4-11 rounds it; its
     /// letter spacing, which does not scale, rounded to dots.
     pub(crate) fn of(run: &ResolvedRun, scale: f32, dpi: u16) -> Self {
-        let size = i64::try_from(run.size)
-            .unwrap_or(MAX_LENGTH)
-            .min(MAX_LENGTH);
+        Self::new(run.size, run.letter_spacing, scale, dpi)
+    }
+
+    /// [`Cells::of`] a run of `size` and `letter_spacing` micrometres.
+    pub(crate) fn new(size: u64, letter_spacing: i64, scale: f32, dpi: u16) -> Self {
+        let size = i64::try_from(size).unwrap_or(MAX_LENGTH).min(MAX_LENGTH);
         let dots = if scale == 1.0 {
             bitmap::text_size(size, dpi)
         } else {
@@ -113,7 +116,7 @@ impl Cells {
         };
         Self {
             scale: bitmap::scale(dots),
-            spacing: bitmap::dots(run.letter_spacing.clamp(-MAX_LENGTH, MAX_LENGTH), dpi),
+            spacing: bitmap::dots(letter_spacing.clamp(-MAX_LENGTH, MAX_LENGTH), dpi),
         }
     }
 

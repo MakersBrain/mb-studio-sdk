@@ -60,6 +60,18 @@ fn document(
     text: &str,
     runs: Value,
 ) -> StudioDocument {
+    aligned(width, "top", overflow, defaults, text, runs)
+}
+
+/// [`document`], its frame aligned `vertical`ly.
+fn aligned(
+    width: i64,
+    vertical: &str,
+    overflow: &str,
+    defaults: Value,
+    text: &str,
+    runs: Value,
+) -> StudioDocument {
     let (fonts, resources) = faces();
     let mut merged = json!({ "font": "dv", "size": 3000 });
     for (key, value) in defaults.as_object().expect("defaults") {
@@ -77,7 +89,7 @@ fn document(
             "id": "p1", "size": { "width": 100000, "height": 80000 },
             "elements": [{
                 "id": "t0", "type": "text", "story": "s0", "overflow": overflow,
-                "verticalAlign": "top",
+                "verticalAlign": vertical,
                 "transform": { "x": 10000, "y": 10000, "width": width, "height": 40000 },
             }],
         }],
@@ -95,6 +107,11 @@ fn document(
 
 /// The frame of `document` laid out at 203 dpi.
 fn lay(document: &StudioDocument) -> FrameLayout {
+    lay_in(&mut TextEngine::new(), document)
+}
+
+/// [`lay`], by `engine`.
+fn lay_in(engine: &mut TextEngine, document: &StudioDocument) -> FrameLayout {
     let element = &document.pages[0].elements[0];
     let Element::Text { .. } = element else {
         panic!("a text frame");
@@ -104,7 +121,7 @@ fn lay(document: &StudioDocument) -> FrameLayout {
         &document.stories[0],
         &document.fonts,
         &mut FrameContext {
-            engine: &mut TextEngine::new(),
+            engine,
             sources: FontSources {
                 store: None,
                 resources: &document.resources,
@@ -524,4 +541,54 @@ fn white_space_ending_a_line_s_last_box_hangs() {
     // The last line, which is not justified, does not move.
     let last = justified.story.lines().nth(1).unwrap().1;
     assert_eq!(last.x, 0.0);
+}
+
+/// The review of story E4-51: a frame laid out again from the engine's
+/// cache gives the layout it gave first, each line with a cell in the face
+/// on whole dots, without reading the paragraphs again; the same story set
+/// lower in its frame moves its lines to the dots there, and back.
+#[test]
+fn a_frame_laid_out_again_from_the_cache_gives_the_same_layout() {
+    let text = "Speckled mug\nCone 6 glaze, 350 ml";
+    let runs = json!([
+        { "text": "Speckled " },
+        { "text": "mug\nCone", "font": "bm" },
+        { "text": " 6 glaze, " },
+        { "text": "350", "font": "bm", "size": 4000 },
+        { "text": " ml" },
+    ]);
+    let top = aligned(40_000, "top", "word-wrap", json!({}), text, runs.clone());
+    let bottom = aligned(40_000, "bottom", "word-wrap", json!({}), text, runs);
+    // What the frame laid out, but for how many paragraphs it laid out.
+    let laid_in = |engine: &mut TextEngine, document: &StudioDocument| {
+        let mut laid = lay_in(engine, document);
+        laid.story.layouts = 0;
+        laid
+    };
+    let mut engine = TextEngine::new();
+    let first = laid_in(&mut engine, &top);
+    let laid = engine.counters().layouts;
+    assert_eq!(laid_in(&mut engine, &top), first);
+    assert_eq!(
+        laid_in(&mut engine, &bottom),
+        laid_in(&mut TextEngine::new(), &bottom)
+    );
+    assert_eq!(laid_in(&mut engine, &top), first);
+    assert_eq!(engine.counters().layouts, laid);
+    // Each line with a cell in the face sits on whole dots, at either place.
+    for frame in [&top, &bottom] {
+        let laid = lay_in(&mut engine, frame);
+        let metrics = laid.metrics();
+        let mut placed = 0;
+        for ((paragraph, line), measured) in laid.story.lines().zip(&metrics.lines) {
+            if measured.pieces.iter().any(|piece| piece.bitmap.is_some()) {
+                let dots = f64::from(laid.top + paragraph.top + line.baseline) * 203.0 / 25_400.0;
+                assert!((dots - dots.round()).abs() < 0.001, "{dots}");
+                placed += 1;
+            }
+        }
+        assert_eq!(placed, 2);
+    }
+    engine.clear_cache();
+    assert_eq!(laid_in(&mut engine, &top), first);
 }
