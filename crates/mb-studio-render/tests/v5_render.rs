@@ -374,23 +374,31 @@ fn woff1(sfnt: &[u8]) -> Vec<u8> {
     out
 }
 
+/// `DOC` with its text element set to `text` in the face of `data`, base64
+/// of the media type `media`.
+fn with_face(text: &str, data: &str, media: &str) -> Document {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use sha2::{Digest, Sha256};
+    let hash = format!("{:x}", Sha256::digest(STANDARD.decode(data).unwrap()));
+    Document::from_json(
+        &DOC.replace(
+            "\"text\":\"MB 42\",",
+            &format!("\"text\":\"{text}\",\"fontResource\":\"demo-font\","),
+        )
+        .replace(
+            "\"resources\":[]",
+            &format!(
+                "\"resources\":[{{\"id\":\"demo-font\",\"mediaType\":\"{media}\",\"sha256\":\"{hash}\",\"dataBase64\":\"{data}\"}}]"
+            ),
+        ),
+    )
+    .unwrap()
+}
+
 #[test]
 fn a_web_face_renders_the_same_as_the_sfnt_it_wraps() {
     use base64::{Engine, engine::general_purpose::STANDARD};
-    use sha2::{Digest, Sha256};
-    let document = |data: &str, media: &str| {
-        let hash = format!("{:x}", Sha256::digest(STANDARD.decode(data).unwrap()));
-        Document::from_json(
-            &DOC.replace("\"text\":\"MB 42\",", "\"text\":\"A\",\"fontResource\":\"demo-font\",")
-                .replace(
-                    "\"resources\":[]",
-                    &format!(
-                        "\"resources\":[{{\"id\":\"demo-font\",\"mediaType\":\"{media}\",\"sha256\":\"{hash}\",\"dataBase64\":\"{data}\"}}]"
-                    ),
-                ),
-        )
-        .unwrap()
-    };
+    let document = |data: &str, media: &str| with_face("A", data, media);
     let sfnt = STANDARD.decode(DEMO_FONT).unwrap();
     let wrapped = STANDARD.encode(woff1(&sfnt));
     let from_ttf = render::render(&document(DEMO_FONT, "font/ttf"), Default::default()).unwrap();
@@ -398,4 +406,35 @@ fn a_web_face_renders_the_same_as_the_sfnt_it_wraps() {
     assert_eq!(from_ttf, from_woff);
     let corrupt = STANDARD.encode([b"wOF2".as_slice(), &[0; 32]].concat());
     assert!(render::render(&document(&corrupt, "font/woff2"), Default::default()).is_err());
+}
+
+/// The real WOFF and WOFF2 faces of the fixtures, which fontTools wrapped,
+/// still render as the sfnt they wrap: v5 reads their headers before it
+/// unwraps them, and refuses only a face that claims more than its budget.
+/// The faces are `tests/layout.rs`'s (`fixtures/layout/README.md`), which
+/// the crate archive leaves out with this file.
+#[test]
+fn the_fixtures_web_faces_render_the_same_as_their_sfnt() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let face = |name: &str| {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/layout/fonts/");
+        STANDARD.encode(std::fs::read(format!("{path}{name}")).unwrap())
+    };
+    let render = |name: &str, media: &str| {
+        render::render(
+            &with_face("abc xyz", &face(name), media),
+            Default::default(),
+        )
+        .unwrap()
+    };
+    let from_ttf = render("dejavu-sans-no-u2010.ttf", "font/ttf");
+    // The face draws the text, not the bitmap face.
+    let bitmap = render::render(
+        &Document::from_json(&DOC.replace("MB 42", "abc xyz")).unwrap(),
+        Default::default(),
+    )
+    .unwrap();
+    assert_ne!(from_ttf, bitmap);
+    assert_eq!(render("dejavu-sans-no-u2010.woff", "font/woff"), from_ttf);
+    assert_eq!(render("dejavu-sans-no-u2010.woff2", "font/woff2"), from_ttf);
 }

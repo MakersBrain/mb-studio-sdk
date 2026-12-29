@@ -6,8 +6,9 @@
 //! a 4 GiB table makes `decompress_woff1` reserve 4 GiB, and a 1 MB one whose
 //! table inflates to 1 GiB fills it. A caller checks
 //! [`declared_sfnt_size`] against its own limit first, and refuses the face
-//! without decompressing it. The text layout does (`layout::fonts`); v5's
-//! `sfnt_bytes` can call it the same way, with its decoded-resource budget.
+//! without decompressing it. The text layout does (`layout::fonts`), with
+//! the store's limit, and so does v5's `sfnt_bytes`, with its
+//! decoded-resource budget.
 
 /// The most bytes the sfnt face inside the WOFF or WOFF2 file `bytes` can
 /// unwrap to, by the file's own headers: the largest of the header's
