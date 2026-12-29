@@ -9,23 +9,33 @@
 //!   for any frame; the bitmap face lays the story out in it rounded to
 //!   whole dots, at least one each way, as v5 places a box
 //!   (`v5/render.rs`, `placement_px`).
-//! - **Lines.** A story without runs is v5's text without runs: its lines
-//!   break in its whole text, so one [`PlacedParagraph`] holds them all,
-//!   whose ranges may cross line feeds: a frame that does not wrap draws the
-//!   text's first characters on one line, its line feeds as empty cells, and
-//!   one that wraps breaks it at white space, line feeds included, its words
-//!   one space apart. A story with runs has one paragraph per line feed, as
-//!   any story. `justify` sets the lines left, as v5 could not justify them,
-//!   and the paragraph's [`ParagraphLayout::align`] says so: `Left`.
+//! - **Lines.** A story has one paragraph per line feed, as any story, each
+//!   one [`PlacedParagraph`]. A story without runs lays each paragraph out
+//!   as v5 lays out a text without runs (decision 21 of the E4 stories,
+//!   story E4-51): a frame that does not wrap draws its first characters on
+//!   one line, and one that wraps breaks it at white space, its words one
+//!   space apart. A story without runs and without a line feed is v5's text
+//!   without runs dot for dot, its defaults' `align` and `lineHeight` setting
+//!   it. `justify` sets the lines left, as v5 could not justify them, and the
+//!   paragraph's [`ParagraphLayout::align`] says so: `Left`.
 //! - **Spans and clusters.** Each span's face is `bitmap-8x8`; its size is
 //!   the em its cells are drawn at, `8 x scale` dots, its ascent that and its
 //!   descent 0. Each character is one cluster, one cell wide; a character
 //!   outside ASCII, which the face lacks, is
 //!   [`MISSING`](ClusterFlags::MISSING) and draws nothing. There are no
 //!   glyphs: the scene draws the cells ([`BitmapText`](crate::scene::BitmapText)).
+//! - **Cells.** [`FrameLayout::bitmap`] holds what the scene draws the cells
+//!   with, which each piece carries (story E4-14, decision 19 of the E4
+//!   stories): the dot, each run's scale, advance, slant and underline, and
+//!   each cluster's 8 by 8 bits, those of the character the scene draws in
+//!   its cell (a space for the white space between two words of a story
+//!   without runs that wraps).
 //! - **Shrink-to-fit** steps one dot at a time, as v5 does, never wrapping:
-//!   a story without runs steps its glyphs' scale down while it is wider
-//!   than the box on one line or a glyph is taller than the box, and a story
+//!   a story without runs steps its glyphs' scale down while its widest
+//!   paragraph, one line, is wider than the box, or its lines, from the
+//!   first one's cell top to the last one's baseline, are taller than the
+//!   box or drop a line (for one paragraph, v5's rule: a glyph taller than
+//!   the box), and a story
 //!   with runs steps its largest size down while a line is wider than the
 //!   box or the line boxes are taller than it, every size scaled alike
 //!   (decision 16 keeps both rules). [`FrameLayout::scale`] is the scale
@@ -46,13 +56,16 @@
 use std::sync::Arc;
 
 use super::error::{LayoutError, LayoutErrorCode};
-use super::frame::{ContentBox, FrameContext, FrameLayout, Overflow, TextFrame, VerticalAlign};
+use super::frame::{
+    BitmapCells, BitmapRun, ContentBox, FrameContext, FrameLayout, Overflow, TextFrame,
+    VerticalAlign,
+};
 use super::story::{self, ResolvedRun};
 use super::types::{
     Align, Cluster, ClusterFlags, Line, LineEnd, ParagraphLayout, PlacedParagraph, Span,
     StoryLayout, TextOffset, TextRange,
 };
-use crate::bitmap::frame::{Frame, FrameLine, FrameText, lay_out_frame};
+use crate::bitmap::frame::{Frame, FrameLine, FrameText, RunCells, lay_out_frame};
 use crate::bitmap::{self, End};
 use crate::model::Story;
 use crate::model::generated::StoryDefaultsAlign;
@@ -104,7 +117,7 @@ pub(super) fn layout_frame(
         },
     );
     let micrometres = |dots: i64| dots as f32 * 25_400.0 / f32::from(dpi);
-    let story_layout = story_layout(story, &runs, &laid, &micrometres);
+    let (story_layout, cells) = story_layout(story, &runs, &laid, &micrometres);
 
     let width = inside(frame.width) as f32;
     let both_insets = 2.0 * frame.inset as f32;
@@ -141,7 +154,41 @@ pub(super) fn layout_frame(
         overflows: laid.kept < laid.lines.len() || laid.shrunk || laid.truncated || cut,
         layouts: laid.layouts,
         story: story_layout,
+        bitmap: Some(BitmapCells {
+            dot: dot(dpi),
+            dpi,
+            runs: laid
+                .styles
+                .iter()
+                .map(|style| Some(bitmap_run(style)))
+                .collect(),
+            cells,
+        }),
     })
+}
+
+/// The side of one dot at `dpi`, in micrometres, to whole nanometres, as
+/// the scene holds a [`BitmapText`](crate::scene::BitmapText)'s `dot`
+/// (`scene::code::on_dots`).
+pub(super) fn dot(dpi: u16) -> f64 {
+    (25_400.0 / f64::from(dpi) * 1000.0).round() / 1000.0
+}
+
+/// How a run's cells are drawn, as the scene draws them
+/// (`scene/bitmap.rs`): its scale, its cells' advance, the slant of an
+/// italic run, and an underline `scale` dots thick.
+fn bitmap_run(style: &RunCells) -> BitmapRun {
+    let scale = u32::try_from(style.scale).unwrap_or(u32::MAX);
+    BitmapRun {
+        scale,
+        advance: style.cell(),
+        slant: if style.italic {
+            u16::try_from(bitmap::SLANT_PERMILLE).unwrap_or(0)
+        } else {
+            0
+        },
+        underline: style.underline.then_some(scale),
+    }
 }
 
 /// The story's runs as the layout's paragraphs read them, each in the
@@ -153,6 +200,7 @@ fn resolved_runs(story: &Story) -> Result<Vec<ResolvedRun>, LayoutError> {
         range,
         font: 0,
         face: Arc::from(FACE),
+        bitmap: true,
         size: size.unwrap_or(defaults.size.0.get()),
         letter_spacing: letter_spacing
             .or(defaults.letter_spacing.map(|spacing| spacing.0))
@@ -227,13 +275,15 @@ fn from(offset: TextOffset, start: TextOffset) -> TextOffset {
 }
 
 /// The story laid out, in micrometres from the story's top: one
-/// [`PlacedParagraph`] per paragraph, or one for a story without runs.
+/// [`PlacedParagraph`] per paragraph, or one for a story without runs and
+/// without a line feed; with the bits of each paragraph's clusters
+/// ([`BitmapCells::cells`]).
 fn story_layout(
     story: &Story,
     runs: &[ResolvedRun],
     laid: &FrameText,
     micrometres: &impl Fn(i64) -> f32,
-) -> StoryLayout {
+) -> (StoryLayout, Vec<Vec<Option<[u8; 8]>>>) {
     let text = story.text.as_str();
     let mut offsets = Utf16 {
         text,
@@ -277,6 +327,7 @@ fn story_layout(
         }]
     };
     let mut paragraphs = Vec::with_capacity(groups.len());
+    let mut cells = Vec::with_capacity(groups.len());
     for Group {
         range,
         runs: styled_by,
@@ -292,8 +343,8 @@ fn story_layout(
                 let run = &runs[index];
                 let part = run.range.start.clamp(range.start, range.end)
                     ..run.range.end.clamp(range.start, range.end);
-                let (scale, spacing) = laid.styles[index.min(laid.styles.len() - 1)];
-                let em = micrometres(bitmap::GLYPH * scale);
+                let style = laid.styles[index.min(laid.styles.len() - 1)];
+                let em = micrometres(bitmap::GLYPH * style.scale);
                 Span {
                     text: TextRange {
                         start: from(offsets.at(part.start), start),
@@ -301,7 +352,7 @@ fn story_layout(
                     },
                     face: Arc::from(FACE),
                     size: em,
-                    letter_spacing: micrometres(spacing),
+                    letter_spacing: micrometres(style.spacing),
                     ascent: em,
                     descent: 0.0,
                 }
@@ -309,6 +360,7 @@ fn story_layout(
             .collect();
         let mut placed_lines = Vec::with_capacity(lines.len());
         let mut clusters = Vec::new();
+        let mut bits = Vec::new();
         for line in lines {
             let first_cluster = clusters.len() as u32;
             let mut previous_space = true;
@@ -329,6 +381,7 @@ fn story_layout(
                         flags = flags.union(ClusterFlags::MISSING);
                     }
                     previous_space = character.is_whitespace();
+                    bits.push(bitmap::glyph(*character));
                     clusters.push(Cluster {
                         text: TextRange {
                             start: from(offsets.at(bytes.start), start),
@@ -379,6 +432,7 @@ fn story_layout(
             });
         }
         let height = micrometres(lines.iter().map(|line| line.pitch).sum());
+        cells.push(bits);
         paragraphs.push(PlacedParagraph {
             start,
             top: micrometres(paragraph_top - story_top),
@@ -394,9 +448,10 @@ fn story_layout(
             }),
         });
     }
-    StoryLayout {
+    let layout = StoryLayout {
         layouts: paragraphs.len() as u32,
         paragraphs,
         height: micrometres(laid.height),
-    }
+    };
+    (layout, cells)
 }

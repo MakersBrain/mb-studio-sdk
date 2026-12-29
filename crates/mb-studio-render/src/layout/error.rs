@@ -7,9 +7,8 @@ use std::fmt;
 ///
 /// The engine's `measureText` (story E4-14, `mb-studio-wasm`) reports the
 /// ones a valid request can reach under wire codes of their own:
-/// `resource.missing`, `layout.font_unreadable`, `layout.font_too_large`,
-/// `layout.out_of_range` and `layout.bitmap_pending`, each in
-/// `fixtures/engine-errors.json`. The ones its request checks refuse first,
+/// `resource.missing`, `layout.font_unreadable`, `layout.font_too_large` and
+/// `layout.out_of_range`, each in `fixtures/engine-errors.json`. The ones its request checks refuse first,
 /// `layout.unknown_font`, `layout.story_runs` and `resource.hash_mismatch`,
 /// it reports as `document.invalid`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -33,16 +32,13 @@ pub enum LayoutErrorCode {
     /// The story's defaults or one of its runs names a font that is not
     /// among the fonts the layout was given.
     UnknownFont,
-    /// A run is in the built-in `bitmap-8x8` face, which only
-    /// [`layout_frame`](super::layout_frame) lays out, in whole dots (story
-    /// E4-11), and only in a story whose every run is in it: a story that
-    /// mixes it with an outline face is not laid out yet (story E4-51,
-    /// decision 19 of the E4 stories).
-    BitmapPending,
-    /// A story in the bitmap face is laid out in a frame without a dpi
-    /// ([`FrameContext::dpi`](super::FrameContext::dpi)): the face is laid
-    /// out in whole dots (story E4-11), as the engine's `measureText` needs
-    /// a dpi for it (E2-41).
+    /// A story with text in the built-in `bitmap-8x8` face is laid out
+    /// without a dpi: by [`TextEngine::lay_out`](super::TextEngine::lay_out)
+    /// or [`layout_on_path`](super::layout_on_path), which have none, or in
+    /// a frame without one
+    /// ([`FrameContext::dpi`](super::FrameContext::dpi)). The face is laid
+    /// out in whole dots (stories E4-11 and E4-51), as the engine's
+    /// `measureText` needs a dpi for it (E2-41).
     BitmapNoDpi,
     /// The story's runs do not join to exactly its text (rule 4 of
     /// `schema/studio-v6.md`).
@@ -62,7 +58,6 @@ impl LayoutErrorCode {
             Self::FontUnreadable => "layout.font_unreadable",
             Self::FontTooLarge => "layout.font_too_large",
             Self::UnknownFont => "layout.unknown_font",
-            Self::BitmapPending => "layout.bitmap_pending",
             Self::BitmapNoDpi => "layout.bitmap_no_dpi",
             Self::StoryRuns => "layout.story_runs",
             Self::OutOfRange => "layout.out_of_range",
@@ -79,10 +74,6 @@ impl LayoutErrorCode {
             Self::FontUnreadable => "The font is not a TrueType, OpenType, WOFF or WOFF2 face.",
             Self::FontTooLarge => "The font unwraps to more bytes than the engine accepts.",
             Self::UnknownFont => "The story names a font the layout was not given.",
-            Self::BitmapPending => {
-                "The layout lays out the bitmap face only in a text frame, and not yet beside an \
-                 outline face."
-            }
             Self::BitmapNoDpi => {
                 "Text in the bitmap face needs a dpi: it is laid out in whole dots."
             }

@@ -16,6 +16,9 @@
 //!   the PDF `renderBatchPdf` write of its `thermal-input` document.
 //! - `planSheetV6` gives the plan of the v5 `planSheet` for the same layout,
 //!   but the layout's id.
+//! - An SVG export (story E4-29) is the SVG the crate writes for the page's
+//!   scene, a frame that mixes the bitmap face with an outline face
+//!   included (story E4-51).
 //!
 //! `calls` of `fixtures/engine-outputs.json` record the SHA-256 of what each
 //! of a few calls returns natively, for the Node and Chromium runs to
@@ -452,15 +455,13 @@ fn a_png_export_takes_the_requests_dpi_then_the_profiles() {
         let error = mb_studio_wasm::export_document(&document, &refused.to_string()).unwrap_err();
         assert_eq!(error.code().as_str(), "request.invalid_json", "{refused}");
     }
-    for format in ["svg", "cut"] {
-        let error = mb_studio_wasm::export_document(
-            &document,
-            &json!({ "format": format, "profile": "thermal" }).to_string(),
-        )
-        .unwrap_err();
-        assert_eq!(error.code().as_str(), "export.unsupported");
-        assert_eq!(error.message(), "This export format is not available yet.");
-    }
+    let error = mb_studio_wasm::export_document(
+        &document,
+        &json!({ "format": "cut", "profile": "thermal" }).to_string(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code().as_str(), "export.unsupported");
+    assert_eq!(error.message(), "This export format is not available yet.");
 }
 
 /// Each converted golden whose thermal record is its v5 raster (all but
@@ -612,5 +613,171 @@ fn plan_sheet_v6_gives_the_v5_plan() {
     assert_eq!(
         code(mb_studio_wasm::plan_sheet_v6_json(&small.to_string())),
         "sheet.label_size_mismatch"
+    );
+}
+
+/// Story E4-51 after story E4-29: the SVG export of the `text` golden,
+/// whose `runs` frame mixes the bitmap face with an outline face, through
+/// its thermal profile, is the crate's SVG of the page's scene, in which
+/// that frame draws both its glyph runs and its cells.
+#[test]
+fn an_svg_export_draws_a_frame_that_mixes_the_bitmap_face_with_an_outline_face() {
+    use mb_studio_render::backend::svg::{SvgSources, write_svg};
+    use mb_studio_render::layout::TextEngine;
+    use mb_studio_render::model::{Container, DocumentLimits, validate_value};
+    use mb_studio_render::scene::{Item, SceneOptions, build_page_by_id};
+    use std::cell::RefCell;
+
+    let path = format!("{CORPUS}/text.mbs.json");
+    let svg = String::from_utf8(export(
+        &read(&path),
+        &json!({ "format": "svg", "profile": "thermal" }),
+    ))
+    .unwrap();
+    let value = json_file(&path);
+    let index = value["pages"][0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|element| element["id"] == "runs")
+        .unwrap();
+    let document = validate_value(value, Container::Flat, &DocumentLimits::default()).unwrap();
+    let engine = RefCell::new(TextEngine::new());
+    let options = SceneOptions {
+        text: Some(&engine),
+        ..SceneOptions::default()
+    };
+    let scene = build_page_by_id(&document, "page-1", "thermal", &options).unwrap();
+    let mixed = scene
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Group(group) if group.element == Some(index) => Some(group),
+            _ => None,
+        })
+        .flat_map(|group| &group.items)
+        .collect::<Vec<_>>();
+    assert!(mixed.iter().any(|item| matches!(item, Item::GlyphRun(_))));
+    assert!(mixed.iter().any(|item| matches!(item, Item::BitmapText(_))));
+    let engine = engine.borrow();
+    let mut sources = SvgSources::new(&document);
+    sources.text = Some(&engine);
+    assert_eq!(svg, write_svg(&scene, &sources).unwrap());
+}
+
+/// Story E4-29, task 5: `svg` is no longer refused. An SVG export of one
+/// page of one record is the page's scene through the profile, laid out
+/// with the module's text engine and written by `backend::svg`: the same
+/// bytes the crate writes for the filled document, its QR code's data the
+/// record's and its template expression the document's. Through a thermal
+/// profile the scene has the profile's dpi. An SVG of more than one page,
+/// record or copy, or with a `dpi` or a `firstSlot`, is refused, and a code
+/// that does not encode is `render.barcode` at its element.
+#[test]
+fn an_svg_export_writes_the_page_s_scene() {
+    use mb_studio_render::backend::svg::{SvgSources, write_svg};
+    use mb_studio_render::layout::TextEngine;
+    use mb_studio_render::model::{Container, DocumentLimits, validate_value};
+    use mb_studio_render::scene::{SceneOptions, build_page_by_id};
+    use mb_studio_render::template as templates;
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+
+    let document = template_bytes();
+    let svg = export(
+        &document,
+        &json!({ "format": "svg", "profile": "pdf", "records": { "indices": [1] } }),
+    );
+    let svg = String::from_utf8(svg).unwrap();
+    assert!(
+        svg.starts_with(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" \
+             xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"60mm\" height=\"22mm\" \
+             viewBox=\"0 0 60 22\">"
+        ),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(
+            "data-mb=\"qr\" data-mb-data=\"Beta\" data-mb-template=\"{{name}}\" \
+             data-mb-error-correction=\"M\" data-mb-quiet-zone=\"4\" data-mb-fit-to-box=\"true\""
+        ),
+        "{svg}"
+    );
+    for absent in ["<text", "<script", "href=\"http"] {
+        assert!(!svg.contains(absent), "{absent}");
+    }
+
+    // The crate's own SVG of the document filled with the record.
+    let stored = validate_value(
+        template_document(),
+        Container::Flat,
+        &DocumentLimits::default(),
+    )
+    .unwrap();
+    let record: BTreeMap<String, String> =
+        serde_json::from_value(template_document()["data"]["records"][1].clone()).unwrap();
+    let options = templates::Options {
+        locale: "en",
+        current_date: "1970-01-01",
+    };
+    let filled = templates::materialize(&stored, &record, options)
+        .unwrap()
+        .document;
+    let engine = RefCell::new(TextEngine::new());
+    let options = SceneOptions {
+        text: Some(&engine),
+        ..SceneOptions::default()
+    };
+    let scene = build_page_by_id(&filled, "page-1", "pdf", &options).unwrap();
+    let engine = engine.borrow();
+    let mut sources = SvgSources::new(&filled);
+    sources.text = Some(&engine);
+    sources.template = Some(&stored.pages[0]);
+    assert_eq!(svg, write_svg(&scene, &sources).unwrap());
+
+    // Through the thermal profile, the document as stored: the scene at the
+    // profile's 203 dpi, the QR code's data the expression itself.
+    let thermal = String::from_utf8(export(
+        &document,
+        &json!({ "format": "svg", "profile": "thermal" }),
+    ))
+    .unwrap();
+    assert!(
+        thermal.contains("data-mb-data=\"{{name}}\" data-mb-template=\"{{name}}\""),
+        "{thermal}"
+    );
+    assert_ne!(thermal, svg);
+
+    for refused in [
+        json!({ "format": "svg", "profile": "pdf", "records": { "indices": [0, 1] } }),
+        json!({ "format": "svg", "profile": "pdf", "copies": 2 }),
+        json!({ "format": "svg", "profile": "pdf", "pages": ["page-1", "page-1"] }),
+        json!({ "format": "svg", "profile": "pdf", "pages": ["absent"] }),
+        json!({ "format": "svg", "profile": "pdf", "dpi": 300 }),
+        json!({ "format": "svg", "profile": "pdf", "firstSlot": 1 }),
+        json!({ "format": "svg", "profile": "absent" }),
+    ] {
+        let error = mb_studio_wasm::export_document(&document, &refused.to_string()).unwrap_err();
+        assert_eq!(error.code().as_str(), "request.invalid_json", "{refused}");
+    }
+
+    let mut broken = template_document();
+    broken["pages"][0]["elements"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "ean", "type": "barcode", "symbology": "ean13", "data": "123",
+            "transform": { "x": 1000, "y": 1000, "width": 20000, "height": 8000 }
+        }));
+    let error = mb_studio_wasm::export_document(
+        &serde_json::to_vec(&broken).unwrap(),
+        &json!({ "format": "svg", "profile": "pdf" }).to_string(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code().as_str(), "render.barcode");
+    assert_eq!(
+        error.details().field.as_deref(),
+        Some("/pages/0/elements/4")
     );
 }

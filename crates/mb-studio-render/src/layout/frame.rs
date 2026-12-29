@@ -64,6 +64,17 @@
 //!   whose rules for a story without runs and for one with runs decision 16
 //!   keeps. The module documentation of `layout/bitmap.rs` says how its
 //!   lines become a [`FrameLayout`].
+//! - **The bitmap face beside an outline face** (story E4-51, decision 19
+//!   of the E4 stories). A story that mixes them is laid out as a story in
+//!   outline faces, by parley, at [`FrameContext::dpi`], which it needs:
+//!   each piece of its text in the bitmap face between two break
+//!   opportunities is an inline box of whole cells at that dpi, read back
+//!   as one cluster per character on whole dots of the content box
+//!   (`layout/mixed.rs`), and each line with such a cluster has its
+//!   baseline moved to the nearest dot of the content box, its outline
+//!   glyphs with it, once the frame has placed its lines. Shrink-to-fit
+//!   scales a run in the face with the others, its size rounded to dots
+//!   after.
 //!
 //! Lengths are micrometres in `f32`, as the paragraphs' (E4-09), never
 //! rounded to dots but a story's in the bitmap face, which are whole dots
@@ -72,11 +83,13 @@
 //! rounds what it emits with its own conversions (`scene::build`,
 //! `coordinate` and `point`).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::bitmap;
+use super::bitmap::{self, FACE};
 use super::cache::{Cached, Key};
 use super::error::{LayoutError, LayoutErrorCode};
+use super::mixed::{self, Cells};
 use super::paragraph::{self, Built, Fit, Frame};
 use super::story::{self, Paragraph, ResolvedRun};
 use super::types::{
@@ -85,7 +98,7 @@ use super::types::{
 use super::{FontSources, LayoutRequest, TextEngine, key, place};
 use crate::bitmap::frame::{StoryFaces, story_faces};
 use crate::model::generated::{ElementOverflow, ElementVerticalAlign};
-use crate::model::{Element, Font, Story};
+use crate::model::{Element, Font, FontSource, Story};
 
 /// The most layouts a shrink-to-fit search makes: one at 1000 permille, then
 /// a bisection of the 1,000 scales below it in at most ten.
@@ -278,6 +291,51 @@ pub struct FrameLayout {
     /// [`MAX_SHRINK_LAYOUTS`] for a shrink-to-fit search. The paragraphs
     /// laid out are the story's [`layouts`](StoryLayout::layouts).
     pub layouts: u32,
+    /// For a story with text in the built-in bitmap face, what its cells
+    /// are drawn with, which each of its pieces in the face carries
+    /// ([`TextPiece::bitmap`], story E4-14); `None` for a story in outline
+    /// faces only.
+    pub bitmap: Option<BitmapCells>,
+}
+
+/// How the cells of a story in the built-in bitmap face are drawn, as the
+/// scene draws them ([`BitmapText`](crate::scene::BitmapText), story E4-11),
+/// for its pieces (story E4-14, decision 19 of the E4 stories).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BitmapCells {
+    /// The side of one dot in micrometres, at the dpi the face is laid out
+    /// at ([`FrameContext::dpi`]), to whole nanometres: the scene's
+    /// `BitmapText::dot` at that dpi.
+    pub dot: f64,
+    /// The dpi the face is laid out at ([`FrameContext::dpi`]), on whose
+    /// dots the story's lengths lie, which gives them back as whole dots
+    /// ([`BitmapPiece::x`] and [`BitmapPiece::baseline`]).
+    pub dpi: u16,
+    /// How each run draws its cells, by its index in the story's `runs`
+    /// ([`TextPiece::run`]); one, the defaults', for a story without runs.
+    /// `None` for a run in an outline face, beside the bitmap face (story
+    /// E4-51).
+    pub runs: Vec<Option<BitmapRun>>,
+    /// The bits of each cluster, paragraph by paragraph
+    /// ([`StoryLayout::paragraphs`]), each paragraph's in the order of its
+    /// [`ParagraphLayout::clusters`]: the rows of the character the cluster
+    /// draws in its cell, as [`BitmapPiece::cells`] gives them; `None` for
+    /// a cluster in an outline face.
+    pub cells: Vec<Vec<Option<[u8; 8]>>>,
+}
+
+/// How one run of a story in the bitmap face draws its cells, in dots
+/// ([`BitmapCells::runs`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BitmapRun {
+    /// [`BitmapPiece::scale`].
+    pub scale: u32,
+    /// [`BitmapPiece::advance`].
+    pub advance: i64,
+    /// [`BitmapPiece::slant`].
+    pub slant: u16,
+    /// [`BitmapPiece::underline`].
+    pub underline: Option<u32>,
 }
 
 impl FrameLayout {
@@ -354,14 +412,29 @@ impl FrameLayout {
     /// `engine.ts`), each line with its pieces (story E4-14).
     #[must_use]
     pub fn metrics(&self) -> TextMetrics {
+        let lines = self
+            .story
+            .paragraphs
+            .iter()
+            .enumerate()
+            .flat_map(|(index, paragraph)| {
+                paragraph
+                    .layout
+                    .lines
+                    .iter()
+                    .map(move |line| (index, paragraph, line))
+            })
+            .take(self.kept);
         TextMetrics {
-            lines: self
-                .lines()
-                .map(|(paragraph, line)| TextLine {
-                    text: line.text.offset_by(paragraph.start),
-                    baseline: self.baseline(paragraph, line),
-                    width: line.width,
-                    pieces: pieces(paragraph, line),
+            lines: lines
+                .map(|(index, paragraph, line)| {
+                    let baseline = self.baseline(paragraph, line);
+                    TextLine {
+                        text: line.text.offset_by(paragraph.start),
+                        baseline,
+                        width: line.width,
+                        pieces: pieces(paragraph, line, baseline, self.bitmap.as_ref(), index),
+                    }
                 })
                 .collect(),
             height: self.height,
@@ -371,8 +444,16 @@ impl FrameLayout {
     }
 }
 
-/// The pieces of `line`, of `paragraph`, as [`TextLine::pieces`] gives them.
-fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
+/// The pieces of `line`, of `paragraph`, the story's paragraph `index`, as
+/// [`TextLine::pieces`] gives them, each of a story in the bitmap face with
+/// its cells from `bitmap` and its x and the line's `baseline` in dots.
+fn pieces(
+    paragraph: &PlacedParagraph,
+    line: &Line,
+    baseline: f32,
+    bitmap: Option<&BitmapCells>,
+    index: usize,
+) -> Vec<TextPiece> {
     let hyphen = match line.end {
         LineEnd::SoftHyphen(hyphen) => Some(hyphen),
         _ => None,
@@ -380,19 +461,49 @@ fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
     paragraph
         .layout
         .pieces(line)
-        .map(|piece| TextPiece {
-            text: piece.text.offset_by(paragraph.start),
-            x: piece.x,
-            width: piece.width,
-            run: paragraph.run(piece.span),
-            word_spacing: line.word_spacing,
-            // The soft hyphen the line wraps at is its last character, and
-            // the hyphen it draws belongs to its cluster.
-            hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
-            missing: piece.missing,
-            control: piece.control,
+        .map(|piece| {
+            let run = paragraph.run(piece.span);
+            TextPiece {
+                text: piece.text.offset_by(paragraph.start),
+                x: piece.x,
+                width: piece.width,
+                run,
+                word_spacing: line.word_spacing,
+                // The soft hyphen the line wraps at is its last character,
+                // and the hyphen it draws belongs to its cluster.
+                hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
+                missing: piece.missing,
+                control: piece.control,
+                bitmap: bitmap.and_then(|bitmap| {
+                    let style = bitmap.runs.get(run.unwrap_or(0)).copied().flatten()?;
+                    let clusters = piece.clusters.start as usize..piece.clusters.end as usize;
+                    Some(BitmapPiece {
+                        dot: bitmap.dot,
+                        x: whole_dots(piece.x, bitmap.dpi),
+                        baseline: whole_dots(baseline, bitmap.dpi),
+                        scale: style.scale,
+                        advance: style.advance,
+                        slant: style.slant,
+                        underline: style.underline,
+                        cells: bitmap.cells.get(index)?.get(clusters)?.to_vec(),
+                    })
+                }),
+            }
         })
         .collect()
+}
+
+/// `micrometres`, a length of a story in the bitmap face, which lies on the
+/// dots of `dpi`, as those dots. The layout gives the face's whole dots as
+/// `f32` micrometres, within a tenth of a micrometre of the dot in a box
+/// narrower than a metre, far less than half a dot at any dpi, so rounding
+/// gives the dot back. Dividing by [`BitmapCells::dot`] would not: rounded
+/// to nanometres, the dot is off by up to half a nanometre, which adds up
+/// to nearly a dot over 300 mm at 2400 dpi.
+fn whole_dots(micrometres: f32, dpi: u16) -> i64 {
+    #[allow(clippy::cast_possible_truncation)]
+    let dots = (f64::from(micrometres) * f64::from(dpi) / 25_400.0).round() as i64;
+    dots
 }
 
 /// A frame's layout as the editor reads it: mb-studio's `TextMetrics`
@@ -468,6 +579,56 @@ pub struct TextPiece {
     /// in the scene (story E4-12) and on the canvas. Never
     /// [`missing`](TextPiece::missing).
     pub control: bool,
+    /// For a piece in the built-in bitmap face, what the canvas draws its
+    /// cells with, as the scene draws them (story E4-14, decision 19 of the
+    /// E4 stories); `None` in an outline face.
+    pub bitmap: Option<BitmapPiece>,
+}
+
+/// What a piece in the built-in bitmap face draws ([`TextPiece::bitmap`]):
+/// its cells, as the scene's [`BitmapText`](crate::scene::BitmapText) draws
+/// them (story E4-11), so that the canvas draws the dots the label prints
+/// (E4-37, decision 19 of the E4 stories).
+///
+/// Its first cell's left edge is [`x`](Self::x) dots right of the content
+/// box's left edge, and cell `i`'s `i` times [`advance`](Self::advance) dots
+/// right of that, each standing on the line's [`baseline`](Self::baseline):
+/// a cell's top-left bit's top-left dot is `8 x scale` dots above it. The
+/// dots count from the content box's top left corner, which the scene
+/// places on whole dots of the page as it places a box
+/// (`scene::code::placement`), and the frame's box, on dots too, clips
+/// them.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BitmapPiece {
+    /// The side of one dot in micrometres, at the dpi the face is laid out
+    /// at, to whole nanometres: the scene's `BitmapText::dot`.
+    pub dot: f64,
+    /// The piece's [`x`](TextPiece::x) in whole dots of the dpi the face is
+    /// laid out at, from the content box's left edge.
+    pub x: i64,
+    /// Its line's [`baseline`](TextLine::baseline) in whole dots, from the
+    /// content box's top edge.
+    pub baseline: i64,
+    /// The dots each of a cell's 8 by 8 bits covers, across and down.
+    pub scale: u32,
+    /// The advance of each cell, in dots: `8 x scale` plus the run's letter
+    /// spacing in dots, at least 1.
+    pub advance: i64,
+    /// How far an italic run's cells lean, in permille: each row of dots
+    /// moves right by its height above the baseline times `slant / 1000`,
+    /// rounded towards zero; 213 for an italic run, as v5 slants it, else 0.
+    pub slant: u16,
+    /// The underline's thickness in dots, from the baseline down, across
+    /// every cell of the piece; `None` when the run is not underlined. Like
+    /// the scene's rule, it covers the piece's trailing spaces.
+    pub underline: Option<u32>,
+    /// The eight rows of bits of each character, one a cluster, left to
+    /// right: top first, the least significant bit leftmost, as the scene's
+    /// `BitmapCell::rows`; `None` for a character outside ASCII, which the
+    /// face lacks and which draws nothing. A space and a control character
+    /// light no bit. In a story without runs that wraps, one space stands
+    /// for the white space between two words, as one cluster.
+    pub cells: Vec<Option<[u8; 8]>>,
 }
 
 /// The editor's table of a frame's layout (story E4-14 task 6, mb-studio's
@@ -533,13 +694,13 @@ pub struct TableCluster {
 ///
 /// # Errors
 ///
-/// What [`TextEngine::lay_out`] refuses: a run in the bitmap face beside one
-/// in an outline face, a font whose bytes are missing or unreadable, and on
-/// a story that validation refuses first, runs that do not join to the text
-/// or a font not among `fonts`. A story in the bitmap face without a
-/// [`FrameContext::dpi`] is [`LayoutErrorCode::BitmapNoDpi`]. A
-/// [`FrameContext::scale`] that is not from 1 to 1000 is
-/// [`LayoutErrorCode::OutOfRange`]; a frame's own lengths never are.
+/// What [`TextEngine::lay_out`] refuses: a font whose bytes are missing or
+/// unreadable, and on a story that validation refuses first, runs that do
+/// not join to the text or a font not among `fonts`. A story with text in
+/// the bitmap face without a [`FrameContext::dpi`] is
+/// [`LayoutErrorCode::BitmapNoDpi`]. A [`FrameContext::scale`] that is not
+/// from 1 to 1000 is [`LayoutErrorCode::OutOfRange`]; a frame's own lengths
+/// never are.
 pub fn layout_frame(
     frame: &TextFrame,
     story: &Story,
@@ -547,11 +708,18 @@ pub fn layout_frame(
     context: &mut FrameContext<'_>,
 ) -> Result<FrameLayout, LayoutError> {
     // A story whose every run is in the bitmap face is laid out in whole
-    // dots (story E4-11); one that mixes faces comes to the engine, which
-    // refuses its bitmap runs.
-    if story_faces(story, fonts) == Ok(StoryFaces::Bitmap) {
-        return bitmap::layout_frame(frame, story, context);
-    }
+    // dots (story E4-11); one that mixes faces by parley, its text in the
+    // bitmap face in whole cells at the frame's dpi (story E4-51).
+    let dpi = match story_faces(story, fonts) {
+        Ok(StoryFaces::Bitmap) => return bitmap::layout_frame(frame, story, context),
+        Ok(StoryFaces::Mixed) => Some(
+            context
+                .dpi
+                .filter(|dpi| *dpi > 0)
+                .ok_or(LayoutError::new(LayoutErrorCode::BitmapNoDpi))?,
+        ),
+        _ => None,
+    };
     let inset = i128::from(frame.inset);
     let inside = |length: u64| (i128::from(length) - 2 * inset).max(0) as f32;
     let width = inside(frame.width);
@@ -572,15 +740,16 @@ pub fn layout_frame(
                 scale: scale_of(permille),
                 ..request
             };
-            (context.engine.lay_out(&request)?, Some(permille), 1)
+            (context.engine.lay_out_in(&request, dpi)?, Some(permille), 1)
         }
         (Overflow::ShrinkToFit, None) => {
             let (story, permille, layouts) =
-                context.engine.shrink(&request, inside(frame.height))?;
+                context.engine.shrink(&request, inside(frame.height), dpi)?;
             (story, Some(permille), layouts)
         }
-        _ => (context.engine.lay_out(&request)?, None, 1),
+        _ => (context.engine.lay_out_in(&request, dpi)?, None, 1),
     };
+    let mut story = story;
 
     let both_insets = 2.0 * frame.inset as f32;
     let auto_height = frame.overflow == Overflow::AutoHeight;
@@ -622,6 +791,25 @@ pub fn layout_frame(
             .take(kept)
             .any(|(_, line)| line.natural_width > content.width);
     let height = story.height + both_insets;
+    let bitmap = match dpi {
+        Some(dpi) => {
+            let cells = place_mixed(
+                &mut story,
+                request.story,
+                top,
+                dpi,
+                &mut context.engine.placements,
+            );
+            Some(mixed_cells(
+                request.story,
+                fonts,
+                cells,
+                scale.map_or(1.0, scale_of),
+                dpi,
+            ))
+        }
+        None => None,
+    };
     Ok(FrameLayout {
         content,
         top,
@@ -637,7 +825,255 @@ pub fn layout_frame(
         scale,
         layouts,
         story,
+        bitmap,
     })
+}
+
+/// What [`layout_frame`] keeps of the paragraphs of the stories that mix
+/// the bitmap face with an outline face (story E4-51) it laid out last, so
+/// that a frame laid out again from the engine's cache neither reads its
+/// cells again nor copies its paragraphs to move their lines on dots: by
+/// the address of each paragraph's cached layout, for as long as the cache
+/// holds it and the frame is among the last [`KEPT_LAYOUTS`] laid out.
+#[derive(Debug, Default)]
+pub(super) struct Placements {
+    by_layout: HashMap<usize, Placed>,
+    /// How many frames that mix the faces were laid out.
+    layouts: u64,
+}
+
+impl Placements {
+    /// Forgets every paragraph.
+    pub(super) fn clear(&mut self) {
+        self.by_layout.clear();
+    }
+}
+
+/// How many frames that mix the faces [`Placements`] keeps the paragraphs
+/// of: a layout of the frames of a page, each laid out again as the editor
+/// changes one, reads each from what it kept. Each frame's paragraphs are
+/// kept as moved, a copy of their cached layout beyond the cache's bytes.
+const KEPT_LAYOUTS: u64 = 8;
+
+/// One paragraph of [`Placements`].
+#[derive(Debug)]
+struct Placed {
+    /// The paragraph's layout as the cache holds it, its address the key.
+    source: Arc<ParagraphLayout>,
+    /// The bits of its clusters ([`BitmapCells::cells`]).
+    cells: Vec<Option<[u8; 8]>>,
+    /// Its layout with its lines on whole dots ([`on_dots`]), the source's
+    /// when none moves, for the distance of its top below the content box's
+    /// top, as bits, and the dpi it was last placed at.
+    placed: Option<(u32, u16, Arc<ParagraphLayout>)>,
+    /// The count of [`Placements::layouts`] that last read it.
+    used: u64,
+}
+
+/// Moves each line of `story`, laid out from `source`, on whole dots at
+/// `dpi` ([`on_dots`]), the story's top being `top` below the content box's
+/// top, and gives the bits of each paragraph's clusters
+/// ([`BitmapCells::cells`]), from what `placements` kept where it can.
+fn place_mixed(
+    story: &mut StoryLayout,
+    source: &Story,
+    top: f32,
+    dpi: u16,
+    placements: &mut Placements,
+) -> Vec<Vec<Option<[u8; 8]>>> {
+    let text = source.text.as_str();
+    let layouts = placements.layouts;
+    let mut cells = Vec::with_capacity(story.paragraphs.len());
+    for paragraph in &mut story.paragraphs {
+        let at = top + paragraph.top;
+        let paragraph_text = text
+            .get(paragraph.start.byte as usize..)
+            .unwrap_or_default();
+        // A layout that only this story holds is not cached: moved where it
+        // is.
+        if Arc::strong_count(&paragraph.layout) == 1 {
+            cells.push(cluster_cells(&paragraph.layout, paragraph_text));
+            if let Some(shifts) = shifts(&paragraph.layout, at, dpi) {
+                on_dots(Arc::make_mut(&mut paragraph.layout), &shifts);
+            }
+            continue;
+        }
+        // What is kept holds its source: no other layout takes its address.
+        let address = Arc::as_ptr(&paragraph.layout) as usize;
+        let entry = placements
+            .by_layout
+            .entry(address)
+            .or_insert_with(|| Placed {
+                source: Arc::clone(&paragraph.layout),
+                cells: cluster_cells(&paragraph.layout, paragraph_text),
+                placed: None,
+                used: layouts,
+            });
+        entry.used = layouts;
+        cells.push(entry.cells.clone());
+        match &entry.placed {
+            Some((bits, placed_dpi, layout)) if *bits == at.to_bits() && *placed_dpi == dpi => {
+                paragraph.layout = Arc::clone(layout);
+            }
+            _ => {
+                let mut layout = Arc::clone(&entry.source);
+                if let Some(shifts) = shifts(&layout, at, dpi) {
+                    on_dots(Arc::make_mut(&mut layout), &shifts);
+                }
+                entry.placed = Some((at.to_bits(), dpi, Arc::clone(&layout)));
+                paragraph.layout = layout;
+            }
+        }
+    }
+    placements.layouts += 1;
+    placements.by_layout.retain(|_, placed| {
+        layouts - placed.used < KEPT_LAYOUTS && Arc::strong_count(&placed.source) > 1
+    });
+    cells
+}
+
+/// How far each line of `layout` moves so that, the paragraph's top being
+/// `at` below the content box's top, its baseline is on the nearest dot at
+/// `dpi` when it holds a cluster in the bitmap face (story E4-51): the
+/// cells' bottom is on whole dots, as their left edges are. A line moves by
+/// less than half a dot. `None` when no line moves.
+fn shifts(layout: &ParagraphLayout, at: f32, dpi: u16) -> Option<Vec<f32>> {
+    let bitmap: Vec<bool> = layout
+        .spans
+        .iter()
+        .map(|span| span.face.as_ref() == FACE)
+        .collect();
+    let shifts: Vec<f32> = layout
+        .lines
+        .iter()
+        .map(|line| {
+            let clusters =
+                &layout.clusters[line.clusters.start as usize..line.clusters.end as usize];
+            if !clusters
+                .iter()
+                .any(|cluster| bitmap.get(cluster.span as usize) == Some(&true))
+            {
+                return 0.0;
+            }
+            let exact = at + line.baseline;
+            #[allow(clippy::cast_possible_truncation)]
+            let dots = (f64::from(exact) * f64::from(dpi) / 25_400.0).round() as i64;
+            mixed::micrometres(dots, dpi) - exact
+        })
+        .collect();
+    shifts.iter().any(|shift| *shift != 0.0).then_some(shifts)
+}
+
+/// Moves each line of `layout` by its `shifts`, its baseline and its
+/// glyphs.
+fn on_dots(layout: &mut ParagraphLayout, shifts: &[f32]) {
+    for (index, shift) in shifts.iter().copied().enumerate() {
+        if shift == 0.0 {
+            continue;
+        }
+        let line = &mut layout.lines[index];
+        line.baseline += shift;
+        let runs = line.glyph_runs.start as usize..line.glyph_runs.end as usize;
+        for run in &layout.glyph_runs[runs] {
+            for glyph in &mut layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize] {
+                glyph.y += shift;
+            }
+        }
+    }
+}
+
+/// The bits of each cluster of `layout`, a paragraph whose text is `text`
+/// (and what follows it): the rows of the character a cluster in the
+/// bitmap face draws, `None` for a cluster in an outline face.
+fn cluster_cells(layout: &ParagraphLayout, text: &str) -> Vec<Option<[u8; 8]>> {
+    let bitmap: Vec<bool> = layout
+        .spans
+        .iter()
+        .map(|span| span.face.as_ref() == FACE)
+        .collect();
+    layout
+        .clusters
+        .iter()
+        .map(|cluster| {
+            if !bitmap.get(cluster.span as usize).copied().unwrap_or(false) {
+                return None;
+            }
+            text.get(cluster.text.start.byte as usize..)?
+                .chars()
+                .next()
+                .and_then(crate::bitmap::glyph)
+        })
+        .collect()
+}
+
+/// What the cells of a story laid out from `source` at `scale` and `dpi`,
+/// a story that mixes the bitmap face with an outline face, are drawn with
+/// (story E4-51): each run in the face as story E4-11 draws it, and each
+/// cluster in the face the bits of its character, `cells`.
+fn mixed_cells(
+    source: &Story,
+    fonts: &[Font],
+    cells: Vec<Vec<Option<[u8; 8]>>>,
+    scale: f32,
+    dpi: u16,
+) -> BitmapCells {
+    let defaults = &source.defaults;
+    // Each run as the layout resolved it, which it did without error.
+    let run =
+        |font: Option<&str>, size: Option<u64>, spacing: Option<i64>, index: Option<usize>| {
+            let id = font.unwrap_or(defaults.font.as_str());
+            let builtin = fonts
+                .iter()
+                .find(|candidate| candidate.id.as_str() == id)
+                .is_some_and(|font| matches!(font.source, FontSource::Builtin(_)));
+            builtin.then(|| {
+                let cells = Cells::new(
+                    size.unwrap_or(defaults.size.0.get()),
+                    spacing
+                        .or(defaults.letter_spacing.map(|spacing| spacing.0))
+                        .unwrap_or(0),
+                    scale,
+                    dpi,
+                );
+                let own = index.and_then(|index| source.runs.get(index));
+                let italic = own.and_then(|run| run.italic).or(defaults.italic);
+                let underline = own.and_then(|run| run.underline).or(defaults.underline);
+                let glyph_scale = u32::try_from(cells.scale).unwrap_or(u32::MAX);
+                BitmapRun {
+                    scale: glyph_scale,
+                    advance: cells.advance(),
+                    slant: if italic.unwrap_or(false) {
+                        u16::try_from(crate::bitmap::SLANT_PERMILLE).unwrap_or(0)
+                    } else {
+                        0
+                    },
+                    underline: underline.unwrap_or(false).then_some(glyph_scale),
+                }
+            })
+        };
+    let runs = if source.runs.is_empty() {
+        vec![run(None, None, None, None)]
+    } else {
+        source
+            .runs
+            .iter()
+            .enumerate()
+            .map(|(index, own)| {
+                run(
+                    own.font.as_ref().map(|id| id.as_str()),
+                    own.size.map(|size| size.0.get()),
+                    own.letter_spacing.map(|spacing| spacing.0),
+                    Some(index),
+                )
+            })
+            .collect()
+    };
+    BitmapCells {
+        dot: bitmap::dot(dpi),
+        dpi,
+        runs,
+        cells,
+    }
 }
 
 /// The scale `permille` stands for, as layouts and the cache take it.
@@ -684,6 +1120,8 @@ struct Search<'s> {
     has_runs: bool,
     width: f32,
     height: f32,
+    /// The dpi of a story with text in the bitmap face.
+    dpi: Option<u16>,
 }
 
 impl Search<'_> {
@@ -692,6 +1130,7 @@ impl Search<'_> {
             width: self.width,
             wrap: false,
             scale: scale_of(permille),
+            dpi: self.dpi,
         }
     }
 }
@@ -706,18 +1145,20 @@ impl TextEngine {
         &mut self,
         request: &LayoutRequest<'_>,
         height: f32,
+        dpi: Option<u16>,
     ) -> Result<(StoryLayout, u16, u32), LayoutError> {
         let request = LayoutRequest {
             wrap: false,
             ..*request
         };
-        let runs = self.prepare(&request)?;
+        let runs = self.prepare(&request, dpi.is_some())?;
         let search = Search {
             paragraphs: story::paragraphs(request.story, &runs),
             has_runs: !request.story.runs.is_empty(),
             runs,
             width: request.width,
             height,
+            dpi,
         };
         let before = self.counters.layouts;
         let full = self.probe(&search, 1000);

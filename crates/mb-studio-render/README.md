@@ -117,12 +117,27 @@ scale, so a keystroke lays out one paragraph. `layout::layout_frame` lays
 a story in the built-in bitmap face out in whole dots at the frame's dpi
 (`layout.bitmap_no_dpi` without one), as v5 lays it out (story E4-11), by
 the rules `src/bitmap.rs` shares with v5's renderer and the scene, outside
-`src/layout/` so that v5 and the archive build without the layout; a story
-that mixes the face with an outline face is not laid out yet
-(`layout.bitmap_pending`; story E4-51).
+`src/layout/` so that v5 and the archive build without the layout. Each
+piece of such a story carries its cells as the scene draws them, the dot,
+its x and its line's baseline in whole dots, the scale, advance, slant,
+underline and each character's 8 by 8 bits from font8x8, which
+`text-layout` therefore brings too (`TextPiece::bitmap`, story E4-14). A
+story that mixes the face with an outline face is laid out by parley as
+one story, each run in the face boxes of whole cells on whole dots at the
+frame's dpi (story E4-51, `src/layout/mixed.rs`), which reads the line
+break opportunities of `parley_engine`, the parley fork's own analysis.
 
 The `pdf` feature adds krilla 0.8.2 for the PDF backend of epic E4, without
-krilla's own text shaping and with its raster images (spike S4). The
+krilla's own text shaping and with its raster images (spike S4). With
+`model` and `v5`, `backend::pdf` writes each `PageScene` as one vector PDF
+page at its physical size, its media and bleed boxes at the bleed and its
+trim box at the page (story E4-23): `write_pdf` for a list of scenes, or a
+`PdfWriter` a page at a time. Each element is composited once at its alpha,
+paints are shadings and tiling patterns, each image is embedded once
+however often it is drawn (a JPEG passed through, a PNG without loss) and
+clipped to its crop, bitmap text is filled as its dots, and glyph runs as
+their outlines until story E4-24 writes text. The output is deterministic:
+no creation date unless one is given, and an id from the content. The
 workspace takes krilla from the MakersBrain fork, which adds
 `Surface::push_overprint(fill, stroke)`, ended with `pop`, so that a spot
 colour such as a cut line, white ink or varnish overprints the inks under
@@ -132,11 +147,27 @@ and a spot line that overprint it, and a spot fill that knocks it out, and
 reads back Ghostscript's `tiffsep` plates. The `.crate` archive is as for
 parley: it resolves crates.io's krilla, which has no overprint switch, so
 `build.rs` turns `pdf` into a compile error that names the fork there, the
-archive leaves out the files only `pdf` compiles (`src/backend/pdf`, which
-story E4-23 writes, and `tests/separations.rs`), and CI and the release
+archive leaves out the files only `pdf` compiles (`src/backend/pdf`,
+`tests/pdf_pages.rs` and `tests/separations.rs`), and CI and the release
 test it without `pdf`. When a krilla release can set overprint, the crate
 depends on it and the archive has PDF export again; if upstream has not
 taken the change by the end of E4, the fork stays and is reviewed at E6b.
+
+With `model` and `v5`, and no fork, `backend::svg` writes a `PageScene` as
+one SVG of the page, sized in millimetres, as editable vectors (story
+E4-29): `write_svg`, with `SvgSources` naming the document, the resource
+store, the text engine whose faces the glyph runs are drawn from (with
+`text-layout`) and the template page whose expressions the codes keep.
+Shapes are the SVG elements of their kinds, gradients and patterns are in
+`userSpaceOnUse` units at the scene's points, each element's group carries
+its alpha as `opacity`, images are data URLs of their PNG or JPEG bytes seen
+through a nested viewport over their crop, in a group clipped to the same
+box for Inkscape, which does not clip the viewport, a round trim is not
+clipped, so the bleed shows as in the PDF, a placed SVG is written as the
+scene holds it, never as its own markup, and each QR code and barcode
+carries the `data-mb` markers mb-studio's import reads back. Bitmap text is
+its dots and glyph runs their outlines until story E4-30. The archive keeps
+the module; without `text-layout` it cannot write a page with a glyph run.
 
 The `scene` module, with `model` and `v5`, builds the scene of one page of
 a v6 document through an output profile (story E4-04):
@@ -182,7 +213,21 @@ The PDF tests check their files with Ghostscript, poppler's tools and qpdf,
 programs they find on `PATH` through `tests/pdf_support` (story E4-47);
 `tests/pdf_tools.rs` runs each of them on a page written by hand, and
 `tests/separations.rs`, with `pdf`, reads the plates of a page krilla
-writes. A test
+writes. `tests/pdf_pages.rs`, with `pdf` and `text-layout`, checks every
+page of the corpus through `backend::pdf` with `qpdf --check` and `pdfinfo
+-box`, and holds poppler's render of it to a render of its scene that the
+test writes as SVG for resvg, until story E4-18's raster backend exists;
+it checks the images a PDF embeds with `pdfimages`. `tests/svg_pages.rs`,
+with `pdf` and `text-layout`, holds resvg's render of every corpus page
+through `backend::svg` to poppler's render of the PDF backend's page, and
+checks that no SVG holds a script, a reference outside the file or a placed
+SVG's markup, and that today's reader of an exported code, written out
+again in `tests/svg_pages/reader.rs`, reads each code back (story E4-29);
+where Inkscape is on `PATH`, it holds Inkscape's render of the pages to
+poppler's too, skipped without it unless `MB_STUDIO_REQUIRE_INKSCAPE` is
+set. `tests/scene_bitmap.rs`
+holds poppler's render of bitmap text, without anti-aliasing, to the dots
+v5 prints (decision 19 of the E4 stories). A test
 without a tool it needs skips, naming the `nix shell` command that provides
 it, and fails instead when `MB_STUDIO_REQUIRE_PDF_TOOLS` is set to any value
 except empty or `0`, as CI sets it; the repository's README gives the command

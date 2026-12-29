@@ -63,13 +63,13 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue>` (story E2-35; `Vec<u8>` since story E2-46, so the block wasm-bindgen copies the `Uint8Array` into is the block the store keeps) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.retainResources` | both | `retain_resources(keep_json: &str) -> Result<(), JsValue>` (story E2-47; JSON text, as the module's other exports take their requests: the host writes `keep` as a JSON array) | `store::ResourceStore::retain` |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
-| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<JsValue, JsValue>`, `js_name = measureText`, `unchecked_return_type = "MeasuredText"` (story E4-14; `{ metrics, clusters? }`, the JSON of `TextMetrics` and the editor's table's clusters as a `Float64Array`, since decision 23 of the E4 stories), `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`, each line with its pieces), with the module's text engine, after `template::resolve_derived` and `template::fill_story`, the evaluation `template::materialize` makes, where the request gives a record |
+| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<JsValue, JsValue>`, `js_name = measureText`, `unchecked_return_type = "MeasuredText"` (story E4-14; `{ metrics, clusters?, cells? }`, the JSON of `TextMetrics`, the editor's table's clusters as a `Float64Array` since decision 23 of the E4 stories, and the cells of the pieces in the bitmap face as a `Uint8Array` since decision 19's change was reviewed), `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`, each line with its pieces, a piece in the bitmap face with its cells), with the module's text engine, after `template::resolve_derived` and `template::fill_story`, the evaluation `template::materialize` makes, where the request gives a record |
 | `Engine.fields` | inline; worker too | `fields(document: &[u8]) -> Result<String, JsValue>` (story E3-04; see "The v6 functions") | `template::fields` (story E3-03) |
 | `Engine.resolveRecord` | inline; worker too | `resolve_record(document: &[u8], record_json: &str, options_json: &str) -> Result<String, JsValue>`, `js_name = resolveRecord` (story E3-04) | `template::resolve_record`, or `template::resolve_record_lenient` for `"lenient": true` (story E3-04) |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
 | `Engine.measure` | worker | `measure(document: &[u8], options_json: &str) -> Result<String, JsValue>` (story E3-04) | `project::project_page`, then `layout::measure` (`mb_studio_render::v5::render::measure_with_limits` until E4) |
 | `Engine.renderPage` | worker | `render_page(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderPage`, which returns an `RgbaPage` (story E3-04) | `template::materialize` for a record, `project::project_page`, then `scene` and `backend::raster` (`mb_studio_render::v5::render::render_with_limits` until E4) |
-| `Engine.export` | worker | `export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument` (story E3-05; see "The v6 outputs"); the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize` for records, `project::project_page`, `impose` for a label sheet, then `scene` and `backend::pdf`, `svg`, `raster` or `cut`; until E4 the v5 backends of the PDF and PNG exports (`export::pdf_pages_physical_with_limits` as `renderBatchPdf` writes it, `sheet::pdf` as `buildSheetPdf` does, `export::png_with_limits` as `renderPng` does), and `svg` and `cut` refused (`export.unsupported`) |
+| `Engine.export` | worker | `export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument` (story E3-05; see "The v6 outputs"); the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize` for records, `project::project_page`, `impose` for a label sheet, then `scene` and `backend::pdf`, `svg`, `raster` or `cut`; `svg` with `scene::build_page` and `backend::svg` (story E4-29); until E4 the v5 backends of the PDF and PNG exports (`export::pdf_pages_physical_with_limits` as `renderBatchPdf` writes it, `sheet::pdf` as `buildSheetPdf` does, `export::png_with_limits` as `renderPng` does), and `cut` refused (`export.unsupported`) |
 | `Engine.materialize` | worker | `materialize(document: &[u8], request_json: &str) -> Result<String, JsValue>` (story E3-04) | `template::materialize` (story E3-03), for each record |
 | `Engine.planZoneBatch` | worker | `plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = planZoneBatchV6` while the v5 `planZoneBatch` stays (story E3-04) | `template::plan_zone_batch` (story E3-04), the plan of `mb_studio_render::v5::materialize::plan_zone_batch` |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = materializeZoneBatchV6` while the v5 `materializeZoneBatch` stays (story E3-04) | `template::materialize_zone_batch` (story E3-04), each copy filled by `template::materialize` |
@@ -365,14 +365,30 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
     code, so a `pdf` profile without `dpi` is drawn at 300 dpi.
   - `png` writes one page of at most one record, once, at the request's
     `dpi`, else the profile's, else 300, with `renderPng`'s code.
-  - `svg` and `cut` are refused with `export.unsupported`, "This export
-    format is not available yet.", before the document is read, until E4
-    and E6b; the editor's SVG export stays `formats/svg-export.ts`.
+  - `svg` writes one page of at most one record, once, as the first export
+    written from the page's scene (story E4-29): the page is built as a
+    scene through the profile (`scene::build_page`), with the profile's own
+    `dpi` if it has one, its text frames laid out with the module's text
+    engine and its resources read from the module's store, then the
+    document's `dataBase64`; `backend::svg` writes it as editable vectors
+    sized in millimetres, its text as outlines until story E4-30, each QR
+    code and barcode with the `data-mb` markers today's export writes, and a
+    filled code's template expression from the document as stored in
+    `data-mb-template`. A round page is not clipped to its trim, as today's
+    export clips it: the bleed shows, as in the PDF, so that a design tool
+    keeps it. A scene that cannot be built is refused with the codes of the
+    projection's refusals (`render.qr`, `render.qr_too_small` with `dots`,
+    `render.barcode`, `resource.missing` at the resource's data,
+    `render.resource`, `render.too_large`), a text frame's with the codes
+    of `measureText`, each at the element's pointer.
+  - `cut` is refused with `export.unsupported`, "This export format is not
+    available yet.", before the document is read, until E6b; so is `svg`
+    in a build without the Studio module's text layout, the PDF module's.
 
-  The request is refused with `request.invalid_json` for a profile the
-  document lacks, `dpi` on another format than `png`, `firstSlot` on
-  another output than a label sheet, an empty `pages`, or a `png` of more
-  than one page, record or copy; with `request.empty_batch` for no record;
+  The request is refused with `request.invalid_json` for a profile or a
+  page the document lacks, `dpi` on another format than `png`, `firstSlot`
+  on another output than a label sheet, an empty `pages`, or a `png` or an
+  `svg` of more than one page, record or copy; with `request.empty_batch` for no record;
   with `request.too_many_documents` for more than 1,000 records, 100 PDF
   pages or 1,000 sheet labels; with the `sheet.*` codes of the layout and
   its plan, checked before any label is drawn; with `request.too_large`
@@ -913,7 +929,11 @@ The request holds:
   face at, which every output without a dpi of its own lays the face out at
   too (decision 20 of the E4 stories): the dpi of the document's default
   profile (`defaultOutput`, else the first profile), else the first
-  `thermal` profile's, else 300. Outline faces ignore it.
+  `thermal` profile's, else 300. The scene lays the face out at the same
+  dpi through the profile the canvas shows (story E4-11), so the cells of
+  a piece in the face (`bitmap`, below) are the scene's. Outline faces
+  ignore it. The layout's own `layout.bitmap_no_dpi` never reaches the
+  module: a `builtin` font without `dpi` is refused first (below).
 - `record`, the selected record whose values the canvas shows, with
   `derived` (the document's `data.derived`), `locale` and `currentDate`,
   which default to `en` and `1970-01-01` as `evaluate` takes them. With a
@@ -930,13 +950,16 @@ The request holds:
   E4-14, mb-studio's E4-40 record), from which E4-41's helpers place the
   caret and the selection without calling the engine again.
 
-It returns a `MeasuredText`, `{ metrics, clusters }` (decision 23 of the E4
-stories): `metrics` is the JSON of `TextMetrics`, each line with its
-pieces, and `clusters`, present only with `table: true`, holds the editor's
-table's clusters as one `Float64Array` (see `table` below). Without the
-table the result is `{ metrics }`. The inline host parses `metrics` and,
-with the table, sets the parsed `table.clusters` to `clusters`, never
-copying them into objects (mb-studio's story E4-15). `metrics` is:
+It returns a `MeasuredText`, `{ metrics, clusters, cells }` (decisions 19
+and 23 of the E4 stories): `metrics` is the JSON of `TextMetrics`, each
+line with its pieces; `clusters`, present only with `table: true`, holds
+the editor's table's clusters as one `Float64Array` (see `table` below);
+and `cells`, present only when a piece is in the built-in bitmap face,
+holds those pieces' cells as one `Uint8Array` (see `bitmap` below).
+Without either the result is `{ metrics }`. The inline host parses
+`metrics` and, with the table, sets the parsed `table.clusters` to
+`clusters`, and keeps `cells` beside the metrics for the canvas, never
+copying either into objects (mb-studio's story E4-15). `metrics` is:
 
 ```json
 { "lines": [{ "start": 0, "end": 14, "baseline": 4000.0, "width": 29150.39,
@@ -984,7 +1007,94 @@ copying them into objects (mb-studio's story E4-15). `metrics` is:
 - An underline, which the canvas draws for each piece of an underlined run,
   ends where its line's `width` ends, at `pieces[0].x + width`, as the scene
   ends it (story E4-12): the spaces a wrapped line ends with hang past the
-  line and are not underlined, while the pieces' widths include them.
+  line and are not underlined, while the pieces' widths include them. A
+  piece in the bitmap face carries its own underline instead (`bitmap`).
+- `bitmap`, present only on a piece in the built-in bitmap face, is what the
+  canvas draws its cells with, as the scene's `BitmapText` draws them (story
+  E4-14 after decision 19 of the E4 stories; `layout::BitmapPiece`), so that
+  the canvas shows the dots the label prints (mb-studio's story E4-37). Its
+  cells are in the result's `cells`:
+
+  ```json
+  { "start": 4, "end": 7, "x": 12011.822, "width": 9008.867, "run": 1,
+    "wordSpacing": 0.0,
+    "bitmap": { "dot": 125.123, "scale": 3, "advance": 24, "slant": 213,
+      "underline": 3, "x": 96, "baseline": 24, "first": 4, "count": 3 } }
+  ```
+
+  `dot` is the side of one dot in micrometres at `dpi`, to whole nanometres,
+  the scene's `BitmapText.dot` (125.123 at 203 dpi), the size the canvas
+  draws a dot at. `x` is the piece's x and `baseline` its line's baseline in
+  whole dots of `dpi`, from the content box's left and top edges: the
+  piece's `x` and the line's `baseline` lie on those dots, but in `f32`
+  micrometres. Divided by `dot`, rounded to nanometres, they are not exact:
+  a right-aligned `x` 300 mm out at 2400 dpi lands on the dot after its own;
+  `Math.round(x * dpi / 25400)`, with the request's dpi, gives the dot.
+  `scale` is the dots each of a cell's 8 by 8 bits covers, across and down,
+  after shrink-to-fit; `advance` the dots from one cell's left edge to the
+  next, `8 x scale` plus the run's letter spacing in dots, at least 1.
+  `slant` is 213 for an italic run and 0 otherwise. `underline`, present
+  only for an underlined run, is the rule's thickness in dots, from the
+  baseline down, across every cell of the piece, its trailing spaces
+  included, as the scene's rule. `first` and `count` give the piece's cells:
+  cells `first` to `first + count - 1` of `cells`, one per cluster, left to
+  right, that is its bytes `8 x first` to `8 x (first + count)`.
+
+  Each cell in `cells` is eight bytes, the character's rows of bits, top
+  first, the least significant bit of each leftmost (the scene's
+  `BitmapCell.rows`). A character outside ASCII, which the face lacks and
+  draws nothing for, is eight zeros, in a `missing` piece of its own. A
+  space, a line feed and a tab light no bit. In a story without runs that
+  wraps, one space stands for the white space between two words, one cell,
+  though the piece's range covers all of it. The pieces' cells follow each
+  other in the order of `lines` and of each line's `pieces`. So cell `i` of
+  a piece has its top-left dot `x + i x advance` dots across and `baseline -
+  8 x scale` down; the bit of column `c` of its row `r` (`(row >> c) & 1`)
+  lights `scale` by `scale` dots from `c x scale` across and `r x scale`
+  down from there, each row of dots `y` moved right by `(baseline - y) x
+  slant / 1000` dots, rounded towards zero (every row is above the
+  baseline); and the underline lights `underline` rows of dots from the
+  baseline down, across `count x advance` dots from `x`.
+
+  The dots count from the content box's top-left corner on the page's dots,
+  and the frame's box on dots clips them: at its sides and top, and below
+  but in `auto-height`. The scene places a box on the page's dots as v5 does
+  (`scene::code::placement`): along each axis, a box from `start`
+  micrometres and `len` micrometres long has `w = max(1, rha(len x dpi /
+  25400))` dots and its centre on dot `c = rha((2 x start + len) x dpi /
+  50800)`, and starts on dot `c - floor(w / 2)`, where `rha` rounds halves
+  away from zero, which JavaScript's `Math.round` does not for a negative
+  half (`Math.round(-2.5)` is -2). The content box, the frame's box less its
+  inset on each side, is placed by the same rule from its own micrometres,
+  not by moving the frame's box on dots by the inset. A rotated frame's
+  boxes are placed so before its turn. The scene leaves out the cells that
+  cannot show on the page: a cell whose `8 x scale` dots square, widened to
+  the right by its slant, lies wholly outside the page's bleed box on dots,
+  rounded outwards (`scene::bitmap`); the canvas may draw such cells off the
+  page or leave them out too. The underlines stay. `tests/measure_text.rs`
+  draws the pieces so and holds every frame with text in the face of the
+  converted goldens to the dots of its scene's `BitmapText::rectangles`
+  (`the_bitmap_pieces_draw_the_dots_of_the_scene`), the 3 that mix it with
+  an outline face among them since story E4-51, and frames the corpus does
+  not have: a right-aligned `x` 300 mm out at 2400 and 2364 dpi, a
+  bottom-aligned `x` 300 mm down at 2400 dpi, underlined and slanted runs
+  at scales 3 and 2 in two paragraphs, and frames with an inset that is not
+  whole dots, whose content boxes it places by the formula above, each in
+  the face alone and beside an outline face
+  (`the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach`).
+
+  The cells cross as bytes beside the JSON, as the table's clusters do
+  (decision 23), so that no keystroke writes or parses them as JSON (review
+  of decision 19's change). In headless Chromium at 4x CPU throttling, a
+  keystroke in a story of 1,005 characters in the face, its request written
+  and its JSON parsed, takes 0.88 and 0.91 ms at the median in two sets of 6
+  rounds (1.51 and 1.53 ms at the p95), where it took 1.40 and 1.50 ms (1.98
+  and 2.56) with the cells in the JSON, and 0.72 and 0.74 ms (1.21 and 2.07)
+  before the pieces carried cells. `bitmap` adds about 99 characters of JSON
+  a piece, and `cells` 8 bytes a cell: the converted goldens' 36 frames in
+  the face, 47 pieces and 327 cells, take 12,962 characters of JSON and
+  2,616 bytes, where they took 8,316 characters without `bitmap` and 19,220
+  with the cells in the JSON.
 - `story`, only when the request has a `record`: the story laid out, filled
   with the record, which the offsets and `run` indices count in. Without a
   record they count in the request's story.
@@ -1025,9 +1135,9 @@ copying them into objects (mb-studio's story E4-15). `metrics` is:
   exact: the offsets, the line and the flags are integers, and x and the
   advance are the layout's `f32` itself, where the JSON writes a length as
   the shortest decimal that reads back as the `f32`. A piece's `x` and a
-  cluster's that are the same `f32` can therefore differ as numbers, by
-  less than half the `f32`'s last place (under 0.004 µm in a frame
-  narrower than 131 mm), and are equal after `Math.fround`. The editor
+  cluster's that are the same `f32` can therefore, as numbers, differ by
+  at most half the `f32`'s last place: under 0.004 µm while |x| is below
+  2^17 µm (about 131 mm). They are equal after `Math.fround`. The editor
   reads the array through named offsets (mb-studio's story E4-41), never
   building an object per cluster: the table is asked for on every
   keystroke, and as JSON objects its clusters cost about 1 to 1.8 ms at the
@@ -1039,15 +1149,16 @@ copying them into objects (mb-studio's story E4-15). `metrics` is:
   v5's rules (story E4-11), not by the text engine, so its `layouts` and
   `cached` are 0, and each character of a line is one cluster, one cell
   wide, in the same `Float64Array`; the character a line wraps at is in no
-  line, as in `lines`, and so in no cluster. A
-  story without runs in the face is one paragraph, as v5 lays it out:
-  every line reports paragraph 0, and a line feed is a cluster on the line
-  it falls on, flagged 2 (a space) in a frame that wraps, which breaks at
-  it as at a space, and 0 in a frame that does not, which draws it as an
-  empty cell; a tab is the same, and neither is a `control` piece. A story
-  with runs in the face has one paragraph per line feed, as above. Decision
-  21 of the E4 stories has story E4-51 start a paragraph at each line feed
-  of a story without runs, which brings it into line with this table.
+  line, as in `lines`, and so in no cluster. A story in the face has one
+  paragraph per line feed, with runs or without (decision 21 of the E4
+  stories, story E4-51), so a line feed is no cluster. A tab in a story
+  without runs is a cluster, flagged 2 (a space) in a frame that wraps,
+  which breaks at it as at a space, and 0 in a frame that does not, which
+  draws it as an empty cell; it is not a `control` piece. A story without
+  runs and without a line feed is laid out dot for dot as v5 lays it out.
+  A story that mixes the face with an outline face is laid out by the text
+  engine (story E4-51), each character in the face a cluster of its own on
+  whole dots.
 
 It rejects with:
 
@@ -1075,17 +1186,15 @@ It rejects with:
   font whose bytes the inline store lacks, `layout.font_unreadable` for
   bytes that are not a TrueType, OpenType, WOFF or WOFF2 face and
   `layout.font_too_large` for a WOFF or WOFF2 face that unwraps past the
-  50 MiB of a resource, each at `/fonts/<i>/source/resource`;
-  `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
-  mixes the bitmap face with an outline face, which story E4-51 lays out
-  (story E4-11 lays out a story in the bitmap face alone, at `dpi`); and
+  50 MiB of a resource, each at `/fonts/<i>/source/resource`; and
   `layout.out_of_range` at `/scale` for a fixed scale outside 1 to 1000 on
-  a shrink-to-fit frame. The layout's other codes, `layout.unknown_font`,
-  `layout.story_runs`, `resource.hash_mismatch` and `layout.bitmap_no_dpi`,
-  are refused by the request's checks first, as validation refuses such a
-  document and a `builtin` font without `dpi` is refused above, and would
-  be `document.invalid`, the last at `/dpi` (`src/text.rs`,
-  `LAYOUT_ERRORS`).
+  a shrink-to-fit frame. A story in the bitmap face is laid out at `dpi`,
+  alone (story E4-11) or beside an outline face (story E4-51). The
+  layout's other codes, `layout.unknown_font`, `layout.story_runs`,
+  `resource.hash_mismatch` and `layout.bitmap_no_dpi`, are refused by the
+  request's checks first, as validation refuses such a document and a
+  `builtin` font without `dpi` is refused above, and would be
+  `document.invalid`, the last at `/dpi` (`src/text.rs`, `LAYOUT_ERRORS`).
 
 `fixtures/engine-errors.json` holds a case for each, its fonts put into the
 store first (a case's `puts`), and `fixtures/engine-text.json` what
@@ -1093,22 +1202,25 @@ store first (a case's `puts`), and `fixtures/engine-text.json` what
 missing character, soft hyphens, a justified paragraph, a record with
 derived columns, a fixed scale, a tab, a ligature across two runs and the
 editor's table, twice, the second from the cache, and once more for a
-story in the bitmap face, which the Node and
-Chromium runs hold the module to and mb-studio's inline host can hold
-itself to (story E4-15). Each result is `metrics` parsed, with a table's
-clusters listed in it as objects (`start`, `end`, `line`, `x`, `advance`,
-`flags`): the runs check that the JSON's table holds none, and compare the
-`Float64Array` with them number by number, the lengths after
-`Math.fround`, as the native test compares the numbers `measure_text`
-returns. `tests/measure_text.rs` holds each fixture frame
+story in the bitmap face, then a story with italic, underlined and spaced
+runs in the bitmap face, and the editor's table of a right-to-left word
+the face lacks, whose clusters cross flagged right to left and missing (1
+and 32), which the Node and Chromium runs hold the module to and
+mb-studio's inline host can hold itself to (story E4-15). Each result is
+`metrics` parsed, with a table's clusters listed in it as objects
+(`start`, `end`, `line`, `x`, `advance`, `flags`) and each bitmap piece's
+cells as its `bitmap`'s `cells`, arrays of eight rows: the runs check that
+the JSON holds neither, and compare the `Float64Array` with the clusters
+number by number, the lengths after `Math.fround`, and the `Uint8Array`
+with the cells byte by byte, as the native test compares what
+`measure_text` returns. `tests/measure_text.rs` holds each fixture frame
 to the `TextMetrics` that E4-10's `layouts.json` records, and each text
 frame of the converted goldens to what `layout_frame` gives the frame in
 its document, filled with its preview record: of their 40 text frames, the
 one in the corpus's stand-in face, which the layout reads since story
-E4-12, and the 36 in the bitmap face alone, which it lays out at the
-request's dpi since story E4-11, give their lines, and the 3 that mix the
-bitmap face with an outline face give `layout.bitmap_pending` until story
-E4-51.
+E4-12, the 36 in the bitmap face alone, which it lays out at the
+request's dpi since story E4-11, and the 3 that mix the bitmap face with an
+outline face, which it lays out since story E4-51, give their lines.
 
 The module keeps one text engine (`layout::TextEngine`) for its instance
 beside its store: the faces it has read, by the SHA-256 of their resource,
@@ -1174,6 +1286,7 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | `renderPage`'s RGBA pixels are a `Uint8Array` since story E3-04; PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
 | the editor's table (`measureText`) | engine to page, inline | its clusters a `Float64Array` beside the JSON since decision 23 of the E4 stories |
+| the cells of the bitmap face (`measureText`) | engine to page, inline | a `Uint8Array` beside the JSON, eight bytes a cell, since decision 19's change was reviewed (story E4-14) |
 | a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: since story E3-05, each imported PNG as a `Uint8Array` beside its JSON metadata; the grey pixels of `normalizePdf` and `extractLaPostePdf` are already a `Uint8Array` (story E2-38) |
 | status frames (`parseStatus`) | page to printer module | Brother: `Uint8Array`; Phomemo: a JSON array of arrays (`parsePhomemoStatus`); `parseStatus` already takes `Uint8Array`s |
 | plan writes (`plan`) | printer module to page | JSON arrays of numbers |
@@ -1256,8 +1369,8 @@ module. The codes:
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
-| export (E3-05) | `export.unsupported`: an `exportDocument` to `svg` or `cut`, until E4 and E6b |
-| text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), `layout.bitmap_pending` (`/fonts/<i>/source/builtin`), from `measureText` ("Synchronous calls on the inline host") |
+| export (E3-05) | `export.unsupported`: an `exportDocument` to `cut`, until E6b (`svg` until story E4-29) |
+| text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), from `measureText` ("Synchronous calls on the inline host") |
 
 The materialization, zone batch and sheet codes are those the five structured
 functions returned before. Three sheet codes that no request could reach
@@ -1301,15 +1414,17 @@ call that needs it, so the call's outcome does not change.
 Story E3-06 added `print.too_large`, index 49 of the fixture's codes,
 story E3-05 `export.unsupported`, "This export format is not available
 yet.", index 50, and story E3-21 `render.unsupported`, index 51. Story
-E4-14 added the four codes of the text layout (story E4-09) that a valid
-`measureText` request can reach beside `resource.missing`, after it:
+E4-14 added the codes of the text layout (story E4-09) that a valid
+`measureText` request can reach beside `resource.missing`, after it. It
+added a fourth, `layout.bitmap_pending` at index 55, for a story that
+mixed the bitmap face with an outline face, which story E4-51 removed
+when it laid such a story out:
 
 | Index | Code | Message | `details.field` |
 | --- | --- | --- | --- |
 | 52 | `layout.font_unreadable` | A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font. | `/fonts/<i>/source/resource` |
 | 53 | `layout.font_too_large` | A font of this text is larger than the label engine accepts. | `/fonts/<i>/source/resource` |
 | 54 | `layout.out_of_range` | The text's shrink-to-fit scale is out of range. | `/scale` |
-| 55 | `layout.bitmap_pending` | The label engine cannot lay out this text in the bitmap font yet. | `/fonts/<i>/source/builtin` |
 
 mb-studio's `STUDIO_ERROR_CODES` follows in the story that pins this
 release.
@@ -1327,14 +1442,17 @@ release.
   inline host"), and exported by story E4-14, whose result adds each line's
   pieces and, with a record, the story laid out. `engine.ts` follows in
   mb-studio's E4-15: `TextLine` gains `pieces` (`TextPiece`: `start`,
-  `end`, `x`, `width`, `run?`, `wordSpacing`, `hyphen?`, `missing?` and
-  `control?`), `TextMetrics` gains `story?` and `table?` (`TextTable`:
+  `end`, `x`, `width`, `run?`, `wordSpacing`, `hyphen?`, `missing?`,
+  `control?` and `bitmap?`, the last a `BitmapPiece`: `dot`, `scale`,
+  `advance`, `slant`, `underline?`, `x`, `baseline`, `first` and
+  `count`), `TextMetrics` gains `story?` and `table?` (`TextTable`:
   `lines`, objects with `start`, `end`, `top`, `height`, `baseline`, `x`,
   `width` and `paragraph`; `clusters`, a `Float64Array`; `layouts` and
   `cached`), with constants that name the six offsets of a cluster, the
   stride of 6 and the flag bits (decision 23 of the E4 stories), and
   `TextFrameRequest` gains `scale?` and `table?`. The inline host builds
-  `TextMetrics` from the export's `{ metrics, clusters }`.
+  `TextMetrics` from the export's `{ metrics, clusters, cells }`, the
+  cells, eight bytes each, a `Uint8Array` beside it.
 - **Faces in the inline engine.** The module's text engine keeps a copy of
   each face it has read, outside the store's ceiling, until
   `retainResources` drops the face's resource from the store, which drops
@@ -1453,7 +1571,8 @@ deletes, the three of story E3-05 ("The v6 outputs" above), and
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
 takes, and `measureText` a `MeasuredText`, the JSON of `TextMetrics` with
 the editor's table's clusters beside it as a `Float64Array` (decision 23 of
-the E4 stories). `extractLaPoste` is not carried over: nobody calls it. Story E2-22
+the E4 stories) and the bitmap face's cells as a `Uint8Array`.
+`extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
 which exports the 11 printer functions of the table above and
 `parseBrotherStatus` and `parsePhomemoStatus`, which the editor ships from

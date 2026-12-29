@@ -221,10 +221,6 @@
     {
       "code": "layout.out_of_range",
       "message": "The text's shrink-to-fit scale is out of range."
-    },
-    {
-      "code": "layout.bitmap_pending",
-      "message": "The label engine cannot lay out this text in the bitmap font yet."
     }
   ],
   "hostCodes": [
@@ -1495,6 +1491,62 @@
       ],
       "native": true,
       "text": "invalid barcode data: expected 13 digits",
+      "error": {
+        "version": 1,
+        "code": "render.barcode",
+        "message": "A barcode's data cannot be encoded in its barcode type."
+      }
+    },
+    {
+      "name": "Code 39 data that hold its start and stop character",
+      "export": "renderPacked",
+      "args": [
+        {
+          "$json": {
+            "coordinateSystem": {
+              "origin": "top-left",
+              "rounding": "half-away-from-zero",
+              "unit": "micrometre"
+            },
+            "elements": [
+              {
+                "data": "e2-36-marker*",
+                "id": "e2-36-marker",
+                "symbology": "code39",
+                "transform": {
+                  "height": 3500,
+                  "width": 9000,
+                  "x": 500,
+                  "y": 500
+                },
+                "type": "barcode",
+                "zOrder": 0
+              }
+            ],
+            "extensions": {},
+            "fields": [],
+            "media": {
+              "dpi": 203,
+              "height": 10000,
+              "orientation": "portrait",
+              "printableBounds": {
+                "height": 10000,
+                "width": 10000,
+                "x": 0,
+                "y": 0
+              },
+              "shape": "rectangle",
+              "unit": "micrometre",
+              "width": 10000
+            },
+            "name": "e2-36-marker",
+            "resources": [],
+            "version": 4
+          }
+        }
+      ],
+      "native": true,
+      "text": "invalid barcode data: unsupported Code 39 character * (the start and stop character)",
       "error": {
         "version": 1,
         "code": "render.barcode",
@@ -5089,28 +5141,6 @@
       }
     },
     {
-      "name": "an svg export of a v6 document",
-      "export": "exportDocument",
-      "args": [
-        {
-          "$utf8": "e2-36-marker"
-        },
-        {
-          "$json": {
-            "format": "svg",
-            "profile": "e2-36-marker"
-          }
-        }
-      ],
-      "native": true,
-      "text": "the svg export is not written until E4",
-      "error": {
-        "version": 1,
-        "code": "export.unsupported",
-        "message": "This export format is not available yet."
-      }
-    },
-    {
       "name": "a cut export of a v6 document",
       "export": "exportDocument",
       "args": [
@@ -5958,76 +5988,6 @@
         "message": "The text's shrink-to-fit scale is out of range.",
         "details": {
           "field": "/scale"
-        }
-      }
-    },
-    {
-      "name": "a text frame request mixing the bitmap face with an outline face",
-      "export": "measureText",
-      "args": [
-        {
-          "$json": {
-            "dpi": 203,
-            "fonts": [
-              {
-                "family": "Face e2-36-marker",
-                "id": "face",
-                "source": {
-                  "resource": "63da17d80c15c0dc0270ceb09e6c64e9f9d7208ff7c94fa89cf694ad2d499375"
-                },
-                "style": "normal",
-                "weight": 400
-              },
-              {
-                "family": "Built-in e2-36-marker",
-                "id": "bitmap",
-                "source": {
-                  "builtin": "bitmap-8x8"
-                },
-                "style": "normal",
-                "weight": 400
-              }
-            ],
-            "frame": {
-              "id": "frame-e2-36-marker",
-              "overflow": "word-wrap",
-              "story": "story-e2-36-marker",
-              "transform": {
-                "height": 10000,
-                "width": 40000,
-                "x": 0,
-                "y": 0
-              },
-              "type": "text"
-            },
-            "story": {
-              "defaults": {
-                "font": "face",
-                "size": 4000
-              },
-              "id": "story-e2-36-marker",
-              "runs": [
-                {
-                  "text": "e2-36-marker "
-                },
-                {
-                  "font": "bitmap",
-                  "text": "mug"
-                }
-              ],
-              "text": "e2-36-marker mug"
-            }
-          }
-        }
-      ],
-      "native": true,
-      "text": "layout.bitmap_pending: The layout lays out the bitmap face only in a text frame, and not yet beside an outline face. (font 1, run 1)",
-      "error": {
-        "version": 1,
-        "code": "layout.bitmap_pending",
-        "message": "The label engine cannot lay out this text in the bitmap font yet.",
-        "details": {
-          "field": "/fonts/1/source/builtin"
         }
       }
     }

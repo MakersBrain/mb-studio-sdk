@@ -298,54 +298,74 @@ impl PdfTools {
     /// error and still exits with 0, so anything there fails the render
     /// ([`PdfTools::run_clean`]).
     pub fn render_grey(&self, pdf: &Path, page: u32, dpi: u32) -> Grey {
-        let root = PathBuf::from(format!("{}-grey-{page}", pdf.display()));
-        let args: Vec<OsString> = ["-gray", "-singlefile"]
-            .into_iter()
-            .map(OsString::from)
-            .chain([
-                "-r".into(),
-                dpi.to_string().into(),
-                "-f".into(),
-                page.to_string().into(),
-                "-l".into(),
-                page.to_string().into(),
-                pdf.into(),
-                root.clone().into(),
-            ])
-            .collect();
-        self.run_clean(Tool::Pdftoppm, &args);
-        let file = PathBuf::from(format!("{}.pgm", root.display()));
-        Grey::read_pgm(
-            &fs::read(&file)
-                .unwrap_or_else(|error| panic!("pdftoppm wrote no {}: {error}", file.display())),
-        )
+        let file = self.pdftoppm(
+            pdf,
+            page,
+            "grey",
+            &["-gray".into(), "-r".into(), dpi.to_string().into()],
+        );
+        Grey::read_pgm(&file)
+    }
+
+    /// poppler's render of page `page` (from 1) of `pdf` at `dpi` in grey,
+    /// without anti-aliasing (`pdftoppm -gray -aa no -aaVector no`): each
+    /// pixel black or white as poppler decides a dot is in a shape or not,
+    /// as a printer's dots are (story E4-23, decision 19's criterion).
+    pub fn render_grey_aliased(&self, pdf: &Path, page: u32, dpi: u32) -> Grey {
+        let args = ["-gray", "-aa", "no", "-aaVector", "no", "-r"].map(OsString::from);
+        let mut args = args.to_vec();
+        args.push(dpi.to_string().into());
+        let file = self.pdftoppm(pdf, page, "aliased", &args);
+        Grey::read_pgm(&file)
     }
 
     /// poppler's render of page `page` (from 1) of `pdf` at `dpi`, in colour
     /// (`pdftoppm`, a binary PPM), as [`PdfTools::render_grey`] renders it in
     /// grey (story E4-12).
     pub fn render_rgb(&self, pdf: &Path, page: u32, dpi: u32) -> Rgb {
-        let root = PathBuf::from(format!("{}-rgb-{page}", pdf.display()));
-        let args: Vec<OsString> = ["-singlefile"]
-            .into_iter()
-            .map(OsString::from)
-            .chain([
-                "-r".into(),
-                dpi.to_string().into(),
-                "-f".into(),
-                page.to_string().into(),
-                "-l".into(),
-                page.to_string().into(),
-                pdf.into(),
-                root.clone().into(),
-            ])
-            .collect();
-        self.run_clean(Tool::Pdftoppm, &args);
-        let file = PathBuf::from(format!("{}.ppm", root.display()));
-        Rgb::read_ppm(
-            &fs::read(&file)
-                .unwrap_or_else(|error| panic!("pdftoppm wrote no {}: {error}", file.display())),
-        )
+        let file = self.pdftoppm(pdf, page, "rgb", &["-r".into(), dpi.to_string().into()]);
+        Rgb::read_ppm(&file)
+    }
+
+    /// poppler's render of page `page` (from 1) of `pdf` in colour, its
+    /// media box scaled to exactly `width` by `height` pixels
+    /// (`pdftoppm -scale-to-x -scale-to-y`), so that it lines up pixel for
+    /// pixel with a render of the page's scene at the same size (story
+    /// E4-23).
+    pub fn render_rgb_sized(&self, pdf: &Path, page: u32, width: u32, height: u32) -> Rgb {
+        let args: Vec<OsString> = vec![
+            "-scale-to-x".into(),
+            width.to_string().into(),
+            "-scale-to-y".into(),
+            height.to_string().into(),
+        ];
+        let file = self.pdftoppm(pdf, page, "sized", &args);
+        Rgb::read_ppm(&file)
+    }
+
+    /// The bytes of pdftoppm's render of page `page` of `pdf` with `args`,
+    /// written next to `pdf` with `name` in its file name.
+    fn pdftoppm(&self, pdf: &Path, page: u32, name: &str, args: &[OsString]) -> Vec<u8> {
+        let root = PathBuf::from(format!("{}-{name}-{page}", pdf.display()));
+        let mut all: Vec<OsString> = vec!["-singlefile".into()];
+        all.extend(args.iter().cloned());
+        all.extend([
+            "-f".into(),
+            page.to_string().into(),
+            "-l".into(),
+            page.to_string().into(),
+            pdf.into(),
+            root.clone().into(),
+        ]);
+        self.run_clean(Tool::Pdftoppm, &all);
+        let grey = args.iter().any(|arg| arg == "-gray");
+        let file = PathBuf::from(format!(
+            "{}.{}",
+            root.display(),
+            if grey { "pgm" } else { "ppm" }
+        ));
+        fs::read(&file)
+            .unwrap_or_else(|error| panic!("pdftoppm wrote no {}: {error}", file.display()))
     }
 }
 

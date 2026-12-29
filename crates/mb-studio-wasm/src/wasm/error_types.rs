@@ -85,8 +85,7 @@ export type StudioErrorCode =
     | "render.unsupported"
     | "layout.font_unreadable"
     | "layout.font_too_large"
-    | "layout.out_of_range"
-    | "layout.bitmap_pending";
+    | "layout.out_of_range";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

@@ -934,30 +934,10 @@ impl<'d> Builder<'d> {
                 // E4-08 draws them, and each item carries this dpi's dot.
                 let dpi = self.dpi.unwrap_or(self.bitmap_dpi);
                 let colours = self.text_colours(story, at)?;
-                let inset = inset.0.max(0);
-                let inside = |length: u64| {
-                    length.saturating_sub(u64::try_from(inset).unwrap_or(0).saturating_mul(2))
-                };
-                let content = Placed {
-                    x: i128::from(origin[0]) + i128::from(transform.x.0) + i128::from(inset),
-                    y: i128::from(origin[1]) + i128::from(transform.y.0) + i128::from(inset),
-                    width: inside(transform.width.0.get()),
-                    height: inside(transform.height.0.get()),
-                    bounds,
-                    turned: millidegrees != 0,
-                };
-                // The frame's box, which clips its text (decision 22).
-                let frame_box = Placed {
-                    x: i128::from(origin[0]) + i128::from(transform.x.0),
-                    y: i128::from(origin[1]) + i128::from(transform.y.0),
-                    width: transform.width.0.get(),
-                    height: transform.height.0.get(),
-                    bounds,
-                    turned: millidegrees != 0,
-                };
+                let boxes = self.frame_boxes(origin, transform, inset.0, bounds, millidegrees);
                 let frame = bitmap::TextFrame {
-                    frame: &frame_box,
-                    content: &content,
+                    frame: &boxes.frame,
+                    content: &boxes.content,
                     overflow: match overflow {
                         ElementOverflow::NoWrap => Overflow::NoWrap,
                         ElementOverflow::WordWrap => Overflow::WordWrap,
@@ -971,15 +951,12 @@ impl<'d> Builder<'d> {
                         ElementVerticalAlign::Bottom => Align::End,
                     },
                 };
-                let page = bitmap::Page {
-                    width: self.page.size.width.0.get(),
-                    height: self.page.size.height.0.get(),
-                    bleed: u64::try_from(self.page.bleed.0).unwrap_or(0),
-                };
-                bitmap::text(story, &frame, &page, dpi, &colours, alpha)
+                bitmap::text(story, &frame, &boxes.page, dpi, &colours, alpha)
                     .map_err(|code| self.error(code, at))?
             }
-            Element::Text { overflow, .. } => {
+            Element::Text {
+                overflow, inset, ..
+            } => {
                 // Every frame but an `auto-height` one is drawn clipped to
                 // its box, as v5 clips text (`v5/render.rs`,
                 // `draw_embedded_line`) and the canvas does (story E4-10's
@@ -987,7 +964,8 @@ impl<'d> Builder<'d> {
                 if *overflow != ElementOverflow::AutoHeight {
                     group.clip = Some(Clip::Rect(bounds));
                 }
-                self.text_frame(index, element, bounds, alpha)?
+                let boxes = self.frame_boxes(origin, transform, inset.0, bounds, millidegrees);
+                self.text_frame(index, element, &boxes, alpha)?
             }
             // Never reached: `items` skips groups, which draw nothing.
             Element::Group { .. } => Vec::new(),
@@ -1086,10 +1064,44 @@ impl<'d> Builder<'d> {
         &mut self,
         index: usize,
         _element: &Element,
-        _bounds: Rect,
+        _boxes: &FrameBoxes,
         _alpha: u16,
     ) -> Result<Vec<Item>, SceneError> {
         self.pending(index, SceneErrorCode::TextPending)
+    }
+
+    /// The boxes of a text frame at `origin` whose transform is
+    /// `transform`, whose inset is `inset`, which the scene holds as
+    /// `bounds` and which is turned by `millidegrees`, and the page it is
+    /// drawn on.
+    fn frame_boxes(
+        &self,
+        origin: [i64; 2],
+        transform: &DocumentTransform,
+        inset: i64,
+        bounds: Rect,
+        millidegrees: i64,
+    ) -> FrameBoxes {
+        let inset = inset.max(0);
+        let inside = |length: u64| {
+            length.saturating_sub(u64::try_from(inset).unwrap_or(0).saturating_mul(2))
+        };
+        let frame = placed(origin, transform, bounds, millidegrees);
+        FrameBoxes {
+            content: Placed {
+                x: frame.x + i128::from(inset),
+                y: frame.y + i128::from(inset),
+                width: inside(frame.width),
+                height: inside(frame.height),
+                ..frame
+            },
+            frame,
+            page: bitmap::Page {
+                width: self.page.size.width.0.get(),
+                height: self.page.size.height.0.get(),
+                bleed: u64::try_from(self.page.bleed.0).unwrap_or(0),
+            },
+        }
     }
 
     /// A text frame set along a path, in a build without `text-layout`:
@@ -1426,6 +1438,19 @@ pub(super) fn path_commands(
             })
         })
         .collect()
+}
+
+/// A text frame's boxes, in whole micrometres from the page's corner, and
+/// the page it is drawn on: what its cells in the bitmap face are placed
+/// on and clipped to, on dots (stories E4-11 and E4-51).
+struct FrameBoxes {
+    /// The frame's box, which clips its text in the bitmap face (decision
+    /// 22 of the E4 stories).
+    frame: Placed,
+    /// Its content box, its box less its inset on each side, which its
+    /// story is laid out in.
+    content: Placed,
+    page: bitmap::Page,
 }
 
 /// An element's box as the code module reads it: in whole micrometres from

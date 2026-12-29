@@ -30,7 +30,9 @@
 //!   `8 x scale` dots apart, or that times the line height. Shrink-to-fit
 //!   steps the scale down one at a time while the text, on one line, is
 //!   wider than the box or a glyph is taller than it (`render.rs`, the cell
-//!   rule of decision 16).
+//!   rule of decision 16). The v6 layout calls them once per paragraph of a
+//!   story whose text holds a line feed (decision 21 of the E4 stories,
+//!   `frame.rs`); v5 calls them on its whole text.
 //! - **Text with runs** ([`lay_out`]) is v5's runs path, which v5 also lays
 //!   out embedded faces with ([`Faces`]): one paragraph per line feed, words
 //!   measured run by run ([`build_lines`]), a line as tall as its largest
@@ -56,7 +58,7 @@ pub(crate) const GLYPH: i64 = 8;
 
 /// v5's synthetic italic shears glyphs by 12 degrees, as browsers do:
 /// tan(12°) is about 213 / 1000.
-#[cfg(feature = "v5")]
+#[cfg(any(feature = "v5", feature = "text-layout"))]
 pub(crate) const SLANT_PERMILLE: i32 = 213;
 
 /// `micrometres` at `dpi`, in whole dots, halves away from zero (v5's
@@ -745,8 +747,10 @@ pub(crate) fn line_range(line: &Line, fallback: usize) -> std::ops::Range<usize>
 
 /// The 8 by 8 glyph of `character`, its rows top first, the least
 /// significant bit leftmost, as font8x8 gives them; `None` for a character
-/// outside ASCII, which the face lacks.
-#[cfg(feature = "v5")]
+/// outside ASCII, which the face lacks. The scene draws it (`v5` with
+/// `model`), and the text layout gives it to each piece in the face (story
+/// E4-14), so both features bring font8x8.
+#[cfg(any(feature = "v5", feature = "text-layout"))]
 pub(crate) fn glyph(character: char) -> Option<[u8; 8]> {
     use font8x8::{BASIC_FONTS, UnicodeFonts};
     BASIC_FONTS.get(character)

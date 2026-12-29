@@ -1276,35 +1276,61 @@ fn a_text_frame_is_read_from_its_element() {
     assert_eq!(TextFrame::of(&shape), None);
 }
 
-/// The layout's errors come through `layout_frame`, with their font and run:
-/// a run in the bitmap face beside an outline face, which story E4-51 lays
-/// out (a story all in the bitmap face is `tests/layout_bitmap.rs`'s).
+/// The layout's errors come through `layout_frame`, with their font and run,
+/// in a story that mixes the bitmap face with an outline face too (story
+/// E4-51); such a story without a dpi is `layout.bitmap_no_dpi`, as one all
+/// in the bitmap face is (`tests/layout_bitmap.rs`).
 #[test]
 fn layout_errors_come_through_the_frame() {
     let mut fonts = Fonts::dejavu();
-    fonts.fonts.push(
-        serde_json::from_value(json!({
-            "id": "bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
-            "source": { "builtin": "bitmap-8x8" },
-        }))
-        .expect("a font"),
-    );
+    for (id, source) in [
+        ("bitmap", json!({ "builtin": "bitmap-8x8" })),
+        ("gone", json!({ "resource": "0".repeat(64) })),
+    ] {
+        fonts.fonts.push(
+            serde_json::from_value(json!({
+                "id": id, "family": id, "weight": 400, "style": "normal", "source": source,
+            }))
+            .expect("a font"),
+        );
+    }
     let mut engine = TextEngine::new();
-    let story = story(
+    let mixed = story(
         json!({}),
         "Mug, cup",
         json!([{ "text": "Mug, " }, { "text": "cup", "font": "bitmap" }]),
     );
+    let gone = story(
+        json!({}),
+        "Mug, cup!",
+        json!([
+            { "text": "Mug, " },
+            { "text": "cup", "font": "bitmap" },
+            { "text": "!", "font": "gone" },
+        ]),
+    );
     for overflow in [Overflow::WordWrap, Overflow::ShrinkToFit] {
+        let frame = frame(10_000, 10_000, 0, overflow);
         let error = fonts
-            .try_frame(
-                &mut engine,
-                &frame(10_000, 10_000, 0, overflow),
-                &story,
-                None,
+            .try_frame(&mut engine, &frame, &mixed, None)
+            .expect_err("no dpi");
+        assert_eq!(error.code, LayoutErrorCode::BitmapNoDpi);
+        let at = |story: &Story, engine: &mut TextEngine| {
+            layout_frame(
+                &frame,
+                story,
+                &fonts.fonts,
+                &mut FrameContext {
+                    engine,
+                    sources: fonts.sources(),
+                    scale: None,
+                    dpi: Some(203),
+                },
             )
-            .expect_err("the bitmap face");
-        assert_eq!(error.code, LayoutErrorCode::BitmapPending);
-        assert_eq!((error.font, error.run), (Some(2), Some(1)));
+        };
+        assert!(at(&mixed, &mut engine).is_ok());
+        let error = at(&gone, &mut engine).expect_err("a missing face");
+        assert_eq!(error.code, LayoutErrorCode::ResourceMissing);
+        assert_eq!((error.font, error.run), (Some(3), Some(2)));
     }
 }

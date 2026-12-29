@@ -162,7 +162,9 @@ pub enum ErrorCode {
     PrintTooLarge,
     // Story E3-05.
     /// `export.unsupported`: an export to a format the module does not
-    /// write yet, `svg` or `cut` (story E3-05), until E4 and E6b.
+    /// write yet (story E3-05): `cut`, until E6b, and `svg` in a build
+    /// without the Studio module's text layout; the Studio module writes
+    /// `svg` from story E4-29.
     ExportUnsupported,
     // Story E3-21.
     /// `render.unsupported`: a valid v6 document that the module cannot
@@ -190,16 +192,11 @@ pub enum ErrorCode {
     /// frame's own lengths never reach it: the layout clamps a content box
     /// at 0 (story E4-10).
     LayoutOutOfRange,
-    /// `layout.bitmap_pending`: a story that mixes the built-in bitmap face
-    /// with an outline face, which the layout lays out from story E4-51
-    /// (story E4-11 lays out a story in the face alone); `details.field` is
-    /// `/fonts/<i>/source/builtin`.
-    LayoutBitmapPending,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 56] = [
+    pub const ALL: [Self; 55] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -258,7 +255,6 @@ impl ErrorCode {
         Self::LayoutFontUnreadable,
         Self::LayoutFontTooLarge,
         Self::LayoutOutOfRange,
-        Self::LayoutBitmapPending,
     ];
 
     /// The dotted lower-case code.
@@ -322,7 +318,6 @@ impl ErrorCode {
             Self::LayoutFontUnreadable => "layout.font_unreadable",
             Self::LayoutFontTooLarge => "layout.font_too_large",
             Self::LayoutOutOfRange => "layout.out_of_range",
-            Self::LayoutBitmapPending => "layout.bitmap_pending",
         }
     }
 
@@ -427,9 +422,6 @@ impl ErrorCode {
                 "A font of this text is larger than the label engine accepts."
             }
             Self::LayoutOutOfRange => "The text's shrink-to-fit scale is out of range.",
-            Self::LayoutBitmapPending => {
-                "The label engine cannot lay out this text in the bitmap font yet."
-            }
         }
     }
 }
@@ -745,7 +737,6 @@ mod tests {
                 ErrorCode::LayoutFontUnreadable => 52,
                 ErrorCode::LayoutFontTooLarge => 53,
                 ErrorCode::LayoutOutOfRange => 54,
-                ErrorCode::LayoutBitmapPending => 55,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

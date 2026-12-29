@@ -217,7 +217,7 @@ pub(super) fn check_image_type(media_type: &str) -> Result<(), SceneErrorCode> {
 /// A resource's bytes: from the store when it holds them, else the
 /// document's `dataBase64`, as the projection reads them. An empty
 /// `dataBase64` leaves the bytes out, as an absent one does.
-pub(super) fn resource_bytes<'r>(
+pub(crate) fn resource_bytes<'r>(
     resource: &'r Resource,
     store: Option<&'r ResourceStore>,
 ) -> Result<Cow<'r, [u8]>, SceneErrorCode> {

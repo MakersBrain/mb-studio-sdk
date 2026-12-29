@@ -15,10 +15,12 @@
 //! one paragraph it changes. The fonts' bytes come from the module's store
 //! (`putResource`), never from the request.
 //!
-//! The result is [`MeasuredText`]: the JSON of `TextMetrics`, and, with the
+//! The result is [`MeasuredText`]: the JSON of `TextMetrics`; with the
 //! editor's table, the table's clusters beside it as numbers, which the
 //! module hands the page as one `Float64Array` (decision 23 of the E4
-//! stories), so that no keystroke writes or parses them as JSON.
+//! stories); and for a story in the bitmap face, its pieces' cells beside it
+//! as bytes, which the module hands the page as one `Uint8Array`; so that no
+//! keystroke writes or parses either as JSON.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
@@ -96,13 +98,13 @@ enum At {
 }
 
 /// How [`measure_text`] reports each refusal of the layout: the wire
-/// code and the field. The first five a valid request can reach; the other
+/// code and the field. The first four a valid request can reach; the other
 /// four its own checks refuse first, as `validate` refuses such a document
 /// (story E4-09), and as a `builtin` font without the request's `dpi` is
 /// refused before the layout (story E2-41), so they are `document.invalid`
 /// should they come. A code not listed, such as one a later layout adds, is
 /// `document.invalid` without a field.
-const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 9] = [
+const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 8] = [
     (
         LayoutErrorCode::ResourceMissing,
         ErrorCode::ResourceMissing,
@@ -122,11 +124,6 @@ const LAYOUT_ERRORS: [(LayoutErrorCode, ErrorCode, At); 9] = [
         LayoutErrorCode::OutOfRange,
         ErrorCode::LayoutOutOfRange,
         At::Scale,
-    ),
-    (
-        LayoutErrorCode::BitmapPending,
-        ErrorCode::LayoutBitmapPending,
-        At::FontSource,
     ),
     (
         LayoutErrorCode::UnknownFont,
@@ -234,11 +231,17 @@ impl TableLineWire {
 /// and advance, and its flags, in that order.
 pub const TABLE_CLUSTER_STRIDE: usize = 6;
 
-/// What `measureText` returns (story E4-14, decision 23 of the E4 stories):
-/// the frame's `TextMetrics` as JSON and, when the request asks for the
-/// editor's table, the table's clusters beside it as numbers. The Studio
-/// module returns them as an object `{ metrics, clusters }`, `clusters` a
-/// `Float64Array` present only with the table.
+/// How many bytes [`MeasuredText::cells`] holds for each cell: its eight
+/// rows.
+pub const BITMAP_CELL_BYTES: usize = 8;
+
+/// What `measureText` returns (story E4-14, decisions 19 and 23 of the E4
+/// stories): the frame's `TextMetrics` as JSON; when the request asks for
+/// the editor's table, the table's clusters beside it as numbers; and when
+/// a piece is in the bitmap face, the pieces' cells beside it as bytes. The
+/// Studio module returns them as an object `{ metrics, clusters, cells }`,
+/// `clusters` a `Float64Array` present only with the table and `cells` a
+/// `Uint8Array` present only with a piece in the bitmap face.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeasuredText {
     /// The JSON of `TextMetrics`. With `table: true`, its `table` holds the
@@ -253,6 +256,15 @@ pub struct MeasuredText {
     /// continuation, 32 missing, 64 control). Every value is exact in an
     /// `f64`.
     pub clusters: Option<Vec<f64>>,
+    /// Only when a piece is in the bitmap face: the cells of the pieces in
+    /// the bitmap face, in the order of the metrics' lines and of each
+    /// line's pieces, each piece's left to right, [`BITMAP_CELL_BYTES`]
+    /// bytes a cell, its rows top first, the least significant bit of each
+    /// leftmost (`layout::BitmapPiece::cells`). A character outside ASCII,
+    /// which the face lacks, is a cell of zeros, in a piece the metrics mark
+    /// `missing`. Each such piece's `bitmap` gives the index of its first
+    /// cell, `first`, and how many it has, `count`.
+    pub cells: Option<Vec<u8>>,
 }
 
 /// The clusters of the editor's table as [`MeasuredText::clusters`] holds
@@ -299,23 +311,53 @@ struct PieceWire {
     missing: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     control: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bitmap: Option<BitmapWire>,
+}
+
+/// What a piece in the bitmap face draws its cells with
+/// (`layout::BitmapPiece`, story E4-14 and decision 19 of the E4 stories):
+/// `{"dot", "scale", "advance", "slant", "underline", "x", "baseline",
+/// "first", "count"}`, `underline` only for an underlined run, `x` and
+/// `baseline` in whole dots, and the piece's cells the `count` cells of
+/// [`MeasuredText::cells`] from cell `first` on.
+#[derive(Serialize)]
+struct BitmapWire {
+    dot: f64,
+    scale: u32,
+    advance: i64,
+    slant: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    underline: Option<u32>,
+    x: i64,
+    baseline: i64,
+    first: usize,
+    count: usize,
 }
 
 impl LineWire {
-    fn of(line: &TextLine) -> Self {
+    /// `line` on the wire, the cells of its pieces in the bitmap face added
+    /// to `cells`.
+    fn of(line: &TextLine, cells: &mut Vec<u8>) -> Self {
         let (start, end) = utf16(line.text);
         Self {
             start,
             end,
             baseline: line.baseline,
             width: line.width,
-            pieces: line.pieces.iter().map(PieceWire::of).collect(),
+            pieces: line
+                .pieces
+                .iter()
+                .map(|piece| PieceWire::of(piece, cells))
+                .collect(),
         }
     }
 }
 
 impl PieceWire {
-    fn of(piece: &TextPiece) -> Self {
+    /// `piece` on the wire, its cells, if it is in the bitmap face, added to
+    /// `cells`.
+    fn of(piece: &TextPiece, cells: &mut Vec<u8>) -> Self {
         let (start, end) = utf16(piece.text);
         Self {
             start,
@@ -331,6 +373,23 @@ impl PieceWire {
             }),
             missing: piece.missing,
             control: piece.control,
+            bitmap: piece.bitmap.as_ref().map(|bitmap| {
+                let first = cells.len() / BITMAP_CELL_BYTES;
+                for cell in &bitmap.cells {
+                    cells.extend(cell.unwrap_or_default());
+                }
+                BitmapWire {
+                    dot: bitmap.dot,
+                    scale: bitmap.scale,
+                    advance: bitmap.advance,
+                    slant: bitmap.slant,
+                    underline: bitmap.underline,
+                    x: bitmap.x,
+                    baseline: bitmap.baseline,
+                    first,
+                    count: bitmap.cells.len(),
+                }
+            }),
         }
     }
 }
@@ -343,19 +402,22 @@ fn utf16(range: TextRange) -> (u32, u32) {
 /// of `request_json`, mb-studio's `TextFrameRequest`, as [`MeasuredText`].
 /// Its `metrics` are the JSON `{"lines": [{"start", "end", "baseline",
 /// "width", "pieces": [{"start", "end", "x", "width", "run", "wordSpacing",
-/// "hyphen", "missing", "control"}]}], "height", "overflows", "scale",
-/// "story", "table": {"lines", "layouts", "cached"}}`. Offsets are UTF-16
-/// code units of the story laid out; lengths are the layout's `f32`
+/// "hyphen", "missing", "control", "bitmap"}]}], "height", "overflows",
+/// "scale", "story", "table": {"lines", "layouts", "cached"}}`. Offsets are
+/// UTF-16 code units of the story laid out; lengths are the layout's `f32`
 /// micrometres, from the content box's top left corner, each written as the
 /// shortest decimal that reads back as it. `run` is absent when the story
-/// has no runs, `hyphen` (`"\u2010"`, `"-"` or `""`) is on the piece that
-/// ends at the soft hyphen its line wraps at, `missing` is present and true
-/// on a piece its run's face has no glyphs for, `control` on a piece of
-/// control characters, `scale` on a shrink-to-fit frame, `story`, the story
-/// filled with the record, when the request has a `record`, and `table`,
-/// with `table: true`, the editor's table without its clusters, which
-/// [`MeasuredText::clusters`] holds. `docs/engine-api.md` describes the
-/// request.
+/// has no runs; `hyphen` (`"\u2010"`, `"-"` or `""`) is on the piece that
+/// ends at the soft hyphen its line wraps at; `missing` is present and true
+/// on a piece its run's face has no glyphs for, and `control` on a piece of
+/// control characters; `bitmap` is on a piece in the bitmap face, what its
+/// cells are drawn with, its cells in [`MeasuredText::cells`]
+/// (`layout::BitmapPiece`: `{"dot", "scale", "advance", "slant",
+/// "underline", "x", "baseline", "first", "count"}`); `scale` is on a
+/// shrink-to-fit frame; `story`, the story filled with the record, is there
+/// when the request has a `record`; and `table`, with `table: true`, is the
+/// editor's table without its clusters, which [`MeasuredText::clusters`]
+/// holds. `docs/engine-api.md` describes the request.
 ///
 /// # Errors
 ///
@@ -369,10 +431,9 @@ fn utf16(range: TextRange) -> (u32, u32) {
 /// story's expressions, at `/story/text`, and its record's derived columns,
 /// at `/derived/<i>/expression`; and the layout's refusals, as
 /// `LAYOUT_ERRORS` maps them: `resource.missing`, `layout.font_unreadable` and
-/// `layout.font_too_large` at `/fonts/<i>/source/resource`,
-/// `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
-/// mixes the bitmap face with an outline face (story E4-51), and
-/// `layout.out_of_range` at `/scale`.
+/// `layout.font_too_large` at `/fonts/<i>/source/resource`, and
+/// `layout.out_of_range` at `/scale`. A story that mixes the bitmap face with
+/// an outline face is laid out at the request's `dpi` (story E4-51).
 pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
     enforce_json_wire(&[request_json])?;
     let request = model::parse_document_json(request_json.as_bytes())
@@ -486,8 +547,13 @@ pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
             (wire, cluster_numbers(&table.clusters))
         })
         .unzip();
+    let mut cells = Vec::new();
     let wire = MetricsWire {
-        lines: metrics.lines.iter().map(LineWire::of).collect(),
+        lines: metrics
+            .lines
+            .iter()
+            .map(|line| LineWire::of(line, &mut cells))
+            .collect(),
         height: metrics.height,
         overflows: metrics.overflows,
         scale: metrics.scale,
@@ -496,7 +562,16 @@ pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
     };
     // The result's types always serialise: strings, numbers and booleans.
     let metrics = serde_json::to_string(&wire).map_err(invalid_json)?;
-    Ok(MeasuredText { metrics, clusters })
+    let in_bitmap_face = wire
+        .lines
+        .iter()
+        .flat_map(|line| &line.pieces)
+        .any(|piece| piece.bitmap.is_some());
+    Ok(MeasuredText {
+        metrics,
+        clusters,
+        cells: in_bitmap_face.then_some(cells),
+    })
 }
 
 /// `frame` laid out with `story` and `fonts` by the module's engine, the
@@ -535,6 +610,22 @@ fn lay_out(
             ))
         })
     })
+}
+
+/// `f` with the module's text engine, which the SVG export lays a page's
+/// text frames out with and draws their glyphs from (story E4-29).
+pub(crate) fn with_engine<R>(f: impl FnOnce(&RefCell<TextEngine>) -> R) -> R {
+    ENGINE.with(f)
+}
+
+/// The wire code of a refusal of the layout, as [`LAYOUT_ERRORS`] maps it,
+/// for a page's text frame that the SVG export lays out (story E4-29):
+/// `document.invalid` for a code without its row.
+pub(crate) fn layout_code(code: LayoutErrorCode) -> ErrorCode {
+    LAYOUT_ERRORS
+        .iter()
+        .find(|(layout_code, _, _)| *layout_code == code)
+        .map_or(ErrorCode::DocumentInvalid, |&(_, code, _)| code)
 }
 
 /// Drops from the module's engine each face whose resource the module's
@@ -723,7 +814,6 @@ mod tests {
             LayoutErrorCode::FontUnreadable,
             LayoutErrorCode::FontTooLarge,
             LayoutErrorCode::UnknownFont,
-            LayoutErrorCode::BitmapPending,
             LayoutErrorCode::StoryRuns,
             LayoutErrorCode::OutOfRange,
             LayoutErrorCode::BitmapNoDpi,

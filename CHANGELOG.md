@@ -1354,8 +1354,345 @@ These changes make the first release, 0.1.0.
   module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
   build` from git archives of main at 3fc2967 and of this change, with the
   build stamp `unknown`).
+- A piece of `measureText`'s result in the built-in bitmap face carries
+  `bitmap`, what the canvas draws its cells with as the scene's `BitmapText`
+  draws them (story E4-14 after decision 19 of the E4 stories): `dot`, the
+  side of a dot in micrometres at the request's `dpi`, the scene's
+  `BitmapText::dot`; `scale`; `advance`, the dots from one cell to the next;
+  `slant`, 213 for an italic run; `underline`, the rule's thickness in dots,
+  only for an underlined run; `x` and `baseline`, the piece's x and its
+  line's baseline in whole dots, which the micrometres divided by the
+  rounded `dot` miss by a dot far out at a high dpi; and `first` and
+  `count`, where its cells are in the result's `cells`. As decision 23 holds
+  the table's clusters, the cells cross beside the JSON: `measureText`
+  returns `{ metrics, clusters?, cells? }`, `cells`, present when a piece is
+  in the face, one `Uint8Array` of eight bytes a cell, each character's rows
+  from font8x8, zeros for one outside ASCII, the pieces' cells in the
+  metrics' order. In Rust, `TextPiece::bitmap` is a `layout::BitmapPiece`,
+  `FrameLayout::bitmap` keeps a story's `BitmapCells` (its dot, its dpi, one
+  `BitmapRun` a run and each cluster's rows), `MeasuredText::cells` is an
+  `Option<Vec<u8>>` (`BITMAP_CELL_BYTES`), and the package's types declare
+  `cells`; `text-layout` brings font8x8, already in the lock. Drawn from the
+  content box placed on the scene's dots and clipped to the frame's box, the
+  pieces of each frame in the face of the converted goldens light the dots
+  of the scene's `BitmapText::rectangles` for that frame, built through the
+  profile the canvas shows at decision 20's dpi
+  (`the_bitmap_pieces_draw_the_dots_of_the_scene`, 32 frames), and so do
+  those of frames the corpus lacks: a right-aligned `x` 300 mm out at 2400
+  and 2364 dpi, underlined and slanted runs at scales 3 and 2 in two
+  paragraphs, and frames with an inset that is not whole dots. The 3 stories
+  that mix faces, `text.mbs.json`'s `runs` and `runs-shared-face` and
+  `resources.mbs.json`'s `shared-face`, wait for story E4-51. `clusters` and
+  the outline pieces do not change, and no layout, error, thermal record or
+  golden changes. `fixtures/engine-text.json` gains a story with italic,
+  underlined and spaced runs in the face, and, after the review of decision
+  23's change, the editor's table of "mug שלום cup" in a face without
+  Hebrew, whose clusters cross flagged right to left and missing (33 and
+  37), which no call flagged before; it lists each bitmap piece's cells as
+  arrays of rows, which the native, Node and Chromium runs compare with the
+  bytes, and its description says so. `docs/engine-api.md` gives the scene's
+  placement of a box on dots exactly, says that the scene leaves out the
+  cells that cannot show on the page and that `layout.bitmap_no_dpi` never
+  reaches the module, a `builtin` font without `dpi` being
+  `document.invalid` at `/dpi` first, and bounds the difference between a
+  piece's x and a cluster's by |x| rather than the frame's width. The 36
+  corpus frames in the face take 12,962 characters of JSON and 2,616 bytes
+  of cells, where they took 8,316 characters without `bitmap`. In headless
+  Chromium at 4x CPU throttling, a keystroke in a story of 1,005 characters
+  in the face, its request written and its JSON parsed, takes 0.88 and 0.91
+  ms at the median in two sets of 6 rounds, where it took 0.72 and 0.74 ms
+  before the pieces carried cells, and 1.40 and 1.50 ms with the cells in
+  the JSON as first written. The Studio module goes from 4,833,099 to
+  4,836,111 bytes raw and from 1,395,767 to 1,397,060 brotli; the PDF module
+  keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run build` from
+  git archives of main at 946573c and of this change, with the build stamp
+  `unknown`).
+- `mb-studio-render` writes PDF pages from page scenes (story E4-23):
+  `backend::pdf`, with `model`, `v5` and `pdf`, writes each `PageScene` as
+  one vector page at its physical size with krilla from the MakersBrain
+  fork, its media and bleed boxes at the bleed and its trim box at the
+  page. `write_pdf` writes a list of scenes and `PdfWriter` a page at a
+  time; `PdfSources` names the document, the resource store and, with
+  `text-layout`, the text engine whose faces the glyph runs are drawn
+  from, else the document's fonts. Each element's group is drawn opaque
+  and composited once at its alpha as a transparency group (decision 9,
+  after E4-04's review), and a placed SVG's own opacity inside it; shapes
+  are paths filled with their rule and stroked with their caps, joins,
+  miter limit and dashes; gradients are shadings, with straight alpha
+  between stops (E4-06), a radial one that repeats or reflects drawn with
+  its stops laid out again, at most 64 times, as PDF's radial shadings
+  only pad; patterns are their background and a tiling pattern; a union
+  of clips is a soft mask. Each image is embedded once per resource hash
+  for the whole document, a JPEG as its own bytes and a PNG without loss
+  with its alpha as a soft mask, drawn whole and clipped to its crop.
+  Bitmap text is the outline of its dots on the grid of its dpi, by bands
+  of rows, 1/128 of a dot inside, so that poppler, rendering the page at
+  that dpi without anti-aliasing, lights the dots v5 prints (decision 19).
+  Glyph runs are filled as their outlines until story E4-24, and spot
+  colours drawn as process colours until story E4-26. The same scenes
+  give the same bytes: no creation date unless `PdfOptions::created` gives
+  one, and a document id from the content; no `/ViewerPreferences`, which
+  story E6a-01 decides. Errors are the internal codes `pdf.page_size`,
+  `pdf.no_pages`, `pdf.resource_missing`, `pdf.resource` and `pdf.write`
+  with the page's index, for story E4-28 to map; a page whose resources
+  cannot be read is refused before it is begun. `tests/pdf_pages.rs`
+  checks every page of the 18 goldens and `fixtures/v6/valid` with `qpdf
+  --check` and `pdfinfo -box`, and holds poppler's render of it at 4
+  pixels a millimetre to a render of its scene that the test writes as
+  SVG for resvg, standing in for story E4-18's: where both are flat within
+  4, and averaged over 5 by 5 pixels and matched to the nearest pixel
+  within 64, over 16 on at most 5 % of the page (at most 2, 53.4 and
+  3.8 % on the corpus with poppler 26.06). It holds the `groups` golden's
+  overlap composited once, a placed SVG adding no image but those it
+  embeds, an image drawn on ten pages embedded once, a JPEG's bytes and a
+  PNG's pixels and alpha (`pdfimages`), the crop, on every side and on
+  one, a page of the clips, transforms and paints no golden draws, each
+  gradient and union also compared in its own box and the radial
+  gradients' later periods at 20 pixels a millimetre, the determinism and
+  the errors. `tests/scene_bitmap.rs` renders `label-thermal` and E4-11's
+  sampler through a `pdf` profile without a dpi, at 203 dpi without
+  anti-aliasing, to exactly v5's dots, and text 236 mm along a 300 mm
+  label at 600 dpi to exactly its dots; unit tests hold the outline of
+  bitmap text, rasterised with anti-aliasing, to its dots, inset and
+  without a seam, and `tests/scene_text.rs` writes its red run's PDF with
+  the backend. E4-02's writer in
+  `tests/separations.rs` stays until story E4-26 writes separations. No
+  fixture, scene record, thermal record or golden changes, and no PDF is
+  committed. The PDF module is byte for byte main's at 50989da, 3,496,554
+  bytes raw and 1,329,039 brotli. The Studio module, which builds
+  `mb-studio-render` with `pdf` but reaches no backend, goes from 4,836,111
+  to 4,836,463 bytes raw and from 1,397,060 to 1,398,936 brotli, two
+  functions more and none of the backend's code or error texts (`npm run
+  build` from git archives of main at 50989da and of this change, with the
+  build stamp `unknown`).
+- `mb-studio-render` writes SVG pages from page scenes (story E4-29):
+  `backend::svg`, with `model` and `v5` and no fork, writes a `PageScene`
+  as one SVG of the page, sized in millimetres, its `viewBox` the bleed
+  box (`write_svg`, with `SvgSources` naming the document, the resource
+  store, with `text-layout` the text engine, and the stored page whose
+  template expressions the codes keep). Shapes are the SVG elements of
+  their kinds with their fill rules, caps, joins, miter limits and dashes;
+  gradients and patterns are in `<defs>` in `userSpaceOnUse` units at the
+  scene's page-space points (decision 18), each gradient's stops split
+  into eight as today's export splits them (E4-50), an ellipse that is no
+  circle written as the unit circle and a `gradientTransform`; clips are
+  clip paths, and a union holding an intersection or an even-odd path a
+  mask, since librsvg reads the `clip-rule` of a clip path's first child
+  alone. Each element's
+  group carries the element's alpha as `opacity`, the compositing unit of
+  decision 9 after E4-04's review, a colour's alpha its `fill-opacity`,
+  `stroke-opacity` or `stop-opacity`, and a placed SVG's own opacity a
+  `<g opacity>` inside it. Images are data URLs of their PNG or JPEG
+  bytes, checked by their signature and encoded again, seen through a
+  nested viewport over their crop in a group clipped to the same box, as
+  Inkscape 1.4 does not clip a nested viewport, and defined once when
+  drawn twice; a placed SVG is written as the scene holds it, never as its
+  markup. Each
+  QR code and barcode carries the `data-mb` markers today's export writes
+  and today's import reads (`formats/svg-export.ts`, `formats/imports.ts`).
+  Bitmap text is its dots at their size on the grid of its dpi, and glyph
+  runs are their outlines until story E4-30. A round trim is not clipped,
+  where today's export clips a round page to it: the bleed shows, as in
+  the PDF, and a design tool keeps it. The same scene gives the same
+  bytes, and each id begins with `mb-` and eight hex digits of the SHA-256
+  of the page's own markup, so that two pages inlined in one document
+  share none. Errors are the internal codes `svg.page_size`,
+  `svg.resource_missing` and `svg.resource` with the element's index. The
+  crate archive keeps the module; without `text-layout` it refuses a page
+  with a glyph run. `backend::geometry` holds what both backends draw from
+  (a path's box, the grid of bitmap text and its bands of rows, a radial
+  gradient's ellipse), moved from the PDF backend unchanged;
+  `layout::face_sfnt` and `scene::resource_bytes` are built without `pdf`.
+  `tests/svg_pages.rs` holds resvg's render of every page of the 18
+  goldens, `fixtures/v6/valid` and the shape sampler at 4 pixels a
+  millimetre to poppler's render of the PDF backend's page of the same
+  scene, which stands in for story E4-18's render and shares no code with
+  this backend, within E4-23's tolerance (at most 3, 53.4 and 3.8 % on the
+  corpus with poppler 26.06 and resvg 0.45.1), and checks every gradient's
+  units and points against the scene; a page of the clips, transforms and
+  paints no golden draws, with an image drawn three times and defined
+  once and a cover image past its box, is held to it on the page and in
+  each gradient's, union's and image's box; where Inkscape is on `PATH`
+  (`MB_STUDIO_REQUIRE_INKSCAPE` makes it required; CI has none), its render
+  of every page but the sampler's `paints`, whose dashed square's first
+  corner Inkscape 1.4.4 fills, is held to poppler's the same way. It reads
+  each code's group back with today's reader, written again in
+  `tests/svg_pages/reader.rs`
+  (today's reader takes one code per graphic, and refuses a barcode's
+  drawn human-readable line and a fitted QR code's white square, which
+  story E5-15's reader is to read), and holds every SVG, and those of
+  hostile placed SVGs and code data, to an allow-list of elements and
+  attributes with no script, no reference outside the file and no placed
+  SVG's markup (`tests/svg_pages/safety.rs`). `exportDocument` writes
+  `svg` in the Studio module: one page of at most one record, once, built
+  through the profile with the module's text engine and store, its codes'
+  template expressions from the stored page; a scene that cannot be built
+  takes the projection's codes at the element. The PDF module, without the
+  text layout, still refuses it with `export.unsupported`, and both refuse
+  `cut`. `fixtures/engine-errors.json` loses its `svg` case, and
+  `fixtures/engine-outputs.json` gains three SVG calls for the Node and
+  Chromium runs; no golden, scene record or thermal record changes. The
+  SHA-256 of its call "an SVG of a converted golden with every element
+  type", whose page holds the Code 39 `MB-42`, is recorded with the fixed
+  Code 39 table (see Fixed; `UPDATE_ENGINE_OUTPUTS`), and no other call
+  changes with it.
+  The Studio module, which now reaches `scene::build_page` and
+  `backend::svg`, goes from 4,837,151 to 5,028,588 bytes raw and from
+  1,397,974 to 1,460,590 brotli, within story E2-05's ceilings and under
+  spike S3's trigger, with no new crate; the PDF module keeps its
+  3,497,039 bytes raw and 1,328,623 brotli (CI's `npm run build` of main
+  at a577589 and of this change at 41c5ec6, each stamped with its commit;
+  local builds, stamped `unknown`, gave brotli sizes 590 to 1,227 bytes
+  away from CI's).
+- `mb-studio-render` lays out a story that mixes the built-in bitmap face
+  with an outline face (story E4-51), which was `layout.bitmap_pending`.
+  `layout_frame` lays it out with parley at the frame's dpi
+  (`layout.bitmap_no_dpi` without one) as it lays out outline text: one
+  paragraph per line feed, line breaking, alignment, line height,
+  overflow, vertical alignment and shrink-to-fit, a bitmap run's size
+  scaled with the others, then rounded to dots. Each run in the face is
+  cut at the line break opportunities of its paragraph's text, as
+  `parley_engine`, which the parley fork already brings and the workspace
+  now patches by name too, analyses them, into inline boxes of whole
+  cells by E4-11's rules; a piece wider than a frame that wraps is a box
+  per character, so that a word in the face wider than the frame breaks
+  between its cells as an outline word breaks between its clusters. Where
+  the text has no opportunity between a box and the outline text beside
+  it, a word joiner and the fork's line break override keep them
+  together, and an outline character that a face without a joiner or a
+  space shapes the joiner into keeps its glyph. In a paragraph with
+  right-to-left text, each stretch of boxes stands between two
+  left-to-right marks, so that it reads left to right in its order, and
+  the paragraph takes the direction its own text gives it
+  (`src/layout/mixed.rs`). A box counts as a span whose ascent is its
+  cell's height and whose descent is 0. Each box's left edge and the
+  baseline under it are rounded to the nearest dot of the content box;
+  outline glyphs keep parley's x and move with the baseline, by less than
+  half a dot, and the outline cluster before and after a box gives or
+  takes the difference, so a line's clusters still tile it. The white
+  space that ends a line's last box hangs past the line, as an outline
+  line's does, set left, right, centred or justified. Each character in
+  the face is a cluster of its own at its cell, in a span of the face, and
+  `FrameLayout::bitmap` holds the cells of the runs in the face
+  (`BitmapCells::runs` is now `Vec<Option<BitmapRun>>`, `None` for an
+  outline run), so its pieces carry `bitmap` and the outline pieces do
+  not. The engine keeps the cells and the paragraphs moved on dots of the
+  last eight such frames it laid out, so that a frame laid out again from
+  its cache reads neither again, and the runs in one font share its
+  face's name. The scene draws such a frame with glyph runs for its
+  outline runs and `BitmapText` for its runs in the face, in the order of
+  each line, cells, slant and underline in dots, at the scene's dpi or
+  decision 20's, clipped as a text frame is and to the frame's box on
+  dots, the cells that show on the page only; each character draws v5's
+  cell for its run at 203 and 300 dpi, and a bitmap run longer than the
+  frame between two outline runs breaks only at its spaces. Story E4-29's
+  SVG backend writes such a frame, its cells' dots and its outline text: the
+  SVG of a mixed frame passes `tests/svg_pages.rs`'s `safety::check`, and
+  resvg fills every dot its bitmap text lights and draws its glyph runs;
+  `exportDocument` writes the `text` golden's page, its mixed frames drawn,
+  as the crate writes it; and the corpus comparison of E4-29 now draws the
+  mixed frames of the `text` and `resources` goldens, whose pages stay
+  within E4-23's tolerance (38.2 and 53.4 at most, 1.9 and 0.8 % of their
+  pixels; the corpus's maxima unchanged). The `text` golden's `runs` and
+  `runs-shared-face` and the `resources` golden's `shared-face` build
+  without a pending entry, and their scene fixtures change in those three
+  frames alone; `measureText`'s pieces of the three light the dots of their
+  scenes' cells, as do mixed frames 300 mm wide at 2400 and 2364 dpi, with
+  underlined and slanted runs at scales 3 and 2, and with an inset. A
+  bottom-aligned `x` 300 mm down at 2400 dpi, alone and mixed, holds a
+  piece's `baseline` to its whole dots where the micrometres divided by the
+  dot round to the next one (X04 of #49's review).
+  `fixtures/engine-text.json` gains the editor's table of a mixed story, and
+  the layout fixtures a subset of DejaVu Sans without a space, a word joiner
+  or a mark (`dejavu-sans-no-space.ttf`). `layout.bitmap_pending` goes:
+  `LayoutErrorCode::BitmapPending`, the Studio module's
+  `layout.bitmap_pending` (index 55, which no code takes), its TypeScript
+  code and its case in `fixtures/engine-errors.json`. `TextEngine::lay_out`
+  and `layout_on_path`, which have no dpi, refuse a run in the face with
+  `layout.bitmap_no_dpi`. Limits: a justified line does not stretch the
+  spaces in the face; a line separator or form feed in a run in the face is
+  a cell; in a paragraph with right-to-left text, a left-to-right mark of
+  its own text has a break opportunity before it, and the white space that
+  ends a line's last box does not hang. No thermal record or golden changes.
+  The Studio module goes from 5,028,169 to 5,063,651 bytes raw and from
+  1,461,728 to 1,473,381 brotli; the PDF module, whose error codes lose
+  `layout.bitmap_pending`, goes from 3,496,554 to 3,496,449 bytes raw and
+  from 1,329,039 to 1,327,908 brotli (`npm run build` from git archives of
+  main at b10eca5 and of this change, with the build stamp `unknown`).
+- A line feed starts a paragraph in a story without runs in the bitmap
+  face (decision 21 of the E4 stories, story E4-51), as it does in every
+  other story; v5 keeps it on its line. Each paragraph is laid out by v5's
+  rules for a text without runs, wrapped alone or, in a frame that does
+  not wrap, cut to the first characters that whole cells hold; an empty
+  paragraph is one empty line; shrink-to-fit steps the scale down until
+  the widest paragraph fits across and the lines fit down as decision 16
+  has it. A story without a line feed is laid out dot for dot as before:
+  every frame in the face without one, in the corpus, E4-11's sampler and
+  `label-thermal`, prints v5's dots in every overflow mode. The line feed
+  is no longer a cluster of the editor's table. E4-11's sampler frames
+  that held a line feed and no runs hold a carriage return instead, and
+  `fixtures/engine-text.json` changes in the editor's table of a story in
+  the face, whose frame is six cells wide so that its second paragraph
+  still wraps. No corpus document or record has the case.
 
 ### Fixed
+
+- Printed Code 39 barcodes now scan. The Code 39 table listed `*`, the start
+  and stop character, last, where the standard and the patterns beside it
+  put it after the space, so five characters printed another's pattern: `*`
+  printed as `%`, `$` as `*`, `/` as `$`, `+` as `/` and `%` as `+`. Every
+  Code 39 therefore started and stopped with `%`, and no scanner read one:
+  zbar reads none of them, while it reads the SDK's EAN-13, UPC-A and Code
+  128. That reached the thermal print, its preview and the PNG and PDF
+  exports, in the v5 renderer and the scene alike, in every version: the
+  table came with the first v5 renderer in mb-printer-sdk, so mb-studio-sdk
+  0.1.0 and every build of `main` before this change have it, and so does
+  mb-printer-cli, which pins this SDK, until it moves its pin past this
+  change. The table now follows the standard's order, and every Code 39
+  starts and stops with `*` and prints each character as the standard draws
+  it. A barcode keeps its width, since every Code 39 character is 15
+  modules: only the bars inside its first and last character, and inside any
+  `$`, `/`, `+` and `%`, move. Data that holds `*` is now refused, as a
+  character Code 39 does not have is, with the text `unsupported Code 39
+  character * (the start and stop character)`, so `render.barcode` from the
+  Studio module and `scene.barcode` from the scene; before, it printed as
+  `%`, and with the fixed table it would print a stop inside the barcode.
+  `codes/barcode.rs` holds all 44 characters to the standard's table,
+  written out in the test, and `tests/barcode_scan.rs` draws Code 39s that
+  hold every character but `*`, with EAN-13, UPC-A and Code 128 as controls,
+  at 203 and 300 dpi through the projection onto v5 and through the scene:
+  it reads the start, the stop and the five characters from the dots, and
+  has zbar's `zbarimg` read every barcode's PNG as its data. That scan skips
+  where `zbarimg` is not on `PATH` and fails there with
+  `MB_STUDIO_REQUIRE_SCAN_TOOLS` set, as CI's `rust-tests` job now sets it
+  after installing Ubuntu's `zbar-tools`. `tests/v5_render.rs`,
+  `tests/scene_codes.rs` and a new case of `fixtures/engine-errors.json`
+  check the refusal.
+- This deliberately changes the thermal bytes of every label with a Code
+  39, and the records of such labels are written again, each with its own
+  switch: the `editor`, `saved` and `v6` rasters of `elements` in
+  `tools/convert-v5/fixtures/expected/elements.thermal.json`
+  (`UPDATE_THERMAL_RECORDS`; 1,120 more dots each, at the same 719 by 384
+  dots), the 33 plan records of `v5/elements`, `golden/codes` and
+  `thermal-plan/tape-12mm` in `fixtures/thermal-plan/records.json` whose
+  label prints (`UPDATE_THERMAL_PLANS`; each head raster keeps its size),
+  the three plans of `v5/elements` in `fixtures/engine-print.json`
+  (`UPDATE_ENGINE_PRINT`), the `elements` page and those three records in
+  `fixtures/engine-scene.json` (`UPDATE_SCENE_RECORDS`), the `elements`
+  page of `fixtures/engine-v6.json` (`UPDATE_ENGINE_V6`), the Code 39's
+  modules in `crates/mb-studio-render/fixtures/scene/corpus/elements.json`
+  (`UPDATE_SCENES`; 111 modules before and after), and the SHA-256 of the
+  `codes` case of `fixtures/wasm/render-goldens.json` and of its copy in
+  `crates/mb-studio-render/fixtures/wasm/`. `fixtures/rebaseline-e4.json`
+  stays empty: it lists only where the scene prints other dots than the
+  projection path, and the two print the fixed Code 39 alike. The PDF
+  import's input, `fixtures/pdf-import/render-goldens.pdf`, keeps its
+  bytes. No API or error code changes, and EAN-13, UPC-A and Code 128 print
+  the same bytes as before. The Studio module goes from 4,837,151 bytes raw
+  and 1,397,974 brotli to 4,837,401 and 1,397,990, 250 bytes raw and 16
+  brotli more; the PDF module keeps its 3,497,039 bytes raw and 1,328,623
+  brotli (CI's `npm run build` of main at a577589 and of this change at
+  254b954, each stamped with its commit).
 
 - The v5 renderer draws a rotated element whole (story E3-21b, decisions 17
   and 19 of the E3 stories). It drew a rotated part on a layer the size of
@@ -1413,7 +1750,8 @@ These changes make the first release, 0.1.0.
   corpus file, v5 and projected v6, prints and measures the same bytes. The
   Studio module goes from 4,831,036 bytes raw and 1,395,573 brotli to
   4,833,051 and 1,396,278 (`npm run build` from git archives, so with the
-  build stamp `unknown`, before and after); the PDF module keeps its bytes.
+  build stamp `unknown`, before and after of main at d1a2b44 and of this
+  change); the PDF module keeps its bytes.
 - A placed SVG can no longer make a native build read a local file. v5
   parsed placed SVGs with usvg's default options, which read an `<image>`
   or `<feImage>` whose reference has no scheme from the file system; the

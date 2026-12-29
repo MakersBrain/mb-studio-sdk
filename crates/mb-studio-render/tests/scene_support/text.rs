@@ -160,8 +160,47 @@ pub mod against_v5 {
         serde_json::from_value(value).unwrap()
     }
 
+    /// The document with every text frame whose story has no line feed set
+    /// to `overflow`, and every frame whose story without runs has one
+    /// hidden: decision 21 of the E4 stories lays such a story out one
+    /// paragraph per line feed (story E4-51), where v5 keeps a line feed on
+    /// its line. A story with runs has one paragraph per line feed in v5
+    /// too.
+    #[allow(dead_code)]
+    pub fn with_overflow(document: &StudioDocument, overflow: &str) -> StudioDocument {
+        let mut value = serde_json::to_value(document).unwrap();
+        let stories = value["stories"].clone();
+        let story = |id: &str| {
+            stories
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|story| story["id"] == id)
+                .cloned()
+                .unwrap()
+        };
+        for page in value["pages"].as_array_mut().unwrap() {
+            for element in page["elements"].as_array_mut().unwrap() {
+                if element["type"].as_str() != Some("text") {
+                    continue;
+                }
+                let story = story(element["story"].as_str().unwrap());
+                let feed = story["text"].as_str().unwrap().contains('\n');
+                let runs = story["runs"]
+                    .as_array()
+                    .is_some_and(|runs| !runs.is_empty());
+                if !feed {
+                    element["overflow"] = json!(overflow);
+                } else if !runs {
+                    element["visible"] = json!(false);
+                }
+            }
+        }
+        serde_json::from_value(value).unwrap()
+    }
+
     /// The document with every element hidden.
-    fn blank(document: &StudioDocument) -> StudioDocument {
+    pub fn blank(document: &StudioDocument) -> StudioDocument {
         let mut value = serde_json::to_value(document).unwrap();
         for page in value["pages"].as_array_mut().unwrap() {
             for element in page["elements"].as_array_mut().unwrap() {
