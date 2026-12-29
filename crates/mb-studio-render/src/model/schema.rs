@@ -147,11 +147,29 @@ pub(crate) fn schema_names() -> &'static BTreeSet<String> {
 /// [`parse_document_json`](super::parse_document_json), whose integers the
 /// schema's `integer` type expects.
 pub fn check_schema(document: &Value) -> Vec<ModelError> {
+    check_against(schema(), document)
+}
+
+/// The schema step for one part of a document: the errors of `value`
+/// against the subschema of `studio-v6.schema.json` at `definition`, a JSON
+/// pointer into the schema such as `/$defs/story` or
+/// `/$defs/data/properties/derived`, as [`check_schema`] gives them, with
+/// each error's field a pointer from `value`. The engine's `measureText`
+/// checks the parts of its request with it (story E4-14). A pointer that
+/// names nothing in the schema refuses every value.
+pub fn check_definition(definition: &str, value: &Value) -> Vec<ModelError> {
+    check_against(
+        schema().pointer(definition).unwrap_or(&Value::Bool(false)),
+        value,
+    )
+}
+
+fn check_against(schema: &Value, value: &Value) -> Vec<ModelError> {
     let mut errors = Vec::new();
     let mut at = String::new();
     let mut names = Vec::new();
-    if !matches(schema(), document, &mut names, None) {
-        matches(schema(), document, &mut names, Some((&mut at, &mut errors)));
+    if !matches(schema, value, &mut names, None) {
+        matches(schema, value, &mut names, Some((&mut at, &mut errors)));
         if errors.is_empty() {
             errors.push(error(ErrorCode::Schema, GENERIC, ""));
         }
@@ -800,7 +818,10 @@ pub(crate) fn safe_pointer(pointer: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{CHECKED, NOTES, check_schema, is_date_time, safe_pointer, schema, visit_schemas};
+    use super::{
+        CHECKED, NOTES, check_definition, check_schema, is_date_time, safe_pointer, schema,
+        visit_schemas,
+    };
     use serde_json::json;
 
     #[test]
@@ -874,5 +895,29 @@ mod tests {
         for document in [json!(null), json!([]), json!({}), json!({"pages": [[[]]]})] {
             assert!(!check_schema(&document).is_empty(), "{document}");
         }
+    }
+
+    /// A part checked against its definition reports pointers from the
+    /// part; a pointer that names nothing in the schema refuses every value.
+    #[test]
+    fn a_definition_checks_one_part() {
+        let story = json!({ "id": "s", "defaults": { "font": "f", "size": 4000 }, "text": "Mug" });
+        assert!(check_definition("/$defs/story", &story).is_empty());
+        let mut bad = story.clone();
+        bad["defaults"]["size"] = json!(0);
+        bad["runs"] = json!([{ "text": "Mug", "user-key": 1 }]);
+        let fields: Vec<Option<String>> = check_definition("/$defs/story", &bad)
+            .into_iter()
+            .map(|error| error.details.field)
+            .collect();
+        assert_eq!(
+            fields,
+            [
+                Some("/defaults/size".to_owned()),
+                Some("/runs/0".to_owned())
+            ]
+        );
+        assert!(check_definition("/$defs/data/properties/derived", &json!([])).is_empty());
+        assert!(!check_definition("/$defs/nothing", &json!({})).is_empty());
     }
 }
