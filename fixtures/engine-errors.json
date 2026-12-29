@@ -241,6 +241,10 @@
     {
       "code": "export.font_outlined",
       "message": "Text in {font} was turned into shapes, because the font does not allow embedding."
+    },
+    {
+      "code": "export.font_unembeddable",
+      "message": "Text in {font} was turned into shapes, because the font could not be embedded."
     }
   ],
   "cases": [

@@ -324,11 +324,19 @@ impl std::error::Error for PdfError {}
 pub enum PdfNotice {
     /// Text in the font family `font` is drawn as outlines, because the
     /// font's licence does not let a PDF embed it
-    /// ([`FontEmbedding::embeds_in_pdf`](crate::font_embedding::FontEmbedding::embeds_in_pdf)),
-    /// or because krilla cannot read or subset its face, which a reader
-    /// sees the same way: `font` is the family of the document's font whose
-    /// face it is, each family once.
+    /// ([`FontEmbedding::embeds_in_pdf`](crate::font_embedding::FontEmbedding::embeds_in_pdf)):
+    /// `font` is the family of the document's font whose face it is, each
+    /// family once.
     FontOutlined {
+        /// The font's family, as the document's font gives it.
+        font: String,
+    },
+    /// Text in the font family `font` is drawn as outlines, because the PDF
+    /// cannot embed the font, though its licence lets it: krilla cannot
+    /// read its face as the layout does, or cannot subset it, such as a
+    /// face with malformed tables. `font` is as for
+    /// [`FontOutlined`](Self::FontOutlined).
+    FontUnembeddable {
         /// The font's family, as the document's font gives it.
         font: String,
     },
@@ -336,11 +344,12 @@ pub enum PdfNotice {
 
 impl PdfNotice {
     /// The notice's code, as the engine's export returns it:
-    /// `export.font_outlined`.
+    /// `export.font_outlined` or `export.font_unembeddable`.
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
             Self::FontOutlined { .. } => "export.font_outlined",
+            Self::FontUnembeddable { .. } => "export.font_unembeddable",
         }
     }
 }

@@ -202,7 +202,8 @@ one page of one record, written from the page's scene (story E4-29), as an
 `ExportedFile` (story E4-24): `bytes`, a `Uint8Array`, and `notices`, what
 the file could not keep as the document asks, each a `StudioNotice` in the
 shape of the wire error, such as `export.font_outlined` for a font whose
-licence forbids embedding it, whose `details.font` names the family; `cut`
+licence forbids embedding it, or `export.font_unembeddable` for one the file
+cannot embed, whose `details.font` names the family; `cut`
 throws `export.unsupported`. `planSheetV6(requestJson)` returns the
 sheet plan of an imposition (`SheetPlanRequest`), and
 `renderMonoPageV6(document, page, optionsJson)` the `MonoPage` of a page,

@@ -392,12 +392,15 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
   bytes cross as a typed array beside small typed metadata). A notice has
   the shape of the wire error, `{ version: 1, code, message, details }`
   (`StudioNotice`, of the codes `StudioNoticeCode`), so that the editor's
-  `ExportResult.notices`, typed `EngineError[]`, holds it as it is. The one
-  code is `export.font_outlined`, "Text in {font} was turned into shapes,
-  because the font does not allow embedding.", whose `details.font` is the
-  family of the document's font whose text the file draws as outlines, as
-  the document names it, at most 128 code points, for the `{font}` of its
-  message. Unlike an error's details, a notice's may so hold a value from
+  `ExportResult.notices`, typed `EngineError[]`, holds it as it is. Its
+  codes are `export.font_outlined`, "Text in {font} was turned into
+  shapes, because the font does not allow embedding.", and
+  `export.font_unembeddable`, "Text in {font} was turned into shapes,
+  because the font could not be embedded.", for a font whose licence
+  allows embedding but which the file cannot embed, such as one with
+  malformed tables. Each one's `details.font` is the family of the
+  document's font whose text the file draws as outlines, as the document
+  names it, at most 128 code points, for the `{font}` of its message. Unlike an error's details, a notice's may so hold a value from
   the document: the maker chose the family and sees it in the editor.
   `fixtures/engine-errors.json` lists the notice codes under `noticeCodes`,
   apart from the error codes, and `fixtures/engine-outputs.json` the
@@ -407,7 +410,8 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
   `notices` is empty; story E4-28 writes the PDF from the page scenes with
   `backend::pdf`, which draws a font whose OS/2 `fsType` forbids embedding,
   or a face krilla cannot read or subset, as outlines and reports each such
-  family (`PdfNotice::FontOutlined`, mapped by `Notice::from_pdf`). In that
+  family (`PdfNotice::FontOutlined` and `PdfNotice::FontUnembeddable`,
+  mapped by `Notice::from_pdf`). In that
   PDF a reader can select, search and copy the text of the stories in
   outline faces, in the order the pages draw it; text in the built-in
   bitmap face, a barcode's human-readable line included, is drawn as
@@ -1398,7 +1402,7 @@ module. The codes:
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
-| export (E3-05) | `export.unsupported`: an `exportDocument` to `cut`, until E6b (`svg` until story E4-29); and the notice `export.font_outlined` (story E4-24), which an export returns beside its file and never throws ("The v6 outputs") |
+| export (E3-05) | `export.unsupported`: an `exportDocument` to `cut`, until E6b (`svg` until story E4-29); and the notices `export.font_outlined` and `export.font_unembeddable` (story E4-24), which an export returns beside its file and never throws ("The v6 outputs") |
 | text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), from `measureText` ("Synchronous calls on the inline host") |
 
 The materialization, zone batch and sheet codes are those the five structured

@@ -29,26 +29,35 @@ pub enum NoticeCode {
     /// drawn as outlines, because the font's licence (its OS/2 `fsType`)
     /// does not let the file embed it.
     ExportFontOutlined,
+    /// `export.font_unembeddable`: text in the font family of
+    /// `details.font` is drawn as outlines, because the file cannot embed
+    /// the font, though its licence lets it, such as a font with malformed
+    /// tables.
+    ExportFontUnembeddable,
 }
 
 impl NoticeCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 1] = [Self::ExportFontOutlined];
+    pub const ALL: [Self; 2] = [Self::ExportFontOutlined, Self::ExportFontUnembeddable];
 
     /// The code as the wire notice writes it.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ExportFontOutlined => "export.font_outlined",
+            Self::ExportFontUnembeddable => "export.font_unembeddable",
         }
     }
 
-    /// The code's fixed English message (the story's English copy). The
-    /// message of `export.font_outlined` holds `{font}`, for the host to
-    /// replace with the family of its `details`.
+    /// The code's fixed English message (the story's English copy for
+    /// `export.font_outlined`). Each message holds `{font}`, for the host
+    /// to replace with the family of its `details`.
     pub const fn message(self) -> &'static str {
         match self {
             Self::ExportFontOutlined => {
                 "Text in {font} was turned into shapes, because the font does not allow embedding."
+            }
+            Self::ExportFontUnembeddable => {
+                "Text in {font} was turned into shapes, because the font could not be embedded."
             }
         }
     }
@@ -64,8 +73,8 @@ pub const MAX_NOTICE_FONT_CHARS: usize = 128;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct NoticeDetails {
     /// The family of the document's font, as the document names it, for
-    /// `export.font_outlined`: at most [`MAX_NOTICE_FONT_CHARS`] code
-    /// points.
+    /// `export.font_outlined` and `export.font_unembeddable`: at most
+    /// [`MAX_NOTICE_FONT_CHARS`] code points.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font: Option<String>,
 }
@@ -90,8 +99,20 @@ impl Notice {
     /// `export.font_outlined` for the family `family`, its first
     /// [`MAX_NOTICE_FONT_CHARS`] code points.
     pub fn font_outlined(family: &str) -> Self {
+        Self::about_font(NoticeCode::ExportFontOutlined, family)
+    }
+
+    /// `export.font_unembeddable` for the family `family`, its first
+    /// [`MAX_NOTICE_FONT_CHARS`] code points.
+    pub fn font_unembeddable(family: &str) -> Self {
+        Self::about_font(NoticeCode::ExportFontUnembeddable, family)
+    }
+
+    /// The notice `code` about the family `family`, its first
+    /// [`MAX_NOTICE_FONT_CHARS`] code points.
+    fn about_font(code: NoticeCode, family: &str) -> Self {
         Self {
-            code: NoticeCode::ExportFontOutlined,
+            code,
             details: NoticeDetails {
                 font: Some(family.chars().take(MAX_NOTICE_FONT_CHARS).collect()),
             },
@@ -99,9 +120,9 @@ impl Notice {
     }
 
     /// The notice of what the PDF backend could not keep
-    /// (`mb_studio_render::backend::pdf`): `export.font_outlined` for each
-    /// family whose text it drew as outlines. Story E4-28's export returns
-    /// these.
+    /// (`mb_studio_render::backend::pdf`): `export.font_outlined` or
+    /// `export.font_unembeddable` for each family whose text it drew as
+    /// outlines. Story E4-28's export returns these.
     #[cfg(feature = "studio")]
     pub fn from_pdf(notice: &mb_studio_render::backend::pdf::PdfNotice) -> Self {
         use mb_studio_render::backend::pdf::PdfNotice;
@@ -109,6 +130,7 @@ impl Notice {
         // here until the engine has a code for it.
         match notice {
             PdfNotice::FontOutlined { font } => Self::font_outlined(font),
+            PdfNotice::FontUnembeddable { font } => Self::font_unembeddable(font),
         }
     }
 
@@ -184,6 +206,20 @@ mod tests {
             Some(MAX_NOTICE_FONT_CHARS)
         );
         assert_eq!(notice.code(), NoticeCode::ExportFontOutlined);
+        assert_eq!(
+            Notice::font_unembeddable("Display Serif").wire_json(),
+            r#"{"version":1,"code":"export.font_unembeddable","message":"Text in {font} was turned into shapes, because the font could not be embedded.","details":{"font":"Display Serif"}}"#
+        );
+        let notice = Notice::font_unembeddable(&long);
+        assert_eq!(
+            notice
+                .details()
+                .font
+                .as_deref()
+                .map(|font| font.chars().count()),
+            Some(MAX_NOTICE_FONT_CHARS)
+        );
+        assert_eq!(notice.code(), NoticeCode::ExportFontUnembeddable);
     }
 
     #[cfg(feature = "studio")]
@@ -198,5 +234,13 @@ mod tests {
             Notice::font_outlined("Display Serif")
         );
         assert_eq!(notice.code(), NoticeCode::ExportFontOutlined.as_str());
+        let notice = PdfNotice::FontUnembeddable {
+            font: "Display Serif".to_owned(),
+        };
+        assert_eq!(
+            Notice::from_pdf(&notice),
+            Notice::font_unembeddable("Display Serif")
+        );
+        assert_eq!(notice.code(), NoticeCode::ExportFontUnembeddable.as_str());
     }
 }

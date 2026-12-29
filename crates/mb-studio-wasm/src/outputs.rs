@@ -212,8 +212,8 @@ pub struct ExportedFile {
     /// The file's bytes: a PDF or a PNG.
     pub bytes: Vec<u8>,
     /// What the file could not keep, each once, in the order the pages
-    /// first met it: `export.font_outlined` for each family whose text is
-    /// drawn as outlines. Empty today: the export writes the pages that v5
+    /// first met it: `export.font_outlined` or `export.font_unembeddable`
+    /// for each family whose text is drawn as outlines. Empty today: the export writes the pages that v5
     /// prints, rasters, and embeds no font. Story E4-28 writes a PDF from
     /// the page scenes (`mb_studio_render::backend::pdf`), which returns its
     /// notices for [`Notice::from_pdf`](crate::Notice::from_pdf).
