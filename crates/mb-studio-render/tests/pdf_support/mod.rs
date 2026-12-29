@@ -320,6 +320,33 @@ impl PdfTools {
                 .unwrap_or_else(|error| panic!("pdftoppm wrote no {}: {error}", file.display())),
         )
     }
+
+    /// poppler's render of page `page` (from 1) of `pdf` at `dpi`, in colour
+    /// (`pdftoppm`, a binary PPM), as [`PdfTools::render_grey`] renders it in
+    /// grey (story E4-12).
+    pub fn render_rgb(&self, pdf: &Path, page: u32, dpi: u32) -> Rgb {
+        let root = PathBuf::from(format!("{}-rgb-{page}", pdf.display()));
+        let args: Vec<OsString> = ["-singlefile"]
+            .into_iter()
+            .map(OsString::from)
+            .chain([
+                "-r".into(),
+                dpi.to_string().into(),
+                "-f".into(),
+                page.to_string().into(),
+                "-l".into(),
+                page.to_string().into(),
+                pdf.into(),
+                root.clone().into(),
+            ])
+            .collect();
+        self.run_clean(Tool::Pdftoppm, &args);
+        let file = PathBuf::from(format!("{}.ppm", root.display()));
+        Rgb::read_ppm(
+            &fs::read(&file)
+                .unwrap_or_else(|error| panic!("pdftoppm wrote no {}: {error}", file.display())),
+        )
+    }
 }
 
 /// Whether the value of [`REQUIRE`] asks for every tool: set, and neither
@@ -626,6 +653,55 @@ impl Grey {
         let pixels = bytes[at + 1..].to_vec();
         assert_eq!(pixels.len(), (width * height) as usize, "PGM pixels");
         Grey {
+            width,
+            height,
+            pixels,
+        }
+    }
+}
+
+/// A colour render: 8-bit red, green and blue.
+#[derive(Debug)]
+pub struct Rgb {
+    pub width: u32,
+    pub height: u32,
+    pixels: Vec<u8>,
+}
+
+impl Rgb {
+    /// The red, green and blue at pixel (`x`, `y`), from the top left.
+    pub fn at(&self, x: u32, y: u32) -> [u8; 3] {
+        assert!(
+            x < self.width && y < self.height,
+            "({x}, {y}) is outside the {} by {} render",
+            self.width,
+            self.height
+        );
+        let at = 3 * (y * self.width + x) as usize;
+        [self.pixels[at], self.pixels[at + 1], self.pixels[at + 2]]
+    }
+
+    /// Reads a binary PPM (`P6`) with a maximum of 255, as `pdftoppm`
+    /// writes it.
+    fn read_ppm(bytes: &[u8]) -> Rgb {
+        let mut at = 0;
+        let mut token = || {
+            while bytes[at].is_ascii_whitespace() {
+                at += 1;
+            }
+            let start = at;
+            while !bytes[at].is_ascii_whitespace() {
+                at += 1;
+            }
+            std::str::from_utf8(&bytes[start..at]).unwrap().to_owned()
+        };
+        assert_eq!(token(), "P6", "pdftoppm writes a binary PPM");
+        let width: u32 = token().parse().unwrap();
+        let height: u32 = token().parse().unwrap();
+        assert_eq!(token(), "255", "an eight-bit PPM");
+        let pixels = bytes[at + 1..].to_vec();
+        assert_eq!(pixels.len(), (3 * width * height) as usize, "PPM pixels");
+        Rgb {
             width,
             height,
             pixels,
