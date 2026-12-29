@@ -1087,11 +1087,21 @@ These changes make the first release, 0.1.0.
   line of `TextMetrics` gains its pieces (`layout::TextPiece`, spike S2's
   piece mode): its UTF-16 range, x and width in micrometres, its run's
   index, the line's word spacing, the hyphen a line that wraps at a soft
-  hyphen ends with (U+2010, U+002D or none, from the face), and `missing`
-  for characters its run's face lacks, which form a piece of their own;
-  with a record, the result also holds the story laid out, which its
-  offsets count in. A request takes a fixed `scale` for a shrink-to-fit
-  frame (E4-10's fallback). It rejects with `request.too_large`,
+  hyphen ends with (U+2010, U+002D or none, from the face), `missing` for
+  characters its run's face lacks, and `control` for control characters
+  such as a tab, which the scene draws as nothing (story E4-12) and which
+  are no longer `missing` (`ClusterFlags::CONTROL`); each of the last two
+  forms a piece of its own, and a ligature that spans two runs stays in
+  the piece of its first character. With a record, the result also holds
+  the story laid out, which its offsets count in. A request takes a fixed
+  `scale` for a shrink-to-fit frame (E4-10's fallback), and `table: true`
+  adds the editor's table (task 6, `FrameLayout::table`): each kept line
+  with its range, line box, baseline, x, width and paragraph, its clusters
+  in visual order with their range, line, x, advance and flags, and the
+  paragraphs the call laid out and took from the cache. `retainResources`
+  drops from the engine each face whose resource leaves the store
+  (`TextEngine::retain_faces`), as the faces are copies outside the
+  store's ceiling. It rejects with `request.too_large`,
   `request.invalid_json`, `document.invalid` with the field in the
   request, the `template.*` codes, `resource.missing` at
   `/fonts/<i>/source/resource`, and four new codes after
@@ -1104,20 +1114,27 @@ These changes make the first release, 0.1.0.
   holds what `measureText` returns natively for E4-10's 20 fixture frames,
   whose lines are those of `layouts.json`, and for a missing character,
   soft hyphens in three faces, a justified paragraph, a record with
-  derived columns and a fixed scale; the Node and Chromium runs hold the
-  module to both. At 4x CPU throttling in headless Chromium, over 10 page
-  loads, `measureText` takes 2.20 ms at the p95 for the edited frame of
-  S2's keystroke set, and 1.07 ms at the p95 to search each of S2's 45
+  derived columns, a fixed scale, a tab, a ligature across two runs and
+  the editor's table; the Node and Chromium runs hold the module to both.
+  Of the converted goldens' 40 text frames, the one in the corpus's
+  stand-in face gives the lines `layout_frame` gives it, and the 39 in the
+  bitmap face are `layout.bitmap_pending` until E4-11. At 4x CPU
+  throttling in headless Chromium, over 10 page loads on an idle machine,
+  `measureText` takes 2.20 ms at the p95 for the edited frame of S2's
+  keystroke set, and 1.07 ms at the p95 to search each of S2's 45
   shrink-to-fit frames without a fixed scale, so the closed-form first
-  probe of decision 15 is not needed (`scripts/perf_measure_text.mjs`,
-  which CI does not run, and `s2/frames-keystroke.json`, S2's keystroke
-  set, in `fixtures/layout/`). The Studio module, which now carries the
-  text layout (parley, its shaper and its font readers), grows from
-  3,456,549 to 4,797,878 bytes raw and from 977,108 to 1,383,374 brotli,
-  within its ceilings of 6,100,000 and 2,000,000; the PDF module, whose
-  error codes gain the four, goes from 3,496,167 to 3,496,554 bytes raw
-  and from 1,328,736 to 1,327,540 brotli (`npm run build` of each tree's
-  git archive, main at 32fe1ef, build stamp `unknown`).
+  probe of decision 15 is not needed; with the table, control pieces and
+  E4-12 merged, on a machine loaded by other builds, 10 loads gave 3.43 ms
+  and 2.22 ms, and runs alternating with the earlier build under the same
+  load gave the same times (`scripts/perf_measure_text.mjs`, which CI does
+  not run, and `s2/frames-keystroke.json`, S2's keystroke set, in
+  `fixtures/layout/`). The Studio module, which now carries the text
+  layout (parley, its shaper and its font readers), grows from 3,459,042
+  to 4,808,215 bytes raw and from 978,636 to 1,386,892 brotli, within its
+  ceilings of 6,100,000 and 2,000,000; the PDF module, whose error codes
+  gain the four, goes from 3,496,167 to 3,496,554 bytes raw and from
+  1,328,333 to 1,329,039 brotli (`npm run build` of each tree's git
+  archive, main at 5019442, build stamp `unknown`).
 
 ### Fixed
 
