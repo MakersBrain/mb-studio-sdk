@@ -616,12 +616,15 @@ fn placed_on_dots(start: i64, length: u64, dpi: u16) -> (i64, i64) {
 }
 
 /// How far a bitmap piece's x or baseline in micrometres, read on the dots
-/// of `dpi` (`x * dpi / 25400`), may lie from its whole dots: the layout's
-/// `f32` lies 0.00063 dots from them in the frame 300 mm wide at 2400 dpi,
-/// the farthest of these frames, and within 0.00001 dots in the corpus.
-/// Divided by the dot rounded to nanometres instead, the x of that frame
-/// is 0.89 dots off, and rounds to the dot after its own.
-const WHOLE_DOTS: f64 = 0.001;
+/// of `dpi` (`x * dpi / 25400`), may lie from its whole dots: a tenth of a
+/// micrometre at 2400 dpi, within which the layout's `f32` keeps a box
+/// narrower than a metre. It lies 0.00063 dots from them for the x of the
+/// frame 300 mm wide at 2400 dpi, 0.0031 dots for the baseline of the frame
+/// 300 mm tall, the farthest of these frames, and within 0.00001 dots in
+/// the corpus. Divided by the dot rounded to nanometres instead, the x of
+/// the first is 0.89 dots off, and rounds to the dot after its own, as does
+/// the baseline of the second.
+const WHOLE_DOTS: f64 = 0.01;
 
 /// The dots that the pieces of `metrics`, a frame in the bitmap face laid
 /// out at `dpi`, draw, as the canvas draws them (story E4-37): each line's
@@ -992,13 +995,25 @@ fn bitmap_frame(id: &str, transform: [u64; 4], overflow: &str, inset: u64) -> Va
 /// whose piece's x is some 28,000 dots right of the content box's left
 /// edge, where the micrometres divided by the dot rounded to nanometres give
 /// the dot after it; underlined and slanted runs at scales 3 and 2 in two
-/// paragraphs, whose underlines are 3 and 2 dots thick; and frames with an
+/// paragraphs, whose underlines are 3 and 2 dots thick; frames with an
 /// inset that is not whole dots, at 203 and 1200 dpi, laid out in their
-/// content boxes. Each again with its runs in the face beside the corpus's
-/// outline face (story E4-51).
+/// content boxes; and a bottom-aligned `x` some 300 mm down at 2400 dpi,
+/// whose baseline divided by the dot gives the dot after it (X04 of the
+/// review, [`low_baseline`]). Each again with its runs in the face beside
+/// the corpus's outline face (story E4-51).
 #[test]
 fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach() {
     let mut compared = Compared::default();
+    let (document, value) = bitmap_document(
+        2400,
+        30_000,
+        310_000,
+        json!([low_frame()]),
+        json!([{ "id": "low", "text": "x",
+            "defaults": { "font": "bitmap-8x8", "size": 2000 } }]),
+    );
+    compare_with_scene("low x at 2400 dpi", &document, &value, &mut compared);
+    low_baseline(&value, 2400);
     for (dpi, dots) in [(2400, 28_162), (2364, 27_737)] {
         let (document, value) = bitmap_document(
             dpi,
@@ -1062,7 +1077,7 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach(
             "defaults": { "font": "bitmap-8x8", "size": 1000, "underline": true } }]),
     );
     compare_with_scene("inset at 1200 dpi", &document, &value, &mut compared);
-    assert_eq!(compared.drawn, 5);
+    assert_eq!(compared.drawn, 6);
     assert!(compared.mixed.is_empty() && compared.undrawn.is_empty());
     assert!(
         compared.underlines.contains(&2) && compared.underlines.contains(&3),
@@ -1073,6 +1088,22 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach(
     // The same frames beside the corpus's outline face (story E4-51), its
     // glyphs of `A` before each run in the bitmap face.
     let mut compared = Compared::default();
+    let (document, value) = mixed_document(
+        2400,
+        30_000,
+        310_000,
+        json!([low_frame()]),
+        json!([{ "id": "low", "text": "A x",
+            "defaults": { "font": "font-demo", "size": 2000 },
+            "runs": [{ "text": "A " }, { "text": "x", "font": "bitmap-8x8" }] }]),
+    );
+    compare_with_scene(
+        "low x beside A at 2400 dpi",
+        &document,
+        &value,
+        &mut compared,
+    );
+    low_baseline(&value, 2400);
     for dpi in [2400, 2364] {
         let (document, value) = mixed_document(
             dpi,
@@ -1141,13 +1172,47 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach(
         &value,
         &mut compared,
     );
-    assert_eq!(compared.drawn, 5);
-    assert_eq!(compared.mixed.len(), 5, "{:?}", compared.mixed);
+    assert_eq!(compared.drawn, 6);
+    assert_eq!(compared.mixed.len(), 6, "{:?}", compared.mixed);
     assert!(compared.undrawn.is_empty(), "{:?}", compared.undrawn);
     assert!(
         compared.underlines.contains(&2) && compared.underlines.contains(&3),
         "{:?}",
         compared.underlines
+    );
+}
+
+/// A bottom-aligned frame 300 mm tall, for [`low_baseline`].
+fn low_frame() -> Value {
+    let mut frame = bitmap_frame("low", [0, 0, 20_000, 300_000], "no-wrap", 0);
+    frame["verticalAlign"] = json!("bottom");
+    frame
+}
+
+/// X04 of the review of decision 19's change: the first line of the frame
+/// of `value` at `dpi` is so far down that its baseline's micrometres
+/// divided by the dot rounded to nanometres give another dot than they give
+/// at `dpi`, and its first piece in the bitmap face carries the second.
+fn low_baseline(value: &Value, dpi: u16) {
+    let elements = value["pages"][0]["elements"].as_array().unwrap();
+    let mut request = frame_request(value, elements, &elements[0]);
+    request["dpi"] = json!(dpi);
+    let metrics = measure(&request);
+    let line = &metrics["lines"][0];
+    let bitmap = line["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|piece| piece.get("bitmap"))
+        .expect("a piece in the bitmap face");
+    let micrometres = line["baseline"].as_f64().unwrap();
+    let at_dpi = (micrometres * f64::from(dpi) / 25_400.0).round();
+    let by_dot = (micrometres / bitmap["dot"].as_f64().unwrap()).round();
+    assert_ne!(at_dpi, by_dot, "{micrometres} µm");
+    assert_eq!(
+        bitmap["baseline"].as_f64(),
+        Some(at_dpi),
+        "{micrometres} µm"
     );
 }
 
