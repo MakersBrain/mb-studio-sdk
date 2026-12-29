@@ -136,12 +136,13 @@ fn review_line_v5(x: i64) -> Document {
 
 /// E3-21b's acceptance: the review line prints whole, with its top-left end
 /// where the canvas shows it. At 203 dpi its first row, row 15, starts at dot
-/// 15, (1.876, 1.876) mm, where the cut line started at (2.252, 2.377) mm,
-/// dot 18 of row 19. It prints the 390 dots story E3-52 recorded for it, the
-/// same dots as 1 mm to the right, 8 dots on, where the label's edge never
-/// reached it; cut, it printed 374. v5 draws a 0.3 mm line with a square brush
-/// 3 dots wide, which reaches one dot further left in the row below, so the
-/// ink's bounds, which the measure reports, start at (1.751, 1.876) mm.
+/// 15, (1.876, 1.876) mm; cut, its first row was row 19, from dot 19. It
+/// prints the 390 dots story E3-52 recorded for it, the same dots as 1 mm to
+/// the right, 8 dots on, where the label's edge never reached it; cut, it
+/// printed 374. v5 draws a 0.3 mm line with a square brush 3 dots wide, which
+/// reaches one dot further left in the row below, so the ink's bounds, which
+/// the measure reports, start at (1.751, 1.876) mm, 8 dots left of the moved
+/// line's (2.752, 1.876) mm; cut, they started at (2.252, 2.377) mm.
 #[test]
 fn the_review_line_prints_its_top_left_end_where_the_canvas_shows_it() {
     let studio = validate_value(
@@ -190,6 +191,11 @@ fn the_review_line_prints_its_top_left_end_where_the_canvas_shows_it() {
         .content_bounds
         .unwrap();
     assert_eq!((measured.x, measured.y), (1751, 1876));
+    let measured = render::measure_with_limits(&review_line_v5(515), &ProcessingLimits::default())
+        .unwrap()
+        .content_bounds
+        .unwrap();
+    assert_eq!((measured.x, measured.y), (2752, 1876));
 }
 
 /// Elements of each kind, as a box of `width` by `height` micrometres turned
