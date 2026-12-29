@@ -281,6 +281,57 @@ impl FrameLayout {
         self.top + paragraph.top + line.baseline
     }
 
+    /// The editor's table of the lines the frame keeps and their clusters
+    /// (story E4-14 task 6).
+    #[must_use]
+    pub fn table(&self) -> TextTable {
+        let mut table = TextTable {
+            lines: Vec::new(),
+            clusters: Vec::new(),
+        };
+        let lines = self
+            .story
+            .paragraphs
+            .iter()
+            .enumerate()
+            .flat_map(|(index, paragraph)| {
+                paragraph
+                    .layout
+                    .lines
+                    .iter()
+                    .map(move |line| (index, paragraph, line))
+            })
+            .take(self.kept);
+        for (paragraph_index, paragraph, line) in lines {
+            let index = table.lines.len();
+            let top = self.top + paragraph.top;
+            table.lines.push(TableLine {
+                text: line.text.offset_by(paragraph.start),
+                top: top + line.top,
+                height: line.height,
+                baseline: top + line.baseline,
+                x: line.x,
+                width: line.width,
+                paragraph: paragraph_index,
+            });
+            let clusters = line.clusters.start as usize..line.clusters.end as usize;
+            table
+                .clusters
+                .extend(
+                    paragraph.layout.clusters[clusters]
+                        .iter()
+                        .map(|cluster| TableCluster {
+                            text: cluster.text.offset_by(paragraph.start),
+                            line: index,
+                            x: cluster.x,
+                            advance: cluster.advance,
+                            flags: cluster.flags,
+                        }),
+                );
+        }
+        table
+    }
+
     /// The frame's layout as `TextMetrics` gives it to the editor (mb-studio's
     /// `engine.ts`), each line with its pieces (story E4-14).
     #[must_use]
@@ -399,6 +450,64 @@ pub struct TextPiece {
     /// in the scene (story E4-12) and on the canvas. Never
     /// [`missing`](TextPiece::missing).
     pub control: bool,
+}
+
+/// The editor's table of a frame's layout (story E4-14 task 6, mb-studio's
+/// E4-40 record), from which its helpers place the caret and the selection
+/// without calling the engine (E4-41): the lines the frame keeps, and their
+/// clusters in visual order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextTable {
+    /// The lines the frame keeps, in order: [`TextMetrics::lines`]'s.
+    pub lines: Vec<TableLine>,
+    /// The clusters of those lines, line by line, each line's left to
+    /// right.
+    pub clusters: Vec<TableCluster>,
+}
+
+/// One line of a [`TextTable`]. Lengths are micrometres; x counts from the
+/// content box's left edge and y from its top, the frame's vertical
+/// alignment included.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableLine {
+    /// Its text, in the story's text laid out, its trailing spaces
+    /// included.
+    pub text: TextRange,
+    /// The top of its line box.
+    pub top: f32,
+    /// Its line box's height: from its baseline to the next line's.
+    pub height: f32,
+    /// Its baseline.
+    pub baseline: f32,
+    /// The left edge of its first cluster, after alignment ([`Line::x`]).
+    pub x: f32,
+    /// Its width, justification included and its hanging spaces left out
+    /// ([`Line::width`]).
+    pub width: f32,
+    /// The index of its paragraph in the story: the text between line
+    /// feeds.
+    pub paragraph: usize,
+}
+
+/// One cluster of a [`TextTable`]: a grapheme, on either side of which the
+/// caret can stand ([`Cluster`](super::Cluster)).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableCluster {
+    /// Its text, in the story's text laid out. A soft hyphen that a line
+    /// wraps at keeps its own range, and the hyphen it draws, with its
+    /// width, belongs to it (the fork's soft hyphen fix, story E4-01).
+    pub text: TextRange,
+    /// The index of its line in [`TextTable::lines`].
+    pub line: usize,
+    /// Its left edge, from the content box's left edge.
+    pub x: f32,
+    /// Its advance, letter spacing and justification included; the clusters
+    /// of a ligature share its advance evenly.
+    pub advance: f32,
+    /// Its flags: right to left, a space, a word's start, the end of a line
+    /// that wraps, a ligature's continuation, missing from its face, and a
+    /// control character.
+    pub flags: super::ClusterFlags,
 }
 
 /// Lays out `story`, the story `frame` shows, whose runs name `fonts`, in the
