@@ -58,6 +58,7 @@ exclude = [
     "/tests/layout_frame.rs",
     "/tests/pdf_pages.rs",
     "/tests/pdf_pages/",
+    "/tests/pdf_text.rs",
     "/tests/scene_corpus.rs",
     "/tests/scene_text.rs",
     "/tests/scene_text_path.rs",
@@ -357,6 +358,13 @@ required-features = ["model", "v5", "text-layout"]
 # laid out; the archive leaves the test out.
 [[test]]
 name = "pdf_pages"
+required-features = ["model", "v5", "pdf", "text-layout"]
+
+# Glyph runs as text in subset fonts, or outlines where a font's licence
+# forbids embedding it (story E4-24), on both forks; the archive leaves the
+# test out.
+[[test]]
+name = "pdf_text"
 required-features = ["model", "v5", "pdf", "text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's
