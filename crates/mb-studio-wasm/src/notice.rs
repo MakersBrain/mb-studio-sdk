@@ -9,7 +9,7 @@
 //! `message` and `details`, so that mb-studio's `ExportResult.notices`, typed
 //! `EngineError[]`, holds it as it is. Unlike an error's, a notice's details
 //! hold a value from the document: `font`, the family of the document's font
-//! the notice is about, as the document names it, at most 128 characters
+//! the notice is about, as the document names it, at most 128 code points
 //! (the schema's bound on a family), which the host puts in place of
 //! `{font}` in the message. The maker chose the family and sees it in the
 //! editor, and the notice goes to the maker, never to a log.
@@ -54,25 +54,20 @@ impl NoticeCode {
     }
 }
 
-/// The most characters of `NoticeDetails::font`: the schema's bound on a
-/// font's family.
+/// The most code points (Unicode scalar values, as a JavaScript host counts
+/// them with `[...font].length`) of `NoticeDetails::font`: the schema's
+/// bound on a font's family.
 pub const MAX_NOTICE_FONT_CHARS: usize = 128;
 
-/// What a notice is about. Every field is optional.
+/// What a notice is about. Every field is optional, for codes to come;
+/// every notice today has `font`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct NoticeDetails {
     /// The family of the document's font, as the document names it, for
-    /// `export.font_outlined`: at most [`MAX_NOTICE_FONT_CHARS`] characters.
+    /// `export.font_outlined`: at most [`MAX_NOTICE_FONT_CHARS`] code
+    /// points.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub font: Option<String>,
-}
-
-impl NoticeDetails {
-    /// Whether no field is set, so that the wire notice leaves `details`
-    /// out.
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
-    }
 }
 
 /// A notice of an export: its code and its details.
@@ -88,13 +83,12 @@ struct WireNotice<'a> {
     version: u8,
     code: &'static str,
     message: &'static str,
-    #[serde(skip_serializing_if = "NoticeDetails::is_empty")]
     details: &'a NoticeDetails,
 }
 
 impl Notice {
     /// `export.font_outlined` for the family `family`, its first
-    /// [`MAX_NOTICE_FONT_CHARS`] characters.
+    /// [`MAX_NOTICE_FONT_CHARS`] code points.
     pub fn font_outlined(family: &str) -> Self {
         Self {
             code: NoticeCode::ExportFontOutlined,
@@ -133,14 +127,13 @@ impl Notice {
         &self.details
     }
 
-    /// The wire notice as JSON: `version`, `code`, `message` and `details`
-    /// when there are any.
+    /// The wire notice as JSON: `version`, `code`, `message` and `details`.
     pub fn wire_json(&self) -> String {
         let wire = WireNotice {
             version: 1,
-            code: self.code.as_str(),
-            message: self.code.message(),
-            details: &self.details,
+            code: self.code().as_str(),
+            message: self.message(),
+            details: self.details(),
         };
         // A struct of numbers and strings always serialises.
         serde_json::to_string(&wire).unwrap_or_default()

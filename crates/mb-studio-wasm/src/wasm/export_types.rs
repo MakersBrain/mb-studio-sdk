@@ -15,7 +15,7 @@ export type StudioNoticeCode =
 
 /** What a notice is about. Unlike an error's details, they may hold a value from the document. */
 export interface StudioNoticeDetails {
-    /** The family of the document's font, as the document names it, at most 128 characters, for `export.font_outlined`. */
+    /** The family of the document's font, as the document names it, at most 128 code points (`[...font].length`), for `export.font_outlined`. */
     font?: string;
 }
 
@@ -28,7 +28,7 @@ export interface StudioNotice {
     version: 1;
     code: StudioNoticeCode;
     message: string;
-    details?: StudioNoticeDetails;
+    details: StudioNoticeDetails;
 }
 
 /**

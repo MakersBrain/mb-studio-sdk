@@ -57,21 +57,18 @@ pub(crate) fn wire(error: crate::StudioError) -> JsValue {
 }
 
 /// The wire notice of an export (story E4-24): a plain object of `version`
-/// 1, the `code`, its fixed `message` and the `details` when there are any,
-/// as `Notice::wire_json` writes it, in the shape of the wire error.
+/// 1, the `code`, its fixed `message` and its `details`, as
+/// `Notice::wire_json` writes it, in the shape of the wire error.
 #[cfg(feature = "studio")]
 pub(crate) fn wire_notice(notice: &crate::Notice) -> JsValue {
     let value = js_sys::Object::new();
     set(&value, "version", &JsValue::from_f64(1.0));
     set(&value, "code", &JsValue::from_str(notice.code().as_str()));
     set(&value, "message", &JsValue::from_str(notice.message()));
-    let details = notice.details();
-    if !details.is_empty() {
-        let object = js_sys::Object::new();
-        if let Some(font) = &details.font {
-            set(&object, "font", &JsValue::from_str(font));
-        }
-        set(&value, "details", &object);
+    let details = js_sys::Object::new();
+    if let Some(font) = &notice.details().font {
+        set(&details, "font", &JsValue::from_str(font));
     }
+    set(&value, "details", &details);
     value.into()
 }
