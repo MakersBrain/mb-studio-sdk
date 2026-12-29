@@ -378,7 +378,7 @@ console.log(`Studio error cases: ${engineErrors.cases.length} cases, ${errorCode
     }
     if (JSON.stringify(canonical(result)) !== JSON.stringify(canonical(expected))) throw new Error(`measureText diverged: ${test.name}: ${JSON.stringify(result).slice(0, 400)}`);
   }
-  if (tables !== 4) throw new Error(`measureText: ${tables} calls with the table`);
+  if (tables !== 5) throw new Error(`measureText: ${tables} calls with the table`);
   if (bitmapPieces === 0) throw new Error("measureText: no piece in the bitmap face");
   console.log(`measureText: ${engineText.calls.length} calls, ${tables} with the table, ${bitmapPieces} pieces in the bitmap face`);
 }
