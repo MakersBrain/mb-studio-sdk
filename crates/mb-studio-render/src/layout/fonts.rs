@@ -164,15 +164,26 @@ fn sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, LayoutErrorCode> {
 /// A `name` table without a name: format 0, no records, its strings at 6.
 const EMPTY_NAME: [u8; 6] = [0, 0, 0, 0, 0, 6];
 
+/// The most tables a face given a `name` table may have, the new one
+/// included: the sfnt header's `searchRange`, 16 times the largest power of
+/// two not above the count, and its `rangeShift`, 16 times the count less
+/// `searchRange`, are 16-bit numbers, which 4,095 tables keep them within.
+const MAX_TABLES_WITH_NAME: usize = 4095;
+
 /// The face `bytes` with an empty `name` table added when it has none, so
 /// that fontique, which passes over a face without one (`scan.rs`,
 /// `scan_font`), registers it: the family it is registered under is its
 /// resource's SHA-256, not a name it carries, and v5 draws such a face (the
 /// corpus's demo face, of the `text` and `resources` goldens, has none;
-/// story E4-12). Its tables keep their order, the new record goes where its
-/// tag sorts, and each table is padded to 4 bytes. Bytes whose table
-/// directory cannot be read are returned as they are, for the collection
-/// to refuse.
+/// story E4-12).
+///
+/// The new record goes where its tag sorts, every other table stays where
+/// it is, one record further on, and the new table goes last, padded to 4
+/// bytes, so that the face grows by at most 32 bytes however its records
+/// share their tables. Bytes whose table directory cannot be read, whose
+/// tables do not lie past their directory, or that have more tables than a
+/// header can count with one more, are returned as they are, for the
+/// collection to refuse as it refuses any face without a `name` table.
 fn with_name_table(bytes: Vec<u8>) -> Vec<u8> {
     let be32 = |field: &[u8]| u32::from_be_bytes([field[0], field[1], field[2], field[3]]);
     let Some(tables) = bytes
@@ -181,26 +192,57 @@ fn with_name_table(bytes: Vec<u8>) -> Vec<u8> {
     else {
         return bytes;
     };
-    let Some(directory) = bytes.get(..12 + 16 * tables) else {
+    if tables >= MAX_TABLES_WITH_NAME {
+        return bytes;
+    }
+    // At most 12 + 16 * 4,094 bytes.
+    let end = 12 + 16 * tables;
+    let Some(directory) = bytes.get(..end) else {
         return bytes;
     };
     let records = directory[12..].as_chunks::<16>().0;
     if records.iter().any(|record| &record[..4] == b"name") {
         return bytes;
     }
-    let mut parts: Vec<([u8; 4], [u8; 4], &[u8])> = Vec::with_capacity(tables + 1);
-    for record in records {
-        let Some(table) = bytes
-            .get(be32(&record[8..12]) as usize..)
-            .and_then(|rest| rest.get(..be32(&record[12..16]) as usize))
-        else {
-            return bytes;
-        };
-        let tag = [record[0], record[1], record[2], record[3]];
-        let checksum = [record[4], record[5], record[6], record[7]];
-        parts.push((tag, checksum, table));
+    // Each table must lie in the bytes past the directory, so that it moves
+    // whole with them; an empty one may lie anywhere in them.
+    let in_place = records.iter().all(|record| {
+        let offset = be32(&record[8..12]) as usize;
+        let length = be32(&record[12..16]) as usize;
+        offset
+            .checked_add(length)
+            .is_some_and(|table_end| table_end <= bytes.len() && (length == 0 || offset >= end))
+    });
+    if !in_place {
+        return bytes;
     }
-    let at = parts.partition_point(|(tag, ..)| tag.as_slice() < b"name".as_slice());
+    // The new record moves every table along by 16 bytes, and the new table
+    // goes past them all: their offsets must stay 32-bit numbers.
+    let name_at = (bytes.len() + 16).next_multiple_of(4);
+    let Ok(name_offset) = u32::try_from(name_at) else {
+        return bytes;
+    };
+    let count = tables + 1;
+    // The binary search fields of the sfnt header, each a 16-bit number for
+    // at most 4,095 tables.
+    let entry_selector = count.ilog2();
+    let search_range = (1usize << entry_selector) * 16;
+    let header = [
+        count,
+        search_range,
+        entry_selector as usize,
+        count * 16 - search_range,
+    ]
+    .map(|field| u16::try_from(field).ok());
+    let [
+        Some(count),
+        Some(search_range),
+        Some(entry_selector),
+        Some(range_shift),
+    ] = header
+    else {
+        return bytes;
+    };
     let checksum = EMPTY_NAME
         .chunks(4)
         .map(|word| {
@@ -209,33 +251,34 @@ fn with_name_table(bytes: Vec<u8>) -> Vec<u8> {
             u32::from_be_bytes(padded)
         })
         .fold(0u32, u32::wrapping_add);
-    parts.insert(at, (*b"name", checksum.to_be_bytes(), &EMPTY_NAME));
-    let count = parts.len() as u16;
-    // The binary search fields of the sfnt header.
-    let entry_selector = count.ilog2() as u16;
-    let search_range = (1u16 << entry_selector) * 16;
-    let mut out = Vec::with_capacity(bytes.len() + 16 + 8);
+    let mut name = [0; 16];
+    name[..4].copy_from_slice(b"name");
+    name[4..8].copy_from_slice(&checksum.to_be_bytes());
+    name[8..12].copy_from_slice(&name_offset.to_be_bytes());
+    name[12..].copy_from_slice(&(EMPTY_NAME.len() as u32).to_be_bytes());
+    let at = records.partition_point(|record| &record[..4] < b"name".as_slice());
+    let mut out = Vec::with_capacity(name_at + EMPTY_NAME.len().next_multiple_of(4));
     out.extend_from_slice(&directory[..4]);
-    for field in [
-        count,
-        search_range,
-        entry_selector,
-        count * 16 - search_range,
-    ] {
+    for field in [count, search_range, entry_selector, range_shift] {
         out.extend_from_slice(&field.to_be_bytes());
     }
-    let mut offset = 12 + 16 * parts.len() as u32;
-    for (tag, checksum, table) in &parts {
-        out.extend_from_slice(tag);
-        out.extend_from_slice(checksum);
+    for (index, record) in records.iter().enumerate() {
+        if index == at {
+            out.extend_from_slice(&name);
+        }
+        // At most the bytes' length, which `name_offset` holds less 16.
+        let offset = be32(&record[8..12]) + 16;
+        out.extend_from_slice(&record[..8]);
         out.extend_from_slice(&offset.to_be_bytes());
-        out.extend_from_slice(&(table.len() as u32).to_be_bytes());
-        offset += (table.len() as u32).next_multiple_of(4);
+        out.extend_from_slice(&record[12..16]);
     }
-    for (_, _, table) in &parts {
-        out.extend_from_slice(table);
-        out.resize(out.len().next_multiple_of(4), 0);
+    if at == records.len() {
+        out.extend_from_slice(&name);
     }
+    out.extend_from_slice(&bytes[end..]);
+    out.resize(name_at, 0);
+    out.extend_from_slice(&EMPTY_NAME);
+    out.resize(out.len().next_multiple_of(4), 0);
     out
 }
 
@@ -364,4 +407,146 @@ fn register(
         hyphen_glyph,
         data,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use read_fonts::{FontRef, TableProvider};
+
+    use super::{EMPTY_NAME, with_name_table};
+
+    const BOOK: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/layout/fonts/dejavu-sans-400.ttf"
+    );
+
+    /// A face of `tables` tables and no `name` table: 0x00010000, the count
+    /// and its search fields left 0, then for each table a distinct tag in
+    /// order, no checksum, and `table` bytes at `offset`, past the records
+    /// when `offset` is `None`; each record names the same bytes.
+    fn nameless(tables: u16, table: usize, offset: Option<u32>) -> Vec<u8> {
+        let end = 12 + 16 * u32::from(tables);
+        let mut bytes = vec![0, 1, 0, 0];
+        bytes.extend_from_slice(&tables.to_be_bytes());
+        bytes.extend_from_slice(&[0; 6]);
+        for index in 0..u32::from(tables) {
+            let tag = [
+                b'a' + (index / 6760 % 26) as u8,
+                b'a' + (index / 260 % 26) as u8,
+                b'a' + (index / 10 % 26) as u8,
+                b'0' + (index % 10) as u8,
+            ];
+            bytes.extend_from_slice(&tag);
+            bytes.extend_from_slice(&[0; 4]);
+            bytes.extend_from_slice(&offset.unwrap_or(end).to_be_bytes());
+            bytes.extend_from_slice(&(table as u32).to_be_bytes());
+        }
+        bytes.resize(bytes.len() + table, 7);
+        bytes
+    }
+
+    /// The Book face without its `name` table: its record dropped and its
+    /// count one less, its tables where they were.
+    fn book_without_name() -> Vec<u8> {
+        let book = std::fs::read(BOOK).unwrap();
+        let tables = usize::from(u16::from_be_bytes([book[4], book[5]]));
+        let mut bytes = book[..4].to_vec();
+        bytes.extend_from_slice(&(tables as u16 - 1).to_be_bytes());
+        bytes.extend_from_slice(&book[6..12]);
+        for record in book[12..12 + 16 * tables].chunks(16) {
+            if &record[..4] != b"name" {
+                bytes.extend_from_slice(record);
+            }
+        }
+        // The tables stay at their offsets: one record's 16 bytes of zeros
+        // stand where the dropped record ended the directory.
+        bytes.extend_from_slice(&[0; 16]);
+        bytes.extend_from_slice(&book[12 + 16 * tables..]);
+        bytes
+    }
+
+    /// A face given a `name` table keeps every table's bytes, gains the
+    /// empty one in tag order, and has the header's search fields that the
+    /// OpenType specification gives its count.
+    #[test]
+    fn a_face_without_a_name_table_gains_an_empty_one_and_keeps_its_tables() {
+        let book = std::fs::read(BOOK).unwrap();
+        let nameless = book_without_name();
+        let before = FontRef::new(&nameless).unwrap();
+        assert!(before.name().is_err());
+        let named = with_name_table(nameless.clone());
+        assert!(named.len() <= nameless.len() + 32);
+        let after = FontRef::new(&named).unwrap();
+        let count = u16::from_be_bytes([named[4], named[5]]);
+        assert_eq!(count, before.table_directory.num_tables() + 1);
+        let header: Vec<u16> = named[6..12]
+            .chunks(2)
+            .map(|field| u16::from_be_bytes([field[0], field[1]]))
+            .collect();
+        let power = 1u16 << count.ilog2();
+        assert_eq!(
+            header,
+            [power * 16, count.ilog2() as u16, (count - power) * 16]
+        );
+        let tags: Vec<_> = after
+            .table_directory
+            .table_records()
+            .iter()
+            .map(|record| record.tag())
+            .collect();
+        assert!(tags.is_sorted());
+        for record in before.table_directory.table_records() {
+            let bytes = |font: &FontRef<'_>| {
+                font.table_data(record.tag())
+                    .map(|data| data.as_bytes().to_vec())
+            };
+            assert_eq!(bytes(&after), bytes(&before));
+        }
+        let name = after
+            .table_data(read_fonts::types::Tag::new(b"name"))
+            .unwrap();
+        assert_eq!(name.as_bytes(), EMPTY_NAME);
+        assert_eq!(after.name().unwrap().name_record().len(), 0);
+        // A face with a name table is left as it is.
+        assert_eq!(with_name_table(book.clone()), book);
+    }
+
+    /// The face grows by one record and the new table however many
+    /// records share one table, as many as a header can count.
+    #[test]
+    fn records_sharing_a_table_grow_the_face_by_one_record_and_a_table() {
+        let shared = nameless(4094, 1 << 20, None);
+        let named = with_name_table(shared.clone());
+        assert_eq!(named.len(), shared.len() + 16 + 8);
+        assert_eq!(u16::from_be_bytes([named[4], named[5]]), 4095);
+        assert_eq!(
+            named[6..12],
+            [0x80, 0x00, 0x00, 0x0b, 0x7f, 0xf0],
+            "searchRange 32,768, entrySelector 11, rangeShift 32,752"
+        );
+    }
+
+    /// Bytes the header could not count with one more table, or whose
+    /// tables do not lie past their directory, are left as they are, for
+    /// the collection to refuse: 4,095 tables and more, and in every build
+    /// with no arithmetic that overflows.
+    #[test]
+    fn faces_it_cannot_rewrite_are_left_as_they_are() {
+        for tables in [4095, 4096, 65_535] {
+            let bytes = nameless(tables, 0, None);
+            assert_eq!(with_name_table(bytes.clone()), bytes, "{tables} tables");
+        }
+        // A table over the directory, a table past the end, a directory cut
+        // short, and no header.
+        let over = nameless(3, 8, Some(4));
+        assert_eq!(with_name_table(over.clone()), over);
+        let past = nameless(3, 8, Some(1 << 30));
+        assert_eq!(with_name_table(past.clone()), past);
+        let short = nameless(3, 0, None)[..30].to_vec();
+        assert_eq!(with_name_table(short.clone()), short);
+        assert_eq!(with_name_table(vec![0, 1]), [0, 1]);
+        // An empty table may lie anywhere in the bytes.
+        let empty = nameless(3, 0, Some(0));
+        assert_ne!(with_name_table(empty.clone()), empty);
+    }
 }
