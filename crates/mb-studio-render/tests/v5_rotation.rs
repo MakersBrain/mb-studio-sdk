@@ -361,23 +361,13 @@ fn a_turned_element_on_an_edge_prints_as_on_a_larger_label() {
 /// unturned. The ends of a wide line's stroke, the corners of a wide outline
 /// and the outline of a box narrower than it reach past the square of the
 /// box's own diagonal, which was all that was turned: they are turned too.
+/// So is what overflows its box within that square: auto-height text running
+/// on below its box, and a barcode or QR code wider than its box.
 #[test]
 fn a_wide_stroke_turned_a_right_angle_keeps_every_dot() {
-    for (kind, element) in kinds(25_000, 25_000, 0).into_iter().filter(|(kind, _)| {
-        [
-            "wide line",
-            "rectangle with a wide outline",
-            "triangle with a wide outline",
-        ]
-        .contains(kind)
-    }) {
-        let flat = black(&print(&label(
-            50_000,
-            50_000,
-            254,
-            std::slice::from_ref(&element),
-            "",
-        )));
+    let keeps_its_dots = |kind: &str, element: &str| {
+        let flat = black(&print(&label(50_000, 50_000, 254, &[element.into()], "")));
+        assert!(flat > 0, "{kind}");
         for rotation in [90_000, 180_000, 270_000] {
             let turned = element.replace(
                 r#""rotationMillidegrees":0"#,
@@ -389,34 +379,76 @@ fn a_wide_stroke_turned_a_right_angle_keeps_every_dot() {
                 "{kind} turned {rotation}"
             );
         }
+    };
+    for (kind, element) in kinds(25_000, 25_000, 0).into_iter().filter(|(kind, _)| {
+        [
+            "wide line",
+            "rectangle with a wide outline",
+            "triangle with a wide outline",
+        ]
+        .contains(kind)
+    }) {
+        keeps_its_dots(kind, &element);
     }
-    // A rectangle whose outline is wider than the box is high draws its rings past it.
-    let narrow = r#"{"type":"rectangle","id":"e","transform":{"x":20000,"y":24500,"width":10000,"height":1000,"rotationMillidegrees":0},"zOrder":0,"strokeWidth":2500,"fill":false}"#;
-    let flat = print(&label(50_000, 50_000, 254, &[narrow.into()], ""));
-    for rotation in [90_000, 180_000, 270_000] {
-        let turned = narrow.replace(
-            r#""rotationMillidegrees":0"#,
-            &format!(r#""rotationMillidegrees":{rotation}"#),
-        );
-        assert_eq!(
-            black(&print(&label(50_000, 50_000, 254, &[turned], ""))),
-            black(&flat),
-            "narrow rectangle turned {rotation}"
-        );
+    let at = |width: i64, height: i64| {
+        format!(
+            r#""transform":{{"x":{},"y":{},"width":{width},"height":{height},"rotationMillidegrees":0}},"zOrder":0"#,
+            25_000 - width / 2,
+            25_000 - height / 2
+        )
+    };
+    for (kind, element) in [
+        // A rectangle whose outline is wider than the box is high draws its rings past it.
+        (
+            "narrow rectangle",
+            format!(
+                r#"{{"type":"rectangle","id":"e",{},"strokeWidth":2500,"fill":false}}"#,
+                at(10_000, 1_000)
+            ),
+        ),
+        // Lines of 2.4 mm type run on below a 16 by 6 mm box to the square's last rows.
+        (
+            "auto-height text",
+            format!(
+                r#"{{"type":"text","id":"e",{},"text":"AUTO HEIGHT TEXT RUNS ON","fontSize":2400,"horizontalAlign":"left","verticalAlign":"top","overflow":"auto-height"}}"#,
+                at(16_000, 6_000)
+            ),
+        ),
+        // A barcode's modules, a dot each, are far wider than a 3 mm box, and reach the
+        // square's last rows.
+        (
+            "narrow barcode",
+            format!(
+                r#"{{"type":"barcode","id":"e",{},"data":"E3-21B-REVIEW","symbology":"code128","humanReadable":false}}"#,
+                at(3_000, 17_000)
+            ),
+        ),
+        // A QR code's 37 modules, a dot each, are wider and taller than a 1.5 by 3 mm box,
+        // and reach the square's last rows.
+        (
+            "narrow QR code",
+            format!(
+                r#"{{"type":"qr-code","id":"e",{},"data":"makersbrain:e3-21b-review-0123456789-abcdefghij-klmnopqrst-uvwxyz0123","errorCorrection":"M","quietZone":0}}"#,
+                at(1_500, 3_000)
+            ),
+        ),
+    ] {
+        keeps_its_dots(kind, &element);
     }
 }
 
 /// The layer holds only what can turn onto the label, so an element far
-/// larger than the label is drawn on a layer of about the label's size: a 10 m
-/// line and a 10 m bar across a 30 by 20 mm label print within a total of
-/// three labels' pixels (the canvas counts twice), as before. A layer of more
-/// pixels than the limits allow a canvas is refused as too large, as the
-/// canvas is.
+/// larger than the label is drawn on a layer no larger than the label turned
+/// back: a 10 m line and a 10 m bar across a 30 by 20 mm label print within
+/// the two canvases' pixels every render counts and 10,000 more, where the
+/// layer of the label's size counted a third canvas. The layer counts in the
+/// total, to the dot, and a layer of more pixels than the limits allow a canvas
+/// is refused as too large, as the canvas is.
 #[test]
-fn a_huge_turned_element_draws_on_a_layer_no_larger_than_the_label() {
+fn a_huge_turned_element_draws_on_a_layer_no_larger_than_the_label_turned_back() {
     let canvas = 300 * 200;
     let tight = ProcessingLimits {
-        max_total_pixels: 3 * canvas,
+        max_total_pixels: 2 * canvas + 10_000,
         ..ProcessingLimits::default()
     };
     for element in [
@@ -429,10 +461,27 @@ fn a_huge_turned_element_draws_on_a_layer_no_larger_than_the_label() {
         assert!(black(&printed) > 0);
     }
     // A filled square turned 45 degrees over the whole label reaches every dot of it; the
-    // label's dots turned back span 354 by 354 dots, more than the 300 by 200 of a canvas.
+    // label's dots turned back span 353 by 353 dots, more than the 300 by 200 of a canvas.
     let square = r#"{"type":"rectangle","id":"e","transform":{"x":-35000,"y":-40000,"width":100000,"height":100000,"rotationMillidegrees":45000},"zOrder":0,"strokeWidth":0,"fill":true}"#;
     let document = label(30_000, 20_000, 254, &[square.into()], "");
     assert_eq!(black(&print(&document)), canvas as usize);
+    let layer = 353 * 353;
+    let total = |max_total_pixels| ProcessingLimits {
+        max_total_pixels,
+        ..ProcessingLimits::default()
+    };
+    assert!(matches!(
+        render::render_with_limits(
+            &document,
+            Default::default(),
+            &total(2 * canvas + layer - 1)
+        ),
+        Err(render::RenderError::TooLarge)
+    ));
+    let printed =
+        render::render_with_limits(&document, Default::default(), &total(2 * canvas + layer))
+            .unwrap();
+    assert_eq!(black(&printed), canvas as usize);
     let canvas_only = ProcessingLimits {
         max_canvas_pixels: canvas,
         ..ProcessingLimits::default()
@@ -444,10 +493,17 @@ fn a_huge_turned_element_draws_on_a_layer_no_larger_than_the_label() {
 }
 
 /// A turned part that cannot reach the label is still drawn, so it is refused
-/// as an unturned one is; and a turned text's glyphs may have as many pixels as
-/// the label, not only as its smaller layer.
+/// as an unturned one is, and prints nothing when it can be drawn, also when
+/// the square it is turned onto reaches the label and its ink does not; and a
+/// turned text's glyphs may have as many pixels as the label, not only as its
+/// smaller layer.
 #[test]
 fn a_turned_part_is_refused_and_measured_as_before() {
+    // A thin bar right of a 69 by 32 mm label: the square of its diagonal reaches 13 mm
+    // into the label, but none of the label's dots turned back meets its ink.
+    let beside = r#"{"type":"rectangle","id":"e","transform":{"x":75654,"y":0,"width":265,"height":25891,"rotationMillidegrees":203396},"zOrder":0,"strokeWidth":0,"fill":true}"#;
+    let printed = print(&label(69_028, 31_726, 254, &[beside.into()], ""));
+    assert_eq!(black(&printed), 0);
     for rotation in [0, 30_000] {
         let off = format!(
             r#"{{"type":"barcode","id":"e","transform":{{"x":900000,"y":900000,"width":16000,"height":6000,"rotationMillidegrees":{rotation}}},"zOrder":0,"data":"0000","symbology":"ean13"}}"#
