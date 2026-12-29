@@ -75,9 +75,8 @@ pub enum Align {
 /// The story's layout: each paragraph, placed one under the other.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryLayout {
-    /// The paragraphs, in the story's order: the text between line feeds.
-    /// A story without runs in the bitmap face is one paragraph, whose lines
-    /// v5 breaks across its line feeds (story E4-11).
+    /// The paragraphs, in the story's order: the text between line feeds,
+    /// in every face (decision 21 of the E4 stories, story E4-51).
     pub paragraphs: Vec<PlacedParagraph>,
     /// The height of all the lines, in micrometres: the sum of the
     /// paragraphs' heights.
@@ -355,6 +354,12 @@ impl ClusterFlags {
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
+    }
+
+    /// The flags of `self` that `other` does not have.
+    #[must_use]
+    pub(crate) const fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
     }
 
     /// Whether `self` has every flag of `other`.

@@ -1079,9 +1079,10 @@ fn is_zero_rotation(value: &i64) -> bool {
 }
 
 /// Characters of the built-in 8x8 bitmap face, laid out in whole dots as v5
-/// lays them out. Story E4-11 fills it for text frames (see "Text in the
-/// bitmap face" in the module documentation); story E4-08 fills it for a
-/// barcode's human-readable line. Every backend draws the dots that
+/// lays them out. Story E4-11 fills it for text frames, and story E4-51 for
+/// the runs in the face of a frame that mixes it with an outline face (see
+/// "Text in the bitmap face" in the module documentation); story E4-08
+/// fills it for a barcode's human-readable line. Every backend draws the dots that
 /// [`rectangles`](BitmapText::rectangles) gives: the dots backend sets them,
 /// and the PDF and SVG backends fill each as a rectangle [`dot`](Self::dot)
 /// micrometres to a dot.

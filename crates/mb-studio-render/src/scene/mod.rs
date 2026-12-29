@@ -166,16 +166,15 @@
 //! in the bitmap face as story E4-11 says, in "Text in the bitmap face", and
 //! text along a path as story E4-13 says, in "Text along a path".
 //!
-//! What it does not draw yet refuses the page with a code of its own, never
-//! the projection's `project.unsupported`, until the story that draws it
-//! lands: a text frame that mixes the bitmap face with an outline face,
-//! the layout's `layout.bitmap_pending` ([`SceneErrorCode::Layout`],
-//! E4-51); and in a build without the `text-layout` feature, the crate
-//! archive's while the parley fork is patched in, every text frame but one
-//! all in the bitmap face ([`TextPending`](SceneErrorCode::TextPending)).
-//! [`build_page_partial`] builds the scene anyway, with each such element's
-//! group in its place and empty, a text frame's clip kept, and lists them:
-//! the scene fixtures are built that way until story E4-51 leaves none.
+//! What it does not draw refuses the page with a code of its own, never the
+//! projection's `project.unsupported`: in a build without the `text-layout`
+//! feature, the crate archive's while the parley fork is patched in, every
+//! text frame but one all in the bitmap face
+//! ([`TextPending`](SceneErrorCode::TextPending)). [`build_page_partial`]
+//! builds the scene anyway, with each such element's group in its place
+//! and empty, a text frame's clip kept, and lists them: the scene fixtures
+//! are built that way, and with `text-layout` list none since story E4-51
+//! drew the frames that mix the bitmap face with an outline face.
 //!
 //! # Text
 //!
@@ -193,7 +192,9 @@
 //! tab, keeps its text and draws no glyph, where its face would draw its
 //! `.notdef` and the canvas draws none. A frame all in the built-in bitmap
 //! face is drawn in whole dots instead, in every build, as "Text in the
-//! bitmap face", below, says.
+//! bitmap face", below, says, and a frame that mixes the face with an
+//! outline face draws its runs in that face as cells there too (story
+//! E4-51).
 //!
 //! - **Colour.** A run's colour, else the story's default colour, resolved
 //!   from its swatch with the swatch's spot, else black; every item carries
@@ -281,8 +282,9 @@
 //! - **The bitmap face.** A story with a run in the bitmap face is set
 //!   straight in its frame, as v5 prints it (E1 decision T8): one all in the
 //!   bitmap face in whole dots, its clip in dots (see "Text in the bitmap
-//!   face", below), and one that mixes it with an outline face clipped to
-//!   its box and `layout.bitmap_pending` until story E4-51.
+//!   face", below), and one that mixes it with an outline face laid out in
+//!   its box, its outline runs as glyph runs and its cells on whole dots
+//!   (story E4-51).
 //!
 //! A path that names nothing, or an element that is not a path, is
 //! [`SceneErrorCode::Reference`]; a path without length draws nothing.
@@ -387,11 +389,14 @@
 //! least 1; a character takes a cell of `8 x scale` dots plus its letter
 //! spacing, its glyph standing on the cell's bottom, the baseline; a
 //! character outside ASCII takes its cell and draws nothing. A story
-//! without runs is v5's text without runs, its defaults styling it: lines
-//! break by characters at white space, line feeds included, and a frame
-//! that does not wrap draws the text's first characters that whole cells
-//! hold, its line feeds as empty cells; shrink-to-fit steps the glyphs'
-//! scale down. A story with runs is v5's text with runs: one paragraph per
+//! without runs is v5's text without runs, its defaults styling it, one
+//! paragraph per line feed (decision 21 of the E4 stories, story E4-51,
+//! where v5 keeps a line feed on its line): each paragraph's lines break by
+//! characters at white space, and a frame that does not wrap draws each
+//! paragraph's first characters that whole cells hold; shrink-to-fit steps
+//! the glyphs' scale down until the widest paragraph fits across and the
+//! lines fit down. A story without a line feed is v5's dot for dot. A story
+//! with runs is v5's text with runs: one paragraph per
 //! line feed, each run's size, letter spacing, italic, underline and colour
 //! its own over the defaults', a paragraph's own alignment and line height
 //! over the defaults' (which v5 could not hold), `justify` set left;
@@ -427,6 +432,18 @@
 //! refused for its dpi.
 //! `tests/scene_corpus.rs` and `tests/scene_bitmap.rs` hold the cells,
 //! drawn to dots, to the dots v5 prints.
+//!
+//! With `text-layout`, a frame that mixes the bitmap face with an outline
+//! face is laid out by the text engine as one story (story E4-51): each
+//! run in the face is boxes of whole cells, by the same rules, beside the
+//! outline runs, each box's left edge and the baseline under it on the
+//! nearest dot of the content box placed as above. Its group holds, in the
+//! order of each line, a [`GlyphRun`] for each outline glyph run, as "Text"
+//! says, and a [`BitmapText`] for each stretch of cells of one colour,
+//! scale and slant, with its underline in dots, at the same dpi; all are
+//! clipped as "Text" clips a frame, and the cells to the frame's box on
+//! dots too. Each character in the face is drawn with v5's cell for its
+//! run, wherever the layout places it.
 //!
 //! # The JSON form and the fixtures
 //!

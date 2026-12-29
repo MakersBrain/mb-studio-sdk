@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::Arc;
 
+use super::bitmap::FACE as BITMAP_FACE;
 use super::error::{LayoutError, LayoutErrorCode};
 use super::types::{Align, TextOffset};
 use crate::model::generated::{FontSource, ParagraphSettingsAlign, StoryDefaultsAlign};
@@ -24,8 +25,11 @@ pub(super) struct ResolvedRun {
     pub(super) range: Range<usize>,
     /// The index of its font in the fonts the layout was given.
     pub(super) font: usize,
-    /// The SHA-256 of that font's resource.
+    /// The SHA-256 of that font's resource, or for a run in the built-in
+    /// bitmap face, `bitmap-8x8`.
     pub(super) face: Arc<str>,
+    /// Whether the run is in the built-in bitmap face (story E4-51).
+    pub(super) bitmap: bool,
     /// Micrometres.
     pub(super) size: u64,
     /// Micrometres.
@@ -41,15 +45,23 @@ impl ResolvedRun {
 }
 
 /// The story's runs, resolved; the defaults as one run when the story has
-/// none. Each run's font must be an outline face of `fonts`.
-pub(super) fn resolve_runs(story: &Story, fonts: &[Font]) -> Result<Vec<ResolvedRun>, LayoutError> {
+/// none. Each run's font must be a face of `fonts`: an outline face, or the
+/// built-in bitmap face when `bitmap` lets the layout lay it out (story
+/// E4-51), which it can only at a dpi ([`LayoutErrorCode::BitmapNoDpi`]).
+pub(super) fn resolve_runs(
+    story: &Story,
+    fonts: &[Font],
+    bitmap: bool,
+) -> Result<Vec<ResolvedRun>, LayoutError> {
     let text = story.text.as_str();
     let defaults = &story.defaults;
-    let resolve = |range: Range<usize>,
-                   index: Option<usize>,
-                   font: Option<&str>,
-                   size: Option<u64>,
-                   letter_spacing: Option<i64>| {
+    // One face for all the runs in a font.
+    let mut faces: Vec<Option<Arc<str>>> = vec![None; fonts.len()];
+    let mut resolve = |range: Range<usize>,
+                       index: Option<usize>,
+                       font: Option<&str>,
+                       size: Option<u64>,
+                       letter_spacing: Option<i64>| {
         let error = |code| LayoutError {
             run: index,
             ..LayoutError::new(code)
@@ -59,12 +71,19 @@ pub(super) fn resolve_runs(story: &Story, fonts: &[Font]) -> Result<Vec<Resolved
             .iter()
             .position(|candidate| candidate.id.as_str() == id)
             .ok_or(error(LayoutErrorCode::UnknownFont))?;
-        let face = match &fonts[font].source {
-            FontSource::Resource(sha256) => Arc::from(sha256.as_str()),
+        let (face, in_bitmap) = match &fonts[font].source {
+            FontSource::Resource(sha256) => (
+                Arc::clone(faces[font].get_or_insert_with(|| Arc::from(sha256.as_str()))),
+                false,
+            ),
+            FontSource::Builtin(_) if bitmap => (
+                Arc::clone(faces[font].get_or_insert_with(|| Arc::from(BITMAP_FACE))),
+                true,
+            ),
             FontSource::Builtin(_) => {
                 return Err(LayoutError {
                     font: Some(font),
-                    ..error(LayoutErrorCode::BitmapPending)
+                    ..error(LayoutErrorCode::BitmapNoDpi)
                 });
             }
         };
@@ -72,6 +91,7 @@ pub(super) fn resolve_runs(story: &Story, fonts: &[Font]) -> Result<Vec<Resolved
             range,
             font,
             face,
+            bitmap: in_bitmap,
             size: size.unwrap_or(defaults.size.0.get()),
             letter_spacing: letter_spacing
                 .or(defaults.letter_spacing.map(|spacing| spacing.0))

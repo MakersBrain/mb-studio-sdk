@@ -9,14 +9,15 @@
 //!   for any frame; the bitmap face lays the story out in it rounded to
 //!   whole dots, at least one each way, as v5 places a box
 //!   (`v5/render.rs`, `placement_px`).
-//! - **Lines.** A story without runs is v5's text without runs: its lines
-//!   break in its whole text, so one [`PlacedParagraph`] holds them all,
-//!   whose ranges may cross line feeds: a frame that does not wrap draws the
-//!   text's first characters on one line, its line feeds as empty cells, and
-//!   one that wraps breaks it at white space, line feeds included, its words
-//!   one space apart. A story with runs has one paragraph per line feed, as
-//!   any story. `justify` sets the lines left, as v5 could not justify them,
-//!   and the paragraph's [`ParagraphLayout::align`] says so: `Left`.
+//! - **Lines.** A story has one paragraph per line feed, as any story, each
+//!   one [`PlacedParagraph`]. A story without runs lays each paragraph out
+//!   as v5 lays out a text without runs (decision 21 of the E4 stories,
+//!   story E4-51): a frame that does not wrap draws its first characters on
+//!   one line, and one that wraps breaks it at white space, its words one
+//!   space apart. A story without runs and without a line feed is v5's text
+//!   without runs dot for dot, its defaults' `align` and `lineHeight` setting
+//!   it. `justify` sets the lines left, as v5 could not justify them, and the
+//!   paragraph's [`ParagraphLayout::align`] says so: `Left`.
 //! - **Spans and clusters.** Each span's face is `bitmap-8x8`; its size is
 //!   the em its cells are drawn at, `8 x scale` dots, its ascent that and its
 //!   descent 0. Each character is one cluster, one cell wide; a character
@@ -30,8 +31,11 @@
 //!   its cell (a space for the white space between two words of a story
 //!   without runs that wraps).
 //! - **Shrink-to-fit** steps one dot at a time, as v5 does, never wrapping:
-//!   a story without runs steps its glyphs' scale down while it is wider
-//!   than the box on one line or a glyph is taller than the box, and a story
+//!   a story without runs steps its glyphs' scale down while its widest
+//!   paragraph, one line, is wider than the box, or its lines, from the
+//!   first one's cell top to the last one's baseline, are taller than the
+//!   box or drop a line (for one paragraph, v5's rule: a glyph taller than
+//!   the box), and a story
 //!   with runs steps its largest size down while a line is wider than the
 //!   box or the line boxes are taller than it, every size scaled alike
 //!   (decision 16 keeps both rules). [`FrameLayout::scale`] is the scale
@@ -153,7 +157,11 @@ pub(super) fn layout_frame(
         bitmap: Some(BitmapCells {
             dot: dot(dpi),
             dpi,
-            runs: laid.styles.iter().map(bitmap_run).collect(),
+            runs: laid
+                .styles
+                .iter()
+                .map(|style| Some(bitmap_run(style)))
+                .collect(),
             cells,
         }),
     })
@@ -162,7 +170,7 @@ pub(super) fn layout_frame(
 /// The side of one dot at `dpi`, in micrometres, to whole nanometres, as
 /// the scene holds a [`BitmapText`](crate::scene::BitmapText)'s `dot`
 /// (`scene::code::on_dots`).
-fn dot(dpi: u16) -> f64 {
+pub(super) fn dot(dpi: u16) -> f64 {
     (25_400.0 / f64::from(dpi) * 1000.0).round() / 1000.0
 }
 
@@ -192,6 +200,7 @@ fn resolved_runs(story: &Story) -> Result<Vec<ResolvedRun>, LayoutError> {
         range,
         font: 0,
         face: Arc::from(FACE),
+        bitmap: true,
         size: size.unwrap_or(defaults.size.0.get()),
         letter_spacing: letter_spacing
             .or(defaults.letter_spacing.map(|spacing| spacing.0))
@@ -266,8 +275,9 @@ fn from(offset: TextOffset, start: TextOffset) -> TextOffset {
 }
 
 /// The story laid out, in micrometres from the story's top: one
-/// [`PlacedParagraph`] per paragraph, or one for a story without runs; with
-/// the bits of each paragraph's clusters ([`BitmapCells::cells`]).
+/// [`PlacedParagraph`] per paragraph, or one for a story without runs and
+/// without a line feed; with the bits of each paragraph's clusters
+/// ([`BitmapCells::cells`]).
 fn story_layout(
     story: &Story,
     runs: &[ResolvedRun],

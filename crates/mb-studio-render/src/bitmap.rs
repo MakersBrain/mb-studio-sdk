@@ -30,7 +30,9 @@
 //!   `8 x scale` dots apart, or that times the line height. Shrink-to-fit
 //!   steps the scale down one at a time while the text, on one line, is
 //!   wider than the box or a glyph is taller than it (`render.rs`, the cell
-//!   rule of decision 16).
+//!   rule of decision 16). The v6 layout calls them once per paragraph of a
+//!   story whose text holds a line feed (decision 21 of the E4 stories,
+//!   `frame.rs`); v5 calls them on its whole text.
 //! - **Text with runs** ([`lay_out`]) is v5's runs path, which v5 also lays
 //!   out embedded faces with ([`Faces`]): one paragraph per line feed, words
 //!   measured run by run ([`build_lines`]), a line as tall as its largest

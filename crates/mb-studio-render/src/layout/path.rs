@@ -127,8 +127,8 @@ impl PathCharacter {
 /// # Errors
 ///
 /// What [`TextEngine::lay_out`](super::TextEngine::lay_out) refuses: a run in
-/// the bitmap face, which the scene sets straight in its frame instead
-/// (E1 decision T8), a font whose bytes are missing or unreadable, and on a
+/// the bitmap face (`layout.bitmap_no_dpi`), which the scene sets straight
+/// in its frame instead (E1 decision T8), a font whose bytes are missing or unreadable, and on a
 /// story that validation refuses first, runs that do not join to the text
 /// or a font not among `fonts`.
 pub fn layout_on_path(
