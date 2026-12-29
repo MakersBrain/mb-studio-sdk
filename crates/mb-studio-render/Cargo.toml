@@ -257,6 +257,10 @@ name = "v5_resources"
 required-features = ["v5"]
 
 [[test]]
+name = "v5_rotation"
+required-features = ["model", "v5"]
+
+[[test]]
 name = "v5_schema"
 required-features = ["v5"]
 

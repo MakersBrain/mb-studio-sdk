@@ -403,8 +403,12 @@ fn draw_embedded(
     let mut pen_units = 0i64;
     let mut pen_spacing = 0i32;
     for (info, position) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
-        let (metrics, bitmap) =
-            super::glyph_coverage(canvas, raster, info.glyph_id as u16, layout.size)?;
+        let (metrics, bitmap) = super::glyph_coverage(
+            layout.page_pixels,
+            raster,
+            info.glyph_id as u16,
+            layout.size,
+        )?;
         let gx =
             origin + pen_spacing + scale(pen_units + i64::from(position.x_offset)) + metrics.xmin;
         let gy =
@@ -448,7 +452,7 @@ fn draw_bitmap(
         if let Some(glyph) = bitmap::glyph(character) {
             if glyph.iter().any(|bits| *bits != 0) {
                 let side = u64::try_from(bitmap::GLYPH * scale).unwrap_or(0);
-                glyph_within_canvas(canvas, side, side)?;
+                glyph_within_canvas(layout.page_pixels, side, side)?;
             }
             bitmap::glyph_dots(&glyph, x, top, scale, slant, |px, py| {
                 if clip.contains(px, py) {
