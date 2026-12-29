@@ -927,7 +927,7 @@ These changes make the first release, 0.1.0.
   and `sticker-print-and-cut` change only in their gradients and patterns.
   No backend draws a scene yet, so no output, record or golden changes. The
   Studio module keeps its 3,456,190 bytes raw and goes from 976,698 bytes
-  brotli to 977,769; stamped with main's commit, this change's module is
+  brotli to 977,259; stamped with main's commit, this change's module is
   977,400 brotli, its serde tables' function indices moved. The PDF module
   keeps its 3,496,034 bytes raw and 1,328,590 brotli (`npm run build` from
   git archives of main at f0d45ee and of this change, each stamped with its
