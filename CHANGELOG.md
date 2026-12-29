@@ -1585,33 +1585,40 @@ These changes make the first release, 0.1.0.
   decision 20's, clipped as a text frame is and to the frame's box on
   dots, the cells that show on the page only; each character draws v5's
   cell for its run at 203 and 300 dpi, and a bitmap run longer than the
-  frame between two outline runs breaks only at its spaces. The `text`
-  golden's `runs` and `runs-shared-face` and the `resources` golden's
-  `shared-face` build without a pending entry, and their scene fixtures
-  change in those three frames alone; `measureText`'s pieces of the three
-  light the dots of their scenes' cells, as do mixed frames 300 mm wide at
-  2400 and 2364 dpi, with underlined and slanted runs at scales 3 and 2,
-  and with an inset. A bottom-aligned `x` 300 mm down at 2400 dpi, alone
-  and mixed, holds a piece's `baseline` to its whole dots where the
-  micrometres divided by the dot round to the next one (X04 of #49's
-  review). `fixtures/engine-text.json` gains the editor's table of a
-  mixed story, and the layout fixtures a subset of DejaVu Sans without a
-  space, a word joiner or a mark (`dejavu-sans-no-space.ttf`).
-  `layout.bitmap_pending` goes: `LayoutErrorCode::BitmapPending`, the
-  Studio module's `layout.bitmap_pending` (index 55, which no code takes),
-  its TypeScript code and its case in `fixtures/engine-errors.json`.
-  `TextEngine::lay_out` and `layout_on_path`, which have no dpi, refuse a
-  run in the face with `layout.bitmap_no_dpi`. Limits: a justified line
-  does not stretch the spaces in the face; a line separator or form feed
-  in a run in the face is a cell; in a paragraph with right-to-left text,
-  a left-to-right mark of its own text has a break opportunity before it,
-  and the white space that ends a line's last box does not hang. No
-  thermal record or golden changes. The Studio module goes from 4,848,946
-  to 4,876,093 bytes raw and from 1,400,650 to 1,411,575 brotli; the PDF
-  module, whose error codes lose `layout.bitmap_pending`, goes from
-  3,492,192 to 3,492,099 bytes raw and from 1,329,870 to 1,329,668 brotli
-  (`npm run build` from git archives of main at a577589 and of this change,
-  with the build stamp `unknown`).
+  frame between two outline runs breaks only at its spaces. Story E4-29's
+  SVG backend writes such a frame, its cells' dots and its outline text: the
+  SVG of a mixed frame passes `tests/svg_pages.rs`'s `safety::check`, and
+  resvg fills every dot its bitmap text lights and draws its glyph runs;
+  `exportDocument` writes the `text` golden's page, its mixed frames drawn,
+  as the crate writes it; and the corpus comparison of E4-29 now draws the
+  mixed frames of the `text` and `resources` goldens, whose pages stay
+  within E4-23's tolerance (38.2 and 53.4 at most, 1.9 and 0.8 % of their
+  pixels; the corpus's maxima unchanged). The `text` golden's `runs` and
+  `runs-shared-face` and the `resources` golden's `shared-face` build
+  without a pending entry, and their scene fixtures change in those three
+  frames alone; `measureText`'s pieces of the three light the dots of their
+  scenes' cells, as do mixed frames 300 mm wide at 2400 and 2364 dpi, with
+  underlined and slanted runs at scales 3 and 2, and with an inset. A
+  bottom-aligned `x` 300 mm down at 2400 dpi, alone and mixed, holds a
+  piece's `baseline` to its whole dots where the micrometres divided by the
+  dot round to the next one (X04 of #49's review).
+  `fixtures/engine-text.json` gains the editor's table of a mixed story, and
+  the layout fixtures a subset of DejaVu Sans without a space, a word joiner
+  or a mark (`dejavu-sans-no-space.ttf`). `layout.bitmap_pending` goes:
+  `LayoutErrorCode::BitmapPending`, the Studio module's
+  `layout.bitmap_pending` (index 55, which no code takes), its TypeScript
+  code and its case in `fixtures/engine-errors.json`. `TextEngine::lay_out`
+  and `layout_on_path`, which have no dpi, refuse a run in the face with
+  `layout.bitmap_no_dpi`. Limits: a justified line does not stretch the
+  spaces in the face; a line separator or form feed in a run in the face is
+  a cell; in a paragraph with right-to-left text, a left-to-right mark of
+  its own text has a break opportunity before it, and the white space that
+  ends a line's last box does not hang. No thermal record or golden changes.
+  The Studio module goes from 4,848,946 to 4,876,093 bytes raw and from
+  1,400,650 to 1,411,575 brotli; the PDF module, whose error codes lose
+  `layout.bitmap_pending`, goes from 3,492,192 to 3,492,099 bytes raw and
+  from 1,329,870 to 1,329,668 brotli (`npm run build` from git archives of
+  main at a577589 and of this change, with the build stamp `unknown`).
 - A line feed starts a paragraph in a story without runs in the bitmap
   face (decision 21 of the E4 stories, story E4-51), as it does in every
   other story; v5 keeps it on its line. Each paragraph is laid out by v5's
