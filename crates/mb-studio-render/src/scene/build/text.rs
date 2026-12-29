@@ -2,7 +2,10 @@
 //! A text frame's items (story E4-12): its story laid out in the frame by
 //! story E4-10's [`layout_frame`], and each line the frame keeps drawn as
 //! glyph runs in its runs' colours, slanted where a run is italic in an
-//! upright face, and underlined where a run is underlined.
+//! upright face, and underlined where a run is underlined. A frame set
+//! along a path is laid out on one line by [`layout_on_path`] and each of
+//! its characters placed along the path and turned to its tangent (story
+//! E4-13).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -10,16 +13,20 @@ use std::sync::Arc;
 
 use read_fonts::{FontRef, TableProvider};
 
-use super::{Builder, coordinate};
+use super::{Builder, Inherited, common, coordinate, micrometres, path_commands, point};
 use crate::layout::{
-    FontSources, FrameContext, FrameLayout, Line, PlacedParagraph, TextEngine, TextFrame,
-    layout_frame,
+    AlongPath, FontSources, FrameContext, FrameLayout, Line, PathCharacter, PathLayout,
+    PlacedParagraph, TextEngine, TextFrame, layout_frame, layout_on_path,
 };
-use crate::model::generated::FontStyle;
+use crate::model::generated::{FontStyle, TextOnPath};
 use crate::model::{Element, Story};
 use crate::scene::SceneOptions;
 use crate::scene::error::{SceneError, SceneErrorCode};
-use crate::scene::types::{Colour, Geometry, Glyph, GlyphRun, Item, Paint, Rect, Shape};
+use crate::scene::paint::sin_cos;
+use crate::scene::types::{
+    Colour, FillRule, Geometry, Glyph, GlyphRun, Item, Paint, PathCommand, Point, Rect, Shape,
+};
+use crate::scene::walk::PathWalk;
 use crate::store::ResourceStore;
 
 /// How far a run set italic in a face whose `style` is `normal` is slanted,
@@ -169,17 +176,8 @@ impl Builder<'_> {
                     scale: None,
                 },
             )?;
-            let mut underlines = HashMap::new();
-            for paragraph in &laid.story.paragraphs {
-                for span in &paragraph.layout.spans {
-                    underlines.entry(Arc::clone(&span.face)).or_insert_with(|| {
-                        engine
-                            .face_data(&span.face)
-                            .map_or(FALLBACK_UNDERLINE, underline)
-                    });
-                }
-            }
-            Ok((laid, underlines))
+            let faces = underlines(engine, &laid.story.paragraphs);
+            Ok((laid, faces))
         });
         let (laid, underlines): (FrameLayout, _) = match laid {
             Ok(laid) => laid,
@@ -250,6 +248,7 @@ impl Builder<'_> {
                     y: coordinate(frame.top + f64::from(paragraph.top) + f64::from(glyph.y))
                         .ok_or(out_of_range)?,
                     cluster: cluster.text.start.byte.saturating_sub(from),
+                    rotation: 0,
                 });
             }
             let run_text = slice(from, to).unwrap_or_default();
@@ -359,6 +358,436 @@ impl Builder<'_> {
             underline,
         })
     }
+}
+
+/// The path a frame is set along, measured, as it lies on the page.
+struct Along {
+    walk: PathWalk,
+    /// The path's rotation, in millidegrees from 0 to 359,999, its sine and
+    /// cosine, and the centre of its box, which it turns about.
+    turn: i64,
+    sin: f64,
+    cos: f64,
+    centre: Point,
+}
+
+impl Along {
+    /// The point `distance` along the path, on the page, and the angle of
+    /// its tangent there, in millidegrees clockwise from 0 to 359,999: the
+    /// path's own, turned with it.
+    fn at(&self, distance: f64) -> Option<(Point, i64)> {
+        let tangent = self.walk.at(distance)?;
+        let angle = millidegrees(tangent.x, tangent.y);
+        if self.turn == 0 {
+            return Some((tangent.point, angle));
+        }
+        let (x, y) = (
+            tangent.point.x - self.centre.x,
+            tangent.point.y - self.centre.y,
+        );
+        let point = Point {
+            x: self.centre.x + x * self.cos - y * self.sin,
+            y: self.centre.y + x * self.sin + y * self.cos,
+        };
+        Some((point, (angle + self.turn).rem_euclid(360_000)))
+    }
+}
+
+/// The angle of the vector (`x`, `y`) in whole millidegrees, clockwise on
+/// the page from the x axis, from 0 to 359,999, with libm's arctangent, so
+/// that a native build and the WebAssembly engine turn a glyph alike.
+fn millidegrees(x: f64, y: f64) -> i64 {
+    let degrees = libm::atan2(y, x).to_degrees();
+    // Within plus or minus 180,000, far inside i64.
+    #[allow(clippy::cast_possible_truncation)]
+    let rounded = (degrees * 1000.0).round() as i64;
+    rounded.rem_euclid(360_000)
+}
+
+/// Where a character set along a path lands: its left edge on its baseline
+/// on the page, and its angle, its sine and its cosine.
+#[derive(Debug, Clone, Copy)]
+struct Landed {
+    x: f64,
+    y: f64,
+    angle: i64,
+    sin: f64,
+    cos: f64,
+    /// The character's x and advance in its paragraph's layout.
+    left: f32,
+    advance: f64,
+}
+
+impl Landed {
+    /// The point `along` micrometres along the character's baseline from its
+    /// left edge and `down` below it.
+    fn point(&self, along: f64, down: f64) -> (f64, f64) {
+        (
+            self.x + along * self.cos - down * self.sin,
+            self.y + along * self.sin + down * self.cos,
+        )
+    }
+}
+
+impl<'d> Builder<'d> {
+    /// The items of the text frame `element`, the element at `index` drawn
+    /// from `origin`, at `alpha`, set along the path `along` names (story
+    /// E4-13): its story laid out on one line by [`layout_on_path`], each
+    /// character placed along the path from the frame's offset by the
+    /// middle of its advance, turned to the path's tangent there, and left
+    /// out when its middle lies past the path's end. Each glyph run of the
+    /// line is one [`GlyphRun`], its glyphs each turned by its character's
+    /// angle ([`Glyph::rotation`]), preceded by its underline, one
+    /// quadrilateral along each of its characters' advances, as Chromium
+    /// draws a `textPath`'s underline.
+    ///
+    /// The path is the element of the page `along.element` names, drawn
+    /// from the frame's own origin when both lie in the same zone, so that
+    /// a zone's clone of the frame follows the clone of the path; else from
+    /// its own zone's origin, or the page's. A story or a path that names
+    /// nothing, or a path that is not a path element, is
+    /// [`SceneErrorCode::Reference`].
+    pub(super) fn text_on_path(
+        &mut self,
+        index: usize,
+        element: &Element,
+        along: &TextOnPath,
+        origin: [i64; 2],
+        alpha: u16,
+    ) -> Result<Vec<Item>, SceneError> {
+        let at = Some(index);
+        let Element::Text { story, .. } = element else {
+            return Ok(Vec::new());
+        };
+        let document = self.document;
+        let story = document
+            .stories
+            .iter()
+            .find(|candidate| candidate.id == *story)
+            .ok_or(self.error(SceneErrorCode::Reference, at))?;
+        let path = self.text_path(index, along, origin)?;
+        let sources = FontSources {
+            store: self.text.store,
+            resources: &document.resources,
+        };
+        let request = AlongPath {
+            length: path.walk.length(),
+            offset: u16::try_from(along.offset.0.clamp(0, 1000)).unwrap_or(1000),
+        };
+        let laid = self.text.with(|engine| {
+            let laid = layout_on_path(
+                story,
+                &document.fonts,
+                &mut FrameContext {
+                    engine,
+                    sources,
+                    scale: None,
+                },
+                request,
+            )?;
+            let faces = underlines(engine, &laid.story.paragraphs);
+            Ok((laid, faces))
+        });
+        let (laid, underlines): (PathLayout, _) = match laid {
+            Ok(laid) => laid,
+            Err(error) => {
+                let code = SceneErrorCode::Layout(error);
+                return if code.is_pending() {
+                    self.pending(index, code)
+                } else {
+                    Err(self.error(code, at))
+                };
+            }
+        };
+        let frame = Frame {
+            story,
+            left: 0.0,
+            top: 0.0,
+            alpha,
+            dot: self.dpi.map(|dpi| 25_400.0 / f64::from(dpi)),
+            underlines: &underlines,
+            at,
+        };
+        let mut items = Vec::new();
+        let mut characters = laid.characters.as_slice();
+        for (paragraph_index, paragraph) in laid.story.paragraphs.iter().enumerate() {
+            for (line_index, line) in paragraph.layout.lines.iter().enumerate() {
+                let count = characters
+                    .iter()
+                    .take_while(|character| {
+                        (character.paragraph, character.line) == (paragraph_index, line_index)
+                    })
+                    .count();
+                let (own, rest) = characters.split_at(count);
+                characters = rest;
+                self.path_line(&frame, &path, &laid.text, paragraph, line, own, &mut items)?;
+            }
+        }
+        Ok(items)
+    }
+
+    /// The path `along` names, measured, for the frame at `index` drawn from
+    /// `origin` (see [`Self::text_on_path`]).
+    fn text_path(
+        &mut self,
+        index: usize,
+        along: &TextOnPath,
+        origin: [i64; 2],
+    ) -> Result<Along, SceneError> {
+        let at = Some(index);
+        let reference = self.error(SceneErrorCode::Reference, at);
+        let out_of_range = self.error(SceneErrorCode::OutOfRange, at);
+        let page = self.page;
+        let target = page
+            .elements
+            .iter()
+            .position(|candidate| common(candidate).id == along.element.as_str())
+            .ok_or(reference)?;
+        let Element::Path {
+            commands,
+            transform,
+            ..
+        } = &page.elements[target]
+        else {
+            return Err(reference);
+        };
+        let (zone, path_zone) = (self.zone_of(index), self.zone_of(target));
+        let origin = if path_zone == zone {
+            origin
+        } else {
+            match path_zone {
+                None => [0, 0],
+                Some(zone) => {
+                    let zone = &page.zones[*self.zones.get(zone).ok_or(reference)?];
+                    [zone.bounds.x.0, zone.bounds.y.0]
+                }
+            }
+        };
+        let bounds = Rect {
+            x: micrometres(i128::from(origin[0]) + i128::from(transform.x.0))
+                .ok_or(out_of_range)?,
+            y: micrometres(i128::from(origin[1]) + i128::from(transform.y.0))
+                .ok_or(out_of_range)?,
+            width: micrometres(transform.width.0.get()).ok_or(out_of_range)?,
+            height: micrometres(transform.height.0.get()).ok_or(out_of_range)?,
+        };
+        let commands = path_commands(commands, bounds).ok_or(out_of_range)?;
+        let turn = transform.rotation.0.rem_euclid(360_000);
+        let (sin, cos) = sin_cos(turn);
+        Ok(Along {
+            walk: PathWalk::new(&commands),
+            turn,
+            sin,
+            cos,
+            centre: bounds.centre(),
+        })
+    }
+
+    /// The zone of the element at `index`: its own, else its nearest
+    /// group's.
+    fn zone_of(&mut self, index: usize) -> Option<&'d str> {
+        let above = match self.up[index] {
+            Some(group) => self.inherited(group),
+            None => Inherited::PAGE,
+        };
+        above.within(&common(&self.page.elements[index])).zone
+    }
+
+    /// The items of `line`, of `paragraph`, whose characters are
+    /// `characters`, set along `path`, added to `items`; `text` is the
+    /// story's text as it is laid out, its line feeds spaces.
+    fn path_line(
+        &self,
+        frame: &Frame<'_>,
+        path: &Along,
+        text: &str,
+        paragraph: &PlacedParagraph,
+        line: &Line,
+        characters: &[PathCharacter],
+        items: &mut Vec<Item>,
+    ) -> Result<(), SceneError> {
+        let out_of_range = self.error(SceneErrorCode::OutOfRange, frame.at);
+        let layout = &paragraph.layout;
+        let start = paragraph.start.byte as usize;
+        let slice = |from: u32, to: u32| text.get(start + from as usize..start + to as usize);
+        let first = line.clusters.start;
+        // Where each of the line's clusters lands, by its index from the
+        // line's first; `None` for a character past the path's end.
+        let mut landed: Vec<Option<Landed>> = vec![None; (line.clusters.end - first) as usize];
+        // The text from the first character left out on: it draws nothing,
+        // and neither does the text after it, which comes after it along
+        // the path.
+        let mut cut = line.text.end.byte;
+        let mut drawn = Vec::new();
+        for character in characters {
+            let placed = if character.past_end {
+                None
+            } else {
+                path.at(character.middle())
+            };
+            let Some((point, angle)) = placed else {
+                for cluster in &layout.clusters
+                    [character.clusters.start as usize..character.clusters.end as usize]
+                {
+                    cut = cut.min(cluster.text.start.byte);
+                }
+                continue;
+            };
+            let (sin, cos) = sin_cos(angle);
+            let half = character.advance / 2.0;
+            let place = Landed {
+                x: point.x - half * cos,
+                y: point.y - half * sin,
+                angle,
+                sin,
+                cos,
+                left: character.x,
+                advance: character.advance,
+            };
+            for cluster in character.clusters.clone() {
+                landed[(cluster - first) as usize] = Some(place);
+            }
+            drawn.push((character.clusters.start, place));
+        }
+        let runs = &layout.glyph_runs[line.glyph_runs.start as usize..line.glyph_runs.end as usize];
+        let ranges = run_texts(paragraph, line);
+        for (run, &(from, to)) in runs.iter().zip(&ranges) {
+            let to = to.min(cut).max(from);
+            let span = &layout.spans[run.span as usize];
+            let style = self.text_style(frame.story, paragraph.run(run.span), frame.at)?;
+            let mut glyphs = Vec::new();
+            for glyph in &layout.glyphs[run.glyphs.start as usize..run.glyphs.end as usize] {
+                let Some(place) = landed
+                    .get(glyph.cluster.wrapping_sub(first) as usize)
+                    .copied()
+                    .flatten()
+                else {
+                    continue;
+                };
+                let cluster = &layout.clusters[glyph.cluster as usize];
+                let character = slice(cluster.text.start.byte, cluster.text.end.byte);
+                if character
+                    .is_some_and(|text| !text.is_empty() && text.chars().all(char::is_control))
+                {
+                    continue;
+                }
+                let (x, y) = place.point(
+                    f64::from(glyph.x - place.left),
+                    f64::from(glyph.y - line.baseline),
+                );
+                glyphs.push(Glyph {
+                    id: glyph.id,
+                    x: coordinate(x).ok_or(out_of_range)?,
+                    y: coordinate(y).ok_or(out_of_range)?,
+                    cluster: cluster.text.start.byte.saturating_sub(from),
+                    rotation: place.angle,
+                });
+            }
+            let run_text = slice(from, to).unwrap_or_default();
+            if glyphs.is_empty() && run_text.is_empty() {
+                continue;
+            }
+            if style.underline {
+                let size = f64::from(span.size);
+                let rule = frame
+                    .underlines
+                    .get(&span.face)
+                    .copied()
+                    .unwrap_or(FALLBACK_UNDERLINE);
+                let thickness = rule.thickness * size;
+                let thickness = frame.dot.map_or(thickness, |dot| thickness.max(dot));
+                let (top, bottom) = (rule.offset * size, rule.offset * size + thickness);
+                let mut commands = Vec::new();
+                for (cluster, place) in &drawn {
+                    let cluster = &layout.clusters[*cluster as usize];
+                    if !(from..to).contains(&cluster.text.start.byte) {
+                        continue;
+                    }
+                    let corners = [
+                        place.point(0.0, top),
+                        place.point(place.advance, top),
+                        place.point(place.advance, bottom),
+                        place.point(0.0, bottom),
+                    ];
+                    for (corner, (x, y)) in corners.into_iter().enumerate() {
+                        let to = point(x, y).ok_or(out_of_range)?;
+                        commands.push(if corner == 0 {
+                            PathCommand::MoveTo(to)
+                        } else {
+                            PathCommand::LineTo(to)
+                        });
+                    }
+                    commands.push(PathCommand::Close);
+                }
+                if let Some(bounds) = commands_bounds(&commands) {
+                    items.push(Item::Shape(Shape {
+                        bounds,
+                        geometry: Geometry::Path {
+                            commands,
+                            fill_rule: FillRule::Nonzero,
+                        },
+                        fill: Some(Paint::Solid {
+                            colour: style.colour.clone(),
+                        }),
+                        stroke: None,
+                        alpha: frame.alpha,
+                    }));
+                }
+            }
+            items.push(Item::GlyphRun(GlyphRun {
+                font: span.face.to_string(),
+                size: coordinate(f64::from(span.size)).ok_or(out_of_range)?,
+                colour: style.colour,
+                slant: style.slant,
+                glyphs,
+                text: run_text.to_owned(),
+                alpha: frame.alpha,
+            }));
+        }
+        Ok(())
+    }
+}
+
+/// The underline of every face the spans of `paragraphs` are in, by its
+/// SHA-256.
+fn underlines(
+    engine: &mut TextEngine,
+    paragraphs: &[PlacedParagraph],
+) -> HashMap<Arc<str>, Underline> {
+    let mut underlines = HashMap::new();
+    for paragraph in paragraphs {
+        for span in &paragraph.layout.spans {
+            underlines.entry(Arc::clone(&span.face)).or_insert_with(|| {
+                engine
+                    .face_data(&span.face)
+                    .map_or(FALLBACK_UNDERLINE, underline)
+            });
+        }
+    }
+    underlines
+}
+
+/// The box of every point of `commands`, of moves and lines only, rounded
+/// as the scene rounds lengths; `None` for none.
+fn commands_bounds(commands: &[PathCommand]) -> Option<Rect> {
+    let mut points = commands.iter().filter_map(|command| match command {
+        PathCommand::MoveTo(point) | PathCommand::LineTo(point) => Some(*point),
+        _ => None,
+    });
+    let first = points.next()?;
+    let (mut left, mut top, mut right, mut bottom) = (first.x, first.y, first.x, first.y);
+    for point in points {
+        left = left.min(point.x);
+        top = top.min(point.y);
+        right = right.max(point.x);
+        bottom = bottom.max(point.y);
+    }
+    Some(Rect {
+        x: left,
+        y: top,
+        width: coordinate(right - left)?,
+        height: coordinate(bottom - top)?,
+    })
 }
 
 /// The byte range of the paragraph's text that each glyph run of `line`

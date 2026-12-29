@@ -1,0 +1,618 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Distances along a path (story E4-13), which text set along the path is
+//! placed by, as SVG's `textPath` places it: the path's length, and the
+//! point and the tangent at a distance along it.
+//!
+//! - **Length.** Every subpath's, one after the other, in the commands'
+//!   order: a move starts a new subpath and adds nothing, as SVG's path
+//!   length leaves out the jump between subpaths, so text runs on from the
+//!   end of one subpath to the start of the next. A close adds the line
+//!   back to its subpath's start. A command before any move starts at
+//!   (0, 0), as [`path_box`](super::paint::path_box) reads it. A v6 path has
+//!   no arcs: its commands are moves, lines, quadratic and cubic curves and
+//!   closes.
+//! - **Curves** are measured as curves, not as the chords of a flattening:
+//!   each is cut into pieces until a five-point Gauss-Legendre rule gives
+//!   the same length for a piece as for its two halves, within 10^-12 of
+//!   the piece's length or 10^-6 µm, and a distance within a piece is found
+//!   on the curve by Newton's method on the same rule. So a point lies on
+//!   the curve itself, at the distance asked to within a nanometre, and its
+//!   tangent is the curve's derivative there. Chromium measures a path with
+//!   Skia's `SkContourMeasure`, which measures the chords of a flattening
+//!   in the path's own units; drawn in micrometres, it is within a
+//!   micrometre of these lengths on the curves of
+//!   `fixtures/scene/text-path/`.
+//! - **Tangent.** At a point where a curve's derivative is zero, such as an
+//!   end whose control point lies on it, the direction its next derivative
+//!   gives, as the curve leaves the point; a piece of a single point has no
+//!   length and is passed over. At a distance where two segments meet, the
+//!   first one's.
+//!
+//! Only additions, multiplications, divisions and square roots, which IEEE
+//! 754 rounds exactly, are used, so a native build and the WebAssembly
+//! engine measure a path alike.
+
+use super::types::{PathCommand, Point};
+
+/// The nodes of the five-point Gauss-Legendre rule on -1 to 1.
+const NODES: [f64; 5] = [
+    -0.906_179_845_938_664,
+    -0.538_469_310_105_683_1,
+    0.0,
+    0.538_469_310_105_683_1,
+    0.906_179_845_938_664,
+];
+
+/// The weights of the five-point Gauss-Legendre rule, which add up to 2.
+const WEIGHTS: [f64; 5] = [
+    0.236_926_885_056_189_08,
+    0.478_628_670_499_366_47,
+    0.568_888_888_888_888_9,
+    0.478_628_670_499_366_47,
+    0.236_926_885_056_189_08,
+];
+
+/// How deep a curve is cut in halves at most: a piece of a 2^-24th of the
+/// curve's parameter is measured as it is.
+const MAX_DEPTH: u32 = 24;
+
+/// One segment of a path.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Curve {
+    Line([Point; 2]),
+    Quad([Point; 3]),
+    Cubic([Point; 4]),
+}
+
+/// A vector.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Vector {
+    x: f64,
+    y: f64,
+}
+
+impl Vector {
+    fn between(from: Point, to: Point) -> Self {
+        Self {
+            x: to.x - from.x,
+            y: to.y - from.y,
+        }
+    }
+
+    fn length(self) -> f64 {
+        (self.x * self.x + self.y * self.y).sqrt()
+    }
+
+    fn is_zero(self) -> bool {
+        self.x == 0.0 && self.y == 0.0
+    }
+}
+
+impl Curve {
+    /// The point at `t`, from 0 to 1.
+    fn point(&self, t: f64) -> Point {
+        let s = 1.0 - t;
+        match *self {
+            Self::Line([a, b]) => Point {
+                x: a.x + t * (b.x - a.x),
+                y: a.y + t * (b.y - a.y),
+            },
+            Self::Quad([a, b, c]) => {
+                let (wa, wb, wc) = (s * s, 2.0 * s * t, t * t);
+                Point {
+                    x: wa * a.x + wb * b.x + wc * c.x,
+                    y: wa * a.y + wb * b.y + wc * c.y,
+                }
+            }
+            Self::Cubic([a, b, c, d]) => {
+                let (wa, wb, wc, wd) = (s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t);
+                Point {
+                    x: wa * a.x + wb * b.x + wc * c.x + wd * d.x,
+                    y: wa * a.y + wb * b.y + wc * c.y + wd * d.y,
+                }
+            }
+        }
+    }
+
+    /// The derivative at `t`.
+    fn derivative(&self, t: f64) -> Vector {
+        let s = 1.0 - t;
+        match *self {
+            Self::Line([a, b]) => Vector::between(a, b),
+            Self::Quad([a, b, c]) => {
+                let (ab, bc) = (Vector::between(a, b), Vector::between(b, c));
+                Vector {
+                    x: 2.0 * (s * ab.x + t * bc.x),
+                    y: 2.0 * (s * ab.y + t * bc.y),
+                }
+            }
+            Self::Cubic([a, b, c, d]) => {
+                let (ab, bc, cd) = (
+                    Vector::between(a, b),
+                    Vector::between(b, c),
+                    Vector::between(c, d),
+                );
+                let (wa, wb, wc) = (s * s, 2.0 * s * t, t * t);
+                Vector {
+                    x: 3.0 * (wa * ab.x + wb * bc.x + wc * cd.x),
+                    y: 3.0 * (wa * ab.y + wb * bc.y + wc * cd.y),
+                }
+            }
+        }
+    }
+
+    /// The direction at `t`: the derivative, or where it is zero the next
+    /// derivative that is not, else the chord; `None` for a curve of one
+    /// point.
+    fn direction(&self, t: f64) -> Option<Vector> {
+        let first = self.derivative(t);
+        if !first.is_zero() {
+            return Some(first);
+        }
+        let (second, third) = match *self {
+            Self::Line(_) => (first, first),
+            Self::Quad([a, b, c]) => (
+                Vector {
+                    x: a.x - 2.0 * b.x + c.x,
+                    y: a.y - 2.0 * b.y + c.y,
+                },
+                first,
+            ),
+            Self::Cubic([a, b, c, d]) => {
+                let s = 1.0 - t;
+                let (abc, bcd) = (
+                    Vector {
+                        x: a.x - 2.0 * b.x + c.x,
+                        y: a.y - 2.0 * b.y + c.y,
+                    },
+                    Vector {
+                        x: b.x - 2.0 * c.x + d.x,
+                        y: b.y - 2.0 * c.y + d.y,
+                    },
+                );
+                (
+                    Vector {
+                        x: s * abc.x + t * bcd.x,
+                        y: s * abc.y + t * bcd.y,
+                    },
+                    Vector {
+                        x: bcd.x - abc.x,
+                        y: bcd.y - abc.y,
+                    },
+                )
+            }
+        };
+        let (start, end) = match *self {
+            Self::Line([a, b]) => (a, b),
+            Self::Quad([a, _, c]) => (a, c),
+            Self::Cubic([a, _, _, d]) => (a, d),
+        };
+        [second, third, Vector::between(start, end)]
+            .into_iter()
+            .find(|vector| !vector.is_zero())
+    }
+
+    /// The length from `from` to `to`, by the five-point Gauss-Legendre
+    /// rule; a line's exactly.
+    fn length(&self, from: f64, to: f64) -> f64 {
+        if let Self::Line([a, b]) = *self {
+            return Vector::between(a, b).length() * (to - from);
+        }
+        let half = (to - from) / 2.0;
+        let middle = (from + to) / 2.0;
+        let mut sum = 0.0;
+        for (node, weight) in NODES.iter().zip(WEIGHTS) {
+            sum += weight * self.derivative(middle + half * node).length();
+        }
+        sum * half
+    }
+}
+
+/// A part of a curve whose length the rule gives to within its tolerance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Piece {
+    /// The curve, in [`PathWalk::curves`].
+    curve: usize,
+    /// Where it starts and ends on the curve.
+    from: f64,
+    to: f64,
+    /// The distance along the path at its start.
+    start: f64,
+    length: f64,
+}
+
+/// A path measured for walking along it (see the module documentation).
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct PathWalk {
+    curves: Vec<Curve>,
+    /// The pieces of every curve, in order, none without length.
+    pieces: Vec<Piece>,
+    length: f64,
+}
+
+/// A point on a path, and the direction the path runs in there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Tangent {
+    pub(super) point: Point,
+    /// A vector along the path, not of length 1.
+    pub(super) x: f64,
+    pub(super) y: f64,
+}
+
+impl PathWalk {
+    /// The path of `commands`, measured.
+    pub(super) fn new(commands: &[PathCommand]) -> Self {
+        let origin = Point { x: 0.0, y: 0.0 };
+        let (mut current, mut start) = (origin, origin);
+        let mut curves = Vec::new();
+        for command in commands {
+            match *command {
+                PathCommand::MoveTo(to) => {
+                    current = to;
+                    start = to;
+                }
+                PathCommand::LineTo(to) => {
+                    curves.push(Curve::Line([current, to]));
+                    current = to;
+                }
+                PathCommand::QuadTo(control, to) => {
+                    curves.push(Curve::Quad([current, control, to]));
+                    current = to;
+                }
+                PathCommand::CubicTo(first, second, to) => {
+                    curves.push(Curve::Cubic([current, first, second, to]));
+                    current = to;
+                }
+                PathCommand::Close => {
+                    curves.push(Curve::Line([current, start]));
+                    current = start;
+                }
+            }
+        }
+        let mut walk = Self {
+            curves,
+            pieces: Vec::new(),
+            length: 0.0,
+        };
+        for index in 0..walk.curves.len() {
+            let curve = walk.curves[index];
+            let whole = curve.length(0.0, 1.0);
+            walk.cut(index, &curve, 0.0, 1.0, whole, 0);
+        }
+        walk
+    }
+
+    /// Adds the part of `curve`, the curve `index`, from `from` to `to`,
+    /// whose length by the rule is `whole`, as one piece, or as the pieces
+    /// of its halves while they do not agree with it.
+    fn cut(&mut self, index: usize, curve: &Curve, from: f64, to: f64, whole: f64, depth: u32) {
+        if !(whole.is_finite() && whole > 0.0) {
+            return;
+        }
+        let length = if matches!(curve, Curve::Line(_)) {
+            whole
+        } else {
+            let middle = (from + to) / 2.0;
+            let (left, right) = (curve.length(from, middle), curve.length(middle, to));
+            let tolerance = (whole * 1e-12).max(1e-6);
+            if depth < MAX_DEPTH && (left + right - whole).abs() > tolerance {
+                self.cut(index, curve, from, middle, left, depth + 1);
+                self.cut(index, curve, middle, to, right, depth + 1);
+                return;
+            }
+            left + right
+        };
+        self.pieces.push(Piece {
+            curve: index,
+            from,
+            to,
+            start: self.length,
+            length,
+        });
+        self.length += length;
+    }
+
+    /// The path's length, in its units: every subpath's.
+    pub(super) fn length(&self) -> f64 {
+        self.length
+    }
+
+    /// The point `distance` along the path, from 0 to its length, and its
+    /// tangent; `None` past either end, or on a path without length.
+    pub(super) fn at(&self, distance: f64) -> Option<Tangent> {
+        if !(0.0..=self.length).contains(&distance) {
+            return None;
+        }
+        let index = self
+            .pieces
+            .partition_point(|piece| piece.start + piece.length < distance)
+            .min(self.pieces.len().checked_sub(1)?);
+        let piece = self.pieces[index];
+        let curve = &self.curves[piece.curve];
+        let along = (distance - piece.start).clamp(0.0, piece.length);
+        let t = match curve {
+            Curve::Line(_) => piece.from + (piece.to - piece.from) * (along / piece.length),
+            _ => solve(curve, &piece, along),
+        };
+        let direction = curve.direction(t)?;
+        Some(Tangent {
+            point: curve.point(t),
+            x: direction.x,
+            y: direction.y,
+        })
+    }
+}
+
+/// Where on `curve`, within `piece`, the length from the piece's start is
+/// `along`: Newton's method on the rule's length, kept to a narrowing
+/// bracket, which it halves where a step would leave it.
+fn solve(curve: &Curve, piece: &Piece, along: f64) -> f64 {
+    let (mut low, mut high) = (piece.from, piece.to);
+    let mut t = piece.from + (piece.to - piece.from) * (along / piece.length);
+    let tolerance = (piece.length * 1e-12).max(1e-7);
+    for _ in 0..64 {
+        let error = curve.length(piece.from, t) - along;
+        if error.abs() <= tolerance {
+            break;
+        }
+        if error > 0.0 {
+            high = t;
+        } else {
+            low = t;
+        }
+        let speed = curve.derivative(t).length();
+        let step = t - error / speed;
+        t = if speed > 0.0 && step > low && step < high {
+            step
+        } else {
+            (low + high) / 2.0
+        };
+        if high - low <= f64::EPSILON * high.abs().max(1.0) {
+            break;
+        }
+    }
+    t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Curve, PathWalk};
+    use crate::scene::types::{PathCommand, Point};
+
+    const KAPPA: f64 = 0.552_284_749_830_793_4;
+
+    fn at(x: f64, y: f64) -> Point {
+        Point { x, y }
+    }
+
+    /// The circle of radius `r` about `(cx, cy)` as four cubic curves from its
+    /// leftmost point, clockwise on the page, as the canvas's 4-curve circles
+    /// run.
+    fn circle(cx: f64, cy: f64, r: f64) -> Vec<PathCommand> {
+        let k = KAPPA * r;
+        vec![
+            PathCommand::MoveTo(at(cx - r, cy)),
+            PathCommand::CubicTo(at(cx - r, cy - k), at(cx - k, cy - r), at(cx, cy - r)),
+            PathCommand::CubicTo(at(cx + k, cy - r), at(cx + r, cy - k), at(cx + r, cy)),
+            PathCommand::CubicTo(at(cx + r, cy + k), at(cx + k, cy + r), at(cx, cy + r)),
+            PathCommand::CubicTo(at(cx - k, cy + r), at(cx - r, cy + k), at(cx - r, cy)),
+            PathCommand::Close,
+        ]
+    }
+
+    /// The length of `curve` from the chords of 2^20 equal steps of its
+    /// parameter: a flattening fine enough to be within a nanometre on these
+    /// curves, which the walk does not use.
+    fn chords(curve: &Curve) -> f64 {
+        let steps = 1 << 20;
+        let mut last = curve.point(0.0);
+        let mut sum = 0.0;
+        for step in 1..=steps {
+            let next = curve.point(f64::from(step) / f64::from(steps));
+            sum += ((next.x - last.x).powi(2) + (next.y - last.y).powi(2)).sqrt();
+            last = next;
+        }
+        sum
+    }
+
+    #[test]
+    fn lines_and_subpaths_add_their_lengths_and_a_move_adds_nothing() {
+        let walk = PathWalk::new(&[
+            PathCommand::MoveTo(at(10.0, 50.0)),
+            PathCommand::LineTo(at(20.0, 50.0)),
+            PathCommand::MoveTo(at(10.0, 70.0)),
+            PathCommand::LineTo(at(40.0, 70.0)),
+        ]);
+        assert_eq!(walk.length(), 40.0);
+        // Text runs on from the end of the first subpath to the start of the
+        // second, as Chromium's `textPath` sets it.
+        let tangent = walk.at(11.25).unwrap();
+        assert_eq!(tangent.point, at(11.25, 70.0));
+        assert_eq!((tangent.x, tangent.y), (30.0, 0.0));
+        // Where they meet, the first's end.
+        assert_eq!(walk.at(10.0).unwrap().point, at(20.0, 50.0));
+        assert_eq!(walk.at(0.0).unwrap().point, at(10.0, 50.0));
+        assert_eq!(walk.at(40.0).unwrap().point, at(40.0, 70.0));
+        assert_eq!(walk.at(40.000_001), None);
+        assert_eq!(walk.at(-0.000_001), None);
+    }
+
+    #[test]
+    fn a_close_adds_the_line_back_to_its_subpath_s_start() {
+        let walk = PathWalk::new(&[
+            PathCommand::MoveTo(at(0.0, 0.0)),
+            PathCommand::LineTo(at(30.0, 0.0)),
+            PathCommand::LineTo(at(30.0, 40.0)),
+            PathCommand::Close,
+        ]);
+        assert_eq!(walk.length(), 120.0);
+        let tangent = walk.at(95.0).unwrap();
+        assert_eq!(tangent.point, at(15.0, 20.0));
+        assert_eq!((tangent.x, tangent.y), (-30.0, -40.0));
+    }
+
+    #[test]
+    fn a_path_without_length_has_no_point() {
+        for commands in [
+            vec![PathCommand::MoveTo(at(5.0, 5.0))],
+            vec![
+                PathCommand::MoveTo(at(5.0, 5.0)),
+                PathCommand::LineTo(at(5.0, 5.0)),
+                PathCommand::CubicTo(at(5.0, 5.0), at(5.0, 5.0), at(5.0, 5.0)),
+                PathCommand::Close,
+            ],
+            Vec::new(),
+        ] {
+            let walk = PathWalk::new(&commands);
+            assert_eq!(walk.length(), 0.0);
+            assert_eq!(walk.at(0.0), None);
+        }
+    }
+
+    /// A command before any move starts at (0, 0), as `paint::path_box`
+    /// reads it.
+    #[test]
+    fn a_path_without_a_first_move_starts_at_the_origin() {
+        let walk = PathWalk::new(&[PathCommand::LineTo(at(3.0, 4.0))]);
+        assert_eq!(walk.length(), 5.0);
+        assert_eq!(walk.at(2.5).unwrap().point, at(1.5, 2.0));
+    }
+
+    /// The four-curve circle of radius 20 mm is 125,681.34 µm long (2π r is
+    /// 125,663.71: the curves stray outside the circle by up to 0.027 % of
+    /// its radius; Chromium 156 measures 125,681.5), within a nanometre of
+    /// a flattening into 2^20 chords per curve; each point found lies on its
+    /// curve, at the distance asked.
+    #[test]
+    fn curves_are_measured_along_the_curve() {
+        let commands = circle(60_000.0, 60_000.0, 20_000.0);
+        let walk = PathWalk::new(&commands);
+        let reference: f64 = walk.curves.iter().map(chords).sum();
+        assert!(
+            (walk.length() - reference).abs() < 1e-3,
+            "{} against {reference}",
+            walk.length()
+        );
+        assert!(
+            (walk.length() - 125_681.336).abs() < 0.001,
+            "{}",
+            walk.length()
+        );
+        // A quadratic and a cubic with a cusp-like end, against chords.
+        for curve in [
+            Curve::Quad([at(0.0, 40_000.0), at(20_000.0, 0.0), at(40_000.0, 40_000.0)]),
+            Curve::Cubic([
+                at(0.0, 0.0),
+                at(0.0, 0.0),
+                at(30_000.0, 10_000.0),
+                at(10_000.0, -5_000.0),
+            ]),
+        ] {
+            let (start, control, end) = match curve {
+                Curve::Quad([a, b, c]) => (a, Some((b, b)), c),
+                Curve::Cubic([a, b, c, d]) => (a, Some((b, c)), d),
+                Curve::Line([a, b]) => (a, None, b),
+            };
+            let commands = match (curve, control) {
+                (Curve::Quad(_), Some((b, _))) => {
+                    vec![PathCommand::MoveTo(start), PathCommand::QuadTo(b, end)]
+                }
+                (_, Some((b, c))) => {
+                    vec![PathCommand::MoveTo(start), PathCommand::CubicTo(b, c, end)]
+                }
+                _ => unreachable!(),
+            };
+            let walk = PathWalk::new(&commands);
+            let reference = chords(&curve);
+            assert!(
+                (walk.length() - reference).abs() < 1e-3,
+                "{} against {reference}",
+                walk.length()
+            );
+            // Each point found lies at its distance from the start, measured
+            // by chords up to its parameter.
+            for step in 0..=20 {
+                let distance = walk.length() * f64::from(step) / 20.0;
+                let point = walk.at(distance).unwrap().point;
+                let t = find(&curve, point);
+                let near = curve.point(t);
+                assert!((near.x - point.x).abs() < 1e-6 && (near.y - point.y).abs() < 1e-6);
+                let partial = chords_to(&curve, t);
+                assert!(
+                    (partial - distance).abs() < 1e-3,
+                    "{partial} against {distance}"
+                );
+            }
+        }
+        // On the circle, the tangent at each point is square to its radius,
+        // within the four curves' own error, under a tenth of a degree.
+        let walk = PathWalk::new(&commands);
+        for step in 0..100 {
+            let distance = walk.length() * f64::from(step) / 100.0;
+            let tangent = walk.at(distance).unwrap();
+            let (rx, ry) = (tangent.point.x - 60_000.0, tangent.point.y - 60_000.0);
+            let cosine = (rx * tangent.x + ry * tangent.y)
+                / ((rx * rx + ry * ry).sqrt() * (tangent.x.powi(2) + tangent.y.powi(2)).sqrt());
+            assert!(cosine.abs() < 2e-3, "{cosine} at {distance}");
+        }
+    }
+
+    /// The parameter of `curve` whose point is `point`, by bisection on the
+    /// distance, for a curve that does not come back on itself.
+    fn find(curve: &Curve, point: Point) -> f64 {
+        let mut best = (f64::INFINITY, 0.0);
+        let steps = 1 << 16;
+        for step in 0..=steps {
+            let t = f64::from(step) / f64::from(steps);
+            let at = curve.point(t);
+            let distance = (at.x - point.x).powi(2) + (at.y - point.y).powi(2);
+            if distance < best.0 {
+                best = (distance, t);
+            }
+        }
+        let (mut low, mut high) = (
+            (best.1 - 1.0 / f64::from(steps)).max(0.0),
+            (best.1 + 1.0 / f64::from(steps)).min(1.0),
+        );
+        for _ in 0..80 {
+            let a = low + (high - low) / 3.0;
+            let b = high - (high - low) / 3.0;
+            let da = (curve.point(a).x - point.x).powi(2) + (curve.point(a).y - point.y).powi(2);
+            let db = (curve.point(b).x - point.x).powi(2) + (curve.point(b).y - point.y).powi(2);
+            if da < db {
+                high = b;
+            } else {
+                low = a;
+            }
+        }
+        (low + high) / 2.0
+    }
+
+    /// The length of `curve` up to `t`, from 2^20 chords.
+    fn chords_to(curve: &Curve, t: f64) -> f64 {
+        let steps = 1 << 20;
+        let mut last = curve.point(0.0);
+        let mut sum = 0.0;
+        for step in 1..=steps {
+            let next = curve.point(t * f64::from(step) / f64::from(steps));
+            sum += ((next.x - last.x).powi(2) + (next.y - last.y).powi(2)).sqrt();
+            last = next;
+        }
+        sum
+    }
+
+    /// Where a curve's derivative is zero, its direction is the next
+    /// derivative's: a cubic whose first control point lies on its start
+    /// leaves towards its second.
+    #[test]
+    fn a_zero_derivative_takes_the_next_one_s_direction() {
+        let curve = Curve::Cubic([at(0.0, 0.0), at(0.0, 0.0), at(10.0, 0.0), at(10.0, 10.0)]);
+        let direction = curve.direction(0.0).unwrap();
+        assert!(direction.x > 0.0 && direction.y == 0.0, "{direction:?}");
+        let curve = Curve::Cubic([at(0.0, 0.0), at(0.0, 0.0), at(0.0, 0.0), at(0.0, 10.0)]);
+        let direction = curve.direction(0.0).unwrap();
+        assert!(direction.x == 0.0 && direction.y > 0.0, "{direction:?}");
+        let point = Curve::Quad([at(1.0, 1.0), at(1.0, 1.0), at(1.0, 1.0)]);
+        assert_eq!(point.direction(0.5), None);
+    }
+}

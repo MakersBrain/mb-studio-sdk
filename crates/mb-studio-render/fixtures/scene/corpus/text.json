@@ -34,7 +34,7 @@
         },
         {
           "element": 9,
-          "code": "scene.text_path_pending"
+          "code": "layout.bitmap_pending"
         },
         {
           "element": 11,
@@ -245,6 +245,13 @@
           {
             "type": "group",
             "element": 9,
+            "clip": {
+              "kind": "rect",
+              "x": 2000.0,
+              "y": 40000.0,
+              "width": 40000.0,
+              "height": 6000.0
+            },
             "items": []
           },
           {

@@ -46,6 +46,7 @@ exclude = [
     "/src/layout/",
     "/src/scene/build/text.rs",
     "/src/scene/glyphs.rs",
+    "/src/scene/walk.rs",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
     "/tests/layout.rs",

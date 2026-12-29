@@ -1063,6 +1063,19 @@ pub struct Glyph {
     /// runs from its cluster to the next greater cluster of the run, else to
     /// the end of the run's text.
     pub cluster: u32,
+    /// How far the glyph turns about its origin, in millidegrees clockwise
+    /// on the page, from 0 to 359,999: the tangent of the path a frame's
+    /// text is set along (story E4-13), else 0, which the JSON form leaves
+    /// out. Its baseline runs along the direction it turns to, and its
+    /// slant leans along that baseline.
+    #[serde(default, skip_serializing_if = "is_zero_rotation")]
+    pub rotation: i64,
+}
+
+// serde's `skip_serializing_if` passes a reference.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero_rotation(value: &i64) -> bool {
+    *value == 0
 }
 
 /// Characters of the built-in 8x8 bitmap face, laid out in whole dots as v5

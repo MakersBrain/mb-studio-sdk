@@ -73,8 +73,9 @@ impl Layout {
 
 /// The sine and cosine of an angle in millidegrees, clockwise on the page,
 /// exact at each quarter turn, with libm's sines and cosines otherwise, so
-/// that a native build and the WebAssembly engine lay a gradient out alike.
-fn sin_cos(millidegrees: i64) -> (f64, f64) {
+/// that a native build and the WebAssembly engine lay a gradient out, and
+/// turn a glyph along a path (story E4-13), alike.
+pub(super) fn sin_cos(millidegrees: i64) -> (f64, f64) {
     match millidegrees.rem_euclid(360_000) {
         0 => (0.0, 1.0),
         90_000 => (1.0, 0.0),
