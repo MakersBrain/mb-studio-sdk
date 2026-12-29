@@ -101,15 +101,19 @@ The data of `tests/layout_frame.rs` (story E4-10), the frames that
 `layout::layout_frame` lays a story out in.
 
 - `frames/document.json` is a valid v6 document (package container) of one
-  210 x 120 mm page with 19 text frames, each with its own story in the
+  210 x 120 mm page with 20 text frames, each with its own story in the
   two faces above: every overflow mode at every vertical alignment (frame
   ids `<overflow>-<verticalAlign>`, such as `clip-middle`), with three
   lines of runs in the no-wrap, clip and shrink-to-fit frames, a justified
   sentence in the word-wrap frames and the auto-height frames (these with
-  a 1.5 mm inset), and four more: `shrink-to-fit-fits`, which fits at
-  1000; `word-wrap-inset`, with a 2 mm inset; and `clip-inset-past-middle`
+  a 1.5 mm inset), and five more: `shrink-to-fit-fits`, which fits at
+  1000; `word-wrap-inset`, with a 2 mm inset; `clip-inset-past-middle`
   and `word-wrap-inset-past-middle`, whose 4 mm inset is more than half
-  their 6 mm width, so their content box is 0 wide.
+  their 6 mm width, so their content box is 0 wide; and
+  `shrink-to-fit-height`, "Mug" at 4 mm with a line height of 1200 in a
+  30 x 4 mm frame, bound by its height, which fits at 1000 because one
+  line fits by its size, not its 4.8 mm line box (decision 16 of the E4
+  stories).
 - `frames/layouts.json` holds each frame's layout, one frame per line, in
   page order: its content box (`[x, y, width, height]` from the frame's
   top-left corner), the `top` of its first line in the content box, the
@@ -139,6 +143,14 @@ shows in `layouts.json` first, and in the scene fixture only through it.
 
 ### Shrink-to-fit against v5
 
+A shrink-to-fit story fits its content box (decision 16 of the E4
+stories) when every line is as narrow as the box, no line after the first
+has its baseline below it, and its text height is as short as it: from
+the top of the first line's text to the lowest bottom of any line's text,
+a line's text being its largest size tall and centred in its line box.
+One line so fits by its size, as v5's `text_embedded` and the canvas fit
+it; v5's text with runs (`runs.rs`) fits whole line boxes instead.
+
 `frames/shrink-v5.json` compares E4-10's scale with v5's dot stepping on
 S2's 45 shrink-to-fit frames (from `s2/frames-200.json`), one frame per
 line, as the unit test `layout::shrink_v5` (feature `v5` too) computes
@@ -147,12 +159,19 @@ height and what binds it; v5's start and fitted size in dots at 203 dpi
 (`text_embedded`'s loop, which starts at the size in dots or the box's
 height if smaller, and steps down one dot while the advance is wider than
 the box or the size taller than it), its size in micrometres and what
-binds it; S2's closed-form
-scale; and v5's size over E4-10's. The test checks what follows and
+binds it; S2's closed-form scale; and v5's size over E4-10's. Nine rows
+marked `"set": "height"` follow S2's: "Mug" in 30 x 4 mm, "4.50" in 40 x
+9 mm and "SALE" in 50 x 10 mm, in DejaVu Sans Book at 1.5 times the box's
+height, each at a line height of 1000, 1100 and 1200
+(`lineHeightPermille`). The test checks what follows and
 `UPDATE_LAYOUT=1` rewrites the file.
 
-- Both shrink the same 24 frames, each for its width; no frame binds on
-  height in either, and the other 21 fit at 1000 in both.
+- Both shrink the same 24 of S2's frames, each for its width; none binds
+  on height in either, and the other 21 fit at 1000 in both.
+- The nine frames bound by their height shrink to the box's height in
+  both, at every line height: E4-10 at 666 permille, its size 0.999 of
+  the box's height, and v5 to the box's height in dots, 1.002 of
+  E4-10's, within one dot.
 - E4-10's permille is S2's closed-form scale rounded down to a permille
   in every frame (439 for label-0's 0.43937): one line per paragraph, the
   width scales with the size, so the bisection lands on the closed form.

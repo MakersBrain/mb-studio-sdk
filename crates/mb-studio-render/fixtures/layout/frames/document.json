@@ -287,6 +287,20 @@
           "verticalAlign": "top",
           "inset": 4000,
           "story": "s-word-wrap-inset-past-middle"
+        },
+        {
+          "id": "shrink-to-fit-height",
+          "type": "text",
+          "name": "shrink-to-fit bound by its height",
+          "transform": {
+            "x": 128000,
+            "y": 82000,
+            "width": 30000,
+            "height": 4000
+          },
+          "overflow": "shrink-to-fit",
+          "verticalAlign": "top",
+          "story": "s-shrink-to-fit-height"
         }
       ]
     }
@@ -560,6 +574,16 @@
       "defaults": {
         "font": "f700",
         "size": 5000,
+        "align": "left",
+        "lineHeight": 1200
+      },
+      "text": "Mug"
+    },
+    {
+      "id": "s-shrink-to-fit-height",
+      "defaults": {
+        "font": "f700",
+        "size": 4000,
         "align": "left",
         "lineHeight": 1200
       },
