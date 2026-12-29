@@ -367,16 +367,21 @@ fn the_scene_builds_a_page_the_projection_refuses() {
 
 #[test]
 fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
+    // The label's title, element 2, is in the bitmap face, which the scene
+    // draws (story E4-11), as it draws the QR code and the barcode after it
+    // (story E4-08): nothing is pending.
     let document = validated(read_value("label-thermal.json"));
-    // The title is element 2, a text frame; the QR code and the barcode
-    // follow it, and are drawn (story E4-08).
-    let error = build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
+    build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+    // The price tags' name and price, elements 0 and 1, are text frames in
+    // an outline face; the barcode follows them, and is drawn.
+    let document = validated(read_value("price-tags-batch.json"));
+    let error = build_page_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap_err();
     assert_eq!(
         error,
         SceneError {
             code: SceneErrorCode::TextPending,
             page: Some(0),
-            element: Some(2),
+            element: Some(0),
             dots: None,
         }
     );
@@ -384,21 +389,27 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
     assert!(error.code.is_pending());
     assert_eq!(
         error.to_string(),
-        "scene.text_pending: The scene does not draw text yet. (page 0, element 2)"
+        "scene.text_pending: The scene does not draw text yet. (page 0, element 0)"
     );
     let (scene, pending) =
-        build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap();
     let codes: Vec<_> = pending
         .iter()
         .map(|error| (error.element.unwrap(), error.code))
         .collect();
-    assert_eq!(codes, [(2, SceneErrorCode::TextPending)]);
+    assert_eq!(
+        codes,
+        [
+            (0, SceneErrorCode::TextPending),
+            (1, SceneErrorCode::TextPending)
+        ]
+    );
     // Each undrawn element keeps its group, empty, in paint order.
     let groups = groups(&scene);
     let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
-    assert_eq!(elements, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
-    assert!(groups[2].items.is_empty());
-    assert!(groups[3..].iter().all(|group| group.items.len() == 1));
+    assert_eq!(elements, [Some(0), Some(1), Some(2)]);
+    assert!(groups[..2].iter().all(|group| group.items.is_empty()));
+    assert_eq!(groups[2].items.len(), 1);
 
     // The sampler's front page has a placed SVG and a polygon, which the
     // scene draws (stories E4-07 and E4-05): nothing is pending.
@@ -1161,10 +1172,13 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
     let options = SceneOptions::default();
     let (scene, pending) = build_page_partial(&document, "p1", &profile, &options).unwrap();
     assert_eq!(scene.dpi, Some(300));
-    // The title; the QR code and the barcode are drawn (story E4-08).
-    assert_eq!(pending.len(), 1);
-    let error = build_page(&document, "p1", &profile, &options).unwrap_err();
-    assert_eq!(error.code, SceneErrorCode::TextPending);
+    // The title is drawn in the bitmap face at 300 dpi (story E4-11), the
+    // QR code and the barcode on its dots (story E4-08).
+    assert!(pending.is_empty());
+    assert_eq!(
+        build_page(&document, "p1", &profile, &options).unwrap(),
+        scene
+    );
     // Its printable bounds are held to the page too.
     changed["media"]["printableBounds"] = json!({"x": 0, "y": 0, "width": 50001, "height": 30000});
     let profile = serde_json::from_value(changed).unwrap();

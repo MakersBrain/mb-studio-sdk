@@ -1,0 +1,518 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Story E4-11 in the scene: a text frame whose every run is in the built-in
+//! bitmap face becomes [`BitmapText`] items on the scene's dots, which give
+//! the dots v5 prints for it. `tests/scene_corpus.rs` holds the goldens'
+//! text to v5's dots; this test holds the label of `fixtures/v6/valid` and a
+//! sampler of every setting the face reads to them, and checks what the
+//! projection cannot hand v5: the inset, a paragraph's own settings, a
+//! scene without a dpi and a story that mixes faces.
+#![cfg(all(feature = "model", feature = "v5"))]
+
+mod scene_support;
+
+use std::path::Path;
+
+use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
+use mb_studio_render::scene::{
+    BitmapCell, BitmapText, Colour, DotClip, DotRect, PageScene, SceneErrorCode, SceneOptions,
+    build_page_by_id, build_page_partial_by_id,
+};
+use serde_json::{Value, json};
+
+use scene_support::text::against_v5::differences;
+use scene_support::text::bitmap_texts;
+
+fn read_value(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/v6/valid")
+        .join(name);
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn validated(value: Value) -> StudioDocument {
+    validate_value(value, Container::Flat, &DocumentLimits::default())
+        .unwrap_or_else(|errors| panic!("{errors:?}"))
+}
+
+/// A 203 dpi thermal page 100 by 80 mm holding a text frame per entry of
+/// `frames`: its box, its overflow, its vertical alignment and its story's
+/// defaults, text and runs (`null` for none), each frame's other fields
+/// from `extra`.
+fn document(frames: &[(Value, &str, &str, Value, &str, Value)], extra: &[Value]) -> Value {
+    let mut elements = Vec::new();
+    let mut stories = Vec::new();
+    for (index, (transform, overflow, vertical, defaults, text, runs)) in frames.iter().enumerate()
+    {
+        let mut element = json!({
+            "id": format!("t{index}"),
+            "type": "text",
+            "transform": transform,
+            "story": format!("s{index}"),
+            "overflow": overflow,
+            "verticalAlign": vertical,
+        });
+        if let Some(Value::Object(fields)) = extra.get(index) {
+            for (key, value) in fields {
+                element[key] = value.clone();
+            }
+        }
+        elements.push(element);
+        let mut merged = json!({ "font": "f-builtin", "size": 3000 });
+        for (key, value) in defaults.as_object().unwrap() {
+            merged[key] = value.clone();
+        }
+        let mut story = json!({ "id": format!("s{index}"), "defaults": merged, "text": text });
+        if !runs.is_null() {
+            story["runs"] = runs.clone();
+        }
+        stories.push(story);
+    }
+    json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "bitmap-sampler",
+        "title": "Bitmap sampler",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": { "unit": "mm" },
+        "pages": [{ "id": "p1", "size": { "width": 100000, "height": 80000 }, "elements": elements }],
+        "stories": stories,
+        "fonts": [
+            {
+                "id": "f-builtin", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+                "source": { "builtin": "bitmap-8x8" },
+            },
+        ],
+        "outputs": [
+            {
+                "id": "o-thermal", "name": "Thermal", "kind": "thermal", "colour": { "space": "mono" }, "dpi": 203,
+                "raster": { "dither": "threshold", "threshold": 128 },
+                "printer": { "model": "m110" },
+            },
+            { "id": "o-pdf", "name": "PDF", "kind": "pdf", "colour": { "space": "srgb" } },
+        ],
+    })
+}
+
+fn at(x: i64, y: i64, width: i64, height: i64) -> Value {
+    json!({ "x": x, "y": y, "width": width, "height": height })
+}
+
+/// Every setting the bitmap face reads, in frames the projection hands v5.
+fn sampler() -> Value {
+    let wrap = "Words that wrap over lines,\nwith a line feed and a verylongwordthatbreaks.";
+    let frames = vec![
+        // Text without runs: v5's `text`.
+        (
+            at(2000, 2000, 30000, 6000),
+            "no-wrap",
+            "top",
+            json!({}),
+            "No wrap: the cells past the box are lost\nwith the line feed",
+            Value::Null,
+        ),
+        (
+            at(34000, 2000, 30000, 14000),
+            "word-wrap",
+            "middle",
+            json!({
+                "align": "center", "letterSpacing": 200, "lineHeight": 1500, "italic": true,
+                "underline": true, "color": "#555555",
+            }),
+            wrap,
+            Value::Null,
+        ),
+        (
+            at(66000, 2000, 30000, 7000),
+            "word-wrap",
+            "bottom",
+            json!({ "align": "right", "size": 2500 }),
+            wrap,
+            Value::Null,
+        ),
+        (
+            at(2000, 10000, 30000, 2000),
+            "shrink-to-fit",
+            "middle",
+            json!({ "size": 6000, "align": "center" }),
+            "Shrunk to fit its box",
+            Value::Null,
+        ),
+        (
+            at(2000, 14000, 30000, 3000),
+            "clip",
+            "top",
+            json!({ "letterSpacing": -300, "italic": true }),
+            "Clip, letters overlapping",
+            Value::Null,
+        ),
+        (
+            at(66000, 12000, 30000, 4000),
+            "auto-height",
+            "middle",
+            json!({ "size": 2000 }),
+            wrap,
+            Value::Null,
+        ),
+        (
+            at(2000, 20000, 30000, 6000),
+            "no-wrap",
+            "middle",
+            json!({ "align": "center" }),
+            "Caf\u{e9} \u{d7} 3, no glyph",
+            Value::Null,
+        ),
+        // Text with runs: v5's `runs.rs`.
+        (
+            at(34000, 20000, 30000, 12000),
+            "shrink-to-fit",
+            "middle",
+            json!({ "align": "center", "lineHeight": 1100, "size": 5000 }),
+            "Speckled mug\nStoneware, 350 ml, and more",
+            json!([
+                { "text": "Speckled " },
+                { "text": "mug", "color": "#808080", "underline": true },
+                { "text": "\nStoneware, 350 ml", "size": 3000, "italic": true },
+                { "text": ", and more", "size": 3000, "letterSpacing": 300, "color": "#ff0000" },
+            ]),
+        ),
+        (
+            at(66000, 20000, 30000, 16000),
+            "word-wrap",
+            "top",
+            json!({ "align": "right", "lineHeight": 1300 }),
+            "Runs that wrap   with spaces\n\nafter an empty paragraph, averyveryverylongword",
+            json!([
+                { "text": "Runs that wrap   " },
+                { "text": "with spaces\n\nafter", "size": 4000, "underline": true },
+                { "text": " an empty paragraph, averyveryverylongword", "italic": true },
+            ]),
+        ),
+        (
+            at(2000, 30000, 30000, 6000),
+            "auto-height",
+            "bottom",
+            json!({ "letterSpacing": 100 }),
+            "Auto height runs over the box, which v5 does not clip below",
+            json!([
+                { "text": "Auto height runs over the box, ", "size": 4000 },
+                { "text": "which v5 does not clip below", "color": "#404040" },
+            ]),
+        ),
+        (
+            at(34000, 36000, 30000, 4000),
+            "clip",
+            "middle",
+            json!({ "italic": true, "letterSpacing": -1200, "size": 4000 }),
+            "ABCDEF",
+            json!([
+                { "text": "AB" },
+                { "text": "CD", "color": "#808080" },
+                { "text": "EF", "color": "#000000" },
+            ]),
+        ),
+        (
+            at(66000, 40000, 30000, 10000),
+            "no-wrap",
+            "bottom",
+            json!({}),
+            "First line\nSecond, larger\nThird",
+            json!([
+                { "text": "First line\n" },
+                { "text": "Second, larger", "size": 5000 },
+                { "text": "\nThird" },
+            ]),
+        ),
+        (
+            at(2000, 40000, 30000, 8000),
+            "word-wrap",
+            "top",
+            json!({ "size": 4000 }),
+            "Translucent text at half opacity",
+            Value::Null,
+        ),
+    ];
+    let mut extra = vec![json!({}); frames.len()];
+    extra[12] = json!({ "opacity": 500 });
+    document(&frames, &extra)
+}
+
+/// The label of `fixtures/v6/valid` and the sampler: their text, drawn from
+/// the scene over the blank page v5 prints, gives the dots v5 prints.
+#[test]
+fn bitmap_text_prints_v5_s_dots() {
+    for (name, value, page, profile) in [
+        (
+            "label-thermal",
+            read_value("label-thermal.json"),
+            "p1",
+            "o-m110",
+        ),
+        ("sampler", sampler(), "p1", "o-thermal"),
+    ] {
+        let document = validated(value);
+        let (dots, scene, inked) = differences(&document, page, profile);
+        assert!(inked > 0, "{name}");
+        assert!(!bitmap_texts(&scene).is_empty(), "{name}");
+        assert!(
+            dots.is_empty(),
+            "{name}: {} dots differ, first {:?}",
+            dots.len(),
+            &dots[..dots.len().min(5)]
+        );
+    }
+}
+
+/// The sampler's items: one per colour, scale and slant of each frame's
+/// lines, in v5's passes, each clipped to its content box in dots, and
+/// unclipped below in an `auto-height` frame.
+#[test]
+fn bitmap_text_items_carry_their_scale_slant_rules_and_clip() {
+    let document = validated(sampler());
+    let scene = build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+    let texts = bitmap_texts(&scene);
+    let of = |element: usize| -> Vec<&BitmapText> {
+        texts
+            .iter()
+            .filter(|(index, _)| *index == element)
+            .map(|(_, text)| *text)
+            .collect()
+    };
+    // A dot at 203 dpi.
+    assert!(texts.iter().all(|(_, text)| text.dot == 125.123));
+    // Word wrap, italic and underlined, in one grey: one item; 3 mm is 24
+    // dots, a scale of 3.
+    let [wrapped] = of(1)[..] else {
+        panic!("{:?}", of(1))
+    };
+    assert_eq!((wrapped.scale, wrapped.slant), (3, 213));
+    assert_eq!(wrapped.colour, Colour::from_hex("#555555").unwrap());
+    assert!(!wrapped.rules.is_empty());
+    let clip = wrapped.clip.unwrap();
+    assert!(clip.height.is_some());
+    // Shrink-to-fit without runs: 6 mm is 48 dots, a scale of 6, shrunk
+    // until its 21 cells fit 30 mm, 240 dots, on one line: a scale of 1.
+    let [shrunk] = of(3)[..] else {
+        panic!("{:?}", of(3))
+    };
+    assert_eq!(shrunk.scale, 1);
+    // Auto-height: not clipped below.
+    for text in of(5).into_iter().chain(of(9)) {
+        assert_eq!(text.clip.unwrap().height, None);
+    }
+    // The runs of different greys, overlapping: black then grey, v5's
+    // passes in order of first use, the third run joining the first pass.
+    let passes: Vec<String> = of(10).iter().map(|text| text.colour.hex()).collect();
+    assert_eq!(passes, ["#000000", "#808080"]);
+    // The translucent frame's alpha.
+    assert!(of(12).iter().all(|text| text.alpha == 500));
+    // Every scene reads back from its JSON form.
+    assert_eq!(PageScene::from_json(&scene.to_json()).unwrap(), scene);
+}
+
+/// The inset, which the projection refuses, shrinks the box the face is
+/// laid out in: a frame with an inset draws what a frame of its content box
+/// draws.
+#[test]
+fn the_inset_lays_the_face_out_in_the_content_box() {
+    let frames = |box_: Value, inset: i64| {
+        let frames = vec![(
+            box_,
+            "word-wrap",
+            "middle",
+            json!({ "align": "center" }),
+            "Inset words that wrap in the content box",
+            Value::Null,
+        )];
+        validated(document(&frames, &[json!({ "inset": inset })]))
+    };
+    let items = |document: &StudioDocument| {
+        let scene =
+            build_page_by_id(document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+        bitmap_texts(&scene)
+            .into_iter()
+            .map(|(_, text)| text.clone())
+            .collect::<Vec<_>>()
+    };
+    let inset = items(&frames(at(10000, 10000, 30000, 12000), 2000));
+    let content = items(&frames(at(12000, 12000, 26000, 8000), 0));
+    assert!(!inset.is_empty());
+    assert_eq!(inset, content);
+}
+
+/// A paragraph's own alignment, which v5 could not hold, sets the lines of
+/// a story with runs: here the second paragraph ends on the box's right.
+#[test]
+fn a_paragraph_s_own_alignment_sets_its_lines() {
+    let frames = vec![(
+        at(10000, 10000, 40000, 12000),
+        "no-wrap",
+        "top",
+        json!({}),
+        "Left\nRight",
+        json!([{ "text": "Left\nRight" }]),
+    )];
+    let mut value = document(&frames, &[]);
+    value["stories"][0]["paragraphs"] = json!([{}, { "align": "right" }]);
+    let document = validated(value);
+    let scene = build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+    let [(_, text)] = bitmap_texts(&scene)[..] else {
+        panic!("one item");
+    };
+    let clip = text.clip.unwrap();
+    let cells: Vec<&BitmapCell> = text.cells.iter().collect();
+    // `Left`, then `Right`: 3 mm is 24 dots, a scale of 3, cells of 24.
+    assert_eq!(cells.len(), 9);
+    assert_eq!(cells[0].x, clip.x);
+    assert_eq!(cells[8].x + 24, clip.x + clip.width);
+}
+
+/// Without a dpi, the face cannot be laid out: the page is refused with its
+/// own code, not as pending; a dpi given for the profile draws it.
+#[test]
+fn bitmap_text_needs_the_scene_s_dpi() {
+    let document = validated(sampler());
+    let error =
+        build_page_partial_by_id(&document, "p1", "o-pdf", &SceneOptions::default()).unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::BitmapNoDpi);
+    assert_eq!(error.code.as_str(), "scene.bitmap_no_dpi");
+    assert!(!error.code.is_pending());
+    assert_eq!(error.element, Some(0));
+    let thermal = build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+    let pdf = build_page_by_id(
+        &document,
+        "p1",
+        "o-pdf",
+        &SceneOptions {
+            dpi: Some(203),
+            ..SceneOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(bitmap_texts(&pdf), bitmap_texts(&thermal));
+}
+
+/// A story that mixes the bitmap face with an outline face is not drawn
+/// yet: it is pending, as text in an outline face.
+#[test]
+fn a_story_that_mixes_faces_is_pending() {
+    let frames = vec![(
+        at(10000, 10000, 40000, 12000),
+        "no-wrap",
+        "top",
+        json!({}),
+        "Bitmap and outline",
+        json!([{ "text": "Bitmap and " }, { "text": "outline", "font": "f-outline" }]),
+    )];
+    let mut value = document(&frames, &[]);
+    let label = read_value("leaflet-a5.json");
+    let face = label["fonts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|font| font["id"] == "f-sans")
+        .unwrap()
+        .clone();
+    let sha256 = face["source"]["resource"].clone();
+    let mut face = face;
+    face["id"] = json!("f-outline");
+    value["fonts"].as_array_mut().unwrap().push(face);
+    value["resources"] = json!(
+        label["resources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|resource| resource["sha256"] == sha256)
+            .cloned()
+            .collect::<Vec<_>>()
+    );
+    let document = validated(value);
+    let (_, pending) =
+        build_page_partial_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+    let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
+    assert_eq!(codes, [SceneErrorCode::TextPending]);
+}
+
+fn text(cells: Vec<BitmapCell>, slant: u16, clip: Option<DotClip>) -> BitmapText {
+    BitmapText {
+        dot: 125.123,
+        scale: 2,
+        colour: Colour::from_hex("#000000").unwrap(),
+        slant,
+        cells,
+        rules: vec![DotRect {
+            x: 0,
+            y: 16,
+            width: 40,
+            height: 2,
+        }],
+        clip,
+        alpha: 1000,
+    }
+}
+
+/// [`BitmapText::rectangles`]: each row's touching bits one rectangle, or a
+/// row of dots each with a slant, clipped.
+#[test]
+fn rectangles_are_the_lit_dots_clipped() {
+    // An `L`: the left column of rows 0 to 6, then the whole bottom row.
+    let mut rows = [0b0000_0001u8; 8];
+    rows[7] = 0b1111_1111;
+    let cell = BitmapCell { x: 10, y: 0, rows };
+    let upright = text(vec![cell], 0, None).rectangles();
+    assert_eq!(upright.len(), 9);
+    assert_eq!(
+        upright[0],
+        DotRect {
+            x: 10,
+            y: 0,
+            width: 2,
+            height: 2
+        }
+    );
+    assert_eq!(
+        upright[7],
+        DotRect {
+            x: 10,
+            y: 14,
+            width: 16,
+            height: 2
+        }
+    );
+    // Slanted: a row of dots each, the top one 16 dots above the baseline
+    // shifted by 16 x 213 / 1000, 3 dots.
+    let slanted = text(vec![cell], 213, None).rectangles();
+    assert_eq!(slanted.len(), 17);
+    assert_eq!(
+        slanted[0],
+        DotRect {
+            x: 13,
+            y: 0,
+            width: 2,
+            height: 1
+        }
+    );
+    // Clipped to dots 12 to 20 across and 4 to 15 down: the column and the
+    // rule are cut away, the bottom row is cut to 8 dots and 1 row.
+    let clip = DotClip {
+        x: 12,
+        y: 4,
+        width: 8,
+        height: Some(11),
+    };
+    assert_eq!(
+        text(vec![cell], 0, Some(clip)).rectangles(),
+        [DotRect {
+            x: 12,
+            y: 14,
+            width: 8,
+            height: 1
+        }]
+    );
+    // A glyph far taller than its clip visits only the clip's rows.
+    let huge = BitmapText {
+        scale: 1_000_000,
+        ..text(vec![cell], 213, Some(clip))
+    };
+    assert!(huge.rectangles().len() <= 11 * 8 + 1);
+}

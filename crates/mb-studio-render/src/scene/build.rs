@@ -4,15 +4,19 @@
 
 use std::collections::HashMap;
 
+use crate::bitmap::frame::StoryFaces;
+use crate::bitmap::{Align, Overflow};
+use crate::model::Story;
 use crate::model::generated::{
     Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
-    ElementOverflow, ElementSymbology, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
-    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
-    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
-    Transform as DocumentTransform,
+    ElementOverflow, ElementSymbology, ElementVerticalAlign, OutputProfile, Page, PageTrimShape,
+    Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand, PathGenerator,
+    RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin,
+    StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
 };
 use crate::store::ResourceStore;
 
+use super::bitmap;
 use super::code::{self, Ink, Placed, Refusal};
 use super::error::{SceneError, SceneErrorCode};
 use super::media::Media;
@@ -848,6 +852,51 @@ impl<'d> Builder<'d> {
             Element::Text { path: Some(_), .. } => {
                 self.pending(index, SceneErrorCode::TextPathPending)?
             }
+            // A frame whose every run is in the bitmap face, in whole dots
+            // (story E4-11).
+            Element::Text {
+                story,
+                inset,
+                overflow,
+                vertical_align,
+                ..
+            } if self.bitmap_story(story.as_str()).is_some() => {
+                let story = self
+                    .bitmap_story(story.as_str())
+                    .ok_or(self.error(SceneErrorCode::Reference, at))?;
+                let dpi = self
+                    .dpi
+                    .ok_or(self.error(SceneErrorCode::BitmapNoDpi, at))?;
+                let colours = self.text_colours(story, at)?;
+                let inset = inset.0.max(0);
+                let inside = |length: u64| {
+                    length.saturating_sub(u64::try_from(inset).unwrap_or(0).saturating_mul(2))
+                };
+                let content = Placed {
+                    x: i128::from(origin[0]) + i128::from(transform.x.0) + i128::from(inset),
+                    y: i128::from(origin[1]) + i128::from(transform.y.0) + i128::from(inset),
+                    width: inside(transform.width.0.get()),
+                    height: inside(transform.height.0.get()),
+                    bounds,
+                    turned: millidegrees != 0,
+                };
+                let frame = bitmap::TextFrame {
+                    content: &content,
+                    overflow: match overflow {
+                        ElementOverflow::NoWrap => Overflow::NoWrap,
+                        ElementOverflow::WordWrap => Overflow::WordWrap,
+                        ElementOverflow::Clip => Overflow::Clip,
+                        ElementOverflow::ShrinkToFit => Overflow::ShrinkToFit,
+                        ElementOverflow::AutoHeight => Overflow::AutoHeight,
+                    },
+                    vertical: match vertical_align {
+                        ElementVerticalAlign::Top => Align::Start,
+                        ElementVerticalAlign::Middle => Align::Middle,
+                        ElementVerticalAlign::Bottom => Align::End,
+                    },
+                };
+                bitmap::text(story, &frame, dpi, &colours, alpha).ok_or(out_of_range)?
+            }
             Element::Text { overflow, .. } => {
                 // Lines that overflow a `clip` frame are drawn clipped to it
                 // (story E4-10).
@@ -860,6 +909,40 @@ impl<'d> Builder<'d> {
             Element::Group { .. } => Vec::new(),
         };
         Ok(group)
+    }
+
+    /// The story `id` when every run of it is in the bitmap face, which the
+    /// scene draws in whole dots (story E4-11).
+    fn bitmap_story(&self, id: &str) -> Option<&'d Story> {
+        let story = self
+            .document
+            .stories
+            .iter()
+            .find(|candidate| candidate.id.as_str() == id)?;
+        (crate::bitmap::frame::story_faces(story, &self.document.fonts) == Ok(StoryFaces::Bitmap))
+            .then_some(story)
+    }
+
+    /// The colour of each of a story's runs, its own or the defaults', or of
+    /// a story without runs its defaults': black when there is none, as v5
+    /// draws it.
+    fn text_colours(&self, story: &Story, at: Option<usize>) -> Result<Vec<Colour>, SceneError> {
+        let colour = |colour: Option<&ColorRef>| match colour {
+            Some(colour) => self.colour(colour, at),
+            None => Ok(Colour {
+                rgba: [0, 0, 0, 255],
+                spot: None,
+            }),
+        };
+        let defaults = story.defaults.color.as_ref();
+        if story.runs.is_empty() {
+            return Ok(vec![colour(defaults)?]);
+        }
+        story
+            .runs
+            .iter()
+            .map(|run| colour(run.color.as_ref().or(defaults)))
+            .collect()
     }
 
     /// The colour and alpha of a barcode's or a QR code's items: its colour,

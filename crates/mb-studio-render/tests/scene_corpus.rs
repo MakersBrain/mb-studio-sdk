@@ -81,10 +81,12 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
         };
         drawn.push((id(group), group.locked));
         for item in &group.items {
-            let Item::Shape(shape) = item else {
-                panic!("not a shape: {item:?}");
+            let alpha = match item {
+                Item::Shape(shape) => shape.alpha,
+                Item::BitmapText(text) => text.alpha,
+                _ => panic!("neither a shape nor bitmap text: {item:?}"),
             };
-            alphas.push((id(group), shape.alpha));
+            alphas.push((id(group), alpha));
         }
     }
     let alphas: Vec<(&str, u16)> = alphas
@@ -98,10 +100,15 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
             ("outer-rect", 800),
             // 600 x 500 / 1000 = 300, then 300 x 800 / 1000.
             ("inner-ellipse", 240),
+            // 1000 x 500 / 1000 = 500, then 500 x 800 / 1000 (story E4-11).
+            ("inner-text", 400),
             ("first", 1000),
             ("between", 1000),
             ("last", 1000),
             ("locked-child", 1000),
+            ("locked-locked", 1000),
+            ("zone-inherits", 1000),
+            ("zone-own", 1000),
         ]
     );
     let drawn: Vec<(&str, bool)> = drawn
@@ -123,8 +130,8 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
             ("zone-own", false),
         ]
     );
-    // The texts are drawn by stories E4-11 and E4-12.
-    assert_eq!(pending.len(), 4);
+    // The texts, all in the bitmap face, are drawn (story E4-11).
+    assert!(pending.is_empty(), "{pending:?}");
     // No group item has an opacity, in the scene's JSON form either.
     fn no_group_opacity(value: &Value) {
         match value {
@@ -338,6 +345,7 @@ mod against_v5 {
     use super::goldens;
     use crate::scene_support::codes::against_v5::{compare, differences};
     use crate::scene_support::profile_for;
+    use crate::scene_support::text;
 
     /// The `qrcode` crate's matrix for the data at the level, which v5
     /// draws for an unfitted QR code, row by row.
@@ -482,5 +490,58 @@ mod against_v5 {
             .map(|(name, dots)| (name.as_str(), *dots))
             .collect();
         assert_eq!(dots_changed, [("common", 480), ("elements", 1628)]);
+    }
+
+    /// Story E4-11: the text of every golden in the bitmap face, upright and
+    /// alone on its page, drawn from its scene over the blank page v5
+    /// prints, gives the dots v5 prints for it, in its greys, at its
+    /// opacity, clipped to its box: every golden with such text, the bitmap
+    /// stories of `text` among them (its stories in an outline face, or
+    /// mixing faces, hidden). `resources` has none: its one story mixes the
+    /// faces. Story E4-17's dots backend turns a turned text's group as it
+    /// turns any other.
+    #[test]
+    fn every_corpus_text_in_the_bitmap_face_prints_v5_s_dots() {
+        let mut checked = Vec::new();
+        for named in goldens() {
+            let document = &named.document;
+            for page in &document.pages {
+                let page = page.id.as_str();
+                let profile = profile_for(document, page);
+                let (dots, scene, inked) = text::against_v5::differences(document, page, profile);
+                if text::bitmap_texts(&scene).is_empty() {
+                    assert_eq!(inked, 0, "{} {page}", named.name);
+                    continue;
+                }
+                assert!(inked > 0, "{} {page}", named.name);
+                assert!(
+                    dots.is_empty(),
+                    "{} {page}: {} dots differ, first {:?}",
+                    named.name,
+                    dots.len(),
+                    &dots[..dots.len().min(5)]
+                );
+                checked.push(named.name.clone());
+            }
+        }
+        assert_eq!(
+            checked,
+            [
+                "atelier-products",
+                "colours",
+                "common",
+                "elements",
+                "example-label",
+                "groups",
+                "media-continuous-fit",
+                "media-continuous-fixed",
+                "media-rectangle",
+                "media-round",
+                "product-label",
+                "sdk-v5-text",
+                "template",
+                "text",
+            ]
+        );
     }
 }

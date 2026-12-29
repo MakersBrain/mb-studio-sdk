@@ -55,7 +55,9 @@
 //! - **Rotation**, in millidegrees, clockwise, about the centre of the
 //!   element's box: its group's [`Transform::Rotate`].
 //! - **Clips.** A text frame whose overflow is `clip` clips its group to its
-//!   box ([`Clip::Rect`]). Everything is clipped to the page's
+//!   box ([`Clip::Rect`]); text in the bitmap face carries its own clip, in
+//!   dots ([`BitmapText::clip`]), whatever its overflow (see "Text in the
+//!   bitmap face", below). Everything is clipped to the page's
 //!   [`bleed_box`](PageScene::bleed_box); the dots backend draws the page
 //!   alone, as v5 does.
 //! - **The background**, any paint (the projection takes only a solid one),
@@ -115,13 +117,15 @@
 //! outline draws nothing: it leaves its element's group empty. Story E4-06
 //! draws gradients, patterns and dashes, which the scene holds already.
 //!
-//! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below.
+//! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below,
+//! and text in the bitmap face as story E4-11 says, in "Text in the bitmap
+//! face".
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
-//! lands: text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and
-//! E4-12) and text along a path
-//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
+//! lands: text in an outline face, or that mixes the bitmap face with one
+//! ([`TextPending`](SceneErrorCode::TextPending), E4-12), and text along a
+//! path ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
 //! [`build_page_partial`] builds the scene anyway, with each such element's
 //! group in its place and empty, and lists them: the scene fixtures are
 //! built that way until story E4-13, which leaves none.
@@ -211,6 +215,44 @@
 //! its grid rounded to that dot; a QR code's modules and quiet zone share
 //! its box's shorter side, centred, fitted or not.
 //!
+//! # Text in the bitmap face
+//!
+//! A text frame whose every run is in the built-in `bitmap-8x8` face is laid
+//! out on the scene's dots as v5 lays it out, by the rules v5's renderer and
+//! the text layout share (`bitmap.rs`, story E4-11), from its content box,
+//! its box less its inset on each side, placed on dots as v5 places a box:
+//! its width and height rounded to dots, at least one, and its centre to
+//! the nearest dot. Sizes are rounded to dots with a minimum of 8; each
+//! glyph is the face's 8 by 8 bits at a whole scale, `size / 8` and at
+//! least 1; a character takes a cell of `8 x scale` dots plus its letter
+//! spacing, its glyph standing on the cell's bottom, the baseline; a
+//! character outside ASCII takes its cell and draws nothing. A story
+//! without runs is v5's text without runs, its defaults styling it: lines
+//! break by characters at white space, line feeds included, and a frame
+//! that does not wrap draws the text's first characters that whole cells
+//! hold, its line feeds as empty cells; shrink-to-fit steps the glyphs'
+//! scale down. A story with runs is v5's text with runs: one paragraph per
+//! line feed, each run's size, letter spacing, italic, underline and colour
+//! its own over the defaults', a paragraph's own alignment and line height
+//! over the defaults' (which v5 could not hold), `justify` set left;
+//! shrink-to-fit steps every size down by a dot of the largest. Each frame
+//! keeps the lines whose baseline is in its box, and always the first,
+//! places them by its vertical alignment, and clips them to its content
+//! box, below too but for `auto-height`.
+//!
+//! The frame's group holds one [`BitmapText`] per colour, scale and slant
+//! of what its lines draw, in the order v5 prints them: one pass per grey,
+//! each colour's Rec. 709 luma, in the order the runs first use them, so
+//! that where two runs' dots meet, the later pass's colour is drawn. Each
+//! holds the cells that light a dot, the underlines as rectangles of dots
+//! ([`BitmapText::rules`]), an italic run's slant ([`BitmapText::slant`]),
+//! the frame's clip and the element's alpha; [`BitmapText::rectangles`]
+//! gives the dots every backend draws. In a scene without a dpi the face
+//! cannot be laid out, and the page is refused
+//! ([`SceneErrorCode::BitmapNoDpi`]); [`SceneOptions::dpi`] gives a profile
+//! without one a dpi. `tests/scene_corpus.rs` and `tests/scene_bitmap.rs`
+//! hold the cells, drawn to dots, to the dots v5 prints.
+//!
 //! # The JSON form and the fixtures
 //!
 //! [`PageScene::to_json`] writes the scene's stable JSON form (see "Types",
@@ -261,6 +303,7 @@
 //! or `shape`, a value left out where it is `None`, empty or `false`, and a
 //! [`Colour`] as its hex text. [`PageScene::from_json`] reads it back.
 
+mod bitmap;
 mod build;
 mod code;
 mod error;
@@ -274,10 +317,10 @@ mod types;
 pub use error::{SceneError, SceneErrorCode};
 pub use image::{DecodedImage, ImageCache, decode_image};
 pub use types::{
-    BitmapCell, BitmapText, Cap, Clip, Code, Colour, DEFAULT_MITER_LIMIT, Dither, EmbeddedImage,
-    ErrorCorrection, FillRule, Fit, Geometry, Glyph, GlyphRun, Group, Image, Item, Join, LeftOut,
-    PageScene, Paint, PathCommand, Pattern, PixelSize, Point, RasterHint, Rect, Shape, Size, Spot,
-    SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Transform, Trim,
+    BitmapCell, BitmapText, Cap, Clip, Code, Colour, DEFAULT_MITER_LIMIT, Dither, DotClip, DotRect,
+    EmbeddedImage, ErrorCorrection, FillRule, Fit, Geometry, Glyph, GlyphRun, Group, Image, Item,
+    Join, LeftOut, PageScene, Paint, PathCommand, Pattern, PixelSize, Point, RasterHint, Rect,
+    Shape, Size, Spot, SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Transform, Trim,
 };
 
 use crate::model::{OutputProfile, StudioDocument};

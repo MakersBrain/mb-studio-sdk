@@ -61,8 +61,14 @@ pub enum SceneErrorCode {
     /// modules and quiet zone, one dot each (story E4-08): the engine's
     /// `render.qr_too_small`. [`SceneError::dots`] gives the dots it needs.
     QrTooSmall,
-    /// A text frame, whose lines stories E4-11 (the bitmap face) and E4-12
-    /// (outline faces) draw.
+    /// Text in the bitmap face, in a scene without a dpi: the face is laid
+    /// out in whole dots (story E4-11), as the engine's `measureText` needs a
+    /// dpi for it (E2-41). [`SceneOptions::dpi`](super::SceneOptions::dpi)
+    /// gives one to a profile without its own.
+    BitmapNoDpi,
+    /// A text frame in an outline face, or that mixes the bitmap face with
+    /// one, whose lines story E4-12 draws (story E4-11 draws the bitmap
+    /// face).
     TextPending,
     /// A text frame set along a path, which story E4-13 draws.
     TextPathPending,
@@ -85,6 +91,7 @@ impl SceneErrorCode {
             Self::Barcode => "scene.barcode",
             Self::Qr => "scene.qr",
             Self::QrTooSmall => "scene.qr_too_small",
+            Self::BitmapNoDpi => "scene.bitmap_no_dpi",
             Self::TextPending => "scene.text_pending",
             Self::TextPathPending => "scene.text_path_pending",
         }
@@ -121,6 +128,9 @@ impl SceneErrorCode {
             Self::Qr => "A QR code's data is not valid or is too long.",
             Self::QrTooSmall => {
                 "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
+            }
+            Self::BitmapNoDpi => {
+                "Text in the bitmap face needs the output's dpi: it is laid out in whole dots."
             }
             Self::TextPending => "The scene does not draw text yet.",
             Self::TextPathPending => "The scene does not draw text along a path yet.",
