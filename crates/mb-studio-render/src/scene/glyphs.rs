@@ -41,6 +41,30 @@ impl GlyphOutlines {
         (units_per_em > 0.0).then_some(Self { font, units_per_em })
     }
 
+    /// The right edge of the box the face's `head` table gives for every
+    /// glyph, in ems: how far right of its origin any glyph of the face may
+    /// reach. 1 for a face without a `head` table, or an empty box, as
+    /// krilla takes the box then.
+    #[must_use]
+    pub fn right(&self) -> f64 {
+        let bounds = self.font.metrics().bounds;
+        if bounds.x_max > bounds.x_min {
+            bounds.x_max.to_f64() / self.units_per_em
+        } else {
+            1.0
+        }
+    }
+
+    /// The face's glyph for `character`, from its character map, if it has
+    /// one.
+    #[must_use]
+    pub fn glyph_for(&self, character: char) -> Option<u32> {
+        self.font
+            .charmap()
+            .map_unicode(character)
+            .map(|glyph| glyph.to_u32())
+    }
+
     /// The outline of the glyph `id` at the size `size`, the em in
     /// micrometres, its origin at (0, 0) on its baseline, x to the right and
     /// y down. Empty for a glyph without an outline, such as a space, or

@@ -75,29 +75,50 @@
 //!   the thermal print does (decision 19 of the E4 stories); a renderer
 //!   that fills every pixel a path touches lights a pixel more otherwise.
 //!   The inset is chosen for poppler, decision 19's renderer: MuPDF's
-//!   rasteriser without anti-aliasing, at the dpi, loses dots with it.
+//!   rasteriser without anti-aliasing, at the dpi, loses dots with it. The
+//!   dots carry no text: a reader cannot select, search or copy text in the
+//!   built-in bitmap face, a barcode's human-readable line included, until
+//!   story E4-52 lays invisible text over them (decision 24 of the E4
+//!   stories).
 //! - **Glyph runs** are text in their fonts (story E4-24): each run's glyphs
 //!   are shown in its face, at its size, filled in its colour, each glyph
 //!   where the scene places it, with the `ToUnicode` of the run's clusters,
-//!   so that a reader can select, search and copy the run's text: a glyph's
-//!   text runs from its cluster to the next greater cluster of the run, else
-//!   to the end of the run's text ([`Glyph::cluster`](crate::scene::Glyph::cluster)).
-//!   Glyphs of one cluster, such as a ligature's, carry its text once, and a
-//!   glyph that stands for other text in another place, such as a
-//!   `.notdef`, carries it as `/ActualText`, as krilla writes both. Each
-//!   face is embedded once for the whole document, as a subset of the
+//!   so that a reader can select, search and copy the run's text. The text
+//!   of the PDF is so the text of the document's stories in outline faces,
+//!   in the order the pages draw it; text in the built-in bitmap face is
+//!   dots (above). A glyph's text runs from its cluster to the next greater
+//!   cluster of the run, else to the end of the run's text
+//!   ([`Glyph::cluster`](crate::scene::Glyph::cluster)), less what it ends
+//!   with that draws nothing: white space and control characters, such as a
+//!   tab, whose text the scene gives the glyph before it, and soft hyphens
+//!   where no line breaks. A soft hyphen where a line breaks carries
+//!   U+00AD, or "-" where it draws the face's glyph for U+002D, which the
+//!   text's own hyphens draw too. krilla maps each glyph, in its font's
+//!   `ToUnicode` map, to the first text the document shows it with, and
+//!   writes the glyph shown later with other text as `/ActualText`, as it
+//!   writes glyphs of one cluster, such as a letter and its accent, which
+//!   carry its text once. A `.notdef` glyph, which stands for a character
+//!   the face lacks, carries no text the first time it is shown, nor later
+//!   with the same text: krilla writes no `ToUnicode` entry for glyph 0.
+//!   Each face is embedded once for the whole document, as a subset of the
 //!   glyphs the document draws (a CID font, `Identity-H`, with its
 //!   `ToUnicode` map), however many runs and pages draw it, from the face
-//!   the layout read. A run set italic in a face without an italic style
+//!   the layout read. The glyphs of a run that turn alike and lie on one
+//!   baseline are one text object, each placed by its offset from the
+//!   object's origin, the glyph furthest back; its last glyph moves the pen
+//!   past the glyph furthest along by the farthest the face's glyphs reach
+//!   (the `head` table's box), as krilla takes the box of the object, to
+//!   which a translucent element's transparency group and a soft mask clip
+//!   it, from the pen. A run set italic in a face without an italic style
 //!   ([`GlyphRun::slant`](crate::scene::GlyphRun::slant)) is skewed about
 //!   its baseline, each point moved right by its height times the slant: a
 //!   skew in the transform its text object is drawn in, which turns its
 //!   text matrix as a skewed text matrix would. Text set along a path is
 //!   drawn as positioned glyphs, each character's glyphs in a text object
 //!   of their own, turned to the character's tangent
-//!   ([`Glyph::rotation`](crate::scene::Glyph::rotation)). A run's
-//!   underline is the scene's own rectangle or path before it, drawn as a
-//!   shape.
+//!   ([`Glyph::rotation`](crate::scene::Glyph::rotation)), where the path
+//!   turns. A run's underline is the scene's own rectangle or path before
+//!   it, drawn as a shape.
 //! - **Fonts drawn as outlines** (story E4-24, X5): a face whose licence
 //!   does not let a PDF embed it, its OS/2 `fsType` the restricted licence
 //!   or setting bit 8 (no subsetting) or bit 9 (bitmap embedding only)
@@ -105,12 +126,17 @@
 //!   is drawn as the outlines of its glyphs
 //!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), the curves every
 //!   backend draws, filled in the run's colour, and the PDF holds no font
-//!   of it. Each family of the document's fonts whose face is drawn so is
-//!   reported once, in the order the pages first draw it, as
-//!   [`PdfNotice::FontOutlined`], which [`PdfWriter::finish`] returns beside
-//!   the bytes. A face krilla cannot read as a font is drawn as outlines
-//!   too, without a notice. A build without the `text-layout` feature draws
-//!   no glyph run.
+//!   of it. So is a face krilla cannot read as a font, or cannot subset:
+//!   krilla subsets a face only when it writes the whole document, so a
+//!   face is tried, before the page that first draws it is drawn, in a PDF
+//!   of the glyphs that page draws in it, written and dropped. A glyph only
+//!   a later page draws is not tried: should krilla fail to subset a face
+//!   with it, [`PdfWriter::finish`] returns
+//!   [`PdfErrorCode::Write`]. Each family of the document's fonts whose
+//!   face is drawn as outlines is reported once, in the order the pages
+//!   first draw it, as [`PdfNotice::FontOutlined`], which
+//!   [`PdfWriter::finish`] returns beside the bytes. Outlines carry no
+//!   text. A build without the `text-layout` feature draws no glyph run.
 //! - **Spot colours** are drawn in their colour, their swatch's, as process
 //!   colours, until story E4-26 keeps them on their own plates.
 //!
@@ -298,9 +324,10 @@ impl std::error::Error for PdfError {}
 pub enum PdfNotice {
     /// Text in the font family `font` is drawn as outlines, because the
     /// font's licence does not let a PDF embed it
-    /// ([`FontEmbedding::embeds_in_pdf`](crate::font_embedding::FontEmbedding::embeds_in_pdf)):
-    /// the family of the document's font whose face it is, or, for a face
-    /// no font names, the name of its resource.
+    /// ([`FontEmbedding::embeds_in_pdf`](crate::font_embedding::FontEmbedding::embeds_in_pdf)),
+    /// or because krilla cannot read or subset its face, which a reader
+    /// sees the same way: `font` is the family of the document's font whose
+    /// face it is, each family once.
     FontOutlined {
         /// The font's family, as the document's font gives it.
         font: String,
@@ -440,7 +467,8 @@ impl PdfWriter {
     /// ([`PdfErrorCode::NoPages`]); one with the page that first drew it
     /// when an image's pixels do not decode ([`PdfErrorCode::Resource`]);
     /// [`PdfErrorCode::Write`] when krilla refuses the document otherwise,
-    /// such as a face it cannot subset.
+    /// such as a face it cannot subset with a glyph that only a page after
+    /// the first to draw the face draws.
     pub fn finish(self) -> Result<PdfFile, PdfError> {
         if self.pages == 0 {
             return Err(PdfError {
