@@ -7,6 +7,7 @@ mod text;
 
 use std::collections::HashMap;
 
+use super::bitmap;
 use super::code::{self, Ink, Placed, Refusal};
 use super::error::{SceneError, SceneErrorCode};
 use super::media::Media;
@@ -18,13 +19,22 @@ use super::types::{
     SpotRole, Spread, Stop, Stroke, Symbology, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
+use crate::bitmap::frame::StoryFaces;
+use crate::bitmap::{Align, Overflow};
+use crate::model::Story;
 use crate::model::generated::{
     Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
-    ElementOverflow, ElementSymbology, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
-    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
-    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
-    Transform as DocumentTransform,
+    ElementOverflow, ElementSymbology, ElementVerticalAlign, OutputProfile, OutputProfileKind,
+    Page, PageTrimShape, Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand,
+    PathGenerator, RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash,
+    StrokeJoin, StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
 };
+
+/// The dpi of text in the bitmap face when no profile of the document gives
+/// one, the dpi every output without its own is drawn at today: the SDK's
+/// for `export` and `measure`, and mb-studio's `DEFAULT_PROFILE_DPI`
+/// (decision 20 of the E4 stories).
+const BITMAP_DPI: u16 = 300;
 
 /// The dashes of a `dashed` outline, in micrometres: 3 mm on, 2 mm off, as
 /// the canvas (`element-style.ts`, `strokeDashArray`) and the projection's
@@ -112,6 +122,36 @@ pub(super) fn build(
         left_out,
     };
     Ok((scene, builder.pending))
+}
+
+/// The dpi at which a scene without one lays text in the bitmap face out,
+/// the dpi the canvas shows it at (decision 20 of the E4 stories): the
+/// document's default profile's (`defaultOutput`, or else its first
+/// profile), else its first `thermal` profile's, the label printer's, else
+/// [`BITMAP_DPI`]. A dpi a profile cannot hold (0, or past `u16`) is passed
+/// over, as none.
+fn bitmap_dpi(document: &StudioDocument) -> u16 {
+    let usable = |profile: &OutputProfile| {
+        profile
+            .dpi
+            .and_then(|dpi| u16::try_from(dpi).ok())
+            .filter(|dpi| *dpi > 0)
+    };
+    let default = document
+        .default_output
+        .as_ref()
+        .and_then(|id| document.outputs.iter().find(|profile| profile.id == *id))
+        .or_else(|| document.outputs.first());
+    default
+        .and_then(usable)
+        .or_else(|| {
+            document
+                .outputs
+                .iter()
+                .find(|profile| profile.kind == OutputProfileKind::Thermal)
+                .and_then(usable)
+        })
+        .unwrap_or(BITMAP_DPI)
 }
 
 /// Whether the profile's `media.printableBounds`, if it has any, start at or
@@ -343,6 +383,9 @@ struct Builder<'d> {
     page_index: usize,
     /// The scene's dpi, on whose dots barcodes and QR codes are laid out.
     dpi: Option<u16>,
+    /// The dpi text in the bitmap face is laid out at in a scene without
+    /// one ([`bitmap_dpi`]).
+    bitmap_dpi: u16,
     /// For each element of the page, by index, the element that encloses it:
     /// the group that lists its id among its children, the first one when two
     /// do, which `validate` refuses (rule 3), or the first element of that
@@ -419,6 +462,7 @@ impl<'d> Builder<'d> {
             page,
             page_index,
             dpi,
+            bitmap_dpi: bitmap_dpi(document),
             up,
             visits: vec![Visit::New; page.elements.len()],
             zones,
@@ -863,6 +907,68 @@ impl<'d> Builder<'d> {
             Element::Text { path: Some(_), .. } => {
                 self.pending(index, SceneErrorCode::TextPathPending)?
             }
+            // A frame whose every run is in the bitmap face, in whole dots
+            // (story E4-11).
+            Element::Text {
+                story,
+                inset,
+                overflow,
+                vertical_align,
+                ..
+            } if self.bitmap_story(story.as_str()).is_some() => {
+                let story = self
+                    .bitmap_story(story.as_str())
+                    .ok_or(self.error(SceneErrorCode::Reference, at))?;
+                // The scene's dpi, or in a scene without one decision 20's:
+                // the scene keeps no dpi of its own, so codes stay as story
+                // E4-08 draws them, and each item carries this dpi's dot.
+                let dpi = self.dpi.unwrap_or(self.bitmap_dpi);
+                let colours = self.text_colours(story, at)?;
+                let inset = inset.0.max(0);
+                let inside = |length: u64| {
+                    length.saturating_sub(u64::try_from(inset).unwrap_or(0).saturating_mul(2))
+                };
+                let content = Placed {
+                    x: i128::from(origin[0]) + i128::from(transform.x.0) + i128::from(inset),
+                    y: i128::from(origin[1]) + i128::from(transform.y.0) + i128::from(inset),
+                    width: inside(transform.width.0.get()),
+                    height: inside(transform.height.0.get()),
+                    bounds,
+                    turned: millidegrees != 0,
+                };
+                // The frame's box, which clips its text (decision 22).
+                let frame_box = Placed {
+                    x: i128::from(origin[0]) + i128::from(transform.x.0),
+                    y: i128::from(origin[1]) + i128::from(transform.y.0),
+                    width: transform.width.0.get(),
+                    height: transform.height.0.get(),
+                    bounds,
+                    turned: millidegrees != 0,
+                };
+                let frame = bitmap::TextFrame {
+                    frame: &frame_box,
+                    content: &content,
+                    overflow: match overflow {
+                        ElementOverflow::NoWrap => Overflow::NoWrap,
+                        ElementOverflow::WordWrap => Overflow::WordWrap,
+                        ElementOverflow::Clip => Overflow::Clip,
+                        ElementOverflow::ShrinkToFit => Overflow::ShrinkToFit,
+                        ElementOverflow::AutoHeight => Overflow::AutoHeight,
+                    },
+                    vertical: match vertical_align {
+                        ElementVerticalAlign::Top => Align::Start,
+                        ElementVerticalAlign::Middle => Align::Middle,
+                        ElementVerticalAlign::Bottom => Align::End,
+                    },
+                };
+                let page = bitmap::Page {
+                    width: self.page.size.width.0.get(),
+                    height: self.page.size.height.0.get(),
+                    bleed: u64::try_from(self.page.bleed.0).unwrap_or(0),
+                };
+                bitmap::text(story, &frame, &page, dpi, &colours, alpha)
+                    .map_err(|code| self.error(code, at))?
+            }
             Element::Text { overflow, .. } => {
                 // Every frame but an `auto-height` one is drawn clipped to
                 // its box, as v5 clips text (`v5/render.rs`,
@@ -877,6 +983,40 @@ impl<'d> Builder<'d> {
             Element::Group { .. } => Vec::new(),
         };
         Ok(group)
+    }
+
+    /// The story `id` when every run of it is in the bitmap face, which the
+    /// scene draws in whole dots (story E4-11).
+    fn bitmap_story(&self, id: &str) -> Option<&'d Story> {
+        let story = self
+            .document
+            .stories
+            .iter()
+            .find(|candidate| candidate.id.as_str() == id)?;
+        (crate::bitmap::frame::story_faces(story, &self.document.fonts) == Ok(StoryFaces::Bitmap))
+            .then_some(story)
+    }
+
+    /// The colour of each of a story's runs, its own or the defaults', or of
+    /// a story without runs its defaults': black when there is none, as v5
+    /// draws it.
+    fn text_colours(&self, story: &Story, at: Option<usize>) -> Result<Vec<Colour>, SceneError> {
+        let colour = |colour: Option<&ColorRef>| match colour {
+            Some(colour) => self.colour(colour, at),
+            None => Ok(Colour {
+                rgba: [0, 0, 0, 255],
+                spot: None,
+            }),
+        };
+        let defaults = story.defaults.color.as_ref();
+        if story.runs.is_empty() {
+            return Ok(vec![colour(defaults)?]);
+        }
+        story
+            .runs
+            .iter()
+            .map(|run| colour(run.color.as_ref().or(defaults)))
+            .collect()
     }
 
     /// The colour and alpha of a barcode's or a QR code's items: its colour,

@@ -6021,7 +6021,7 @@
         }
       ],
       "native": true,
-      "text": "layout.bitmap_pending: The layout does not lay out the bitmap face yet. (font 1, run 1)",
+      "text": "layout.bitmap_pending: The layout lays out the bitmap face only in a text frame, and not yet beside an outline face. (font 1, run 1)",
       "error": {
         "version": 1,
         "code": "layout.bitmap_pending",

@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Story E4-11 in the layout: `layout_frame` lays a story whose every run
+//! is in the built-in bitmap face out in whole dots at the frame's dpi, as
+//! v5 and the scene lay it out, and gives its lines, clusters and fit in
+//! micrometres. The frames below are at 254 dpi, where a dot is 100 µm and
+//! a size of 800 µm is the face's 8 by 8 glyphs at scale 1, cells 800 µm
+//! wide, so that each number is easy to check by hand; the corpus's frames
+//! are held to the cells their scenes draw.
+//!
+//! The test reads the converted goldens of `tools/convert-v5`, outside the
+//! crate, and needs the parley fork, so the crate archive leaves it out
+//! (`Cargo.toml`, `exclude`).
+
+#[path = "support/corpus.rs"]
+mod corpus;
+
+use mb_studio_render::layout::{
+    Align, ClusterFlags, FontSources, FrameContext, FrameLayout, LayoutError, LayoutErrorCode,
+    LineEnd, Overflow, TextEngine, TextFrame, TextOffset, TextRange, VerticalAlign, layout_frame,
+};
+use mb_studio_render::model::{Container, DocumentLimits, Element, Font, Story, validate};
+use mb_studio_render::scene::{Item, SceneOptions, build_page_partial_by_id};
+use serde_json::{Value, json};
+
+fn bitmap_font() -> Font {
+    serde_json::from_value(json!({
+        "id": "bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+        "source": { "builtin": "bitmap-8x8" },
+    }))
+    .expect("a font")
+}
+
+/// A story in the bitmap face at 800 µm unless `defaults` say otherwise,
+/// with `runs` when not `null`.
+fn story(defaults: Value, text: &str, runs: Value) -> Story {
+    let mut merged = json!({ "font": "bitmap", "size": 800 });
+    for (key, value) in defaults.as_object().expect("defaults") {
+        merged[key] = value.clone();
+    }
+    let mut story = json!({ "id": "story", "defaults": merged, "text": text });
+    if !runs.is_null() {
+        story["runs"] = runs;
+    }
+    serde_json::from_value(story).expect("a story")
+}
+
+fn frame(width: u64, height: u64, overflow: Overflow, vertical_align: VerticalAlign) -> TextFrame {
+    TextFrame {
+        width,
+        height,
+        inset: 0,
+        overflow,
+        vertical_align,
+    }
+}
+
+fn lay_out(
+    frame: &TextFrame,
+    story: &Story,
+    dpi: Option<u16>,
+    scale: Option<u16>,
+) -> Result<FrameLayout, LayoutError> {
+    layout_frame(
+        frame,
+        story,
+        &[bitmap_font()],
+        &mut FrameContext {
+            engine: &mut TextEngine::new(),
+            sources: FontSources {
+                store: None,
+                resources: &[],
+            },
+            scale,
+            dpi,
+        },
+    )
+}
+
+fn at254(frame: &TextFrame, story: &Story) -> FrameLayout {
+    lay_out(frame, story, Some(254), None).expect("the frame lays out")
+}
+
+fn offset(byte: u32, utf16: u32) -> TextOffset {
+    TextOffset { byte, utf16 }
+}
+
+/// Each line's text, as bytes of the story's text.
+fn line_texts(laid: &FrameLayout, text: &str) -> Vec<String> {
+    laid.story
+        .lines()
+        .map(|(paragraph, line)| text[line.text.offset_by(paragraph.start).bytes()].to_owned())
+        .collect()
+}
+
+#[test]
+fn a_story_in_the_bitmap_face_needs_a_dpi() {
+    let story = story(json!({}), "Mug", Value::Null);
+    let frame = frame(4000, 2000, Overflow::WordWrap, VerticalAlign::Top);
+    let error = lay_out(&frame, &story, None, None).expect_err("no dpi");
+    assert_eq!(error.code, LayoutErrorCode::BitmapNoDpi);
+    assert_eq!(error.code.as_str(), "layout.bitmap_no_dpi");
+    let error = lay_out(&frame, &story, Some(0), None).expect_err("no dpi");
+    assert_eq!(error.code, LayoutErrorCode::BitmapNoDpi);
+    // A fixed scale is checked, and otherwise not read.
+    let shrink = TextFrame {
+        overflow: Overflow::ShrinkToFit,
+        ..frame
+    };
+    let error = lay_out(&shrink, &story, Some(254), Some(0)).expect_err("a scale of 0");
+    assert_eq!(error.code, LayoutErrorCode::OutOfRange);
+    assert_eq!(
+        lay_out(&shrink, &story, Some(254), Some(500)),
+        lay_out(&shrink, &story, Some(254), None)
+    );
+    // Runs that do not join to the text.
+    let mut runs = serde_json::to_value(&story).unwrap();
+    runs["runs"] = json!([{ "text": "Mu" }]);
+    let runs: Story = serde_json::from_value(runs).unwrap();
+    let error = lay_out(&frame, &runs, Some(254), None).expect_err("runs");
+    assert_eq!(error.code, LayoutErrorCode::StoryRuns);
+}
+
+/// Without runs, a frame that does not wrap holds the text's first
+/// characters that whole cells fit across its box, a character the face
+/// lacks taking its cell, and drops the rest.
+#[test]
+fn a_line_that_does_not_wrap_keeps_what_whole_cells_hold() {
+    let text = "Caf\u{e9} au lait";
+    let laid = at254(
+        &frame(4000, 2000, Overflow::NoWrap, VerticalAlign::Top),
+        &story(json!({}), text, Value::Null),
+    );
+    // 40 dots hold 5 cells of 8.
+    assert_eq!(line_texts(&laid, text), ["Caf\u{e9} "]);
+    assert!(laid.overflows);
+    let (paragraph, line) = laid.lines().next().unwrap();
+    assert_eq!(
+        line.text,
+        TextRange {
+            start: offset(0, 0),
+            end: offset(6, 5)
+        }
+    );
+    assert_eq!(
+        (line.baseline, line.height, line.width),
+        (800.0, 800.0, 4000.0)
+    );
+    let clusters = &paragraph.layout.clusters;
+    assert_eq!(clusters.len(), 5);
+    assert_eq!(
+        clusters[3].text,
+        TextRange {
+            start: offset(3, 3),
+            end: offset(5, 4)
+        }
+    );
+    assert_eq!((clusters[3].x, clusters[3].advance), (2400.0, 800.0));
+    assert!(clusters[3].flags.contains(ClusterFlags::MISSING));
+    assert!(clusters[4].flags.contains(ClusterFlags::SPACE));
+    assert!(clusters[0].flags.contains(ClusterFlags::WORD_START));
+    let span = &paragraph.layout.spans[0];
+    assert_eq!(&*span.face, "bitmap-8x8");
+    assert_eq!((span.size, span.ascent, span.descent), (800.0, 800.0, 0.0));
+    assert!(paragraph.layout.glyphs.is_empty());
+}
+
+/// Without runs, a frame that wraps breaks the whole text at white space,
+/// its line feeds included, as many characters to a line as whole cells
+/// fit, and keeps the lines whose baseline is in its box.
+#[test]
+fn lines_without_runs_wrap_by_characters() {
+    let text = "ab  cd\nefghij";
+    let laid = at254(
+        &frame(3200, 4000, Overflow::WordWrap, VerticalAlign::Top),
+        &story(json!({ "lineHeight": 1500 }), text, Value::Null),
+    );
+    // Four cells to a line: `ab cd` would take five.
+    assert_eq!(line_texts(&laid, text), ["ab", "cd", "efgh", "ij"]);
+    // One paragraph holds them all.
+    assert_eq!(laid.story.paragraphs.len(), 1);
+    // Lines 12 dots apart, the cell centred: baselines at 10, 22, 34 and
+    // 46 dots; the box, 40 dots high, keeps three.
+    let baselines: Vec<f32> = laid.story.lines().map(|(_, line)| line.baseline).collect();
+    assert_eq!(baselines, [1000.0, 2200.0, 3400.0, 4600.0]);
+    assert_eq!((laid.kept, laid.dropped()), (3, 1));
+    assert!(laid.overflows);
+    assert_eq!(laid.story.height, 4800.0);
+    let ends: Vec<LineEnd> = laid.story.lines().map(|(_, line)| line.end).collect();
+    assert_eq!(
+        ends,
+        [
+            LineEnd::Wrap,
+            LineEnd::Wrap,
+            LineEnd::Wrap,
+            LineEnd::Paragraph
+        ]
+    );
+    let metrics = laid.metrics();
+    assert_eq!(metrics.lines.len(), 3);
+    assert_eq!(metrics.lines[2].baseline, 3400.0);
+    assert_eq!(metrics.height, 4800.0);
+}
+
+/// Without runs, shrink-to-fit steps the glyphs' scale down while the text
+/// is wider than the box on one line or a glyph taller than it; the scale
+/// is the one kept over the one the size gives.
+#[test]
+fn shrink_without_runs_steps_the_glyphs_scale() {
+    let laid = at254(
+        &frame(4000, 1600, Overflow::ShrinkToFit, VerticalAlign::Top),
+        &story(json!({ "size": 2400 }), "abcde", Value::Null),
+    );
+    // A scale of 3, 120 dots wide on one line, shrunk to 1, 40 dots.
+    assert_eq!(laid.scale, Some(333));
+    assert!(laid.overflows);
+    assert_eq!(laid.story.paragraphs[0].layout.spans[0].size, 800.0);
+    let fits = at254(
+        &frame(4000, 1600, Overflow::ShrinkToFit, VerticalAlign::Top),
+        &story(json!({}), "abcde", Value::Null),
+    );
+    assert_eq!(fits.scale, Some(1000));
+    assert!(!fits.overflows);
+}
+
+/// With runs, shrink-to-fit steps the largest size down one dot at a time,
+/// every run's size scaled alike, until the lines fit the box's width and
+/// their line boxes its height.
+#[test]
+fn shrink_with_runs_steps_the_largest_size() {
+    let text = "abcdefg";
+    let runs = json!([{ "text": "abcde", "size": 1600 }, { "text": "fg" }]);
+    let laid = at254(
+        &frame(6000, 1000, Overflow::ShrinkToFit, VerticalAlign::Top),
+        &story(json!({}), text, runs.clone()),
+    );
+    // At 16 dots, 5 cells of 16 and 2 of 8 are 96 dots; at 15, both runs
+    // draw at scale 1, 56 dots, as tall as 8: 15 / 16.
+    assert_eq!(laid.scale, Some(937));
+    assert!(laid.overflows);
+    assert_eq!(laid.lines().next().unwrap().1.width, 5600.0);
+    // Never fitting a box 40 dots wide, it is laid out at 1 / 16, and the
+    // clip cuts its line.
+    let laid = at254(
+        &frame(4000, 1000, Overflow::ShrinkToFit, VerticalAlign::Top),
+        &story(json!({}), text, runs),
+    );
+    assert_eq!(laid.scale, Some(62));
+    assert!(laid.overflows);
+}
+
+/// With runs, one paragraph per line feed, spans and clusters per run, and
+/// a paragraph's own alignment.
+#[test]
+fn runs_have_one_paragraph_per_line_feed() {
+    let text = "Left\n\nRight";
+    let mut story = serde_json::to_value(story(
+        json!({}),
+        text,
+        json!([{ "text": "Left\n" }, { "text": "\nRight", "size": 1600 }]),
+    ))
+    .unwrap();
+    story["paragraphs"] = json!([{}, {}, { "align": "right" }]);
+    let story: Story = serde_json::from_value(story).unwrap();
+    let laid = at254(
+        &frame(8000, 4000, Overflow::NoWrap, VerticalAlign::Top),
+        &story,
+    );
+    assert_eq!(laid.story.paragraphs.len(), 3);
+    assert_eq!(line_texts(&laid, text), ["Left", "", "Right"]);
+    let third = &laid.story.paragraphs[2];
+    assert_eq!(third.start, offset(6, 6));
+    assert_eq!(third.first_run, Some(1));
+    let line = &third.layout.lines[0];
+    // 5 cells of 16 dots, ending on the box's right edge.
+    assert_eq!((line.x, line.width), (0.0, 8000.0));
+    assert_eq!(third.layout.spans[0].size, 1600.0);
+    // The empty paragraph takes the height of the run of its line feed:
+    // the second run's, 16 dots.
+    let tops: Vec<f32> = laid
+        .story
+        .paragraphs
+        .iter()
+        .map(|paragraph| paragraph.top)
+        .collect();
+    assert_eq!(tops, [0.0, 800.0, 2400.0]);
+}
+
+/// An `auto-height` frame keeps every line, placed in its box as stored,
+/// and is as tall as the larger of its box and its story plus both insets.
+#[test]
+fn an_auto_height_frame_keeps_every_line() {
+    let story = story(json!({}), "ab cd ef", Value::Null);
+    let laid = at254(
+        &TextFrame {
+            inset: 100,
+            ..frame(3200, 1000, Overflow::AutoHeight, VerticalAlign::Middle)
+        },
+        &story,
+    );
+    // The content box, 30 by 8 dots, holds 3 cells to a line.
+    assert_eq!(laid.story.lines().count(), 3);
+    assert_eq!(laid.kept, 3);
+    assert_eq!((laid.content.x, laid.content.width), (100.0, 3000.0));
+    assert_eq!(laid.content.height, 2400.0);
+    assert_eq!((laid.height, laid.frame_height), (2600.0, 2600.0));
+    // Middle of the stored box, 8 dots: 8 less 24, halved.
+    assert_eq!(laid.top, -800.0);
+    assert!(!laid.overflows);
+    assert!(!laid.clipped);
+    // A box taller than its story keeps its height, as v5 measures it
+    // (`auto_height_dots`, `height.max(placement.h)`).
+    let story = self::story(json!({}), "ab", Value::Null);
+    let laid = at254(
+        &frame(3200, 4000, Overflow::AutoHeight, VerticalAlign::Top),
+        &story,
+    );
+    assert_eq!((laid.height, laid.frame_height), (800.0, 4000.0));
+}
+
+/// `justify` sets a story's lines left, as v5 could not justify them, and
+/// its paragraphs report the alignment their lines are placed by: `Left`.
+#[test]
+fn a_justified_story_is_set_left() {
+    let text = "ab cd ef";
+    let frame = frame(2400, 4000, Overflow::WordWrap, VerticalAlign::Top);
+    let plain = story(json!({ "align": "justify" }), text, Value::Null);
+    let runs = story(
+        json!({ "align": "justify" }),
+        text,
+        json!([{ "text": text }]),
+    );
+    for story in [plain, runs] {
+        let laid = at254(&frame, &story);
+        assert_eq!(line_texts(&laid, text), ["ab", "cd", "ef"]);
+        for (paragraph, line) in laid.story.lines() {
+            assert_eq!(paragraph.layout.align, Align::Left);
+            assert_eq!(line.x, 0.0);
+        }
+    }
+}
+
+/// Every text frame in the bitmap face of the goldens: the cells its scene
+/// draws are those of its layout's kept lines, each character with a glyph
+/// in its cell, standing on its line's baseline.
+#[test]
+fn the_corpus_s_frames_lay_out_the_cells_their_scenes_draw() {
+    let mut checked = 0;
+    for name in corpus::names() {
+        let document = validate(
+            corpus::golden_bytes(&name),
+            Container::Flat,
+            &DocumentLimits::default(),
+        )
+        .unwrap_or_else(|errors| panic!("{name}: {errors:?}"));
+        let Some(profile) = document
+            .outputs
+            .iter()
+            .find(|profile| profile.dpi.is_some())
+        else {
+            continue;
+        };
+        let dpi = u16::try_from(profile.dpi.unwrap()).unwrap();
+        for page in &document.pages {
+            let (scene, _) = build_page_partial_by_id(
+                &document,
+                page.id.as_str(),
+                profile.id.as_str(),
+                &SceneOptions::default(),
+            )
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
+            for item in &scene.items {
+                let Item::Group(group) = item else { continue };
+                let texts: Vec<_> = group
+                    .items
+                    .iter()
+                    .filter_map(|item| match item {
+                        Item::BitmapText(text) => Some(text),
+                        _ => None,
+                    })
+                    .collect();
+                let Some(first) = texts.first() else { continue };
+                let element = &page.elements[group.element.unwrap()];
+                let Element::Text { story, .. } = element else {
+                    panic!("{name}: bitmap text of a {element:?}")
+                };
+                let story = document
+                    .stories
+                    .iter()
+                    .find(|candidate| candidate.id == *story)
+                    .unwrap();
+                let frame = TextFrame::of(element).unwrap();
+                let laid = layout_frame(
+                    &frame,
+                    story,
+                    &document.fonts,
+                    &mut FrameContext {
+                        engine: &mut TextEngine::new(),
+                        sources: FontSources {
+                            store: None,
+                            resources: &document.resources,
+                        },
+                        scale: None,
+                        dpi: Some(dpi),
+                    },
+                )
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+                let clip = first.clip.unwrap();
+                let dots = |micrometres: f32| {
+                    (f64::from(micrometres) * f64::from(dpi) / 25_400.0).round() as i64
+                };
+                let mut drawn: Vec<(i64, i64)> = texts
+                    .iter()
+                    .flat_map(|text| {
+                        text.cells
+                            .iter()
+                            .map(move |cell| (cell.x - clip.x, cell.y - clip.y))
+                    })
+                    .collect();
+                let mut laid_out = Vec::new();
+                for (paragraph, line) in laid.lines() {
+                    let layout = &paragraph.layout;
+                    let baseline = dots(laid.top + paragraph.top + line.baseline);
+                    for cluster in
+                        &layout.clusters[line.clusters.start as usize..line.clusters.end as usize]
+                    {
+                        let text =
+                            &story.text.as_str()[cluster.text.offset_by(paragraph.start).bytes()];
+                        let character = text.chars().next().unwrap();
+                        let lit = font8x8::UnicodeFonts::get(&font8x8::BASIC_FONTS, character)
+                            .is_some_and(|rows| rows.iter().any(|row| *row != 0));
+                        if lit {
+                            let size = layout.spans[cluster.span as usize].size;
+                            laid_out.push((dots(cluster.x), baseline - dots(size)));
+                        }
+                    }
+                }
+                drawn.sort_unstable();
+                laid_out.sort_unstable();
+                assert_eq!(drawn, laid_out, "{name}: {}", story.id.as_str());
+                checked += 1;
+            }
+        }
+    }
+    // Every frame in the face that the goldens' scenes draw, through each
+    // golden's first profile with a dpi, in 14 goldens (see
+    // `tests/scene_corpus.rs`): all of them but a hidden one in `groups`,
+    // the two in the zones of `groups` below its page, whose cells cannot
+    // show on it, and one set on a path in `text`, which story E4-13 draws.
+    assert_eq!(checked, 32);
+}

@@ -1010,6 +1010,18 @@ It returns the JSON of `TextMetrics`, each line with its pieces:
   one. Lengths and coordinates are those of the pieces: x from the content
   box's left edge, y from its top, the frame's vertical alignment included.
 
+  A story in the bitmap face alone is laid out on whole dots at `dpi` by
+  v5's rules (story E4-11), not by the text engine, so its `layouts` and
+  `cached` are 0, and each character is one cluster, one cell wide. A
+  story without runs in the face is one paragraph, as v5 lays it out:
+  every line reports paragraph 0, and a line feed is a cluster on the line
+  it falls on, flagged 2 (a space) in a frame that wraps, which breaks at
+  it as at a space, and 0 in a frame that does not, which draws it as an
+  empty cell; a tab is the same, and neither is a `control` piece. A story
+  with runs in the face has one paragraph per line feed, as above. Decision
+  21 of the E4 stories has story E4-51 start a paragraph at each line feed
+  of a story without runs, which brings it into line with this table.
+
 It rejects with:
 
 - `request.too_large` over the encoded input limit, and
@@ -1037,14 +1049,16 @@ It rejects with:
   bytes that are not a TrueType, OpenType, WOFF or WOFF2 face and
   `layout.font_too_large` for a WOFF or WOFF2 face that unwraps past the
   50 MiB of a resource, each at `/fonts/<i>/source/resource`;
-  `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story in
-  the bitmap face, which story E4-11 lays out (it keeps the code for a
-  story that mixes the bitmap face with an outline face); and
+  `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
+  mixes the bitmap face with an outline face, which story E4-51 lays out
+  (story E4-11 lays out a story in the bitmap face alone, at `dpi`); and
   `layout.out_of_range` at `/scale` for a fixed scale outside 1 to 1000 on
   a shrink-to-fit frame. The layout's other codes, `layout.unknown_font`,
-  `layout.story_runs` and `resource.hash_mismatch`, are refused by the
-  request's checks first, as validation refuses such a document, and would
-  be `document.invalid` (`src/text.rs`, `LAYOUT_ERRORS`).
+  `layout.story_runs`, `resource.hash_mismatch` and `layout.bitmap_no_dpi`,
+  are refused by the request's checks first, as validation refuses such a
+  document and a `builtin` font without `dpi` is refused above, and would
+  be `document.invalid`, the last at `/dpi` (`src/text.rs`,
+  `LAYOUT_ERRORS`).
 
 `fixtures/engine-errors.json` holds a case for each, its fonts put into the
 store first (a case's `puts`), and `fixtures/engine-text.json` what
@@ -1058,8 +1072,10 @@ to the `TextMetrics` that E4-10's `layouts.json` records, and each text
 frame of the converted goldens to what `layout_frame` gives the frame in
 its document, filled with its preview record: of their 40 text frames, the
 one in the corpus's stand-in face, which the layout reads since story
-E4-12, gives its lines, and the 39 in the bitmap face give
-`layout.bitmap_pending` until story E4-11 lays the face out.
+E4-12, and the 36 in the bitmap face alone, which it lays out at the
+request's dpi since story E4-11, give their lines, and the 3 that mix the
+bitmap face with an outline face give `layout.bitmap_pending` until story
+E4-51.
 
 The module keeps one text engine (`layout::TextEngine`) for its instance
 beside its store: the faces it has read, by the SHA-256 of their resource,
