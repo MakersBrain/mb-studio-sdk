@@ -460,6 +460,13 @@ fn a_huge_turned_element_draws_on_a_layer_no_larger_than_the_label_turned_back()
         assert_eq!(printed, print(&document));
         assert!(black(&printed) > 0);
     }
+    // A part whose square misses the label is drawn on a one-dot layer: a 20 mm square 1 m
+    // below the label, turned 45 degrees, prints nothing within the same total, where the
+    // window between the label and its square, turned back, would not fit.
+    let below = r#"{"type":"rectangle","id":"e","transform":{"x":5000,"y":1000000,"width":20000,"height":20000,"rotationMillidegrees":45000},"zOrder":0,"strokeWidth":0,"fill":true}"#;
+    let document = label(30_000, 20_000, 254, &[below.into()], "");
+    let printed = render::render_with_limits(&document, Default::default(), &tight).unwrap();
+    assert_eq!(black(&printed), 0);
     // A filled square turned 45 degrees over the whole label reaches every dot of it; the
     // label's dots turned back span 353 by 353 dots, more than the 300 by 200 of a canvas.
     let square = r#"{"type":"rectangle","id":"e","transform":{"x":-35000,"y":-40000,"width":100000,"height":100000,"rotationMillidegrees":45000},"zOrder":0,"strokeWidth":0,"fill":true}"#;
@@ -551,4 +558,18 @@ fn a_turned_part_is_refused_and_measured_as_before() {
     .content_bounds
     .unwrap();
     assert_eq!(bounds.y + bounds.height, reference.y + reference.height);
+    // The measure's canvas holds the last row of the square a part is turned onto: a QR code
+    // wider and taller than its box, turned 45 degrees across the bottom of a 50 by 20 mm
+    // label, measures as on a label tall enough to hold it.
+    let code = r#"{"type":"qr-code","id":"e","transform":{"x":24250,"y":18500,"width":1500,"height":3000,"rotationMillidegrees":45000},"zOrder":0,"data":"makersbrain:e3-21b-review-0123456789-abcdefghij-klmnopqrst-uvwxyz0123","errorCorrection":"M","quietZone":0}"#;
+    let bottom = |height: i64| {
+        let document = label(50_000, height, 254, &[code.into()], "");
+        let bounds = render::measure_with_limits(&document, &ProcessingLimits::default())
+            .unwrap()
+            .content_bounds
+            .unwrap();
+        bounds.y + bounds.height
+    };
+    assert_eq!(bottom(20_000), 22_000);
+    assert_eq!(bottom(60_000), 22_000);
 }
