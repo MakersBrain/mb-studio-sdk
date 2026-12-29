@@ -1905,7 +1905,7 @@ fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
             }
         }
     }
-    assert_eq!(tables, 4);
+    assert_eq!(tables, 5);
 }
 
 /// A story in the bitmap face, which story E4-11 lays out on whole dots
@@ -2250,6 +2250,10 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
         bitmap_runs_request(),
     ));
     calls.push((
+        "the editor's table of a story that mixes the bitmap face with an outline face".to_owned(),
+        mixed_table_request(face("f400")),
+    ));
+    calls.push((
         "the editor's table of a right-to-left word the face lacks".to_owned(),
         json!({
             "frame": frame_value("word-wrap", 30_000, 10_000),
@@ -2306,6 +2310,30 @@ fn bitmap_table_request() -> Value {
         "frame": frame_value("word-wrap", 6_000, 10_000),
         "story": story_value(BITMAP_TEXT, json!({ "font": "bitmap", "size": 1_000 }), Value::Null),
         "fonts": [bitmap_font()],
+        "dpi": 203,
+        "table": true,
+    })
+}
+
+/// A request for the editor's table of a story that mixes the bitmap face
+/// with an outline face (story E4-51), at 203 dpi, in a frame 24 mm wide
+/// that wraps, a line a paragraph: `Mug, ` in the outline face `outline`,
+/// `cup` italic in the bitmap face and ` tea`, then `EUR` and `12,50`
+/// underlined in the bitmap face, which a word joiner keeps beside it.
+fn mixed_table_request(outline: Value) -> Value {
+    json!({
+        "frame": frame_value("word-wrap", 24_000, 20_000),
+        "story": story_value(
+            "Mug, cup tea\nEUR12,50",
+            json!({ "size": 3_000 }),
+            json!([
+                { "text": "Mug, " },
+                { "text": "cup", "font": "bitmap", "italic": true },
+                { "text": " tea\nEUR" },
+                { "text": "12,50", "font": "bitmap", "underline": true },
+            ]),
+        ),
+        "fonts": [outline, bitmap_font()],
         "dpi": 203,
         "table": true,
     })
