@@ -11,11 +11,12 @@
 //! - Story E4-24: in each of those PDFs, every font `pdffonts` lists is
 //!   embedded, a subset and has a `ToUnicode` map, one for each face the
 //!   document's glyph runs draw, and `pdftotext -raw` gives each page the
-//!   text its glyph runs carry, in the order they are drawn
-//!   (`support/drawn_text.rs`), white space aside; `tests/scene_text.rs`
-//!   holds the glyph runs' text to the stories'. Text in the built-in bitmap
-//!   face is drawn as dots (decision 19), not glyph runs, and gives no text.
-//!   `tests/pdf_text.rs` holds the rest of E4-24.
+//!   text its glyph runs carry, in the order they are drawn, word for
+//!   word, white space aside (`support/drawn_text.rs`);
+//!   `tests/scene_text.rs` holds the glyph runs' text to the stories'. Text
+//!   in the built-in bitmap face, a barcode's human-readable line included,
+//!   is drawn as dots (decision 19), not glyph runs, and gives no text until
+//!   story E4-52 (decision 24). `tests/pdf_text.rs` holds the rest of E4-24.
 //! - In the `groups` golden each translucent element is composited once
 //!   where they overlap, and a translucent shape's outline does not darken
 //!   its fill.
@@ -71,7 +72,7 @@ use mb_studio_render::store::sha256_hex;
 use resvg::tiny_skia::Pixmap;
 use serde_json::{Value, json};
 
-use drawn_text::{drawn_text, glyph_runs, letters};
+use drawn_text::{drawn_text, glyph_runs, words};
 use pdf_support::{PdfTools, Rgb, Tool};
 use scene_support::{Named, profile_for, read_documents};
 
@@ -453,8 +454,8 @@ fn every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene() {
             );
         }
         for (page, scene) in scenes.iter().enumerate() {
-            let drawn = letters(&drawn_text(&scene.items));
-            let extracted = letters(&tools.text(&pdf, page as u32 + 1));
+            let drawn = words(&drawn_text(&scene.items));
+            let extracted = words(&tools.text(&pdf, page as u32 + 1));
             assert_eq!(extracted, drawn, "{} page {page}", named.name);
             if !drawn.is_empty() {
                 with_text.insert(named.name.clone());

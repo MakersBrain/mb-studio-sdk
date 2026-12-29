@@ -3,32 +3,53 @@
 //! or as outlines where a font's licence forbids embedding it.
 //!
 //! - Text draws where its outlines draw. The nine frames along paths of
-//!   `fixtures/scene/text-path/` (story E4-13), and a page of runs in red,
-//!   italic in an upright face, underlined, with a tab and ligatures, in a
-//!   frame turned by 30 degrees and in two lines, are each written once in
-//!   DejaVu Sans as it is, as text, and once in copies of it whose `fsType`
-//!   is 2, as the outlines E4-23 drew. poppler renders both alike, within
-//!   [`Apart::alike`], at 300 and 600 dpi. The runs page with each glyph
-//!   moved by 0.1 mm, or with the italic run drawn upright, is not alike,
-//!   so the comparison sees what it is for.
+//!   `fixtures/scene/text-path/` (story E4-13), text along a straight path
+//!   that rises by 30 degrees, its last words italic in an upright face,
+//!   and two pages of runs in red, italic in an upright face, underlined,
+//!   with a tab and ligatures, in a frame turned by 30 degrees and in two
+//!   lines, are each written once in DejaVu Sans as it is, as text, and once
+//!   in copies of it whose `fsType` is 2, as the outlines E4-23 drew.
+//!   poppler renders both alike, within [`Apart::alike`], at 300 and 600
+//!   dpi. The first page of runs with each glyph moved by 0.1 mm, or with
+//!   the italic run drawn upright, is not alike, so the comparison sees what
+//!   it is for.
+//! - So does text that a transparency group or a soft mask draws, which
+//!   clips it to the box krilla gives its text object: text at half opacity
+//!   in a frame of auto height and in one of fixed height, its last glyphs
+//!   italic, text in a group at half opacity, and text clipped by a union of
+//!   two rectangles, which is a soft mask.
 //! - Each PDF of text lists one embedded subset font with its `ToUnicode`
 //!   map for each face (`pdffonts`), and its text (`pdftotext -raw`) is the
-//!   text its glyph runs carry, white space aside; each PDF of outlines
-//!   lists no font and holds no text, and the backend returns the notice
+//!   text its glyph runs carry, word for word, or, on a page with text that
+//!   is not upright, letter for letter (`support/drawn_text.rs`); each PDF of outlines lists no font
+//!   and holds no text, and the backend returns the notice
 //!   `export.font_outlined` for DejaVu Sans, once.
+//! - A glyph's text is the text it draws. In the font's `ToUnicode` map a
+//!   glyph before a tab, which the scene gives the tab's text too, maps to
+//!   its own letter, and the PDF writes no `/ActualText` for the same glyph
+//!   later; a soft hyphen where a line breaks maps to U+00AD where it draws
+//!   U+2010, and, in a face without U+2010, where it draws U+002D's glyph,
+//!   to "-", which the text's own hyphens later draw too.
 //! - Spike S4's rule, X5: fonts whose `fsType` is 0, 4 or 8 are embedded,
 //!   and fonts whose `fsType` is 2, 0x0102 or 0x0200 are drawn as outlines
 //!   with the notice. A document of all six over two pages lists three fonts
 //!   and returns the notices of the other three families in the order its
 //!   pages first draw them, each family once, two faces of one of them
-//!   included.
+//!   included. Two families of one restricted face each get the notice.
+//! - A face whose licence lets a PDF embed it but which krilla cannot
+//!   subset, here one whose `post` table says it is of version 2 and is too
+//!   short for one, is drawn as outlines with the notice, and the PDF is
+//!   written.
 //!
-//! The test fonts are DejaVu Sans Book and Bold from `fixtures/layout/fonts/`
-//! with the `fsType` of their OS/2 table changed in memory, and the table's
-//! checksum and the font's checksum adjustment written again
-//! ([`with_fs_type`]); no changed font is committed. DejaVu's licence, which
-//! `NOTICE.md` gives, lets the fonts be changed under names without
-//! "Bitstream" or "Vera"; the copies keep DejaVu's names.
+//! The test fonts are DejaVu Sans Book and Bold from `fixtures/layout/fonts/`,
+//! and the Book face with only the space, `a` to `z`, U+002D and U+00AD
+//! (`dejavu-sans-no-u2010.ttf`), with the `fsType` of their OS/2 table or
+//! the version of their `post` table changed, or another `post` table added
+//! in its place, in memory, and the table's checksum and the font's
+//! checksum adjustment written again ([`patched`], [`with_table`]); no
+//! changed font is committed. DejaVu's licence, which `NOTICE.md` gives,
+//! lets the fonts be changed under names without "Bitstream", "Vera",
+//! "Tavmjong Bah" or "Arev"; the copies keep DejaVu's names.
 //!
 //! The PDF tools come from `PATH` (`tests/pdf_support`). The crate archive,
 //! which cannot build `pdf` or `text-layout`, leaves this file out.
@@ -44,17 +65,20 @@ mod drawn_text;
 #[allow(dead_code)]
 mod pdf_support;
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use mb_studio_render::backend::pdf::{PdfFile, PdfNotice, PdfOptions, PdfSources, write_pdf};
 use mb_studio_render::font_embedding::FontEmbedding;
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
-use mb_studio_render::scene::{Item, PageScene, SceneOptions, build_page_by_id};
+use mb_studio_render::scene::{
+    Clip, GlyphRun, Group, Item, PageScene, Rect, SceneOptions, build_page_by_id,
+};
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use serde_json::{Value, json};
 
-use drawn_text::{drawn_text, glyph_runs, letters};
+use drawn_text::{drawn_text, glyph_runs, unspaced, words};
 use pdf_support::{PdfTools, Rgb, Tool};
 
 const FONTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/layout/fonts");
@@ -63,7 +87,7 @@ const TEXT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/scene/tex
 /// DejaVu Sans Book and Bold.
 const FACES: [&str; 2] = ["dejavu-sans-400.ttf", "dejavu-sans-700.ttf"];
 
-/// The resolution of the renders of the runs page compared.
+/// The resolution of the renders of the pages of runs compared.
 const RUNS_DPI: u32 = 600;
 
 /// The bytes of a face of `fixtures/layout/fonts/`.
@@ -86,10 +110,21 @@ fn checksum(bytes: &[u8]) -> u32 {
     })
 }
 
-/// `sfnt` with the `fsType` of its OS/2 table set to `fs_type`, the
-/// table's checksum and the `head` table's checksum adjustment written
-/// again, as the OpenType specification computes them.
-fn with_fs_type(sfnt: &[u8], fs_type: u16) -> Vec<u8> {
+/// The bytes of `sfnt`'s table `tag`.
+fn table<'a>(sfnt: &'a [u8], tag: &[u8; 4]) -> &'a [u8] {
+    let tables = usize::from(u16::from_be_bytes([sfnt[4], sfnt[5]]));
+    let record = (0..tables)
+        .map(|index| 12 + 16 * index)
+        .find(|&record| &sfnt[record..record + 4] == tag)
+        .expect("the table");
+    let offset = u32_at(sfnt, record + 8) as usize;
+    &sfnt[offset..offset + u32_at(sfnt, record + 12) as usize]
+}
+
+/// `sfnt` with `new` written at `at` in its table `tag`, the table's
+/// checksum and the `head` table's checksum adjustment written again, as
+/// the OpenType specification computes them.
+fn patched(sfnt: &[u8], tag: &[u8; 4], at: usize, new: &[u8]) -> Vec<u8> {
     let mut bytes = sfnt.to_vec();
     let tables = usize::from(u16::from_be_bytes([bytes[4], bytes[5]]));
     let record = |tag: &[u8; 4]| {
@@ -98,21 +133,49 @@ fn with_fs_type(sfnt: &[u8], fs_type: u16) -> Vec<u8> {
             .find(|&record| &bytes[record..record + 4] == tag)
             .unwrap_or_else(|| panic!("no {} table", String::from_utf8_lossy(tag)))
     };
-    let (os2, head) = (record(b"OS/2"), record(b"head"));
+    let (changed, head) = (record(tag), record(b"head"));
     let place = |record: usize| {
         (
             u32_at(&bytes, record + 8) as usize,
             u32_at(&bytes, record + 12) as usize,
         )
     };
-    let (os2_offset, os2_length) = place(os2);
+    let (offset, length) = place(changed);
     let (head_offset, _) = place(head);
-    bytes[os2_offset + 8..os2_offset + 10].copy_from_slice(&fs_type.to_be_bytes());
-    let table = checksum(&bytes[os2_offset..os2_offset + os2_length]);
-    bytes[os2 + 4..os2 + 8].copy_from_slice(&table.to_be_bytes());
+    bytes[offset + at..offset + at + new.len()].copy_from_slice(new);
+    let table = checksum(&bytes[offset..offset + length]);
+    bytes[changed + 4..changed + 8].copy_from_slice(&table.to_be_bytes());
     bytes[head_offset + 8..head_offset + 12].fill(0);
     let adjustment = 0xB1B0_AFBA_u32.wrapping_sub(checksum(&bytes));
     bytes[head_offset + 8..head_offset + 12].copy_from_slice(&adjustment.to_be_bytes());
+    bytes
+}
+
+/// `sfnt` with its table `tag` replaced by `table`, which is added at its
+/// end, the table's record and the `head` table's checksum adjustment
+/// written again; the old table stays, unused.
+fn with_table(sfnt: &[u8], tag: &[u8; 4], table: &[u8]) -> Vec<u8> {
+    let mut bytes = sfnt.to_vec();
+    bytes.resize(bytes.len().next_multiple_of(4), 0);
+    let offset = u32::try_from(bytes.len()).unwrap();
+    bytes.extend_from_slice(table);
+    bytes.resize(bytes.len().next_multiple_of(4), 0);
+    let tables = usize::from(u16::from_be_bytes([bytes[4], bytes[5]]));
+    let record = (0..tables)
+        .map(|index| 12 + 16 * index)
+        .find(|&record| &bytes[record..record + 4] == tag)
+        .expect("the table");
+    bytes[record + 4..record + 8].copy_from_slice(&checksum(table).to_be_bytes());
+    bytes[record + 8..record + 12].copy_from_slice(&offset.to_be_bytes());
+    let length = u32::try_from(table.len()).unwrap();
+    bytes[record + 12..record + 16].copy_from_slice(&length.to_be_bytes());
+    // `patched` writes the checksum adjustment again.
+    patched(&bytes, tag, 0, &table[..4])
+}
+
+/// `sfnt` with the `fsType` of its OS/2 table set to `fs_type`.
+fn with_fs_type(sfnt: &[u8], fs_type: u16) -> Vec<u8> {
+    let bytes = patched(sfnt, b"OS/2", 8, &fs_type.to_be_bytes());
     assert_eq!(FontEmbedding::of(&bytes).fs_type(), fs_type);
     bytes
 }
@@ -298,9 +361,10 @@ fn text_path_document(hashes: &[String]) -> Value {
     rehashed(&value, &original, hashes)
 }
 
-/// A page of 120 by 80 mm of runs: red, italic in an upright face,
-/// underlined, with a tab and ligatures, in a frame turned by 30 degrees,
-/// and in two lines; its faces those of `hashes`, Book then Bold.
+/// Two pages of 120 by 80 mm of runs: on the first, red, italic in an
+/// upright face, underlined, and in two lines; on the second, with a tab
+/// and ligatures, in a frame turned by 30 degrees; its faces those of
+/// `hashes`, Book then Bold.
 fn runs_document(hashes: &[String]) -> Value {
     let lengths: Vec<usize> = FACES.iter().map(|file| face(file).len()).collect();
     json!({
@@ -311,15 +375,19 @@ fn runs_document(hashes: &[String]) -> Value {
         "createdAt": "2026-12-29T10:00:00Z",
         "modifiedAt": "2026-12-29T10:00:00Z",
         "display": {"unit": "mm"},
-        "pages": [{"id": "p", "size": {"width": 120000, "height": 80000}, "elements": [
-            {"id": "one", "type": "text", "story": "s-runs", "overflow": "no-wrap",
-             "transform": {"x": 5000, "y": 5000, "width": 110000, "height": 10000}},
-            {"id": "two", "type": "text", "story": "s-turned", "overflow": "no-wrap",
-             "transform": {"x": 15000, "y": 25000, "width": 70000, "height": 12000,
-                           "rotation": 30000}},
-            {"id": "three", "type": "text", "story": "s-lines", "overflow": "word-wrap",
-             "transform": {"x": 60000, "y": 50000, "width": 50000, "height": 25000}},
-        ]}],
+        "pages": [
+            {"id": "p", "size": {"width": 120000, "height": 80000}, "elements": [
+                {"id": "one", "type": "text", "story": "s-runs", "overflow": "no-wrap",
+                 "transform": {"x": 5000, "y": 5000, "width": 110000, "height": 10000}},
+                {"id": "three", "type": "text", "story": "s-lines", "overflow": "word-wrap",
+                 "transform": {"x": 60000, "y": 50000, "width": 50000, "height": 25000}},
+            ]},
+            {"id": "q", "size": {"width": 120000, "height": 80000}, "elements": [
+                {"id": "two", "type": "text", "story": "s-turned", "overflow": "no-wrap",
+                 "transform": {"x": 15000, "y": 25000, "width": 70000, "height": 12000,
+                               "rotation": 30000}},
+            ]},
+        ],
         "stories": [
             {"id": "s-runs", "defaults": {"font": "f400", "size": 5000},
              "text": "Up slant face under",
@@ -351,8 +419,200 @@ fn runs_document(hashes: &[String]) -> Value {
     })
 }
 
+/// A page of 120 by 80 mm of text along a straight path that rises by 30
+/// degrees, its last two words italic in the upright face; its faces those
+/// of `hashes`, Book then Bold.
+fn diagonal_document(hashes: &[String]) -> Value {
+    let lengths: Vec<usize> = FACES.iter().map(|file| face(file).len()).collect();
+    // tan 30 degrees of 100 mm.
+    let box_ = json!({"x": 10000, "y": 10000, "width": 100000, "height": 57735});
+    json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "pdf-text-diagonal",
+        "title": "Text along a rising path in the PDF (story E4-24)",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "pages": [{"id": "p", "size": {"width": 120000, "height": 80000}, "elements": [
+            {"id": "line", "type": "path", "transform": box_,
+             "commands": [{"kind": "M", "values": [0, 1]}, {"kind": "L", "values": [1, 0]}],
+             "stroke": {"paint": {"type": "solid", "color": "#999999"}, "width": 100}},
+            {"id": "along", "type": "text", "story": "s", "overflow": "no-wrap",
+             "path": {"element": "line", "offset": 0}, "transform": box_},
+        ]}],
+        "stories": [
+            {"id": "s", "defaults": {"font": "f400", "size": 6000},
+             "text": "Along a rising slanted line",
+             "runs": [{"text": "Along a rising "}, {"text": "slanted line", "italic": true}]},
+        ],
+        "fonts": [
+            {"id": "f400", "family": "DejaVu Sans", "weight": 400, "style": "normal",
+             "source": {"resource": hashes[0]}},
+            {"id": "f700", "family": "DejaVu Sans", "weight": 700, "style": "normal",
+             "source": {"resource": hashes[1]}},
+        ],
+        "resources": [
+            {"sha256": hashes[0], "name": FACES[0], "mediaType": "font/ttf",
+             "byteLength": lengths[0]},
+            {"sha256": hashes[1], "name": FACES[1], "mediaType": "font/ttf",
+             "byteLength": lengths[1]},
+        ],
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+    })
+}
+
+/// A page of 160 by 60 mm of four frames of capital Ws, whose glyphs reach
+/// past their advance once italic: at half opacity in a frame of auto
+/// height, at half opacity in a frame of fixed height with its last glyphs
+/// italic, and two opaque frames that [`in_groups`] puts in a group at half
+/// opacity and in a soft mask; its faces those of `hashes`, Book then Bold.
+fn translucent_document(hashes: &[String]) -> Value {
+    let lengths: Vec<usize> = FACES.iter().map(|file| face(file).len()).collect();
+    let frame = |id: &str, overflow: &str, opacity: u32, y: u32| {
+        json!({"id": id, "type": "text", "story": format!("s-{id}"), "overflow": overflow,
+               "opacity": opacity,
+               "transform": {"x": 5000, "y": y, "width": 150000, "height": 12000}})
+    };
+    json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "pdf-text-translucent",
+        "title": "Translucent text in the PDF (story E4-24)",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "pages": [{"id": "p", "size": {"width": 160000, "height": 60000}, "elements": [
+            frame("auto", "auto-height", 500, 2000),
+            frame("fixed", "no-wrap", 500, 16000),
+            frame("grouped", "no-wrap", 1000, 30000),
+            frame("masked", "no-wrap", 1000, 44000),
+        ]}],
+        "stories": [
+            {"id": "s-auto", "defaults": {"font": "f400", "size": 8000},
+             "text": "Translucent WWW"},
+            {"id": "s-fixed", "defaults": {"font": "f700", "size": 8000},
+             "text": "Fixed WWWW",
+             "runs": [{"text": "Fixed WW"}, {"text": "WW", "italic": true}]},
+            {"id": "s-grouped", "defaults": {"font": "f400", "size": 8000},
+             "text": "Grouped WWW"},
+            {"id": "s-masked", "defaults": {"font": "f400", "size": 8000},
+             "text": "Masked WWW"},
+        ],
+        "fonts": [
+            {"id": "f400", "family": "DejaVu Sans", "weight": 400, "style": "normal",
+             "source": {"resource": hashes[0]}},
+            {"id": "f700", "family": "DejaVu Sans", "weight": 700, "style": "normal",
+             "source": {"resource": hashes[1]}},
+        ],
+        "resources": [
+            {"sha256": hashes[0], "name": FACES[0], "mediaType": "font/ttf",
+             "byteLength": lengths[0]},
+            {"sha256": hashes[1], "name": FACES[1], "mediaType": "font/ttf",
+             "byteLength": lengths[1]},
+        ],
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+    })
+}
+
+/// The items of a group inside an element's group: `items`, drawn as one
+/// at `opacity`, or clipped to `clip`.
+fn inner_group(items: Vec<Item>, opacity: Option<u16>, clip: Option<Clip>) -> Item {
+    Item::Group(Group {
+        element: None,
+        locked: false,
+        transform: None,
+        clip,
+        code: None,
+        opacity,
+        items,
+    })
+}
+
+/// `scene`, a scene of [`translucent_document`], with the items of its
+/// third element in a group at half opacity, as a placed SVG's group is,
+/// and those of its fourth clipped to the union of the page's left and
+/// right halves, which keeps the whole page, as a placed SVG's clip path of
+/// two shapes is: the PDF backend draws the first in a transparency group
+/// and the second in a soft mask.
+fn in_groups(scene: &mut PageScene) {
+    let (width, height) = (scene.size.width, scene.size.height);
+    let half = |x: f64| {
+        Clip::Rect(Rect {
+            x,
+            y: -height,
+            width: width / 2.0 + 1_000.0,
+            height: 3.0 * height,
+        })
+    };
+    let mut changed = 0;
+    for item in &mut scene.items {
+        let Item::Group(group) = item else { continue };
+        let items = std::mem::take(&mut group.items);
+        group.items = match group.element {
+            Some(2) => vec![inner_group(items, Some(500), None)],
+            Some(3) => {
+                let clip = Clip::Union {
+                    clips: vec![half(-1_000.0), half(width / 2.0)],
+                };
+                vec![inner_group(items, None, Some(clip))]
+            }
+            _ => items,
+        };
+        changed += usize::from(matches!(group.element, Some(2 | 3)));
+    }
+    assert_eq!(changed, 2);
+}
+
+/// The text each `ToUnicode` map of `pdf` gives each glyph, as
+/// `qpdf --qdf` writes the maps uncompressed, the maps of all its fonts
+/// together, and how many times the PDF writes `/ActualText`. krilla
+/// writes a map as `bfchar` entries alone.
+fn to_unicode(tools: &PdfTools, pdf: &Path) -> (Vec<String>, usize) {
+    let qdf = tools.run(
+        Tool::Qpdf,
+        [
+            "--qdf".to_owned(),
+            "--object-streams=disable".to_owned(),
+            pdf.display().to_string(),
+            "-".to_owned(),
+        ],
+    );
+    let qdf = String::from_utf8_lossy(&qdf);
+    assert!(!qdf.contains("beginbfrange"), "{}", pdf.display());
+    let mut texts = Vec::new();
+    for block in qdf.split("beginbfchar").skip(1) {
+        let block = &block[..block.find("endbfchar").expect("endbfchar")];
+        let hex: Vec<&str> = block
+            .split('<')
+            .skip(1)
+            .map(|piece| &piece[..piece.find('>').expect(">")])
+            .collect();
+        assert_eq!(hex.len() % 2, 0, "{block}");
+        for pair in hex.chunks(2) {
+            let units: Vec<u16> = (0..pair[1].len())
+                .step_by(4)
+                .map(|at| u16::from_str_radix(&pair[1][at..at + 4], 16).unwrap())
+                .collect();
+            texts.push(String::from_utf16(&units).unwrap());
+        }
+    }
+    texts.sort();
+    (texts, qdf.matches("/ActualText").count())
+}
+
+/// Whether `items` draw text that is not upright: in a turned group, or
+/// with turned glyphs.
+fn turned(items: &[Item]) -> bool {
+    items.iter().any(|item| match item {
+        Item::Group(group) => group.transform.is_some() || turned(&group.items),
+        Item::GlyphRun(run) => run.glyphs.iter().any(|glyph| glyph.rotation != 0),
+        _ => false,
+    })
+}
+
 /// Every glyph run of `items` changed by `change`.
-fn change_runs(items: &mut [Item], change: &impl Fn(&mut mb_studio_render::scene::GlyphRun)) {
+fn change_runs(items: &mut [Item], change: &impl Fn(&mut GlyphRun)) {
     for item in items {
         match item {
             Item::GlyphRun(run) => change(run),
@@ -381,8 +641,9 @@ fn text_draws_where_its_outlines_draw_and_carries_its_text() {
     let (store, hashes) = store_of(&all);
     let (embedded, outlines) = hashes.split_at(2);
     let mut glyphs = 0;
-    // The 200 by 200 mm text-path page at 300 dpi, the runs page at 600:
-    // a pixel of 42 µm, so that a glyph 0.1 mm out of place is not alike.
+    let mut upright = 0;
+    // The 200 by 200 mm text-path page at 300 dpi, the others at 600: a
+    // pixel of 42 µm, so that a glyph 0.1 mm out of place is not alike.
     for (name, output, document, dpi) in [
         (
             "text-path",
@@ -390,6 +651,7 @@ fn text_draws_where_its_outlines_draw_and_carries_its_text() {
             text_path_document as fn(&[String]) -> Value,
             300,
         ),
+        ("diagonal", "o", diagonal_document, RUNS_DPI),
         ("runs", "o", runs_document, RUNS_DPI),
     ] {
         let as_text = package(document(embedded));
@@ -403,8 +665,13 @@ fn text_draws_where_its_outlines_draw_and_carries_its_text() {
         let text_path = write(&folder, &format!("{name}-text.pdf"), &text_pdf.bytes);
         let outline_path = write(&folder, &format!("{name}-outlines.pdf"), &outline_pdf.bytes);
 
+        let faces: BTreeSet<&str> = text_scenes
+            .iter()
+            .flat_map(|scene| glyph_runs(&scene.items))
+            .map(|run| run.font.as_str())
+            .collect();
         let fonts = tools.fonts(&text_path);
-        assert_eq!(fonts.len(), 2, "{name}: {fonts:?}");
+        assert_eq!(fonts.len(), faces.len(), "{name}: {fonts:?}");
         assert!(
             fonts.iter().all(|font| font.embedded
                 && font.subset
@@ -420,17 +687,26 @@ fn text_draws_where_its_outlines_draw_and_carries_its_text() {
             let drawn = drawn_text(&text_scene.items);
             assert_eq!(drawn, drawn_text(&outline_scene.items), "{name}");
             assert!(!drawn.is_empty(), "{name}");
+            // Text on a page with turned text is compared letter for
+            // letter: poppler reads a line that is not upright with spaces
+            // and line breaks of its own between its glyphs.
+            let read: fn(&str) -> String = if turned(&text_scene.items) {
+                unspaced
+            } else {
+                upright += 1;
+                words
+            };
             glyphs += glyph_runs(&text_scene.items)
                 .iter()
                 .map(|run| run.glyphs.len())
                 .sum::<usize>();
             assert_eq!(
-                letters(&tools.text(&text_path, page as u32 + 1)),
-                letters(&drawn),
+                read(&tools.text(&text_path, page as u32 + 1)),
+                read(&drawn),
                 "{name} page {page}"
             );
             assert_eq!(
-                letters(&tools.text(&outline_path, page as u32 + 1)),
+                read(&tools.text(&outline_path, page as u32 + 1)),
                 "",
                 "{name}"
             );
@@ -441,10 +717,11 @@ fn text_draws_where_its_outlines_draw_and_carries_its_text() {
             assert!(apart.alike(), "{name} page {page}: {apart:?}");
         }
     }
-    assert!(glyphs > 200, "{glyphs}");
+    assert!(glyphs > 220, "{glyphs}");
+    assert_eq!(upright, 1);
 
-    // The runs page with each glyph moved by 0.1 mm, or with the italic run
-    // upright, is not alike: the comparison sees both.
+    // The first page of runs with each glyph moved by 0.1 mm, or with the
+    // italic run upright, is not alike: the comparison sees both.
     let as_text = package(runs_document(embedded));
     let as_outlines = package(runs_document(outlines));
     let outline_path = write(
@@ -554,16 +831,16 @@ fn fonts_whose_licence_forbids_embedding_are_outlines_with_a_notice() {
         let file = pdf(&scenes(&one, &store, "o"), &one, &store);
         let path = write(&folder, &format!("licence-{value:04x}.pdf"), &file.bytes);
         let listed = tools.fonts(&path);
-        let extracted = letters(&tools.text(&path, 1));
+        let extracted = words(&tools.text(&path, 1));
         if FontEmbedding::from_fs_type(value).embeds_in_pdf() {
-            assert!(value & 0x0300 == 0 && value & 0x000F != 2, "{value:#06x}");
+            assert!(value & 0x0300 == 0 && value & 0x000E != 2, "{value:#06x}");
             assert_eq!(file.notices, [], "{value:#06x}");
             assert_eq!(listed.len(), 1, "{value:#06x}: {listed:?}");
             assert!(
                 listed[0].embedded && listed[0].subset && listed[0].unicode,
                 "{value:#06x}: {listed:?}"
             );
-            assert_eq!(extracted, letters(&text), "{value:#06x}");
+            assert_eq!(extracted, text, "{value:#06x}");
         } else {
             assert_eq!(file.notices, [outlined(&family(value))], "{value:#06x}");
             assert_eq!(listed, [], "{value:#06x}");
@@ -617,9 +894,278 @@ fn fonts_whose_licence_forbids_embedding_are_outlines_with_a_notice() {
             .all(|font| font.embedded && font.subset && font.unicode),
         "{listed:?}"
     );
-    assert_eq!(letters(&tools.text(&path, 1)), letters("Installable"));
+    assert_eq!(words(&tools.text(&path, 1)), "Installable");
+    assert_eq!(words(&tools.text(&path, 2)), "Preview and print Editable");
+
+    // Two families whose source is one restricted face: each gets the
+    // notice, in the document's order of its fonts.
+    let restricted = &hashes[3];
+    let length = faces[3].len();
+    let shared = package(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "pdf-licences-shared",
+        "title": "Two families of one face (story E4-24)",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "pages": [{"id": "p", "size": {"width": 120000, "height": 20000},
+                   "elements": [frame("t", "s", 5000)]}],
+        "stories": [{"id": "s", "defaults": {"font": "b", "size": 4000}, "text": "Shared"}],
+        "fonts": [
+            {"id": "a", "family": "Sign Writer", "weight": 400, "style": "normal",
+             "source": {"resource": restricted}},
+            {"id": "b", "family": "Label Script", "weight": 400, "style": "normal",
+             "source": {"resource": restricted}},
+        ],
+        "resources": [{"sha256": restricted, "name": "shared.ttf", "mediaType": "font/ttf",
+                       "byteLength": length}],
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+    }));
+    let file = pdf(&scenes(&shared, &store, "o"), &shared, &store);
     assert_eq!(
-        letters(&tools.text(&path, 2)),
-        letters("Preview and print Editable")
+        file.notices,
+        [outlined("Sign Writer"), outlined("Label Script")]
     );
+}
+
+/// Acceptance criterion 1 on text that a transparency group or a soft mask
+/// draws: krilla clips it to the box of its text object, which reaches
+/// past the last glyph ([`in_groups`]), so it draws whole, where its
+/// outlines draw.
+#[test]
+fn text_in_a_transparency_group_or_a_soft_mask_draws_whole() {
+    let test = "text_in_a_transparency_group_or_a_soft_mask_draws_whole";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftoppm, Tool::Pdftotext]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    let faces: Vec<Vec<u8>> = FACES.iter().map(|file| face(file)).collect();
+    let restricted: Vec<Vec<u8>> = faces.iter().map(|bytes| with_fs_type(bytes, 2)).collect();
+    let mut all = faces.clone();
+    all.extend(restricted);
+    let (store, hashes) = store_of(&all);
+    let (embedded, outlines) = hashes.split_at(2);
+    let as_text = package(translucent_document(embedded));
+    let as_outlines = package(translucent_document(outlines));
+    let mut text_scenes = scenes(&as_text, &store, "o");
+    let mut outline_scenes = scenes(&as_outlines, &store, "o");
+    in_groups(&mut text_scenes[0]);
+    in_groups(&mut outline_scenes[0]);
+    let alphas: Vec<u16> = glyph_runs(&text_scenes[0].items)
+        .iter()
+        .map(|run| run.alpha)
+        .collect();
+    assert_eq!(alphas[0], 500, "{alphas:?}");
+    let slanted = glyph_runs(&text_scenes[0].items)
+        .iter()
+        .filter(|run| run.slant != 0)
+        .count();
+    assert_eq!(slanted, 1);
+    let text_path = write(
+        &folder,
+        "translucent-text.pdf",
+        &pdf(&text_scenes, &as_text, &store).bytes,
+    );
+    let outline_path = write(
+        &folder,
+        "translucent-outlines.pdf",
+        &pdf(&outline_scenes, &as_outlines, &store).bytes,
+    );
+    assert_eq!(
+        words(&tools.text(&text_path, 1)),
+        words(&drawn_text(&text_scenes[0].items))
+    );
+    let apart = Apart::of(
+        &render(&tools, &text_path, 0, RUNS_DPI),
+        &render(&tools, &outline_path, 0, RUNS_DPI),
+    );
+    assert!(apart.alike(), "{apart:?}");
+}
+
+/// Acceptance criterion 2 on what each glyph carries: in the `ToUnicode`
+/// map, a glyph's own text, never a tab after it, and a hyphen-minus for a
+/// break's U+002D, with no `/ActualText` for the same glyph later.
+#[test]
+fn a_glyph_carries_the_text_it_draws() {
+    let test = "a_glyph_carries_the_text_it_draws";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdftotext, Tool::Qpdf]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    let no_u2010 = "dejavu-sans-no-u2010.ttf";
+    let (store, hashes) = store_of(&[face(FACES[0]), face(no_u2010)]);
+    let lengths = [face(FACES[0]).len(), face(no_u2010).len()];
+    let frame = |id: &str, y: u32, width: u32, overflow: &str| {
+        json!({"id": id, "type": "text", "story": format!("s-{id}"), "overflow": overflow,
+               "transform": {"x": 5000, "y": y, "width": width, "height": 30000}})
+    };
+    let one = |face: usize, elements: Value, stories: Value| {
+        package(json!({
+            "format": "makersbrain.studio",
+            "version": 6,
+            "id": "pdf-text-carried",
+            "title": "What each glyph carries (story E4-24)",
+            "createdAt": "2026-12-29T10:00:00Z",
+            "modifiedAt": "2026-12-29T10:00:00Z",
+            "display": {"unit": "mm"},
+            "pages": [{"id": "p", "size": {"width": 160000, "height": 80000},
+                       "elements": elements}],
+            "stories": stories,
+            "fonts": [{"id": "f", "family": "DejaVu Sans", "weight": 400, "style": "normal",
+                       "source": {"resource": hashes[face]}}],
+            "resources": [{"sha256": hashes[face], "name": "face.ttf",
+                           "mediaType": "font/ttf", "byteLength": lengths[face]}],
+            "outputs": [{"id": "o", "name": "PDF", "kind": "pdf",
+                         "colour": {"space": "srgb"}}],
+        }))
+    };
+    let story = |id: &str, text: &str| json!({"id": format!("s-{id}"), "defaults": {"font": "f", "size": 6000}, "text": text});
+    // Each soft hyphen's word is too wide for its frame, so its line breaks
+    // there, before the text's own hyphens are drawn.
+    let broken = |face: usize| {
+        one(
+            face,
+            json!([
+                frame("a", 5000, 22000, "word-wrap"),
+                frame("b", 40000, 150000, "no-wrap")
+            ]),
+            json!([
+                story("a", "extra\u{ad}ordinary"),
+                story("b", "an e-mail and a well-known x-ray")
+            ]),
+        )
+    };
+    let cases = [
+        (
+            "tab",
+            one(
+                0,
+                json!([
+                    frame("a", 5000, 150000, "no-wrap"),
+                    frame("b", 40000, 150000, "no-wrap")
+                ]),
+                json!([story("a", "Tide\tnote"), story("b", "Ride the tide here")]),
+            ),
+            "Tide note Ride the tide here",
+        ),
+        (
+            "u2010",
+            broken(0),
+            "extra- ordinar y an e-mail and a well-known x-ray",
+        ),
+        (
+            "no-u2010",
+            broken(1),
+            "extra- ordinar y an e-mail and a well-known x-ray",
+        ),
+    ];
+    for (name, document, expected) in cases {
+        let scenes = scenes(&document, &store, "o");
+        let drawn = drawn_text(&scenes[0].items);
+        assert_eq!(words(&drawn), expected, "{name}");
+        let path = write(
+            &folder,
+            &format!("{name}.pdf"),
+            &pdf(&scenes, &document, &store).bytes,
+        );
+        assert_eq!(words(&tools.text(&path, 1)), expected, "{name}");
+        let (texts, actual) = to_unicode(&tools, &path);
+        assert_eq!(actual, 0, "{name}: {texts:?}");
+        // Each glyph maps to one character the text draws, each once.
+        let mut characters: Vec<String> = drawn
+            .chars()
+            .filter(|character| !character.is_control())
+            .map(String::from)
+            .collect();
+        if name == "no-u2010" {
+            characters.retain(|character| character != "\u{ad}");
+        }
+        characters.sort();
+        characters.dedup();
+        assert_eq!(texts, characters, "{name}");
+        let has = |text: &str| texts.iter().any(|mapped| mapped == text);
+        match name {
+            "tab" => assert!(has("e") && !has("e\t"), "{texts:?}"),
+            "u2010" => assert!(has("-") && has("\u{ad}"), "{texts:?}"),
+            _ => assert!(has("-") && !has("\u{ad}"), "{texts:?}"),
+        }
+    }
+}
+
+/// A face whose licence lets a PDF embed it but which krilla cannot read
+/// or subset is drawn as outlines with the notice, and the PDF is written:
+/// krilla would otherwise refuse the whole export when it writes the
+/// document, or panic.
+#[test]
+fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
+    let test = "a_face_krilla_cannot_subset_is_outlines_with_a_notice";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdffonts, Tool::Pdftotext]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    // DejaVu's `post` table is of version 3, 32 bytes, without glyph names.
+    // One of version 2 must hold a glyph count after those 32 bytes, then a
+    // name for each glyph: krilla reads one without its count with a panic
+    // (`breaks_krilla`), and one with no names, but cannot subset it.
+    let book = face(FACES[0]);
+    let version_2 = 0x0002_0000_u32.to_be_bytes();
+    let short = patched(&book, b"post", 0, &version_2);
+    let mut nameless_post = version_2.to_vec();
+    nameless_post.extend_from_slice(&table(&book, b"post")[4..32]);
+    nameless_post.extend_from_slice(&0_u16.to_be_bytes());
+    let nameless = with_table(&book, b"post", &nameless_post);
+    for broken in [&short, &nameless] {
+        assert!(FontEmbedding::of(broken).embeds_in_pdf());
+    }
+    let (store, hashes) = store_of(&[face(FACES[1]), short.clone(), nameless.clone()]);
+    let document = package(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "pdf-text-unsubsettable",
+        "title": "A face krilla cannot subset (story E4-24)",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "pages": [{"id": "p", "size": {"width": 120000, "height": 40000}, "elements": [
+            {"id": "a", "type": "text", "story": "s-a", "overflow": "no-wrap",
+             "transform": {"x": 5000, "y": 5000, "width": 110000, "height": 8000}},
+            {"id": "b", "type": "text", "story": "s-b", "overflow": "no-wrap",
+             "transform": {"x": 5000, "y": 15000, "width": 110000, "height": 8000}},
+            {"id": "c", "type": "text", "story": "s-c", "overflow": "no-wrap",
+             "transform": {"x": 5000, "y": 25000, "width": 110000, "height": 8000}},
+        ]}],
+        "stories": [
+            {"id": "s-a", "defaults": {"font": "good", "size": 4000}, "text": "Subset bold"},
+            {"id": "s-b", "defaults": {"font": "short", "size": 4000}, "text": "Short post"},
+            {"id": "s-c", "defaults": {"font": "nameless", "size": 4000}, "text": "No names"},
+        ],
+        "fonts": [
+            {"id": "good", "family": "DejaVu Sans", "weight": 700, "style": "normal",
+             "source": {"resource": hashes[0]}},
+            {"id": "short", "family": "Short Post", "weight": 400, "style": "normal",
+             "source": {"resource": hashes[1]}},
+            {"id": "nameless", "family": "Nameless Post", "weight": 400, "style": "normal",
+             "source": {"resource": hashes[2]}},
+        ],
+        "resources": [
+            {"sha256": hashes[0], "name": FACES[1], "mediaType": "font/ttf",
+             "byteLength": face(FACES[1]).len()},
+            {"sha256": hashes[1], "name": "short-post.ttf", "mediaType": "font/ttf",
+             "byteLength": short.len()},
+            {"sha256": hashes[2], "name": "nameless-post.ttf", "mediaType": "font/ttf",
+             "byteLength": nameless.len()},
+        ],
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+    }));
+    let file = pdf(&scenes(&document, &store, "o"), &document, &store);
+    assert_eq!(
+        file.notices,
+        [outlined("Short Post"), outlined("Nameless Post")]
+    );
+    let path = write(&folder, "unsubsettable.pdf", &file.bytes);
+    let fonts = tools.fonts(&path);
+    assert_eq!(fonts.len(), 1, "{fonts:?}");
+    assert!(fonts[0].name.ends_with("+DejaVuSans-Bold"), "{fonts:?}");
+    assert_eq!(words(&tools.text(&path, 1)), "Subset bold");
 }
