@@ -306,6 +306,10 @@ pub struct BitmapCells {
     /// at ([`FrameContext::dpi`]), to whole nanometres: the scene's
     /// `BitmapText::dot` at that dpi.
     pub dot: f64,
+    /// The dpi the face is laid out at ([`FrameContext::dpi`]), on whose
+    /// dots the story's lengths lie, which gives them back as whole dots
+    /// ([`BitmapPiece::x`] and [`BitmapPiece::baseline`]).
+    pub dpi: u16,
     /// How each run draws its cells, by its index in the story's `runs`
     /// ([`TextPiece::run`]); one, the defaults', for a story without runs.
     /// `None` for a run in an outline face, beside the bitmap face (story
@@ -422,11 +426,14 @@ impl FrameLayout {
             .take(self.kept);
         TextMetrics {
             lines: lines
-                .map(|(index, paragraph, line)| TextLine {
-                    text: line.text.offset_by(paragraph.start),
-                    baseline: self.baseline(paragraph, line),
-                    width: line.width,
-                    pieces: pieces(paragraph, line, self.bitmap.as_ref(), index),
+                .map(|(index, paragraph, line)| {
+                    let baseline = self.baseline(paragraph, line);
+                    TextLine {
+                        text: line.text.offset_by(paragraph.start),
+                        baseline,
+                        width: line.width,
+                        pieces: pieces(paragraph, line, baseline, self.bitmap.as_ref(), index),
+                    }
                 })
                 .collect(),
             height: self.height,
@@ -438,10 +445,11 @@ impl FrameLayout {
 
 /// The pieces of `line`, of `paragraph`, the story's paragraph `index`, as
 /// [`TextLine::pieces`] gives them, each of a story in the bitmap face with
-/// its cells from `bitmap`.
+/// its cells from `bitmap` and its x and the line's `baseline` in dots.
 fn pieces(
     paragraph: &PlacedParagraph,
     line: &Line,
+    baseline: f32,
     bitmap: Option<&BitmapCells>,
     index: usize,
 ) -> Vec<TextPiece> {
@@ -470,6 +478,8 @@ fn pieces(
                     let clusters = piece.clusters.start as usize..piece.clusters.end as usize;
                     Some(BitmapPiece {
                         dot: bitmap.dot,
+                        x: whole_dots(piece.x, bitmap.dpi),
+                        baseline: whole_dots(baseline, bitmap.dpi),
                         scale: style.scale,
                         advance: style.advance,
                         slant: style.slant,
@@ -480,6 +490,19 @@ fn pieces(
             }
         })
         .collect()
+}
+
+/// `micrometres`, a length of a story in the bitmap face, which lies on the
+/// dots of `dpi`, as those dots. The layout gives the face's whole dots as
+/// `f32` micrometres, within a tenth of a micrometre of the dot in a box
+/// narrower than a metre, far less than half a dot at any dpi, so rounding
+/// gives the dot back. Dividing by [`BitmapCells::dot`] would not: rounded
+/// to nanometres, the dot is off by up to half a nanometre, which adds up
+/// to nearly a dot over 300 mm at 2400 dpi.
+fn whole_dots(micrometres: f32, dpi: u16) -> i64 {
+    #[allow(clippy::cast_possible_truncation)]
+    let dots = (f64::from(micrometres) * f64::from(dpi) / 25_400.0).round() as i64;
+    dots
 }
 
 /// A frame's layout as the editor reads it: mb-studio's `TextMetrics`
@@ -566,20 +589,25 @@ pub struct TextPiece {
 /// them (story E4-11), so that the canvas draws the dots the label prints
 /// (E4-37, decision 19 of the E4 stories).
 ///
-/// The piece's [`x`](TextPiece::x) and its line's
-/// [`baseline`](TextLine::baseline) are whole dots: divided by
-/// [`dot`](Self::dot), each rounds to its dot. Its first cell's left edge
-/// is at `x`, and cell `i`'s `i` times [`advance`](Self::advance) dots
-/// right of it, its bottom on the baseline: its top-left bit's top-left dot
-/// is `8 x scale` dots above the baseline. The dots count from the content
-/// box's top left corner, which the scene places on whole dots of the page
-/// as it places a frame's box (its width and height rounded, its centre on
-/// the nearest dot), and the frame's box, on dots too, clips them.
+/// Its first cell's left edge is [`x`](Self::x) dots right of the content
+/// box's left edge, and cell `i`'s `i` times [`advance`](Self::advance) dots
+/// right of that, each standing on the line's [`baseline`](Self::baseline):
+/// a cell's top-left bit's top-left dot is `8 x scale` dots above it. The
+/// dots count from the content box's top left corner, which the scene
+/// places on whole dots of the page as it places a box
+/// (`scene::code::placement`), and the frame's box, on dots too, clips
+/// them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BitmapPiece {
     /// The side of one dot in micrometres, at the dpi the face is laid out
     /// at, to whole nanometres: the scene's `BitmapText::dot`.
     pub dot: f64,
+    /// The piece's [`x`](TextPiece::x) in whole dots of the dpi the face is
+    /// laid out at, from the content box's left edge.
+    pub x: i64,
+    /// Its line's [`baseline`](TextLine::baseline) in whole dots, from the
+    /// content box's top edge.
+    pub baseline: i64,
     /// The dots each of a cell's 8 by 8 bits covers, across and down.
     pub scale: u32,
     /// The advance of each cell, in dots: `8 x scale` plus the run's letter
@@ -905,6 +933,7 @@ fn mixed_cells(
         .collect();
     Ok(BitmapCells {
         dot: bitmap::dot(dpi),
+        dpi,
         runs,
         cells,
     })

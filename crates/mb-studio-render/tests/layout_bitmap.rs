@@ -404,11 +404,13 @@ fn rows(character: char) -> Option<[u8; 8]> {
 }
 
 /// Each piece carries what its cells are drawn with (story E4-14, decision
-/// 19 of the E4 stories), as the scene draws them: the dot, its run's scale,
-/// its cells' advance with the letter spacing, the slant of an italic run
-/// and the underline of an underlined one, `scale` dots thick, and each
-/// character's rows, none for one outside ASCII, which is a piece of its
-/// own.
+/// 19 of the E4 stories), as the scene draws them: the dot, its x and its
+/// line's baseline in whole dots, its run's scale, its cells' advance with
+/// the letter spacing, the slant of an italic run and the underline of an
+/// underlined one, `scale` dots thick, and each character's rows, none for
+/// one outside ASCII, which is a piece of its own. A story with runs has a
+/// paragraph per line feed, and each line's pieces carry the cells of their
+/// own paragraph.
 #[test]
 fn each_piece_carries_its_cells() {
     let text = "Ab c\u{e9}d";
@@ -430,8 +432,11 @@ fn each_piece_carries_its_cells() {
         .map(|piece| {
             let bitmap = piece.bitmap.as_ref().expect("a piece in the face");
             assert_eq!(bitmap.dot, 100.0);
+            assert_eq!(bitmap.baseline, 16);
+            assert_eq!(metrics.lines[0].baseline, 1600.0);
             (
                 piece.x,
+                bitmap.x,
                 piece.missing,
                 bitmap.scale,
                 bitmap.advance,
@@ -447,6 +452,7 @@ fn each_piece_carries_its_cells() {
             // Cells of 16 dots and 2 of spacing.
             (
                 0.0,
+                0,
                 false,
                 2,
                 18,
@@ -454,18 +460,60 @@ fn each_piece_carries_its_cells() {
                 None,
                 vec![rows('A'), rows('b'), rows(' ')]
             ),
-            (5400.0, false, 1, 8, 213, Some(1), vec![rows('c')]),
-            (6200.0, true, 1, 8, 213, Some(1), vec![None]),
-            (7000.0, false, 1, 8, 213, Some(1), vec![rows('d')]),
+            (5400.0, 54, false, 1, 8, 213, Some(1), vec![rows('c')]),
+            (6200.0, 62, true, 1, 8, 213, Some(1), vec![None]),
+            (7000.0, 70, false, 1, 8, 213, Some(1), vec![rows('d')]),
         ]
     );
     assert_eq!(rows(' '), Some([0; 8]));
     assert_eq!(rows('\u{e9}'), None);
-    // The layout keeps them with its runs and its clusters.
+    // The layout keeps them with its dpi, its runs and its clusters.
     let bitmap = laid.bitmap.as_ref().unwrap();
+    assert_eq!(bitmap.dpi, 254);
     assert_eq!(bitmap.runs.len(), 2);
     assert_eq!(bitmap.cells.len(), 1);
     assert_eq!(bitmap.cells[0].len(), 6);
+
+    // Two paragraphs, a run each but for the line feed: the second line's
+    // piece has the second paragraph's cells, drawn as its run draws them,
+    // and its own baseline.
+    let laid = at254(
+        &frame(20_000, 4000, Overflow::NoWrap, VerticalAlign::Top),
+        &story(
+            json!({}),
+            "Ab\ncd",
+            json!([
+                { "text": "Ab\n", "size": 1600 },
+                { "text": "cd", "underline": true },
+            ]),
+        ),
+    );
+    let metrics = laid.metrics();
+    let drawn: Vec<_> = metrics
+        .lines
+        .iter()
+        .map(|line| {
+            assert_eq!(line.pieces.len(), 1);
+            let bitmap = line.pieces[0].bitmap.as_ref().unwrap();
+            (
+                line.pieces[0].run,
+                bitmap.x,
+                bitmap.baseline,
+                bitmap.scale,
+                bitmap.underline,
+                bitmap.cells.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        drawn,
+        [
+            (Some(0), 0, 16, 2, None, vec![rows('A'), rows('b')]),
+            (Some(1), 0, 24, 1, Some(1), vec![rows('c'), rows('d')]),
+        ]
+    );
+    let bitmap = laid.bitmap.as_ref().unwrap();
+    assert_eq!(bitmap.cells.len(), 2);
 }
 
 /// Without runs, the defaults draw the cells, at the scale shrink-to-fit

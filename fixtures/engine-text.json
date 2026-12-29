@@ -1,6 +1,6 @@
 {
   "spdxLicense": "AGPL-3.0-or-later",
-  "description": "What measureText (story E4-14) returns natively, for the Node and Chromium runs of @makersbrain/studio-sdk to compare with the module's and for mb-studio's inline host (story E4-15). puts are putResource's argument triples, {\"$file\": path} the bytes of the file at the path from the repository's root: the DejaVu Sans subsets of crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store first. In calls, each request, the JSON of TextFrameRequest, with the result that measureText returns for it natively, its metrics parsed: the 20 text frames of crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is a control piece, a ligature across two runs, and the editor's table (table: true) of a justified story of two paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and took from the engine's cache, so the first call lays both out and the second takes both from the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a cluster of its first line, then a story in the bitmap face with italic, underlined and spaced runs and a character outside ASCII, and the editor's table of a Hebrew word between two Latin ones in a face without Hebrew, whose clusters are flagged right to left and missing (1 and 32). Each piece in the bitmap face carries bitmap, what the canvas draws its cells with (decision 19 of the E4 stories): dot, the side of a dot in micrometres; scale; advance, the dots from one cell to the next; slant, in permille; underline, the rule's thickness in dots, only for an underlined run; and cells, each cluster's eight rows of bits, top first, the least significant bit leftmost, or null for a character outside ASCII. A result's lengths are the layout's f32 micrometres, each written as the shortest decimal that reads back as it. measureText returns {metrics, clusters} (decision 23 of the E4 stories): metrics the JSON of TextMetrics, whose table holds no clusters, and, only with table: true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, line, x, advance, flags); a result here lists them as objects in its table's clusters, so the offsets, lines and flags equal the array's numbers and Math.fround of each x and advance equals the array's number. crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.",
+  "description": "What measureText (story E4-14) returns natively, for the Node and Chromium runs of @makersbrain/studio-sdk to compare with the module's and for mb-studio's inline host (story E4-15). puts are putResource's argument triples, {\"$file\": path} the bytes of the file at the path from the repository's root: the DejaVu Sans subsets of crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store first. In calls, each request, the JSON of TextFrameRequest, with the result that measureText returns for it natively, its metrics parsed: the 20 text frames of crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is a control piece, a ligature across two runs, and the editor's table (table: true) of a justified story of two paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and took from the engine's cache, so the first call lays both out and the second takes both from the cache, then the editor's table of a story in the bitmap face, which story E4-11 lays out on whole dots outside the text engine, so its layouts and cached are 0, and whose line feed is a cluster of its first line, then a story in the bitmap face with italic, underlined and spaced runs and a character outside ASCII, and the editor's table of a Hebrew word between two Latin ones in a face without Hebrew, whose clusters are flagged right to left and missing (1 and 32). Each piece in the bitmap face carries bitmap, what the canvas draws its cells with (decision 19 of the E4 stories): dot, the side of a dot in micrometres; scale; advance, the dots from one cell to the next; slant, in permille; underline, the rule's thickness in dots, only for an underlined run; x and baseline, the piece's x and its line's baseline in whole dots; and first and count, the index of its first cell in the result's cells and how many it has. A result's lengths are the layout's f32 micrometres, each written as the shortest decimal that reads back as it. measureText returns {metrics, clusters, cells} (decisions 19 and 23 of the E4 stories): metrics the JSON of TextMetrics, whose table holds no clusters and whose pieces hold no cells; only with table: true, clusters, one Float64Array of six numbers a cluster in the table's order (start, end, line, x, advance, flags); and only when a piece is in the bitmap face, cells, one Uint8Array of eight bytes a cell, the pieces' cells in the metrics' order, each cell's rows top first, the least significant bit leftmost, zeros for a character outside ASCII. A result here lists the clusters as objects in its table's clusters, so the offsets, lines and flags equal the array's numbers and Math.fround of each x and advance equals the array's number, and each piece's cells as its bitmap's cells, count arrays of eight numbers, equal to the bytes from cell first on. crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.",
   "puts": [
     [
       "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64",
@@ -4381,6 +4381,7 @@
               {
                 "bitmap": {
                   "advance": 8,
+                  "baseline": 8,
                   "cells": [
                     [
                       12,
@@ -4393,9 +4394,12 @@
                       0
                     ]
                   ],
+                  "count": 1,
                   "dot": 125.123,
+                  "first": 0,
                   "scale": 1,
-                  "slant": 0
+                  "slant": 0,
+                  "x": 0
                 },
                 "end": 1,
                 "start": 0,
@@ -4414,6 +4418,7 @@
               {
                 "bitmap": {
                   "advance": 8,
+                  "baseline": 16,
                   "cells": [
                     [
                       63,
@@ -4456,9 +4461,12 @@
                       0
                     ]
                   ],
+                  "count": 4,
                   "dot": 125.123,
+                  "first": 1,
                   "scale": 1,
-                  "slant": 0
+                  "slant": 0,
+                  "x": 0
                 },
                 "end": 6,
                 "start": 2,
@@ -4477,6 +4485,7 @@
               {
                 "bitmap": {
                   "advance": 8,
+                  "baseline": 24,
                   "cells": [
                     [
                       127,
@@ -4499,9 +4508,12 @@
                       0
                     ]
                   ],
+                  "count": 2,
                   "dot": 125.123,
+                  "first": 5,
                   "scale": 1,
-                  "slant": 0
+                  "slant": 0,
+                  "x": 0
                 },
                 "end": 9,
                 "start": 7,
@@ -4671,6 +4683,7 @@
               {
                 "bitmap": {
                   "advance": 24,
+                  "baseline": 24,
                   "cells": [
                     [
                       99,
@@ -4713,9 +4726,12 @@
                       0
                     ]
                   ],
+                  "count": 4,
                   "dot": 125.123,
+                  "first": 0,
                   "scale": 3,
-                  "slant": 0
+                  "slant": 0,
+                  "x": 0
                 },
                 "end": 4,
                 "run": 0,
@@ -4727,6 +4743,7 @@
               {
                 "bitmap": {
                   "advance": 24,
+                  "baseline": 24,
                   "cells": [
                     [
                       0,
@@ -4759,10 +4776,13 @@
                       0
                     ]
                   ],
+                  "count": 3,
                   "dot": 125.123,
+                  "first": 4,
                   "scale": 3,
                   "slant": 213,
-                  "underline": 3
+                  "underline": 3,
+                  "x": 96
                 },
                 "end": 7,
                 "run": 1,
@@ -4774,13 +4794,26 @@
               {
                 "bitmap": {
                   "advance": 24,
+                  "baseline": 24,
                   "cells": [
-                    null
+                    [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
                   ],
+                  "count": 1,
                   "dot": 125.123,
+                  "first": 7,
                   "scale": 3,
                   "slant": 213,
-                  "underline": 3
+                  "underline": 3,
+                  "x": 168
                 },
                 "end": 8,
                 "missing": true,
@@ -4793,6 +4826,7 @@
               {
                 "bitmap": {
                   "advance": 26,
+                  "baseline": 24,
                   "cells": [
                     [
                       0,
@@ -4825,9 +4859,12 @@
                       0
                     ]
                   ],
+                  "count": 3,
                   "dot": 125.123,
+                  "first": 8,
                   "scale": 3,
-                  "slant": 0
+                  "slant": 0,
+                  "x": 192
                 },
                 "end": 11,
                 "run": 2,

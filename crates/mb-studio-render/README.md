@@ -119,13 +119,13 @@ a story in the built-in bitmap face out in whole dots at the frame's dpi
 the rules `src/bitmap.rs` shares with v5's renderer and the scene, outside
 `src/layout/` so that v5 and the archive build without the layout. Each
 piece of such a story carries its cells as the scene draws them, the dot,
-scale, advance, slant, underline and each character's 8 by 8 bits from
-font8x8, which `text-layout` therefore brings too (`TextPiece::bitmap`,
-story E4-14). A story that mixes the face with an outline face is laid out
-by parley as one story, each run in the face boxes of whole cells on whole
-dots at the frame's dpi (story E4-51, `src/layout/mixed.rs`), which reads
-the line break opportunities of `parley_engine`, the parley fork's own
-analysis.
+its x and its line's baseline in whole dots, the scale, advance, slant,
+underline and each character's 8 by 8 bits from font8x8, which
+`text-layout` therefore brings too (`TextPiece::bitmap`, story E4-14). A
+story that mixes the face with an outline face is laid out by parley as
+one story, each run in the face boxes of whole cells on whole dots at the
+frame's dpi (story E4-51, `src/layout/mixed.rs`), which reads the line
+break opportunities of `parley_engine`, the parley fork's own analysis.
 
 The `pdf` feature adds krilla 0.8.2 for the PDF backend of epic E4, without
 krilla's own text shaping and with its raster images (spike S4). The
