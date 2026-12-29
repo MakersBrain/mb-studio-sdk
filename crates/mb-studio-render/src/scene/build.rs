@@ -9,10 +9,10 @@ use crate::bitmap::{Align, Overflow};
 use crate::model::Story;
 use crate::model::generated::{
     Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
-    ElementOverflow, ElementSymbology, ElementVerticalAlign, OutputProfile, Page, PageTrimShape,
-    Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand, PathGenerator,
-    RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin,
-    StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
+    ElementOverflow, ElementSymbology, ElementVerticalAlign, OutputProfile, OutputProfileKind,
+    Page, PageTrimShape, Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand,
+    PathGenerator, RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash,
+    StrokeJoin, StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
 };
 use crate::store::ResourceStore;
 
@@ -28,6 +28,12 @@ use super::types::{
     SpotRole, Spread, Stop, Stroke, Symbology, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
+
+/// The dpi of text in the bitmap face when no profile of the document gives
+/// one, the dpi every output without its own is drawn at today: the SDK's
+/// for `export` and `measure`, and mb-studio's `DEFAULT_PROFILE_DPI`
+/// (decision 20 of the E4 stories).
+const BITMAP_DPI: u16 = 300;
 
 /// The dashes of a `dashed` outline, in micrometres: 3 mm on, 2 mm off, as
 /// the canvas (`element-style.ts`, `strokeDashArray`) and the projection's
@@ -115,6 +121,36 @@ pub(super) fn build(
         left_out,
     };
     Ok((scene, builder.pending))
+}
+
+/// The dpi at which a scene without one lays text in the bitmap face out,
+/// the dpi the canvas shows it at (decision 20 of the E4 stories): the
+/// document's default profile's (`defaultOutput`, or else its first
+/// profile), else its first `thermal` profile's, the label printer's, else
+/// [`BITMAP_DPI`]. A dpi a profile cannot hold (0, or past `u16`) is passed
+/// over, as none.
+fn bitmap_dpi(document: &StudioDocument) -> u16 {
+    let usable = |profile: &OutputProfile| {
+        profile
+            .dpi
+            .and_then(|dpi| u16::try_from(dpi).ok())
+            .filter(|dpi| *dpi > 0)
+    };
+    let default = document
+        .default_output
+        .as_ref()
+        .and_then(|id| document.outputs.iter().find(|profile| profile.id == *id))
+        .or_else(|| document.outputs.first());
+    default
+        .and_then(usable)
+        .or_else(|| {
+            document
+                .outputs
+                .iter()
+                .find(|profile| profile.kind == OutputProfileKind::Thermal)
+                .and_then(usable)
+        })
+        .unwrap_or(BITMAP_DPI)
 }
 
 /// Whether the profile's `media.printableBounds`, if it has any, start at or
@@ -346,6 +382,9 @@ struct Builder<'d> {
     page_index: usize,
     /// The scene's dpi, on whose dots barcodes and QR codes are laid out.
     dpi: Option<u16>,
+    /// The dpi text in the bitmap face is laid out at in a scene without
+    /// one ([`bitmap_dpi`]).
+    bitmap_dpi: u16,
     /// For each element of the page, by index, the element that encloses it:
     /// the group that lists its id among its children, the first one when two
     /// do, which `validate` refuses (rule 3), or the first element of that
@@ -419,6 +458,7 @@ impl<'d> Builder<'d> {
             page,
             page_index,
             dpi,
+            bitmap_dpi: bitmap_dpi(document),
             up,
             visits: vec![Visit::New; page.elements.len()],
             zones,
@@ -873,9 +913,10 @@ impl<'d> Builder<'d> {
                 let story = self
                     .bitmap_story(story.as_str())
                     .ok_or(self.error(SceneErrorCode::Reference, at))?;
-                let dpi = self
-                    .dpi
-                    .ok_or(self.error(SceneErrorCode::BitmapNoDpi, at))?;
+                // The scene's dpi, or in a scene without one decision 20's:
+                // the scene keeps no dpi of its own, so codes stay as story
+                // E4-08 draws them, and each item carries this dpi's dot.
+                let dpi = self.dpi.unwrap_or(self.bitmap_dpi);
                 let colours = self.text_colours(story, at)?;
                 let inset = inset.0.max(0);
                 let inside = |length: u64| {

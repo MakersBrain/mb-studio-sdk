@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Text in the bitmap face in the scene (story E4-11; see "Text in the
 //! bitmap face" in the module documentation of [`scene`](super)): a text
-//! frame whose every run is in `bitmap-8x8`, laid out on the scene's dots as
-//! v5 lays it out (`bitmap.rs`), as [`BitmapText`] items.
+//! frame whose every run is in `bitmap-8x8`, laid out on whole dots as v5
+//! lays it out (`bitmap.rs`), as [`BitmapText`] items: the scene's dots, or
+//! in a scene without a dpi those of decision 20's.
 
 use super::code::{Placed, on_dots, placement};
 use super::types::{BitmapCell, BitmapText, Colour, DotClip, DotRect, Item};

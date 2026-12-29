@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Story E4-11 in the scene: a text frame whose every run is in the built-in
-//! bitmap face becomes [`BitmapText`] items on the scene's dots, which give
+//! bitmap face becomes [`BitmapText`] items on whole dots, which give
 //! the dots v5 prints for it. `tests/scene_corpus.rs` holds the goldens'
 //! text to v5's dots; this test holds the label of `fixtures/v6/valid` and a
 //! sampler of every setting the face reads to them, and checks what the
 //! projection cannot hand v5: the inset, a paragraph's own settings, a
-//! scene without a dpi and a story that mixes faces.
+//! profile without a dpi (decision 20 of the E4 stories) and a story that
+//! mixes faces.
 #![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
@@ -367,29 +368,111 @@ fn a_paragraph_s_own_alignment_sets_its_lines() {
     assert_eq!(cells[8].x + 24, clip.x + clip.width);
 }
 
-/// Without a dpi, the face cannot be laid out: the page is refused with its
-/// own code, not as pending; a dpi given for the profile draws it.
-#[test]
-fn bitmap_text_needs_the_scene_s_dpi() {
-    let document = validated(sampler());
-    let error =
-        build_page_partial_by_id(&document, "p1", "o-pdf", &SceneOptions::default()).unwrap_err();
-    assert_eq!(error.code, SceneErrorCode::BitmapNoDpi);
-    assert_eq!(error.code.as_str(), "scene.bitmap_no_dpi");
-    assert!(!error.code.is_pending());
-    assert_eq!(error.element, Some(0));
-    let thermal = build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
-    let pdf = build_page_by_id(
-        &document,
+/// The scene of page `p1` of `document` through `profile`, drawn whole.
+fn scene(document: &StudioDocument, profile: &str, dpi: Option<u16>) -> PageScene {
+    build_page_by_id(
+        document,
         "p1",
-        "o-pdf",
+        profile,
         &SceneOptions {
-            dpi: Some(203),
+            dpi,
             ..SceneOptions::default()
         },
     )
-    .unwrap();
-    assert_eq!(bitmap_texts(&pdf), bitmap_texts(&thermal));
+    .unwrap_or_else(|error| panic!("{profile}: {error}"))
+}
+
+/// Through a profile without a dpi, the face is laid out at the dpi the
+/// canvas shows it at (decision 20 of the E4 stories): the default
+/// profile's, else the first thermal profile's, else 300. The scene keeps
+/// no dpi of its own, each item carries the dot of the dpi it was laid out
+/// at, and a dpi given for the profile wins.
+#[test]
+fn a_profile_without_a_dpi_lays_the_face_out_at_the_canvas_s_dpi() {
+    let pdf = json!({ "id": "o-pdf", "name": "PDF", "kind": "pdf", "colour": { "space": "srgb" } });
+    let png = json!({
+        "id": "o-png", "name": "PNG", "kind": "image", "colour": { "space": "srgb" }, "dpi": 300,
+    });
+    let mut label = read_value("label-thermal.json");
+    label["outputs"].as_array_mut().unwrap().push(pdf.clone());
+    // The default profile, the first, is thermal at 203 dpi: through the
+    // PDF profile, the items of the thermal scene, on its dots.
+    for (name, value, thermal) in [
+        ("label-thermal", label.clone(), "o-m110"),
+        ("sampler", sampler(), "o-thermal"),
+    ] {
+        let document = validated(value);
+        let on_dots = scene(&document, thermal, None);
+        let through_pdf = scene(&document, "o-pdf", None);
+        assert_eq!(on_dots.dpi, Some(203), "{name}");
+        assert_eq!(through_pdf.dpi, None, "{name}");
+        assert!(!bitmap_texts(&on_dots).is_empty(), "{name}");
+        assert_eq!(bitmap_texts(&through_pdf), bitmap_texts(&on_dots), "{name}");
+        assert!(
+            bitmap_texts(&through_pdf)
+                .iter()
+                .all(|(_, text)| text.dot == 125.123),
+            "{name}"
+        );
+    }
+    // A default profile without a dpi passes to the first thermal one, the
+    // label printer's.
+    let mut value = sampler();
+    value["defaultOutput"] = json!("o-pdf");
+    let document = validated(value);
+    assert_eq!(
+        bitmap_texts(&scene(&document, "o-pdf", None)),
+        bitmap_texts(&scene(&document, "o-thermal", None))
+    );
+    // A default profile at 300 dpi: the face at 300, as through that
+    // profile, whatever the thermal one's dpi.
+    let mut value = sampler();
+    value["outputs"].as_array_mut().unwrap().push(png);
+    value["defaultOutput"] = json!("o-png");
+    let document = validated(value);
+    let at_300 = scene(&document, "o-png", None);
+    let through_pdf = scene(&document, "o-pdf", None);
+    assert_eq!(through_pdf.dpi, None);
+    assert_eq!(bitmap_texts(&through_pdf), bitmap_texts(&at_300));
+    assert!(
+        bitmap_texts(&through_pdf)
+            .iter()
+            .all(|(_, text)| text.dot == 84.667)
+    );
+    assert_ne!(
+        bitmap_texts(&through_pdf),
+        bitmap_texts(&scene(&document, "o-thermal", None))
+    );
+    // No profile with a dpi: 300, the dpi every output without one is drawn
+    // at today; `label-thermal` with its PDF profile alone.
+    let mut value = label;
+    value["outputs"] = json!([pdf]);
+    let document = validated(value);
+    let alone = scene(&document, "o-pdf", None);
+    assert_eq!(alone.dpi, None);
+    assert!(!bitmap_texts(&alone).is_empty());
+    assert!(
+        bitmap_texts(&alone)
+            .iter()
+            .all(|(_, text)| text.dot == 84.667)
+    );
+    let given = scene(&document, "o-pdf", Some(300));
+    assert_eq!(given.dpi, Some(300));
+    assert_eq!(bitmap_texts(&alone), bitmap_texts(&given));
+    // A dpi given for the profile wins, and is the scene's: the sampler
+    // through its PDF profile at 300, not its thermal profile's 203.
+    let document = validated(sampler());
+    let given = scene(&document, "o-pdf", Some(300));
+    assert_eq!(given.dpi, Some(300));
+    assert!(
+        bitmap_texts(&given)
+            .iter()
+            .all(|(_, text)| text.dot == 84.667)
+    );
+    assert_ne!(
+        bitmap_texts(&given),
+        bitmap_texts(&scene(&document, "o-pdf", None))
+    );
 }
 
 /// A story that mixes the bitmap face with an outline face is not drawn

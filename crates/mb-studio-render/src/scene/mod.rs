@@ -162,9 +162,10 @@
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
-//! lands: text in an outline face, or that mixes the bitmap face with one
-//! ([`TextPending`](SceneErrorCode::TextPending), E4-12), and text along a
-//! path ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
+//! lands: text in an outline face
+//! ([`TextPending`](SceneErrorCode::TextPending), E4-12), or that mixes the
+//! bitmap face with one (the same code, E4-51), and text along a path
+//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
 //! [`build_page_partial`] builds the scene anyway, with each such element's
 //! group in its place and empty, and lists them: the scene fixtures are
 //! built that way until story E4-13, which leaves none.
@@ -257,7 +258,7 @@
 //! # Text in the bitmap face
 //!
 //! A text frame whose every run is in the built-in `bitmap-8x8` face is laid
-//! out on the scene's dots as v5 lays it out, by the rules v5's renderer and
+//! out on whole dots as v5 lays it out, by the rules v5's renderer and
 //! the text layout share (`bitmap.rs`, story E4-11), from its content box,
 //! its box less its inset on each side, placed on dots as v5 places a box:
 //! its width and height rounded to dots, at least one, and its centre to
@@ -286,11 +287,19 @@
 //! holds the cells that light a dot, the underlines as rectangles of dots
 //! ([`BitmapText::rules`]), an italic run's slant ([`BitmapText::slant`]),
 //! the frame's clip and the element's alpha; [`BitmapText::rectangles`]
-//! gives the dots every backend draws. In a scene without a dpi the face
-//! cannot be laid out, and the page is refused
-//! ([`SceneErrorCode::BitmapNoDpi`]); [`SceneOptions::dpi`] gives a profile
-//! without one a dpi. `tests/scene_corpus.rs` and `tests/scene_bitmap.rs`
-//! hold the cells, drawn to dots, to the dots v5 prints.
+//! gives the dots every backend draws.
+//!
+//! The dots are the scene's, at its [`dpi`](PageScene::dpi). In a scene
+//! without one, through a profile that has none, such as a `pdf` or
+//! `label-sheet` profile, the face is laid out at the dpi the canvas shows
+//! it at (decision 20 of the E4 stories): the document's default profile's
+//! (`defaultOutput`, or else its first profile), else its first `thermal`
+//! profile's, else 300, the dpi every output without its own is drawn at
+//! today. The scene still keeps no dpi of its own, so codes are drawn as in
+//! "Codes", above, and each [`BitmapText::dot`] is that dpi's dot, so that
+//! a PDF shows the cells the label printer prints. Nothing is refused.
+//! `tests/scene_corpus.rs` and `tests/scene_bitmap.rs` hold the cells,
+//! drawn to dots, to the dots v5 prints.
 //!
 //! # The JSON form and the fixtures
 //!
@@ -411,7 +420,9 @@ pub const MAX_SVG_NESTING: usize = 32;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SceneOptions<'a> {
     /// The resolution, in dots per inch, of a profile without `dpi`: the
-    /// scene's [`dpi`](PageScene::dpi). A profile's own `dpi` wins.
+    /// scene's [`dpi`](PageScene::dpi). A profile's own `dpi` wins. Without
+    /// either, text in the bitmap face takes the document's dpi of decision
+    /// 20 (see "Text in the bitmap face", above), and the scene none.
     pub dpi: Option<u16>,
     /// The resource store that holds the bytes a document leaves out, as a
     /// package's `document.json` does. The scene reads an image's header and

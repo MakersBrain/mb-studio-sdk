@@ -1069,9 +1069,9 @@ pub struct Glyph {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BitmapText {
-    /// The side of one dot at the scene's [`dpi`](PageScene::dpi), in
-    /// micrometres. In a scene without one, a barcode's human-readable line
-    /// sets its own dot (see "Codes" in the module documentation).
+    /// The side of one dot in micrometres, at the dpi its text is laid out
+    /// at: the scene's; in a scene without one, decision 20's for a text
+    /// frame, and its own for a barcode's human-readable line.
     pub dot: f64,
     /// The dots each of a cell's 8 by 8 bits covers, across and down.
     pub scale: u32,
