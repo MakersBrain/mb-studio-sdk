@@ -725,7 +725,7 @@ fn relative(text: &BitmapText) -> (Vec<BitmapCell>, Vec<DotRect>) {
             .map(|cell| BitmapCell {
                 x: cell.x - x,
                 y: cell.y - y,
-                ..cell.clone()
+                ..*cell
             })
             .collect(),
         text.rules
