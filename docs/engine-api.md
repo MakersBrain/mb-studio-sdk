@@ -1085,8 +1085,11 @@ the result read), under the 6 ms of a keystroke, and a search 0.46 ms at
 the median and 1.07 ms at the p95 (1.12 ms with the JSON), the slowest 2.29
 ms, so decision 15's closed-form first probe is not needed. Measured again,
 from the engine's caches, they took 0.71 ms and 0.59 ms at the p95. A
-second set of 10 loads gave 2.56 ms and 1.67 ms. CI does not run it: its
-times depend on the machine.
+second set of 10 loads gave 2.56 ms and 1.67 ms. With the editor's table,
+control pieces and story E4-12 merged, on the same machine loaded by other
+builds (a load average of about 20), 10 loads gave 3.43 ms and 2.22 ms at
+the p95, and runs alternating with the earlier build under the same load
+gave the same times. CI does not run it: its times depend on the machine.
 
 ## What crosses as bytes
 
