@@ -18,10 +18,11 @@
 //!   of its face on the piece that ends there, its last; a justified line
 //!   gives its word spacing.
 //! - The editor's table (`table: true`) gives each kept line and its
-//!   clusters, and the paragraphs laid out and taken from the cache. Its
-//!   clusters come beside the JSON as six numbers each (decision 23 of the
-//!   E4 stories), equal to the objects of `fixtures/engine-text.json`, its
-//!   lengths read as `f32`.
+//!   clusters, in a frame aligned to its top and in a centred one aligned to
+//!   its middle or bottom, and the paragraphs laid out and taken from the
+//!   cache. Its clusters come beside the JSON as six numbers each (decision
+//!   23 of the E4 stories), equal to the objects of
+//!   `fixtures/engine-text.json`, its lengths read as `f32`.
 //! - `retainResources` drops a face with its resource.
 //! - A record fills the story as `materialize` fills it, derived columns
 //!   included, and the result holds the story laid out.
@@ -906,30 +907,18 @@ fn a_face_goes_with_its_resource() {
     assert_eq!(measure(&request(&book)), first);
 }
 
-/// The editor's table (task 6): each kept line with its box, baseline, x,
-/// width and paragraph, as `lines` gives the same line; its clusters, left
-/// to right, tiling its text from its x; the flags of a space, a word's
-/// start, a soft wrap and a soft hyphen's hyphen; and the paragraphs laid
-/// out and taken from the cache.
-#[test]
-fn the_table_gives_each_kept_line_and_its_clusters() {
-    let font = put_face("f400", "dejavu-sans-400.ttf");
-    let text = "Speckled stoneware mug, wheel\u{ad}thrown and fired.\nMatte white glaze inside";
-    let mut request = json!({
-        "frame": frame_value("word-wrap", 30_000, 60_000),
-        "story": story_value(text, json!({ "align": "justify" }), Value::Null),
-        "fonts": [font],
-    });
-    let plain = measure(&request);
-    assert!(plain.get("table").is_none());
-    request["story"]["text"] = json!(text.replace("Matte", "Satin"));
-    request["table"] = json!(true);
-    let metrics = measure(&request);
+/// Checks the editor's table of `metrics`, the result for a story of
+/// `text` (task 6): each kept line with its box, baseline, x, width and
+/// paragraph, as `lines` gives the same line, its x where its first piece
+/// starts; its clusters, left to right, tiling its text from its x; and the
+/// flags of a space, a word's start and a soft wrap. Returns the lines'
+/// paragraphs.
+fn check_table(text: &str, metrics: &Value) -> Vec<u64> {
     let lines = metrics["lines"].as_array().unwrap();
     let table = &metrics["table"];
     let table_lines = table["lines"].as_array().unwrap();
     assert_eq!(table_lines.len(), lines.len());
-    assert!(lines.len() > 3, "{metrics}");
+    let units: Vec<u16> = text.encode_utf16().collect();
     let mut paragraphs = Vec::new();
     for (index, (line, row)) in lines.iter().zip(table_lines).enumerate() {
         for key in ["start", "end", "baseline", "width"] {
@@ -978,14 +967,38 @@ fn the_table_gives_each_kept_line_and_its_clusters() {
             assert_eq!(flags(clusters[0]) & 4, 4, "line {index}");
         }
         for cluster in &clusters {
-            let character =
-                &text.encode_utf16().collect::<Vec<u16>>()[cluster["start"].as_u64().unwrap()
-                    as usize
-                    ..cluster["end"].as_u64().unwrap() as usize];
+            let character = &units[cluster["start"].as_u64().unwrap() as usize
+                ..cluster["end"].as_u64().unwrap() as usize];
             // SPACE (2) on a space, and on nothing else.
             assert_eq!(flags(cluster) & 2 == 2, character == [32], "line {index}");
         }
     }
+    paragraphs
+}
+
+/// The editor's table (task 6), as [`check_table`] checks it, in a frame
+/// aligned to its top; a soft hyphen's hyphen; the paragraphs laid out and
+/// taken from the cache; and, in a centred frame aligned to its middle or
+/// its bottom, lines whose x and top follow the alignment.
+#[test]
+fn the_table_gives_each_kept_line_and_its_clusters() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    let text = "Speckled stoneware mug, wheel\u{ad}thrown and fired.\nMatte white glaze inside";
+    let mut request = json!({
+        "frame": frame_value("word-wrap", 30_000, 60_000),
+        "story": story_value(text, json!({ "align": "justify" }), Value::Null),
+        "fonts": [font],
+    });
+    let plain = measure(&request);
+    assert!(plain.get("table").is_none());
+    let text = text.replace("Matte", "Satin");
+    request["story"]["text"] = json!(text);
+    request["table"] = json!(true);
+    let metrics = measure(&request);
+    let lines = metrics["lines"].as_array().unwrap();
+    let table = &metrics["table"];
+    assert!(lines.len() > 3, "{metrics}");
+    let paragraphs = check_table(&text, &metrics);
     assert_eq!(paragraphs.first(), Some(&0));
     assert_eq!(paragraphs.last(), Some(&1));
     assert!(paragraphs.is_sorted());
@@ -1009,6 +1022,30 @@ fn the_table_gives_each_kept_line_and_its_clusters() {
         (&again["table"]["layouts"], &again["table"]["cached"]),
         (&json!(0), &json!(2))
     );
+    // A centred frame aligned to its middle or bottom, with an inset: each
+    // line starts right of the content box's left edge, where its first
+    // piece starts, and its box and baseline lie where `lines` puts its
+    // baseline, the first line's top half the space the story leaves in the
+    // content box, or all of it.
+    for (vertical, share) in [("middle", 0.5), ("bottom", 1.0)] {
+        let mut placed = request.clone();
+        placed["frame"]["verticalAlign"] = json!(vertical);
+        placed["frame"]["inset"] = json!(1_000);
+        placed["story"]["defaults"]["align"] = json!("center");
+        let metrics = measure(&placed);
+        check_table(&text, &metrics);
+        let rows = metrics["table"]["lines"].as_array().unwrap();
+        let space = (60_000.0 - 2_000.0) - (length(&metrics["height"]) - 2_000.0);
+        assert!(space > 10_000.0, "{vertical}: {metrics}");
+        assert!(
+            (length(&rows[0]["top"]) - space * share).abs() < 0.5,
+            "{vertical}: {metrics}"
+        );
+        assert!(
+            rows.iter().all(|row| length(&row["x"]) > 0.0),
+            "{vertical}: {metrics}"
+        );
+    }
     // A frame that drops lines gives only the lines it keeps.
     request["frame"]["transform"]["height"] = json!(9_000);
     let clipped = measure(&request);
