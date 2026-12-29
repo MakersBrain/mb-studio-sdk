@@ -63,7 +63,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.putResource` | both | `put_resource(sha256: &str, media_type: &str, bytes: Vec<u8>) -> Result<(), JsValue>` (story E2-35; `Vec<u8>` since story E2-46, so the block wasm-bindgen copies the `Uint8Array` into is the block the store keeps) | `store::ResourceStore::put` (story E2-35), in a store each instance of the module keeps |
 | `Engine.retainResources` | both | `retain_resources(keep_json: &str) -> Result<(), JsValue>` (story E2-47; JSON text, as the module's other exports take their requests: the host writes `keep` as a JSON array) | `store::ResourceStore::retain` |
 | `Engine.evaluate` | inline | `evaluate(source: &str, context_json: &str) -> Result<String, JsValue>` | `template::evaluate` (`mb_studio_render::v5::template::evaluate_with_context`) |
-| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<String, JsValue>`, `js_name = measureText` (story E4-14), `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`, each line with its pieces), with the module's text engine, after `template::resolve_derived` and `template::fill_story`, the evaluation `template::materialize` makes, where the request gives a record |
+| `Engine.measureText` | inline | `measure_text(request_json: &str) -> Result<JsValue, JsValue>`, `js_name = measureText`, `unchecked_return_type = "MeasuredText"` (story E4-14; `{ metrics, clusters? }`, the JSON of `TextMetrics` and the editor's table's clusters as a `Float64Array`, since decision 23 of the E4 stories), `request_json` the JSON of `TextFrameRequest` (mb-studio's story E2-41; see "Synchronous calls on the inline host") | `layout::layout_frame` (story E4-10, on E4-09's parley layout; its `FrameLayout::metrics` is the `TextMetrics`, each line with its pieces), with the module's text engine, after `template::resolve_derived` and `template::fill_story`, the evaluation `template::materialize` makes, where the request gives a record |
 | `Engine.fields` | inline; worker too | `fields(document: &[u8]) -> Result<String, JsValue>` (story E3-04; see "The v6 functions") | `template::fields` (story E3-03) |
 | `Engine.resolveRecord` | inline; worker too | `resolve_record(document: &[u8], record_json: &str, options_json: &str) -> Result<String, JsValue>`, `js_name = resolveRecord` (story E3-04) | `template::resolve_record`, or `template::resolve_record_lenient` for `"lenient": true` (story E3-04) |
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
@@ -930,7 +930,13 @@ The request holds:
   E4-14, mb-studio's E4-40 record), from which E4-41's helpers place the
   caret and the selection without calling the engine again.
 
-It returns the JSON of `TextMetrics`, each line with its pieces:
+It returns a `MeasuredText`, `{ metrics, clusters }` (decision 23 of the E4
+stories): `metrics` is the JSON of `TextMetrics`, each line with its
+pieces, and `clusters`, present only with `table: true`, holds the editor's
+table's clusters as one `Float64Array` (see `table` below). Without the
+table the result is `{ metrics }`. The inline host parses `metrics` and,
+with the table, sets the parsed `table.clusters` to `clusters`, never
+copying them into objects (mb-studio's story E4-15). `metrics` is:
 
 ```json
 { "lines": [{ "start": 0, "end": 14, "baseline": 4000.0, "width": 29150.39,
@@ -983,13 +989,12 @@ It returns the JSON of `TextMetrics`, each line with its pieces:
   with the record, which the offsets and `run` indices count in. Without a
   record they count in the request's story.
 - `table`, only when the request asks for it: the editor's table of the
-  lines the frame keeps, those of `lines`, in the same order.
+  lines the frame keeps, those of `lines`, in the same order, without its
+  clusters, which cross beside the JSON.
 
   ```json
   { "lines": [{ "start": 0, "end": 7, "top": 0.0, "height": 4000.0,
       "baseline": 4000.0, "x": 0.0, "width": 13761.719, "paragraph": 0 }],
-    "clusters": [{ "start": 0, "end": 1, "line": 0, "x": 0.0,
-      "advance": 3099.6094, "flags": 4 }],
     "layouts": 2, "cached": 0 }
   ```
 
@@ -997,25 +1002,44 @@ It returns the JSON of `TextMetrics`, each line with its pieces:
   top and the height of its line box, from its baseline to the next line's;
   its baseline, as in `lines`; its x, its first cluster's left edge after
   alignment; its width, as in `lines`; and the index of its paragraph in
-  the story, the text between line feeds. `clusters` are the clusters of
-  those lines, line by line, each line's in visual order (left to right):
-  each a grapheme, with its UTF-16 range, the index of its line, its left
-  edge, its advance (letter spacing and justification included, a
-  ligature's advance shared evenly by its clusters) and its `flags`, a sum
-  of bits: 1 right to left (the direction only, no bidi level, decision
-  11), 2 a space or a no-break space, 4 a word starts there, 8 the line
-  wraps after it, 16 it continues a ligature, 32 its face lacks it, 64 a
-  control character. With the fork's soft hyphen fix (story E4-01), a soft
-  hyphen a line wraps at is a cluster of its own whose advance is the
-  hyphen's width. `layouts` and `cached` count the paragraphs this call
-  laid out and took from the engine's cache, a shrink-to-fit search's
-  included, so a keystroke that changes one paragraph of many lays out
-  one. Lengths and coordinates are those of the pieces: x from the content
-  box's left edge, y from its top, the frame's vertical alignment included.
+  the story, the text between line feeds. `layouts` and `cached` count the
+  paragraphs this call laid out and took from the engine's cache, a
+  shrink-to-fit search's included, so a keystroke that changes one
+  paragraph of many lays out one. Lengths and coordinates are those of the
+  pieces: x from the content box's left edge, y from its top, the frame's
+  vertical alignment included.
+
+  The table's clusters are the result's `clusters`, one `Float64Array`
+  with six numbers a cluster, `[start, end, line, x, advance, flags, start,
+  ...]` (decision 23 of the E4 stories; `MeasuredText::clusters` and
+  `TABLE_CLUSTER_STRIDE` in Rust): the clusters of those lines, line by
+  line, each line's in visual order (left to right), each a grapheme, with
+  its UTF-16 range, the index of its line, its left edge, its advance
+  (letter spacing and justification included, a ligature's advance shared
+  evenly by its clusters) and its flags, a sum of bits: 1 right to left
+  (the direction only, no bidi level, decision 11), 2 a space or a no-break
+  space, 4 a word starts there, 8 the line wraps after it, 16 it continues
+  a ligature, 32 its face lacks it, 64 a control character. With the
+  fork's soft hyphen fix (story E4-01), a soft hyphen a line wraps at is a
+  cluster of its own whose advance is the hyphen's width. Every number is
+  exact: the offsets, the line and the flags are integers, and x and the
+  advance are the layout's `f32` itself, where the JSON writes a length as
+  the shortest decimal that reads back as the `f32`. A piece's `x` and a
+  cluster's that are the same `f32` can therefore differ as numbers, by
+  less than half the `f32`'s last place (under 0.004 µm in a frame
+  narrower than 131 mm), and are equal after `Math.fround`. The editor
+  reads the array through named offsets (mb-studio's story E4-41), never
+  building an object per cluster: the table is asked for on every
+  keystroke, and as JSON objects its clusters cost about 1 to 1.8 ms at the
+  median at 4x on S2's keystroke frame, 55 KB of JSON, where the array adds
+  about 0.2 ms and 32 KB beside 4 KB of JSON (decision 23; 0.13 to 0.15 ms
+  in the timings below).
 
   A story in the bitmap face alone is laid out on whole dots at `dpi` by
   v5's rules (story E4-11), not by the text engine, so its `layouts` and
-  `cached` are 0, and each character is one cluster, one cell wide. A
+  `cached` are 0, and each character of a line is one cluster, one cell
+  wide, in the same `Float64Array`; the character a line wraps at is in no
+  line, as in `lines`, and so in no cluster. A
   story without runs in the face is one paragraph, as v5 lays it out:
   every line reports paragraph 0, and a line feed is a cluster on the line
   it falls on, flagged 2 (a space) in a frame that wraps, which breaks at
@@ -1068,9 +1092,15 @@ store first (a case's `puts`), and `fixtures/engine-text.json` what
 `measureText` returns natively for E4-10's 20 fixture frames and for a
 missing character, soft hyphens, a justified paragraph, a record with
 derived columns, a fixed scale, a tab, a ligature across two runs and the
-editor's table, twice, the second from the cache, which the Node and
+editor's table, twice, the second from the cache, and once more for a
+story in the bitmap face, which the Node and
 Chromium runs hold the module to and mb-studio's inline host can hold
-itself to (story E4-15). `tests/measure_text.rs` holds each fixture frame
+itself to (story E4-15). Each result is `metrics` parsed, with a table's
+clusters listed in it as objects (`start`, `end`, `line`, `x`, `advance`,
+`flags`): the runs check that the JSON's table holds none, and compare the
+`Float64Array` with them number by number, the lengths after
+`Math.fround`, as the native test compares the numbers `measure_text`
+returns. `tests/measure_text.rs` holds each fixture frame
 to the `TextMetrics` that E4-10's `layouts.json` records, and each text
 frame of the converted goldens to what `layout_frame` gives the frame in
 its document, filled with its preview record: of their 40 text frames, the
@@ -1104,11 +1134,29 @@ the result read), under the 6 ms of a keystroke, and a search 0.46 ms at
 the median and 1.07 ms at the p95 (1.12 ms with the JSON), the slowest 2.29
 ms, so decision 15's closed-form first probe is not needed. Measured again,
 from the engine's caches, they took 0.71 ms and 0.59 ms at the p95. A
-second set of 10 loads gave 2.56 ms and 1.67 ms. With the editor's table,
-control pieces and story E4-12 merged, on the same machine loaded by other
-builds (a load average of about 20), 10 loads gave 3.43 ms and 2.22 ms at
-the p95, and runs alternating with the earlier build under the same load
-gave the same times. CI does not run it: its times depend on the machine.
+second set of 10 loads gave 2.56 ms and 1.67 ms. With control pieces and
+story E4-12 merged, on the same machine loaded by other builds (a load
+average of about 20), 10 loads of the call without the table gave 3.43 ms
+and 2.22 ms at the p95, and runs alternating with the earlier build under
+the same load gave the same times.
+
+Since decision 23 of the E4 stories, the script also times a keystroke's
+call with the editor's table (`table: true`; `?table=1` on the page): each
+round loads the page without the table and then with it, the order
+swapped every other round. With story E4-11 merged, on the same machine
+at a load average falling from 11 to 3, two sets of 10 rounds gave the
+call with the table, the request written, the clusters taken and the
+result read, 1.95 and 1.94 ms at the median and 2.70 and 2.64 ms at the
+p95, under the 6 ms of a keystroke, against 1.80 and 1.81 ms and 2.46 and
+2.39 ms without it. The medians differ by 0.15 and 0.13 ms, each round's
+by -0.03 to +0.31 ms. Measured again, from the engine's cache, the call
+took 0.28 and 0.37 ms at the median with the table and 0.14 and 0.17 ms
+without it. With the table a keystroke's result is 4,052 characters of
+JSON and a 32,424-byte array, without it 2,440 characters. Three earlier
+sets, at load averages of 6 to 30, gave 5.36, 11.65 and 4.19 ms at the
+p95 with the table, the second while the call without it took 4.92 ms at
+the p95, and medians that differ by 0.25, 0.16 and 0.24 ms. CI does not
+run it: its times depend on the machine.
 
 ## What crosses as bytes
 
@@ -1125,6 +1173,7 @@ small requests and results cross as JSON text into WASM, and as plain objects
 | the document file (`validate`) | page to worker | `validate` takes it as `Uint8Array` since story E2-40; `validateDocument` takes a JSON string |
 | a rendered page (`renderPage`, `PrinterPage`) | worker to page, page to printer module | `renderPage`'s RGBA pixels are a `Uint8Array` since story E3-04; PNG bytes, or the grey pixels of the PDF module's `normalizePdf`, already a `Uint8Array`; the packed mono page of `renderMonoPage` and `plan` is already `Uint8Array` |
 | an export (`export`) | worker to page | already `Uint8Array` |
+| the editor's table (`measureText`) | engine to page, inline | its clusters a `Float64Array` beside the JSON since decision 23 of the E4 stories |
 | a PDF to import, and the imported resources (`importPdf`, `importLaPoste`) | page to worker, worker to page | in: `Uint8Array`; out: since story E3-05, each imported PNG as a `Uint8Array` beside its JSON metadata; the grey pixels of `normalizePdf` and `extractLaPostePdf` are already a `Uint8Array` (story E2-38) |
 | status frames (`parseStatus`) | page to printer module | Brother: `Uint8Array`; Phomemo: a JSON array of arrays (`parsePhomemoStatus`); `parseStatus` already takes `Uint8Array`s |
 | plan writes (`plan`) | printer module to page | JSON arrays of numbers |
@@ -1278,8 +1327,14 @@ release.
   inline host"), and exported by story E4-14, whose result adds each line's
   pieces and, with a record, the story laid out. `engine.ts` follows in
   mb-studio's E4-15: `TextLine` gains `pieces` (`TextPiece`: `start`,
-  `end`, `x`, `width`, `run?`, `wordSpacing`, `hyphen?` and `missing?`),
-  `TextMetrics` gains `story?`, and `TextFrameRequest` gains `scale?`.
+  `end`, `x`, `width`, `run?`, `wordSpacing`, `hyphen?`, `missing?` and
+  `control?`), `TextMetrics` gains `story?` and `table?` (`TextTable`:
+  `lines`, objects with `start`, `end`, `top`, `height`, `baseline`, `x`,
+  `width` and `paragraph`; `clusters`, a `Float64Array`; `layouts` and
+  `cached`), with constants that name the six offsets of a cluster, the
+  stride of 6 and the flag bits (decision 23 of the E4 stories), and
+  `TextFrameRequest` gains `scale?` and `table?`. The inline host builds
+  `TextMetrics` from the export's `{ metrics, clusters }`.
 - **Faces in the inline engine.** The module's text engine keeps a copy of
   each face it has read, outside the store's ceiling, until
   `retainResources` drops the face's resource from the store, which drops
@@ -1396,7 +1451,9 @@ store or a v6 validation. So are the seven v6 functions of story E3-04
 deletes, the three of story E3-05 ("The v6 outputs" above), and
 `measureText` (story E4-14, "Synchronous calls on the inline host" above).
 `renderMonoPage` returns the `MonoPage` that the printer module's `plan`
-takes. `extractLaPoste` is not carried over: nobody calls it. Story E2-22
+takes, and `measureText` a `MeasuredText`, the JSON of `TextMetrics` with
+the editor's table's clusters beside it as a `Float64Array` (decision 23 of
+the E4 stories). `extractLaPoste` is not carried over: nobody calls it. Story E2-22
 removed these functions and the `studio` feature from the printer module,
 which exports the 11 printer functions of the table above and
 `parseBrotherStatus` and `parsePhomemoStatus`, which the editor ships from

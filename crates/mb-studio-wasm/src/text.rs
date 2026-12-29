@@ -14,6 +14,11 @@
 //! and paragraph cache outlive the call, so that a keystroke lays out the
 //! one paragraph it changes. The fonts' bytes come from the module's store
 //! (`putResource`), never from the request.
+//!
+//! The result is [`MeasuredText`]: the JSON of `TextMetrics`, and, with the
+//! editor's table, the table's clusters beside it as numbers, which the
+//! module hands the page as one `Float64Array` (decision 23 of the E4
+//! stories), so that no keystroke writes or parses them as JSON.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
@@ -90,7 +95,7 @@ enum At {
     Dpi,
 }
 
-/// How [`measure_text_json`] reports each refusal of the layout: the wire
+/// How [`measure_text`] reports each refusal of the layout: the wire
 /// code and the field. The first five a valid request can reach; the other
 /// four its own checks refuse first, as `validate` refuses such a document
 /// (story E4-09), and as a `builtin` font without the request's `dpi` is
@@ -186,12 +191,12 @@ struct MetricsWire<'a> {
     table: Option<TableWire>,
 }
 
-/// The editor's table (story E4-14 task 6): the kept lines, their clusters,
-/// and how many paragraphs the call laid out and took from the cache.
+/// The editor's table (story E4-14 task 6) as the JSON holds it: the kept
+/// lines, and how many paragraphs the call laid out and took from the cache.
+/// Its clusters cross beside the JSON ([`MeasuredText::clusters`]).
 #[derive(Serialize)]
 struct TableWire {
     lines: Vec<TableLineWire>,
-    clusters: Vec<TableClusterWire>,
     layouts: u64,
     cached: u64,
 }
@@ -206,16 +211,6 @@ struct TableLineWire {
     x: f32,
     width: f32,
     paragraph: usize,
-}
-
-#[derive(Serialize)]
-struct TableClusterWire {
-    start: u32,
-    end: u32,
-    line: usize,
-    x: f32,
-    advance: f32,
-    flags: u8,
 }
 
 impl TableLineWire {
@@ -234,18 +229,49 @@ impl TableLineWire {
     }
 }
 
-impl TableClusterWire {
-    fn of(cluster: &TableCluster) -> Self {
+/// How many numbers [`MeasuredText::clusters`] holds for each cluster of the
+/// editor's table: its UTF-16 start and end, the index of its line, its x
+/// and advance, and its flags, in that order.
+pub const TABLE_CLUSTER_STRIDE: usize = 6;
+
+/// What `measureText` returns (story E4-14, decision 23 of the E4 stories):
+/// the frame's `TextMetrics` as JSON and, when the request asks for the
+/// editor's table, the table's clusters beside it as numbers. The Studio
+/// module returns them as an object `{ metrics, clusters }`, `clusters` a
+/// `Float64Array` present only with the table.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeasuredText {
+    /// The JSON of `TextMetrics`. With `table: true`, its `table` holds the
+    /// table's lines, `layouts` and `cached`, and no clusters.
+    pub metrics: String,
+    /// Only with `table: true`: the table's clusters in the table's order,
+    /// line by line and each line's in visual order (left to right),
+    /// [`TABLE_CLUSTER_STRIDE`] numbers a cluster: its UTF-16 start and end,
+    /// the index of its line, its x and its advance, the layout's `f32`
+    /// micrometres, and its flags, the bits of `layout::ClusterFlags` (1
+    /// right to left, 2 space, 4 word start, 8 soft wrap, 16 ligature
+    /// continuation, 32 missing, 64 control). Every value is exact in an
+    /// `f64`.
+    pub clusters: Option<Vec<f64>>,
+}
+
+/// The clusters of the editor's table as [`MeasuredText::clusters`] holds
+/// them, copied once from the table.
+fn cluster_numbers(clusters: &[TableCluster]) -> Vec<f64> {
+    let mut numbers = Vec::with_capacity(clusters.len() * TABLE_CLUSTER_STRIDE);
+    for cluster in clusters {
         let (start, end) = utf16(cluster.text);
-        Self {
-            start,
-            end,
-            line: cluster.line,
-            x: cluster.x,
-            advance: cluster.advance,
-            flags: cluster.flags.bits(),
-        }
+        numbers.extend([
+            f64::from(start),
+            f64::from(end),
+            // A line index is far below 2^53.
+            cluster.line as f64,
+            f64::from(cluster.x),
+            f64::from(cluster.advance),
+            f64::from(cluster.flags.bits()),
+        ]);
     }
+    numbers
 }
 
 #[derive(Serialize)]
@@ -314,17 +340,22 @@ fn utf16(range: TextRange) -> (u32, u32) {
 }
 
 /// `Engine.measureText` (story E4-14): the `TextMetrics` of the text frame
-/// of `request_json`, mb-studio's `TextFrameRequest`, as JSON: `{"lines":
-/// [{"start", "end", "baseline", "width", "pieces": [{"start", "end", "x",
-/// "width", "run", "wordSpacing", "hyphen", "missing"}]}], "height",
-/// "overflows", "scale", "story"}`. Offsets are UTF-16 code units of the
-/// story laid out; lengths are the layout's `f32` micrometres, from the
-/// content box's top left corner. `run` is absent when the story has no
-/// runs, `hyphen` (`"\u2010"`, `"-"` or `""`) is on the piece that ends at
-/// the soft hyphen its line wraps at, `missing` is present and true on a
-/// piece its run's face has no glyphs for, `scale` on a shrink-to-fit frame,
-/// and `story`, the story filled with the record, when the request has a
-/// `record`. `docs/engine-api.md` describes the request.
+/// of `request_json`, mb-studio's `TextFrameRequest`, as [`MeasuredText`].
+/// Its `metrics` are the JSON `{"lines": [{"start", "end", "baseline",
+/// "width", "pieces": [{"start", "end", "x", "width", "run", "wordSpacing",
+/// "hyphen", "missing", "control"}]}], "height", "overflows", "scale",
+/// "story", "table": {"lines", "layouts", "cached"}}`. Offsets are UTF-16
+/// code units of the story laid out; lengths are the layout's `f32`
+/// micrometres, from the content box's top left corner, each written as the
+/// shortest decimal that reads back as it. `run` is absent when the story
+/// has no runs, `hyphen` (`"\u2010"`, `"-"` or `""`) is on the piece that
+/// ends at the soft hyphen its line wraps at, `missing` is present and true
+/// on a piece its run's face has no glyphs for, `control` on a piece of
+/// control characters, `scale` on a shrink-to-fit frame, `story`, the story
+/// filled with the record, when the request has a `record`, and `table`,
+/// with `table: true`, the editor's table without its clusters, which
+/// [`MeasuredText::clusters`] holds. `docs/engine-api.md` describes the
+/// request.
 ///
 /// # Errors
 ///
@@ -342,7 +373,7 @@ fn utf16(range: TextRange) -> (u32, u32) {
 /// `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
 /// mixes the bitmap face with an outline face (story E4-51), and
 /// `layout.out_of_range` at `/scale`.
-pub fn measure_text_json(request_json: &str) -> Result<String, StudioError> {
+pub fn measure_text(request_json: &str) -> Result<MeasuredText, StudioError> {
     enforce_json_wire(&[request_json])?;
     let request = model::parse_document_json(request_json.as_bytes())
         .map_err(|error| StudioError::new(ErrorCode::RequestInvalidJson, error.message))?;
@@ -443,15 +474,18 @@ pub fn measure_text_json(request_json: &str) -> Result<String, StudioError> {
     let (frame_layout, counters) = lay_out(&frame_box, laid_out, &fonts, scale, dpi)
         .map_err(|error| layout_failure(&error, laid_out, &fonts))?;
     let metrics = frame_layout.metrics();
-    let table = filling.table.then(|| {
-        let table = frame_layout.table();
-        TableWire {
-            lines: table.lines.iter().map(TableLineWire::of).collect(),
-            clusters: table.clusters.iter().map(TableClusterWire::of).collect(),
-            layouts: counters.layouts,
-            cached: counters.hits,
-        }
-    });
+    let (table, clusters) = filling
+        .table
+        .then(|| {
+            let table = frame_layout.table();
+            let wire = TableWire {
+                lines: table.lines.iter().map(TableLineWire::of).collect(),
+                layouts: counters.layouts,
+                cached: counters.hits,
+            };
+            (wire, cluster_numbers(&table.clusters))
+        })
+        .unzip();
     let wire = MetricsWire {
         lines: metrics.lines.iter().map(LineWire::of).collect(),
         height: metrics.height,
@@ -461,7 +495,8 @@ pub fn measure_text_json(request_json: &str) -> Result<String, StudioError> {
         table,
     };
     // The result's types always serialise: strings, numbers and booleans.
-    serde_json::to_string(&wire).map_err(invalid_json)
+    let metrics = serde_json::to_string(&wire).map_err(invalid_json)?;
+    Ok(MeasuredText { metrics, clusters })
 }
 
 /// `frame` laid out with `story` and `fonts` by the module's engine, the
@@ -514,6 +549,18 @@ pub(crate) fn retain_faces() {
                 .retain_faces(|sha256| store.contains(sha256));
         });
     });
+}
+
+/// How many faces the module's text engine holds, and how many families its
+/// font collection registers, one a face: what `retainResources` drops with
+/// the resources (story E4-14). For tests.
+#[doc(hidden)]
+#[must_use]
+pub fn text_engine_faces() -> (usize, usize) {
+    ENGINE.with(|engine| {
+        let mut engine = engine.borrow_mut();
+        (engine.faces(), engine.registered_families())
+    })
 }
 
 /// A part of the request read with the model types, which a part that

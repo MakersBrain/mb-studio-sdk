@@ -10,9 +10,15 @@
 // searched once without a fixed scale (decision 15 of the E4 stories), then
 // each again from the engine's caches. S2's frames become requests as
 // crates/mb-studio-render/tests/layout.rs makes them v6 stories: font 0 and
-// 1 are DejaVu Sans Book and Bold, f0 and f1.
+// 1 are DejaVu Sans Book and Bold, f0 and f1. With ?table=1, each keystroke
+// also asks for the editor's table (table: true, decision 23 of the E4
+// stories) and takes its clusters as the inline host does, setting the
+// Float64Array that measureText returns beside the JSON as the parsed
+// table's clusters; the other calls are the same, so a load with the table
+// and a load without it time the same work but the table.
 const out = document.getElementById("result");
 const layout = "../mb-studio-render/fixtures/layout";
+const table = new URLSearchParams(location.search).get("table") === "1";
 try {
   const wasm = await import("./pkg/web/mb_studio_wasm.js");
   await wasm.default();
@@ -42,19 +48,27 @@ try {
   };
   const frames = (await fetch(`${layout}/s2/frames-200.json`).then(response => response.json())).map(request);
   const keystroke = (await fetch(`${layout}/s2/frames-keystroke.json`).then(response => response.json()))
-    .map(frame => request(frame, "keystroke"));
+    .map(frame => table ? {...request(frame, "keystroke"), table: true} : request(frame, "keystroke"));
   const now = () => performance.now();
   const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
   // One call, as the canvas makes it: the call alone, and with the request
-  // written and the result read.
+  // written, the result read and, with the table, its clusters taken; then,
+  // after the clock stops, the result's members are checked, and the length
+  // of its JSON and the bytes of its clusters given.
   const time = body => {
     const t0 = now();
     const text = JSON.stringify(body);
     const t1 = now();
-    const result = wasm.measureText(text);
+    const measured = wasm.measureText(text);
     const t2 = now();
-    JSON.parse(result);
-    return [t2 - t1, now() - t0];
+    const metrics = JSON.parse(measured.metrics);
+    if (measured.clusters) metrics.table.clusters = measured.clusters;
+    const t3 = now();
+    const members = Object.keys(measured).sort().join();
+    if (body.table ? members !== "clusters,metrics" || !(measured.clusters instanceof Float64Array) || measured.clusters.length % 6 !== 0 : members !== "metrics") {
+      throw new Error(`measureText returned ${members}`);
+    }
+    return [t2 - t1, t3 - t0, measured.metrics.length, measured.clusters?.byteLength ?? 0];
   };
   const shrink = frames.filter(body => body.frame.overflow === "shrink-to-fit");
   // S2 laid its 200 frames out first; here the 155 that do not shrink, so
@@ -63,19 +77,25 @@ try {
   for (const body of frames.filter(body => body.frame.overflow !== "shrink-to-fit")) wasm.measureText(JSON.stringify(body));
   const warmUp = now() - start;
   const timings = {keystroke: [], keystrokeWithJson: [], shrink: [], shrinkWithJson: [], shrinkAgain: [], keystrokeAgain: []};
+  // The first keystroke run's mean JSON length and cluster bytes a call.
+  const sizes = {metrics: 0, clusters: 0};
   const run = async (bodies, call, withJson) => {
     for (const body of bodies) {
       await nextFrame();
-      const [alone, all] = time(body);
+      const [alone, all, metrics, clusters] = time(body);
       timings[call].push(alone);
       if (withJson) timings[withJson].push(all);
+      if (call === "keystroke") {
+        sizes.metrics += metrics / bodies.length;
+        sizes.clusters += clusters / bodies.length;
+      }
     }
   };
   await run(keystroke, "keystroke", "keystrokeWithJson");
   await run(shrink, "shrink", "shrinkWithJson");
   await run(shrink, "shrinkAgain");
   await run(keystroke, "keystrokeAgain");
-  window.measureTextTimings = {crossOriginIsolated, warmUp, timings, shrinkFrames: shrink.map(body => body.frame.id)};
+  window.measureTextTimings = {crossOriginIsolated, table, warmUp, timings, sizes, shrinkFrames: shrink.map(body => body.frame.id)};
   out.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {
   out.textContent = `failed: ${error?.stack ?? JSON.stringify(error)}`;
