@@ -346,10 +346,15 @@
 //! of what its lines draw, in the order v5 prints them: one pass per grey,
 //! each colour's Rec. 709 luma, in the order the runs first use them, so
 //! that where two runs' dots meet, the later pass's colour is drawn. Each
-//! holds the cells that light a dot, the underlines as rectangles of dots
-//! ([`BitmapText::rules`]), an italic run's slant ([`BitmapText::slant`]),
-//! the frame's clip and the element's alpha; [`BitmapText::rectangles`]
-//! gives the dots every backend draws.
+//! holds the cells that light a dot and can show on the page, as v5 draws
+//! nothing off its canvas (the page's bleed box in dots, or for a turned
+//! frame every dot its turn can bring onto it), the underlines as
+//! rectangles of dots ([`BitmapText::rules`]), an italic run's slant
+//! ([`BitmapText::slant`]), the frame's clip and the element's alpha;
+//! [`BitmapText::rectangles`] gives the dots every backend draws. A glyph
+//! that lights a dot and whose cell has more dots than the page, wherever
+//! it lies, is refused as v5 refuses it (`render.too_large`):
+//! [`SceneErrorCode::Limit`].
 //!
 //! The dots are the scene's, at its [`dpi`](PageScene::dpi). In a scene
 //! without one, through a profile that has none, such as a `pdf` or
@@ -359,7 +364,8 @@
 //! profile's, else 300, the dpi every output without its own is drawn at
 //! today. The scene still keeps no dpi of its own, so codes are drawn as in
 //! "Codes", above, and each [`BitmapText::dot`] is that dpi's dot, so that
-//! a PDF shows the cells the label printer prints. Nothing is refused.
+//! a PDF shows the cells the label printer prints, and no profile is
+//! refused for its dpi.
 //! `tests/scene_corpus.rs` and `tests/scene_bitmap.rs` hold the cells,
 //! drawn to dots, to the dots v5 prints.
 //!

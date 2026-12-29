@@ -39,7 +39,9 @@ pub enum SceneErrorCode {
     /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
     /// again in every zone that clones its own; or its placed SVGs draw more
     /// path commands than [`MAX_SVG_COMMANDS`](super::MAX_SVG_COMMANDS) or
-    /// nest deeper than [`MAX_SVG_NESTING`](super::MAX_SVG_NESTING).
+    /// nest deeper than [`MAX_SVG_NESTING`](super::MAX_SVG_NESTING); or a
+    /// text frame in the bitmap face draws a glyph whose cell has more dots
+    /// than the page, which v5 refuses as `render.too_large` (story E4-11).
     Limit,
     /// The bytes of an image's or a placed SVG's resource are neither in the
     /// document's `dataBase64` nor in the resource store
@@ -131,8 +133,8 @@ impl SceneErrorCode {
                  a valid document holds."
             }
             Self::Limit => {
-                "The page draws more elements, or its placed SVGs more paths, than the scene \
-                 holds."
+                "The page draws more elements, its placed SVGs more paths, or its bitmap text \
+                 larger glyphs than the scene holds."
             }
             Self::ResourceMissing => "An image's or an SVG's bytes are not available.",
             Self::Resource => "An image or an SVG cannot be read.",

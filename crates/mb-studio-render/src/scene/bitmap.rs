@@ -5,7 +5,8 @@
 //! lays it out (`bitmap.rs`), as [`BitmapText`] items: the scene's dots, or
 //! in a scene without a dpi those of decision 20's.
 
-use super::code::{Placed, on_dots, placement};
+use super::SceneErrorCode;
+use super::code::{Dots, Placed, on_dots, placement};
 use super::types::{BitmapCell, BitmapText, Colour, DotClip, DotRect, Item};
 use crate::bitmap::frame::{Frame, FramePiece, lay_out_frame};
 use crate::bitmap::{self, Align, Overflow};
@@ -21,18 +22,38 @@ pub(super) struct TextFrame<'p> {
     pub(super) vertical: Align,
 }
 
+/// The page a text frame is drawn on, in the document's micrometres: v5
+/// draws text on a canvas of the page in dots, refuses a glyph whose cell
+/// has more dots than the canvas (`v5/render.rs`, `glyph_within_canvas`),
+/// and draws nothing off it.
+pub(super) struct Page {
+    pub(super) width: u64,
+    pub(super) height: u64,
+    /// How far the artwork runs past the page on each side.
+    pub(super) bleed: u64,
+}
+
 /// The items of `story`, every run of which is in the bitmap face, in
-/// `frame` on the dots of `dpi`: one [`BitmapText`] per colour, scale and
-/// slant of what each line draws, in v5's order. `colours` holds each run's
-/// colour, or for a story without runs its defaults'. `None` when a length
-/// is past what the scene holds.
+/// `frame` on `page`, on the dots of `dpi`: one [`BitmapText`] per colour,
+/// scale and slant of what each line draws, in v5's order, holding the
+/// cells that light a dot and can show on the page. `colours` holds each
+/// run's colour, or for a story without runs its defaults'.
+///
+/// # Errors
+///
+/// [`SceneErrorCode::Limit`] for a glyph that lights a dot and whose cell
+/// has more dots than the page, wherever it lies, as v5 refuses it
+/// (`render.too_large`); [`SceneErrorCode::OutOfRange`] when a length is
+/// past what the scene holds.
 pub(super) fn text(
     story: &Story,
     frame: &TextFrame<'_>,
+    page: &Page,
     dpi: u16,
     colours: &[Colour],
     alpha: u16,
-) -> Option<Vec<Item>> {
+) -> Result<Vec<Item>, SceneErrorCode> {
+    let out_of_range = SceneErrorCode::OutOfRange;
     let content = placement(frame.content, dpi);
     let laid = lay_out_frame(
         story,
@@ -44,7 +65,18 @@ pub(super) fn text(
             dpi,
         },
     );
-    let dot = on_dots(1, dpi)?;
+    let dot = on_dots(1, dpi).ok_or(out_of_range)?;
+    // v5's canvas: the page's width by its height in dots, each rounded as
+    // v5 rounds them (`micrometres_to_dots`).
+    let length = |micrometres: u64| {
+        u128::try_from(bitmap::dots(
+            i64::try_from(micrometres).unwrap_or(i64::MAX),
+            dpi,
+        ))
+        .unwrap_or(0)
+    };
+    let canvas = length(page.width).saturating_mul(length(page.height));
+    let shown = shown(page, dpi, &content, frame.content.turned);
     let clip = DotClip {
         x: content.x,
         y: content.y,
@@ -64,20 +96,37 @@ pub(super) fn text(
     for pass in greys {
         for line in &laid.lines[..laid.kept] {
             for piece in &line.pieces {
-                let colour = colours.get(piece.run.unwrap_or(0))?;
+                let colour = colours.get(piece.run.unwrap_or(0)).ok_or(out_of_range)?;
                 if grey(colour) != pass {
                     continue;
                 }
                 let (cells, rules) = drawn(piece, content.x, content.y + line.baseline);
-                if cells.is_empty() && rules.is_empty() {
-                    continue;
+                let side = bitmap::GLYPH.saturating_mul(piece.scale);
+                let square = u128::try_from(side).unwrap_or(0).saturating_pow(2);
+                if !cells.is_empty() && square > canvas {
+                    return Err(SceneErrorCode::Limit);
                 }
-                let scale = u32::try_from(piece.scale).ok()?;
+                let scale = u32::try_from(piece.scale).map_err(|_| out_of_range)?;
                 let slant = if piece.italic {
-                    u16::try_from(bitmap::SLANT_PERMILLE).ok()?
+                    u16::try_from(bitmap::SLANT_PERMILLE).map_err(|_| out_of_range)?
                 } else {
                     0
                 };
+                // A cell lights dots up to `side` dots right of it, and a
+                // slanted one further by its top row's shift.
+                let reach = side.saturating_add(side.saturating_mul(i64::from(slant)) / 1000);
+                let cells: Vec<BitmapCell> = cells
+                    .into_iter()
+                    .filter(|cell| {
+                        cell.x < shown.right
+                            && cell.x.saturating_add(reach) > shown.left
+                            && cell.y < shown.bottom
+                            && cell.y.saturating_add(side) > shown.top
+                    })
+                    .collect();
+                if cells.is_empty() && rules.is_empty() {
+                    continue;
+                }
                 match texts.last_mut() {
                     Some(last)
                         if last.colour == *colour && last.scale == scale && last.slant == slant =>
@@ -99,7 +148,55 @@ pub(super) fn text(
             }
         }
     }
-    Some(texts.into_iter().map(Item::BitmapText).collect())
+    Ok(texts.into_iter().map(Item::BitmapText).collect())
+}
+
+/// The dots a page shows, from `left` and `top` to `right` and `bottom`, the
+/// latter excluded.
+struct Shown {
+    left: i64,
+    top: i64,
+    right: i64,
+    bottom: i64,
+}
+
+/// The dots on which a cell of a frame whose content box is `content` can
+/// show: the page's bleed box at `dpi`, rounded out to whole dots, as v5
+/// draws nothing off its canvas; for a `turned` frame, every dot that its
+/// turn about the centre of its box can bring onto that box, as the
+/// backends turn the frame's group.
+fn shown(page: &Page, dpi: u16, content: &Dots, turned: bool) -> Shown {
+    let dpi = i128::from(dpi);
+    let bleed = i128::from(page.bleed);
+    let floor = |micrometres: i128| (micrometres * dpi).div_euclid(25_400);
+    let ceil = |micrometres: i128| -(-micrometres * dpi).div_euclid(25_400);
+    let (mut left, mut top) = (floor(-bleed), floor(-bleed));
+    let mut right = ceil(i128::from(page.width) + bleed);
+    let mut bottom = ceil(i128::from(page.height) + bleed);
+    if turned {
+        // Twice the centre, and the reach to the farthest corner, in half
+        // dots, a dot more for the centre's rounding.
+        let x = 2 * i128::from(content.x) + i128::from(content.width);
+        let y = 2 * i128::from(content.y) + i128::from(content.height);
+        let across = (x - 2 * left).abs().max((2 * right - x).abs());
+        let down = (y - 2 * top).abs().max((2 * bottom - y).abs());
+        #[allow(
+            clippy::cast_precision_loss,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss
+        )]
+        let reach = ((across * across + down * down) as f64).sqrt() as i128 / 2 + 2;
+        (left, right) = (x / 2 - reach, x / 2 + reach);
+        (top, bottom) = (y / 2 - reach, y / 2 + reach);
+    }
+    let clamp =
+        |value: i128| i64::try_from(value).unwrap_or(if value < 0 { i64::MIN } else { i64::MAX });
+    Shown {
+        left: clamp(left),
+        top: clamp(top),
+        right: clamp(right),
+        bottom: clamp(bottom),
+    }
 }
 
 /// The cells of `piece` that light a dot, from `left` on `baseline`, the

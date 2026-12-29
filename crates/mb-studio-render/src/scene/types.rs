@@ -1089,7 +1089,8 @@ pub struct BitmapText {
     /// 213). 0, upright, is left out of the JSON form.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub slant: u16,
-    /// The characters.
+    /// The characters that light a dot, each in its cell; of a text frame,
+    /// those that can show on the page, off which v5 draws nothing.
     pub cells: Vec<BitmapCell>,
     /// The underlines, in the colour: each a rectangle of whole dots. None
     /// is left out of the JSON form.
@@ -1113,12 +1114,21 @@ impl BitmapText {
     /// cell's bits of one row that touch become one rectangle `scale` dots
     /// high, or with a [`slant`](Self::slant), one per row of dots, each
     /// moved by its own shift; then each underline. Rectangles may overlap,
-    /// in one colour. Only the rows of dots inside the clip are visited, so
-    /// a glyph far taller than its box costs no more than its box.
+    /// in one colour. A cell that lies outside the clip is passed over, and
+    /// of a slanted cell only the rows of dots inside the clip are visited,
+    /// so the work grows with the cells the clip meets and, slanted, with
+    /// their rows inside it. The scene keeps a text frame's cells on the
+    /// page, each no larger than the page ([`SceneErrorCode::Limit`]).
+    ///
+    /// [`SceneErrorCode::Limit`]: super::SceneErrorCode::Limit
     #[must_use]
     pub fn rectangles(&self) -> Vec<DotRect> {
         let scale = i64::from(self.scale.max(1));
         let slant = i64::from(self.slant);
+        let side = scale.saturating_mul(8);
+        // A cell lights dots up to `side` dots right of it, and a slanted
+        // one further by its top row's shift.
+        let reach = side.saturating_add(side.saturating_mul(slant) / 1000);
         let mut rectangles = Vec::new();
         let mut push = |rectangle: DotRect| {
             if let Some(rectangle) = self.clipped(rectangle) {
@@ -1126,7 +1136,10 @@ impl BitmapText {
             }
         };
         for cell in &self.cells {
-            let baseline = cell.y.saturating_add(scale.saturating_mul(8));
+            let baseline = cell.y.saturating_add(side);
+            if !self.meets(cell.x, cell.x.saturating_add(reach), cell.y, baseline) {
+                continue;
+            }
             for (row, bits) in (0_i64..).zip(cell.rows) {
                 let top = cell.y.saturating_add(row.saturating_mul(scale));
                 let mut column: i64 = 0;
@@ -1167,6 +1180,16 @@ impl BitmapText {
             push(*rule);
         }
         rectangles
+    }
+
+    /// Whether the clip meets the dots from `left` to `right` and from `top`
+    /// to `bottom`, the latter excluded.
+    fn meets(&self, left: i64, right: i64, top: i64, bottom: i64) -> bool {
+        let (top, bottom) = self.rows(top, bottom);
+        top < bottom
+            && self
+                .clip
+                .is_none_or(|clip| left < clip.x.saturating_add(clip.width) && right > clip.x)
     }
 
     /// The rows of dots from `top` to `bottom`, the latter excluded, that

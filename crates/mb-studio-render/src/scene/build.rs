@@ -951,7 +951,13 @@ impl<'d> Builder<'d> {
                         ElementVerticalAlign::Bottom => Align::End,
                     },
                 };
-                bitmap::text(story, &frame, dpi, &colours, alpha).ok_or(out_of_range)?
+                let page = bitmap::Page {
+                    width: self.page.size.width.0.get(),
+                    height: self.page.size.height.0.get(),
+                    bleed: u64::try_from(self.page.bleed.0).unwrap_or(0),
+                };
+                bitmap::text(story, &frame, &page, dpi, &colours, alpha)
+                    .map_err(|code| self.error(code, at))?
             }
             Element::Text { overflow, .. } => {
                 // Every frame but an `auto-height` one is drawn clipped to

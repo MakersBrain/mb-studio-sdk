@@ -14,10 +14,13 @@ mod scene_support;
 use std::path::Path;
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
+use mb_studio_render::project::{ProjectOptions, project_page};
 use mb_studio_render::scene::{
     BitmapCell, BitmapText, Colour, DotClip, DotRect, PageScene, SceneErrorCode, SceneOptions,
     build_page_by_id, build_page_partial_by_id,
 };
+use mb_studio_render::v5::limits::ProcessingLimits;
+use mb_studio_render::v5::render::{self, RenderError};
 use serde_json::{Value, json};
 
 use scene_support::text::against_v5::differences;
@@ -614,4 +617,106 @@ fn rectangles_are_the_lit_dots_clipped() {
         ..text(vec![cell], 213, Some(clip))
     };
     assert!(huge.rectangles().len() <= 11 * 8 + 1);
+    // A cell beside its clip, however large, is passed over whole: none of
+    // its 4,000,000,000 rows of dots, which the open clip would let through,
+    // is visited.
+    let beside = BitmapText {
+        scale: 500_000_000,
+        cells: vec![BitmapCell {
+            x: -10_000_000_000,
+            ..cell
+        }],
+        rules: Vec::new(),
+        ..text(
+            vec![cell],
+            213,
+            Some(DotClip {
+                height: None,
+                ..clip
+            }),
+        )
+    };
+    assert!(beside.rectangles().is_empty());
+}
+
+/// The page of [`document`] at 203 dpi is 799 by 639 dots, 510,561 dots: a
+/// cell of 712 dots, a scale of 89, has fewer, and one of 720, a scale of
+/// 90, more. A frame of `text` at `size` at `y`, its box the page's size.
+fn large(size: i64, y: i64, overflow: &str, text: &str) -> StudioDocument {
+    let frames = vec![(
+        at(0, y, 100_000, 80_000),
+        overflow,
+        "top",
+        json!({ "size": size, "italic": true }),
+        text,
+        Value::Null,
+    )];
+    validated(document(&frames, &[]))
+}
+
+/// v5 refuses a glyph that lights a dot and whose cell has more dots than
+/// its canvas, the page, wherever it lies (`render.too_large`): the scene
+/// refuses it as `scene.limit`, and draws a glyph with fewer as v5 prints
+/// it.
+#[test]
+fn a_glyph_larger_than_the_page_is_refused_as_v5_refuses_it() {
+    // 89,100 µm is 712 dots; 90,100 µm, 720.
+    let drawn = large(89_100, 0, "no-wrap", "W");
+    let (dots, scene, inked) = differences(&drawn, "p1", "o-thermal");
+    assert!(inked > 0);
+    assert!(dots.is_empty(), "{} dots differ", dots.len());
+    assert!(
+        bitmap_texts(&scene)
+            .iter()
+            .all(|(_, text)| text.scale == 89)
+    );
+    let options = ProjectOptions {
+        thermal: true,
+        ..ProjectOptions::default()
+    };
+    // On the page, and below it.
+    for y in [0, 100_000] {
+        let refused = large(90_100, y, "no-wrap", "W");
+        let error =
+            build_page_by_id(&refused, "p1", "o-thermal", &SceneOptions::default()).unwrap_err();
+        assert_eq!(
+            (error.code, error.element),
+            (SceneErrorCode::Limit, Some(0))
+        );
+        assert_eq!(error.code.as_str(), "scene.limit");
+        let projected = project_page(&refused, "p1", "o-thermal", &options).unwrap();
+        let printed = render::render_gray_with_limits(
+            &projected,
+            render::options_for_document(&projected),
+            &ProcessingLimits::default(),
+        );
+        assert!(matches!(printed, Err(RenderError::TooLarge)), "{y}");
+    }
+}
+
+/// A text frame's cells that cannot show on the page are left out, as v5
+/// draws nothing off its canvas: a story of 20,000 lines of slanted
+/// 712-dot cells in an `auto-height` frame, all but its first below the
+/// page, holds the items of its first line alone, which v5 prints alike,
+/// and gives its rectangles as fast; a frame below the page holds none.
+#[test]
+fn only_the_cells_that_can_show_on_the_page_are_kept() {
+    let long = large(89_100, 0, "auto-height", &"W ".repeat(20_000));
+    let first = large(89_100, 0, "auto-height", "W");
+    let items = |document: &StudioDocument| {
+        let scene =
+            build_page_by_id(document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+        bitmap_texts(&scene)
+            .into_iter()
+            .map(|(_, text)| text.clone())
+            .collect::<Vec<_>>()
+    };
+    let kept = items(&long);
+    assert_eq!(kept, items(&first));
+    assert_eq!(kept.iter().map(|text| text.cells.len()).sum::<usize>(), 1);
+    assert!(!kept[0].rectangles().is_empty());
+    let (dots, _, inked) = differences(&first, "p1", "o-thermal");
+    assert!(inked > 0);
+    assert!(dots.is_empty(), "{} dots differ", dots.len());
+    assert!(items(&large(89_100, 100_000, "auto-height", "W")).is_empty());
 }

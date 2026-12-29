@@ -107,8 +107,9 @@ fn each_child_of_the_groups_golden_has_its_own_opacity_times_its_groups() {
             ("last", 1000),
             ("locked-child", 1000),
             ("locked-locked", 1000),
-            ("zone-inherits", 1000),
-            ("zone-own", 1000),
+            // `zone-inherits` and `zone-own` lie in the zones below the
+            // page, whose cells cannot show on it: their groups hold none,
+            // as v5 draws nothing off its canvas (story E4-11).
         ]
     );
     let drawn: Vec<(&str, bool)> = drawn
