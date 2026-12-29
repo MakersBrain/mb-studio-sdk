@@ -162,11 +162,20 @@ pub enum ErrorCode {
     /// `export.unsupported`: an export to a format the module does not
     /// write yet, `svg` or `cut` (story E3-05), until E4 and E6b.
     ExportUnsupported,
+    // Story E3-21.
+    /// `render.unsupported`: a valid v6 document that the module cannot
+    /// draw yet (story E3-21): what the v6 projection refuses with
+    /// `project.unsupported` until E4 draws it, such as a stroke or a page
+    /// background that is not a solid paint, a text frame with an inset,
+    /// justified text, or a paragraph whose alignment or line height
+    /// differs from its story's defaults. `details.field` is the element,
+    /// such as `/pages/0/elements/3`, or the page's background.
+    RenderUnsupported,
 }
 
 impl ErrorCode {
     /// Every code, in the order of `fixtures/engine-errors.json`.
-    pub const ALL: [Self; 51] = [
+    pub const ALL: [Self; 52] = [
         Self::RequestTooLarge,
         Self::RequestInvalidJson,
         Self::RequestEmptyBatch,
@@ -219,6 +228,8 @@ impl ErrorCode {
         Self::PrintTooLarge,
         // Story E3-05.
         Self::ExportUnsupported,
+        // Story E3-21.
+        Self::RenderUnsupported,
     ];
 
     /// The dotted lower-case code.
@@ -276,6 +287,8 @@ impl ErrorCode {
             Self::PrintTooLarge => "print.too_large",
             // Story E3-05.
             Self::ExportUnsupported => "export.unsupported",
+            // Story E3-21.
+            Self::RenderUnsupported => "render.unsupported",
         }
     }
 
@@ -367,6 +380,11 @@ impl ErrorCode {
             }
             // Story E3-05.
             Self::ExportUnsupported => "This export format is not available yet.",
+            // Story E3-21.
+            Self::RenderUnsupported => {
+                "This design is valid, but part of it cannot be previewed or printed until a later \
+                 update draws it."
+            }
         }
     }
 }
@@ -516,7 +534,8 @@ impl StudioError {
     /// needs. Both give the element's pointer, such as
     /// `/pages/0/elements/3`, and stand for the projection error's text.
     /// Every other projection code is `None` here: the v6 functions of story
-    /// E3-04 give each an existing code of their own (`v6.rs`).
+    /// E3-04 give each a code of their own (`v6.rs`), `render.unsupported`
+    /// for what the projection cannot draw yet since story E3-21.
     pub fn from_projection(error: &ProjectError) -> Option<Self> {
         let code = match error.code {
             ProjectErrorCode::Qr => ErrorCode::RenderQr,
@@ -675,6 +694,8 @@ mod tests {
                 ErrorCode::PrintTooLarge => 49,
                 // Story E3-05.
                 ErrorCode::ExportUnsupported => 50,
+                // Story E3-21.
+                ErrorCode::RenderUnsupported => 51,
             }
         }
         for (position, code) in ErrorCode::ALL.into_iter().enumerate() {

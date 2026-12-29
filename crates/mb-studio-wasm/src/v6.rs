@@ -341,11 +341,13 @@ fn element_field(page: usize, element: usize) -> String {
 /// [`StudioError::from_projection`] gives them; `resource.missing` for a
 /// cropped image whose bytes neither the document nor the store holds, at
 /// its data; `render.resource` for one whose size cannot be read;
-/// `render.too_large` for a value outside what v5 holds; `document.invalid`
-/// for a reference to nothing and for what v5 cannot draw yet, until E4;
-/// and `request.invalid_json` for a page or profile the document lacks.
-/// Each but the last has the element's pointer where the projection names
-/// one.
+/// `render.too_large` for a value outside what v5 holds;
+/// `render.unsupported` for what v5 cannot draw yet in a valid document,
+/// until E4 (story E3-21), at the element or, for a page background that is
+/// not a solid paint, at the page's `background`; `document.invalid` for a
+/// reference to nothing; and `request.invalid_json` for a page or profile
+/// the document lacks. Each but the last has the element's pointer where
+/// the projection names one.
 fn projection_error(error: &ProjectError, document: &StudioDocument) -> StudioError {
     if let Some(error) = StudioError::from_projection(error) {
         return error;
@@ -371,6 +373,12 @@ fn projection_error(error: &ProjectError, document: &StudioDocument) -> StudioEr
         }
         ProjectErrorCode::ImageSize => (ErrorCode::RenderResource, at),
         ProjectErrorCode::OutOfRange => (ErrorCode::RenderTooLarge, at),
+        // A valid document that v5 cannot draw yet (story E3-21): the page's
+        // background is the one refusal that names no element.
+        ProjectErrorCode::Unsupported => (
+            ErrorCode::RenderUnsupported,
+            at.or_else(|| error.page.map(|page| format!("/pages/{page}/background"))),
+        ),
         _ => (ErrorCode::DocumentInvalid, at),
     };
     StudioError::new(code, error.to_string()).with_details(ErrorDetails {
@@ -567,11 +575,11 @@ pub(crate) fn projected_in(
 /// projection (`render.qr` and `render.qr_too_small`; `resource.missing`
 /// and `render.resource` for a cropped image whose bytes are missing or
 /// whose size cannot be read; `render.too_large` for a value outside what
-/// v5 holds; `document.invalid` for a reference to nothing and for what v5
-/// cannot draw yet, until E4), `resource.missing`; `render.too_large` for a
-/// page whose RGBA pixels would take more than the 128 MiB of an output,
-/// before it is drawn; then the validation of the projected page and its
-/// render.
+/// v5 holds; `render.unsupported` for what v5 cannot draw yet, until E4;
+/// `document.invalid` for a reference to nothing), `resource.missing`;
+/// `render.too_large` for a page whose RGBA pixels would take more than the
+/// 128 MiB of an output, before it is drawn; then the validation of the
+/// projected page and its render.
 pub fn render_page(
     document: &[u8],
     page: &str,
