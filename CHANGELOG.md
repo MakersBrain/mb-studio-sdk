@@ -1413,7 +1413,8 @@ These changes make the first release, 0.1.0.
   corpus file, v5 and projected v6, prints and measures the same bytes. The
   Studio module goes from 4,831,036 bytes raw and 1,395,573 brotli to
   4,833,051 and 1,396,278 (`npm run build` from git archives, so with the
-  build stamp `unknown`, before and after); the PDF module keeps its bytes.
+  build stamp `unknown`, before and after of main at d1a2b44 and of this
+  change); the PDF module keeps its bytes.
 - A placed SVG can no longer make a native build read a local file. v5
   parsed placed SVGs with usvg's default options, which read an `<image>`
   or `<feImage>` whose reference has no scheme from the file system; the
