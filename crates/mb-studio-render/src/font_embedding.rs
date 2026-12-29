@@ -6,14 +6,15 @@
 //! A font's author says in `fsType` whether the font may travel inside a
 //! document. The OpenType specification gives its bits:
 //!
-//! - **The usage permissions**, bits 0 to 3 (`fsType & 0x000F`): 0,
-//!   installable, embedded and installed as the reader likes; 2, restricted
-//!   licence, which must not be embedded at all; 4, preview and print,
-//!   embedded only to view and print the document; 8, editable, embedded
-//!   to view, print and edit it. For the restricted licence to apply, the
-//!   field must be 2, bit 1 alone: a font that sets more than one of the
-//!   bits has the least restrictive of them (OpenType 1.8, OS/2 `fsType`),
-//!   as krilla reads it too.
+//! - **The usage permissions**, bits 1 to 3 (`fsType & 0x000E`; bit 0 is
+//!   reserved, and a reader ignores it): 0, installable, embedded and
+//!   installed as the reader likes; 2, restricted licence, which must not
+//!   be embedded at all; 4, preview and print, embedded only to view and
+//!   print the document; 8, editable, embedded to view, print and edit it.
+//!   For the restricted licence to apply, the field must be 2, bit 1 alone:
+//!   a font that sets more than one of the bits has the least restrictive
+//!   of them (OpenType 1.8, OS/2 `fsType`). So `0x0003` is restricted,
+//!   where krilla, which masks with `0x000F`, reads it as installable.
 //! - **Bit 8**, `0x0100`: the font must not be subset, only embedded whole.
 //! - **Bit 9**, `0x0200`: only the font's bitmaps may be embedded, never its
 //!   outlines.
@@ -33,8 +34,8 @@
 /// The usage permissions of a font with the restricted licence, which must
 /// not be embedded at all.
 const RESTRICTED: u16 = 0x0002;
-/// The usage permissions: bits 0 to 3 of `fsType`.
-const USAGE: u16 = 0x000F;
+/// The usage permissions: bits 1 to 3 of `fsType`, bit 0 being reserved.
+const USAGE: u16 = 0x000E;
 /// Bit 8 of `fsType`: the font must not be subset.
 const NO_SUBSETTING: u16 = 0x0100;
 /// Bit 9 of `fsType`: only the font's bitmaps may be embedded.
@@ -69,8 +70,9 @@ impl FontEmbedding {
         self.fs_type
     }
 
-    /// The usage permissions, `fsType & 0x000F`: 0 installable, 2
-    /// restricted licence, 4 preview and print, 8 editable.
+    /// The usage permissions, `fsType & 0x000E`: 0 installable, 2
+    /// restricted licence, 4 preview and print, 8 editable; bit 0, which
+    /// is reserved, is left out.
     #[must_use]
     pub const fn usage(self) -> u16 {
         self.fs_type & USAGE
@@ -208,6 +210,16 @@ mod tests {
             FontEmbedding::of(&face(&[(b"OS/2", os2(2, 9))])).fs_type(),
             0
         );
+        // Nine bytes, then a table whose first byte would end `fsType`.
+        assert_eq!(
+            FontEmbedding::of(&face(&[(b"OS/2", os2(2, 9)), (b"post", vec![2; 32])])).fs_type(),
+            0
+        );
+        // Ten bytes hold it.
+        assert_eq!(
+            FontEmbedding::of(&face(&[(b"OS/2", os2(2, 10)), (b"post", vec![0; 32])])).fs_type(),
+            2
+        );
         assert_eq!(FontEmbedding::of(b"not a font").fs_type(), 0);
         assert_eq!(FontEmbedding::of(&[0_u8; 0]).fs_type(), 0);
         // A directory that points past the end of the bytes.
@@ -217,18 +229,21 @@ mod tests {
     }
 
     /// Spike S4's rule: drawn as outlines for usage permissions of 2 alone,
-    /// or bit 8 or bit 9; embedded for 0, 4 and 8, and for a font that sets
-    /// several usage bits, which has the least restrictive of them.
+    /// reserved bit 0 aside, or bit 8 or bit 9; embedded for 0, 4 and 8,
+    /// and for a font that sets several usage bits, which has the least
+    /// restrictive of them.
     #[test]
     fn a_pdf_embeds_every_font_but_a_restricted_unsubsettable_or_bitmap_only_one() {
-        for fs_type in [0x0002, 0x0102, 0x0200, 0x0100, 0x0108, 0x0204, 0x0302] {
+        for fs_type in [
+            0x0002, 0x0003, 0x0102, 0x0200, 0x0100, 0x0108, 0x0204, 0x0302,
+        ] {
             assert!(
                 !FontEmbedding::from_fs_type(fs_type).embeds_in_pdf(),
                 "{fs_type:#06x}"
             );
         }
         for fs_type in [
-            0x0000, 0x0004, 0x0008, 0x0006, 0x000A, 0x000C, 0x0003, 0x4000,
+            0x0000, 0x0001, 0x0004, 0x0005, 0x0008, 0x0006, 0x000A, 0x000C, 0x4000,
         ] {
             assert!(
                 FontEmbedding::from_fs_type(fs_type).embeds_in_pdf(),
@@ -237,6 +252,8 @@ mod tests {
         }
         let embedding = FontEmbedding::from_fs_type(0x0302);
         assert_eq!(embedding.usage(), 2);
+        assert_eq!(FontEmbedding::from_fs_type(0x0003).usage(), 2);
+        assert_eq!(FontEmbedding::from_fs_type(0x000F).usage(), 0x000E);
         assert!(embedding.restricted() && embedding.no_subsetting() && embedding.bitmap_only());
     }
 }
