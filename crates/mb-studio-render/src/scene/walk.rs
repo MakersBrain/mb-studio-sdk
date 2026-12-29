@@ -11,27 +11,35 @@
 //!   (0, 0), as [`path_box`](super::paint::path_box) reads it. A v6 path has
 //!   no arcs: its commands are moves, lines, quadratic and cubic curves and
 //!   closes.
-//! - **Curves** are measured as curves, not as the chords of a flattening:
-//!   each is cut into pieces until a five-point Gauss-Legendre rule gives
-//!   the same length for a piece as for its two halves, within 10^-12 of
-//!   the piece's length or 10^-6 µm, and a distance within a piece is found
-//!   on the curve by Newton's method on the same rule. So a point lies on
-//!   the curve itself, at the distance asked to within a nanometre, and its
-//!   tangent is the curve's derivative there. Chromium measures a path with
-//!   Skia's `SkContourMeasure`, which measures the chords of a flattening
-//!   in the path's own units; drawn in micrometres, it is within a
-//!   micrometre of these lengths on the curves of
-//!   `fixtures/scene/text-path/`.
+//! - **Curves** are measured as curves, not as the chords of a flattening.
+//!   Each is first cut where it turns along either axis, where that axis's
+//!   derivative is zero, found as a path's box finds it
+//!   ([`cubic_extremes`](super::paint::cubic_extremes)): so where a curve
+//!   stops and turns back, at a cusp or along its own line, and its speed
+//!   has a corner that no polynomial rule follows, a piece ends. Each part
+//!   is then cut in halves until a five-point Gauss-Legendre rule gives the
+//!   same length for a piece as for its two halves, within 10^-12 of the
+//!   piece's length or 10^-6 µm, and a distance within a piece is found on
+//!   the curve by Newton's method on the same rule. So a point lies on the
+//!   curve itself and its tangent is the curve's derivative there. On this
+//!   module's tests a length is within a nanometre of the curve's, and a
+//!   point within a nanometre of the distance asked; within a picometre
+//!   where a cubic turns back, at a cusp anywhere on its parameter or along
+//!   its line. Chromium measures a path with Skia's `SkContourMeasure`,
+//!   which measures the chords of a flattening in the path's own units;
+//!   drawn in micrometres, it is within a micrometre of these lengths on the
+//!   curves of `fixtures/scene/text-path/`.
 //! - **Tangent.** At a point where a curve's derivative is zero, such as an
-//!   end whose control point lies on it, the direction its next derivative
-//!   gives, as the curve leaves the point; a piece of a single point has no
-//!   length and is passed over. At a distance where two segments meet, the
-//!   first one's.
+//!   end whose control point lies on it or a cusp, the direction its next
+//!   derivative gives, as the curve leaves the point; a piece of a single
+//!   point has no length and is passed over. At a distance where two
+//!   segments meet, the first one's.
 //!
 //! Only additions, multiplications, divisions and square roots, which IEEE
 //! 754 rounds exactly, are used, so a native build and the WebAssembly
 //! engine measure a path alike.
 
+use super::paint::{cubic_extremes, quadratic_extreme};
 use super::types::{PathCommand, Point};
 
 /// The nodes of the five-point Gauss-Legendre rule on -1 to 1.
@@ -192,6 +200,34 @@ impl Curve {
             .find(|vector| !vector.is_zero())
     }
 
+    /// Its ends and, between them, every parameter where it turns along
+    /// either axis, where that axis's derivative is zero, in order: where it
+    /// stops and turns back, both are zero.
+    fn turns(&self) -> Vec<f64> {
+        let mut cuts = vec![0.0];
+        match *self {
+            Self::Line(_) => {}
+            Self::Quad([a, b, c]) => cuts.extend(
+                [
+                    quadratic_extreme(a.x, b.x, c.x),
+                    quadratic_extreme(a.y, b.y, c.y),
+                ]
+                .into_iter()
+                .flatten(),
+            ),
+            Self::Cubic([a, b, c, d]) => cuts.extend(
+                cubic_extremes(a.x, b.x, c.x, d.x)
+                    .into_iter()
+                    .chain(cubic_extremes(a.y, b.y, c.y, d.y))
+                    .flatten(),
+            ),
+        }
+        cuts.push(1.0);
+        cuts.sort_by(f64::total_cmp);
+        cuts.dedup();
+        cuts
+    }
+
     /// The length from `from` to `to`, by the five-point Gauss-Legendre
     /// rule; a line's exactly.
     fn length(&self, from: f64, to: f64) -> f64 {
@@ -276,8 +312,10 @@ impl PathWalk {
         };
         for index in 0..walk.curves.len() {
             let curve = walk.curves[index];
-            let whole = curve.length(0.0, 1.0);
-            walk.cut(index, &curve, 0.0, 1.0, whole, 0);
+            for part in curve.turns().windows(2) {
+                let whole = curve.length(part[0], part[1]);
+                walk.cut(index, &curve, part[0], part[1], whole, 0);
+            }
         }
         walk
     }
@@ -614,5 +652,152 @@ mod tests {
         assert!(direction.x == 0.0 && direction.y > 0.0, "{direction:?}");
         let point = Curve::Quad([at(1.0, 1.0), at(1.0, 1.0), at(1.0, 1.0)]);
         assert_eq!(point.direction(0.5), None);
+        // A quadratic whose control point lies on its start leaves towards
+        // its end; one that turns back on its line leaves its turn backwards.
+        let curve = Curve::Quad([at(0.0, 0.0), at(0.0, 0.0), at(10.0, 5.0)]);
+        assert_eq!(curve.derivative(0.0), super::Vector { x: 0.0, y: 0.0 });
+        let direction = curve.direction(0.0).unwrap();
+        assert!(
+            direction.x > 0.0 && direction.y * 2.0 == direction.x,
+            "{direction:?}"
+        );
+        let curve = Curve::Quad([at(0.0, 0.0), at(10.0, 0.0), at(0.0, 0.0)]);
+        assert_eq!(curve.derivative(0.5), super::Vector { x: 0.0, y: 0.0 });
+        let direction = curve.direction(0.5).unwrap();
+        assert!(direction.x < 0.0 && direction.y == 0.0, "{direction:?}");
+    }
+
+    /// The walk of the one curve `curve`.
+    fn walk_of(curve: Curve) -> PathWalk {
+        let commands = match curve {
+            Curve::Line([a, b]) => vec![PathCommand::MoveTo(a), PathCommand::LineTo(b)],
+            Curve::Quad([a, b, c]) => vec![PathCommand::MoveTo(a), PathCommand::QuadTo(b, c)],
+            Curve::Cubic([a, b, c, d]) => {
+                vec![PathCommand::MoveTo(a), PathCommand::CubicTo(b, c, d)]
+            }
+        };
+        PathWalk::new(&commands)
+    }
+
+    /// The length of `curve` from the chords of 2^16 equal steps of its
+    /// parameter between each two of 0, `cuts` and 1, and of 2^15, taken
+    /// on to no step at all (Richardson's extrapolation: the chords fall
+    /// short by a multiple of the step's square), which the walk does not
+    /// use.
+    fn extrapolated(curve: &Curve, cuts: &[f64]) -> f64 {
+        let mut ends = vec![0.0];
+        ends.extend_from_slice(cuts);
+        ends.push(1.0);
+        let chords = |steps: u32| -> f64 {
+            let mut sum = 0.0;
+            for part in ends.windows(2) {
+                let mut last = curve.point(part[0]);
+                for step in 1..=steps {
+                    let next = curve
+                        .point(part[0] + (part[1] - part[0]) * f64::from(step) / f64::from(steps));
+                    sum += ((next.x - last.x).powi(2) + (next.y - last.y).powi(2)).sqrt();
+                    last = next;
+                }
+            }
+            sum
+        };
+        let (coarse, fine) = (chords(1 << 15), chords(1 << 16));
+        fine + (fine - coarse) / 3.0
+    }
+
+    /// A cubic that stops and turns back at a cusp is measured to the cusp
+    /// and on from it, wherever on its parameter the cusp lies, not only at
+    /// a half, a quarter or an eighth, where the pieces' own cuts would
+    /// fall: within a picometre, its control points spanning 100 mm.
+    #[test]
+    fn a_cusp_anywhere_along_a_cubic_is_measured_to_it_and_on() {
+        for step in 1..40 {
+            let cusp = f64::from(step) / 40.0 + 0.003_7;
+            // b - a is (1, 1) and c - b (-1, 0), and d - c is what makes the
+            // derivative, (1-t)^2 (b-a) + 2t(1-t) (c-b) + t^2 (d-c), zero at
+            // the cusp.
+            let (p, q) = ((1.0 - cusp) * (1.0 - cusp), 2.0 * cusp * (1.0 - cusp));
+            let (wx, wy) = ((q - p) / (cusp * cusp), -p / (cusp * cusp));
+            let s = 100_000.0 / wx.abs().max((1.0 + wy).abs()).max(1.0);
+            let curve = Curve::Cubic([at(0.0, 0.0), at(s, s), at(0.0, s), at(wx * s, s + wy * s)]);
+            let length = walk_of(curve).length();
+            let reference = extrapolated(&curve, &[cusp]);
+            assert!(
+                (length - reference).abs() < 1e-6,
+                "a cusp at {cusp}: {length} against {reference}"
+            );
+        }
+    }
+
+    /// A cubic that runs along a line, turns back past its start and turns
+    /// again is measured each way, and a point found on it lies at its
+    /// distance, the tangent turning with it.
+    #[test]
+    fn a_cubic_that_turns_back_on_its_line_is_measured_each_way() {
+        let s = 100_000.0;
+        let curve = Curve::Cubic([at(0.0, 0.0), at(s, 0.0), at(-s, 0.0), at(0.5 * s, 0.0)]);
+        // x' is zero at (6 -+ sqrt 10) / 13.
+        let root = 10f64.sqrt();
+        let (right, left) = (
+            curve.point((6.0 - root) / 13.0).x,
+            curve.point((6.0 + root) / 13.0).x,
+        );
+        let walk = walk_of(curve);
+        let length = right + (right - left) + (0.5 * s - left);
+        assert!(
+            (walk.length() - length).abs() < 1e-6,
+            "{} against {length}",
+            walk.length()
+        );
+        for step in 0..=40 {
+            let distance = walk.length() * (f64::from(step) / 40.0);
+            let (x, forward) = if distance <= right {
+                (distance, true)
+            } else if distance <= 2.0 * right - left {
+                (2.0 * right - distance, false)
+            } else {
+                (left + distance - (2.0 * right - left), true)
+            };
+            let tangent = walk.at(distance).unwrap();
+            assert!(
+                (tangent.point.x - x).abs() < 1e-6 && tangent.point.y == 0.0,
+                "{:?} against {x} at {distance}",
+                tangent.point
+            );
+            // At a turn, either way.
+            if (distance - right).abs() > 1e-3 && (distance - (2.0 * right - left)).abs() > 1e-3 {
+                assert_eq!(tangent.x > 0.0, forward, "{tangent:?} at {distance}");
+            }
+            assert_eq!(tangent.y, 0.0);
+        }
+    }
+
+    /// A quadratic drawn as a cubic, whose derivative's square term is zero
+    /// but for rounding, turns back where the quadratic does, along a
+    /// slanted line.
+    #[test]
+    fn a_quadratic_drawn_as_a_cubic_turns_back_where_the_quadratic_does() {
+        for (start, control, end) in [
+            (0.0, 30_000.0, 7_500.0),
+            (1_234.567, 98_765.432_1, 4_321.987),
+            (-12_345.678, 33_333.333, -11_111.111),
+        ] {
+            let along = |u: f64| at(0.6 * u, 0.8 * u);
+            let (first, second) = (
+                start + 2.0 * (control - start) / 3.0,
+                end + 2.0 * (control - end) / 3.0,
+            );
+            let curve = Curve::Cubic([along(start), along(first), along(second), along(end)]);
+            let turn = (start - control) / (start - 2.0 * control + end);
+            let farthest =
+                start + 2.0 * turn * (1.0 - turn) * (control - start) + turn * turn * (end - start);
+            let length = (farthest - start).abs() + (farthest - end).abs();
+            let walk = walk_of(curve);
+            assert!(
+                (walk.length() - length).abs() < 1e-6,
+                "{} against {length}",
+                walk.length()
+            );
+        }
     }
 }
