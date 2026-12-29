@@ -2,23 +2,26 @@
 //! Story E4-10: shrink-to-fit's scale against v5's, on the corpus frames that
 //! shrink, spike S2's 45 shrink-to-fit frames
 //! (`fixtures/layout/s2/frames-200.json`, each one paragraph in DejaVu Sans
-//! without runs, line height 1100).
+//! without runs, line height 1100), and on nine one-line frames bound by
+//! their height, which no corpus frame is.
 //!
 //! v5 prints such a frame, which the projection makes a text element without
 //! runs, through `v5/render.rs`'s `text_embedded`: the size rounded to whole
 //! dots at the profile's dpi (at least 8), started at the box's height and
 //! stepped down one dot at a time while the text, shaped by rustybuzz as one
 //! line, is wider than the box or the size is taller than it. The search of
-//! `layout_frame` keeps micrometres and steps by permille, and fits the line
-//! box, the size times the line height, in the box. `shrink-v5.json` in
-//! `fixtures/layout/frames/` records both at 203 dpi, the corpus's thermal
-//! dpi, and why they differ (that folder's README);
-//! `UPDATE_LAYOUT=1 cargo test -p mb-studio-render --all-features --lib
-//! shrink_v5` rewrites it.
+//! `layout_frame` keeps micrometres and steps by permille, and fits one line
+//! by its size, as v5 does, whatever its line height (decision 16 of the E4
+//! stories). `shrink-v5.json` in `fixtures/layout/frames/` records both at
+//! 203 dpi, the corpus's thermal dpi, and why they differ (that folder's
+//! README); `UPDATE_LAYOUT=1 cargo test -p mb-studio-render --all-features
+//! --lib shrink_v5` rewrites it.
 
 use serde_json::{Value, json};
 
-use super::{FontSources, FrameContext, Overflow, TextEngine, TextFrame, VerticalAlign};
+use super::{
+    FontSources, FrameContext, FrameLayout, Overflow, TextEngine, TextFrame, VerticalAlign,
+};
 use crate::model::{Font, Story};
 use crate::store::{ResourceStore, sha256_hex};
 use crate::v5::render::{embedded_advance, micrometres_to_dots};
@@ -26,6 +29,15 @@ use crate::v5::render::{embedded_advance, micrometres_to_dots};
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fixtures/layout");
 const DPI: u16 = 203;
 const FACES: [&str; 2] = ["dejavu-sans-400.ttf", "dejavu-sans-700.ttf"];
+
+/// The frames bound by their height: a text in DejaVu Sans Book and its box,
+/// in micrometres, each laid out at a size 1.5 times the box's height, so
+/// that both v5 and E4-10 shrink it to the box's height.
+const HEIGHT_BOUND: [(&str, i64, i64); 3] = [
+    ("Mug", 30_000, 4_000),
+    ("4.50", 40_000, 9_000),
+    ("SALE", 50_000, 10_000),
+];
 
 /// v5's size in dots for a text of `size` micrometres in a box of `width`
 /// by `height` micrometres, at the start of its search and at its end, as
@@ -46,6 +58,64 @@ fn v5_sizes(
         size -= 1;
     }
     (start, size)
+}
+
+/// `story` laid out by `engine` in a shrink-to-fit frame `width` by `height`
+/// micrometres, aligned to its top, without an inset.
+fn shrink(
+    engine: &mut TextEngine,
+    store: &ResourceStore,
+    fonts: &[Font],
+    story: &Story,
+    width: i64,
+    height: i64,
+) -> FrameLayout {
+    super::layout_frame(
+        &TextFrame {
+            width: width as u64,
+            height: height as u64,
+            inset: 0,
+            overflow: Overflow::ShrinkToFit,
+            vertical_align: VerticalAlign::Top,
+        },
+        story,
+        fonts,
+        &mut FrameContext {
+            engine,
+            sources: FontSources {
+                store: Some(store),
+                resources: &[],
+            },
+            scale: None,
+        },
+    )
+    .expect("the frame lays out")
+}
+
+/// What binds a frame one line tall that E4-10 laid out at `permille`, of a
+/// text `size` micrometres before scaling, in a box `height` tall: nothing,
+/// or the size the next permille would give, taller than the box, else the
+/// width.
+fn e4_binds(permille: u16, size: i64, height: i64) -> &'static str {
+    if permille == 1000 {
+        "none"
+    } else if size as f64 * (f64::from(permille) + 1.0) / 1000.0 > height as f64 {
+        "height"
+    } else {
+        "width"
+    }
+}
+
+/// What binds v5's size of `fitted` dots, started at `start`, in a box
+/// `height` micrometres tall.
+fn v5_binds(start: i32, fitted: i32, height: i64) -> &'static str {
+    if fitted == start {
+        "none"
+    } else if fitted + 1 > micrometres_to_dots(height, DPI) as i32 {
+        "height"
+    } else {
+        "width"
+    }
 }
 
 #[test]
@@ -83,6 +153,7 @@ fn shrink_to_fit_against_v5_on_the_corpus_frames_that_shrink() {
     let s2_lines = read("lines-s2.json");
     let mut engine = TextEngine::new();
     let mut records = Vec::new();
+    let dot = 25_400.0 / f64::from(DPI);
     for (frame, s2) in frames.iter().zip(&s2_lines) {
         if frame["overflow"] != "shrink-to-fit" {
             continue;
@@ -105,46 +176,13 @@ fn shrink_to_fit_against_v5_on_the_corpus_frames_that_shrink() {
             },
         }))
         .expect("a story");
-        let laid = super::layout_frame(
-            &TextFrame {
-                width: width as u64,
-                height: height as u64,
-                inset: 0,
-                overflow: Overflow::ShrinkToFit,
-                vertical_align: VerticalAlign::Top,
-            },
-            &story,
-            &fonts,
-            &mut FrameContext {
-                engine: &mut engine,
-                sources: FontSources {
-                    store: Some(&store),
-                    resources: &[],
-                },
-                scale: None,
-            },
-        )
-        .expect("the frame lays out");
+        let laid = shrink(&mut engine, &store, &fonts, &story, width, height);
         let permille = laid.scale.expect("a scale");
         let line = &laid.story.paragraphs[0].layout.lines[0];
         // What the scale above E4-10's would break: the width, or the height.
-        let binds = if permille == 1000 {
-            "none"
-        } else if laid.story.height * (f32::from(permille) + 1.0) / f32::from(permille)
-            > height as f32
-        {
-            "height"
-        } else {
-            "width"
-        };
+        let binds = e4_binds(permille, size, height);
         let (start, fitted) = v5_sizes(&shapers[font], text, size, width, height);
-        let v5_binds = if fitted == start {
-            "none"
-        } else if fitted + 1 > micrometres_to_dots(height, DPI) as i32 {
-            "height"
-        } else {
-            "width"
-        };
+        let v5_binds = v5_binds(start, fitted, height);
         let e4_size = size as f64 * f64::from(permille) / 1000.0;
         let v5_size = f64::from(fitted) * 25_400.0 / f64::from(DPI);
         // What the README says of the two: the same frames shrink, each for
@@ -159,7 +197,6 @@ fn shrink_to_fit_against_v5_on_the_corpus_frames_that_shrink() {
             ((closed * 1000.0).floor() as u32).min(1000),
             "{name}"
         );
-        let dot = 25_400.0 / f64::from(DPI);
         if permille < 1000 {
             assert!(v5_size <= e4_size && e4_size - v5_size < dot, "{name}");
         } else {
@@ -188,6 +225,53 @@ fn shrink_to_fit_against_v5_on_the_corpus_frames_that_shrink() {
         }));
     }
     assert_eq!(records.len(), 45);
+    // The frames bound by their height, which no corpus frame is: E4-10's
+    // size is within one dot of v5's, whatever the line height, for one
+    // line fits by its size (decision 16).
+    for (text, width, height) in HEIGHT_BOUND {
+        let size = height * 3 / 2;
+        for line_height in [1000, 1100, 1200] {
+            let story: Story = serde_json::from_value(json!({
+                "id": "story", "text": text,
+                "defaults": { "font": "f0", "size": size, "lineHeight": line_height },
+            }))
+            .expect("a story");
+            let laid = shrink(&mut engine, &store, &fonts, &story, width, height);
+            let permille = laid.scale.expect("a scale");
+            let line = &laid.story.paragraphs[0].layout.lines[0];
+            let binds = e4_binds(permille, size, height);
+            let (start, fitted) = v5_sizes(&shapers[0], text, size, width, height);
+            let v5_binds = v5_binds(start, fitted, height);
+            let e4_size = size as f64 * f64::from(permille) / 1000.0;
+            let v5_size = f64::from(fitted) * 25_400.0 / f64::from(DPI);
+            let case = format!("{text:?} at {line_height}");
+            assert_eq!((binds, v5_binds), ("height", "height"), "{case}");
+            assert!((v5_size - e4_size).abs() < dot, "{case}");
+            assert!(laid.overflows && laid.dropped() == 0, "{case}");
+            let round = |value: f64| (value * 10.0).round() / 10.0;
+            records.push(json!({
+                "set": "height",
+                "name": format!("{text} at {line_height}"),
+                "box": [width, height],
+                "size": size,
+                "lineHeightPermille": line_height,
+                "e4": {
+                    "permille": permille,
+                    "size": round(e4_size),
+                    "lineWidth": round(f64::from(line.natural_width)),
+                    "lineHeight": round(f64::from(laid.story.height)),
+                    "binds": binds,
+                },
+                "v5": {
+                    "startDots": start,
+                    "dots": fitted,
+                    "size": round(v5_size),
+                    "binds": v5_binds,
+                },
+                "v5OverE4": (v5_size / e4_size * 1000.0).round() / 1000.0,
+            }));
+        }
+    }
     let written = format!(
         "[\n{}\n]\n",
         records
