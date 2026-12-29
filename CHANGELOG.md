@@ -1531,7 +1531,11 @@ These changes make the first release, 0.1.0.
   text layout, still refuses it with `export.unsupported`, and both refuse
   `cut`. `fixtures/engine-errors.json` loses its `svg` case, and
   `fixtures/engine-outputs.json` gains three SVG calls for the Node and
-  Chromium runs; no golden, scene record or thermal record changes.
+  Chromium runs; no golden, scene record or thermal record changes. The
+  SHA-256 of its call "an SVG of a converted golden with every element
+  type", whose page holds the Code 39 `MB-42`, is recorded with the fixed
+  Code 39 table (see Fixed; `UPDATE_ENGINE_OUTPUTS`), and no other call
+  changes with it.
   The Studio module, which now reaches `scene::build_page` and
   `backend::svg`, goes from 4,837,151 to 5,028,588 bytes raw and from
   1,397,974 to 1,460,590 brotli, within story E2-05's ceilings and under
@@ -1594,10 +1598,11 @@ These changes make the first release, 0.1.0.
   projection path, and the two print the fixed Code 39 alike. The PDF
   import's input, `fixtures/pdf-import/render-goldens.pdf`, keeps its
   bytes. No API or error code changes, and EAN-13, UPC-A and Code 128 print
-  the same bytes as before. The Studio module goes from 4,836,463 bytes raw
-  and 1,398,936 brotli to 4,836,713 and 1,397,728; the PDF module keeps its
-  bytes (`npm run build` from git archives of main at a577589 and of this
-  change, with the build stamp `unknown`).
+  the same bytes as before. The Studio module goes from 4,837,151 bytes raw
+  and 1,397,974 brotli to 4,837,401 and 1,397,990, 250 bytes raw and 16
+  brotli more; the PDF module keeps its 3,497,039 bytes raw and 1,328,623
+  brotli (CI's `npm run build` of main at a577589 and of this change at
+  254b954, each stamped with its commit).
 
 - The v5 renderer draws a rotated element whole (story E3-21b, decisions 17
   and 19 of the E3 stories). It drew a rotated part on a layer the size of

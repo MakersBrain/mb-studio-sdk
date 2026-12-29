@@ -428,7 +428,7 @@
       ],
       "export": "exportDocument",
       "name": "an SVG of a converted golden with every element type",
-      "sha256": "41ce64605e3bd4cf7988d4a05346593b7170124504159455dfb6f76c6d0aa2f6"
+      "sha256": "30424895d96987b6f83c759b101a290c25c5bce82a42f5867e52eca51f17c46b"
     },
     {
       "args": [
