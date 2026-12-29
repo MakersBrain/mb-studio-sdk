@@ -943,6 +943,38 @@ fn a_frame_laid_out_again_lays_out_nothing_and_gives_the_same_layout() {
     }
 }
 
+/// What searches measure is kept apart from the paragraph cache: 400
+/// searches, which measure some 4,400 paragraphs, more than the cache keeps,
+/// leave a layout made before them in it.
+#[test]
+fn a_search_never_pushes_a_layout_out_of_the_cache() {
+    let fonts = Fonts::dejavu();
+    let mut engine = TextEngine::new();
+    let kept = story(json!({}), WRAP, Value::Null);
+    let wrap = frame(30_000, 40_000, 0, Overflow::WordWrap);
+    assert_eq!(
+        fonts.frame(&mut engine, &wrap, &kept, None).story.layouts,
+        1
+    );
+    let searched = story(json!({}), "Speckled stoneware mug", Value::Null);
+    let before = engine.counters().layouts;
+    for index in 0..400 {
+        let laid = fonts.frame(
+            &mut engine,
+            &frame(20_000 + index, 4_000, 0, Overflow::ShrinkToFit),
+            &searched,
+            None,
+        );
+        assert!(laid.scale.is_some_and(|scale| scale < 1000));
+    }
+    assert!(engine.counters().layouts - before > 4_096);
+    assert!(engine.cached() <= 402);
+    assert_eq!(
+        fonts.frame(&mut engine, &wrap, &kept, None).story.layouts,
+        0
+    );
+}
+
 /// A 5,000-word story: 50 paragraphs of 100 words from a fixed list, in the
 /// faces' characters.
 fn five_thousand_words(paragraph: usize) -> String {

@@ -31,8 +31,9 @@
 //!   [`MAX_SHRINK_LAYOUTS`] layouts; letter spacing does not scale, as in v5.
 //!   The scale's layouts are measured, not read back, and only the scale
 //!   found is read back; a failing layout stops at its first paragraph that
-//!   does not fit, and the paragraph cache keeps what each layout measured,
-//!   so laying the frame out again lays out nothing. When the story does
+//!   does not fit, and the engine keeps what each layout measured, in a
+//!   cache of its own beside the paragraph cache, so laying the frame out
+//!   again lays out nothing. When the story does
 //!   not fit at 1 permille it is laid out there, and drops its lines as
 //!   above. [`FrameContext::scale`] lays a shrink-to-fit frame out at a
 //!   scale the caller gives instead, in one layout: the editor's fallback
@@ -420,7 +421,7 @@ enum Part {
     /// Laid out and measured by this probe, and kept under its key.
     Built(Box<Built>, Key),
     /// Measured before, by the search of an earlier layout of the frame,
-    /// whose fit the cache keeps under its key.
+    /// whose fit the cache of fits keeps under its key.
     Measured(Key),
 }
 
@@ -534,13 +535,18 @@ impl TextEngine {
 
     /// Lays out the paragraphs of `search` that `probe` has not, at its
     /// scale, and measures them: until one does not fit when `stop`, else
-    /// to the story's end. A paragraph whose layout or fit the cache holds
-    /// is not laid out again; one laid out here leaves its fit there.
+    /// to the story's end. A paragraph whose layout the paragraph cache
+    /// holds, or whose fit the cache of fits holds, is not laid out again;
+    /// one laid out here leaves its fit in the cache of fits.
     fn extend(&mut self, search: &Search<'_>, probe: &mut Probe, stop: bool) {
         let frame = search.frame(probe.permille);
         for paragraph in &search.paragraphs[probe.parts.len()..] {
             let key = key(paragraph, &search.runs, frame);
-            let (part, fit) = match self.cache.lookup(&key) {
+            let cached = match self.cache.get(&key) {
+                Some(laid) => Some(Cached::Layout(laid)),
+                None => self.fits.lookup(&key),
+            };
+            let (part, fit) = match cached {
                 Some(Cached::Layout(laid)) => {
                     self.counters.hits += 1;
                     let fit = Fit::of(&laid);
@@ -561,7 +567,7 @@ impl TextEngine {
                     );
                     self.counters.layouts += 1;
                     let fit = paragraph::measure(&built, paragraph);
-                    self.cache.insert_fit(key.clone(), fit);
+                    self.fits.insert_fit(key.clone(), fit);
                     (Part::Built(Box::new(built), key), fit)
                 }
             };

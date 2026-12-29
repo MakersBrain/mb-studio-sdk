@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The paragraph cache: each paragraph's layout under a key of all that
-//! changes it, the least recently used dropped first. A shrink-to-fit search
-//! (story E4-10) keeps there what it measured of a paragraph at a scale it
-//! tried, its [`Fit`], until the paragraph's layout at that scale replaces
-//! it.
+//! changes it, the least recently used dropped first. What a shrink-to-fit
+//! search (story E4-10) measured of a paragraph at a scale it tried, its
+//! [`Fit`], goes in a second cache of the same kind, with bounds of its own
+//! ([`Cache::fits`]), so that a search never pushes a layout out.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -11,12 +11,20 @@ use std::sync::Arc;
 use super::paragraph::Fit;
 use super::types::{Align, Cluster, Glyph, GlyphRun, Line, ParagraphLayout, Span};
 
-/// How many paragraphs the cache keeps at most, laid out or measured.
+/// How many paragraph layouts the cache keeps at most.
 pub const MAX_CACHED_PARAGRAPHS: usize = 4096;
 
 /// About how many bytes of layouts the cache keeps at most. A paragraph
 /// whose layout alone is larger is laid out every time.
 pub const MAX_CACHED_BYTES: usize = 16 * 1024 * 1024;
+
+/// How many fits the cache of fits keeps at most: about as many as 40
+/// searches of a story of 10 paragraphs.
+const MAX_CACHED_FITS: usize = 4096;
+
+/// About how many bytes the cache of fits keeps at most, its keys' texts
+/// counted.
+const MAX_CACHED_FIT_BYTES: usize = 4 * 1024 * 1024;
 
 /// One span as the key holds it: what of a run changes the layout.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -73,17 +81,45 @@ struct Entry {
     bytes: usize,
 }
 
-/// A bounded least-recently-used cache of paragraph layouts.
-#[derive(Debug, Default)]
+/// A bounded least-recently-used cache of paragraph layouts, or of fits.
+#[derive(Debug)]
 pub(super) struct Cache {
     entries: HashMap<Arc<Key>, Entry>,
     /// The keys by when they were last used, oldest first.
     order: BTreeMap<u64, Arc<Key>>,
     tick: u64,
     bytes: usize,
+    /// Its bounds, in entries and in bytes.
+    max_entries: usize,
+    max_bytes: usize,
+}
+
+impl Default for Cache {
+    /// The cache of layouts, within [`MAX_CACHED_PARAGRAPHS`] and
+    /// [`MAX_CACHED_BYTES`].
+    fn default() -> Self {
+        Self::bounded(MAX_CACHED_PARAGRAPHS, MAX_CACHED_BYTES)
+    }
 }
 
 impl Cache {
+    /// The cache of fits, within its own bounds, so that the fits a search
+    /// keeps never push a layout out of the cache of layouts.
+    pub(super) fn fits() -> Self {
+        Self::bounded(MAX_CACHED_FITS, MAX_CACHED_FIT_BYTES)
+    }
+
+    fn bounded(max_entries: usize, max_bytes: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: BTreeMap::new(),
+            tick: 0,
+            bytes: 0,
+            max_entries,
+            max_bytes,
+        }
+    }
+
     /// The layout under `key`, which becomes the most recently used; `None`
     /// when the cache holds no layout under it, a fit alone included.
     pub(super) fn get(&mut self, key: &Key) -> Option<Arc<ParagraphLayout>> {
@@ -121,7 +157,7 @@ impl Cache {
     }
 
     fn keep(&mut self, key: Key, value: Cached, bytes: usize) {
-        if bytes > MAX_CACHED_BYTES {
+        if bytes > self.max_bytes {
             return;
         }
         let key = Arc::new(key);
@@ -139,7 +175,7 @@ impl Cache {
         }
         self.order.insert(self.tick, key);
         self.bytes += bytes;
-        while self.entries.len() > MAX_CACHED_PARAGRAPHS || self.bytes > MAX_CACHED_BYTES {
+        while self.entries.len() > self.max_entries || self.bytes > self.max_bytes {
             let Some((_, oldest)) = self.order.pop_first() else {
                 break;
             };
@@ -234,6 +270,25 @@ mod tests {
         cache.insert_fit(key("measured"), fit);
         assert!(cache.get(&key("measured")).is_some());
         assert_eq!(cache.len(), 1);
+    }
+
+    #[test]
+    fn the_cache_of_fits_keeps_to_its_own_bounds() {
+        let mut fits = Cache::fits();
+        let fit = Fit {
+            widest: 1.0,
+            height: 2.0,
+        };
+        for index in 0..=MAX_CACHED_FITS {
+            fits.insert_fit(key(&index.to_string()), fit);
+        }
+        assert_eq!(fits.len(), MAX_CACHED_FITS);
+        assert!(fits.lookup(&key("0")).is_none());
+        let big = "x".repeat(MAX_CACHED_FIT_BYTES / 3);
+        for index in 0..4 {
+            fits.insert_fit(key(&format!("{index}{big}")), fit);
+        }
+        assert!(fits.bytes() <= MAX_CACHED_FIT_BYTES);
     }
 
     #[test]

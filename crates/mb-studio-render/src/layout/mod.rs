@@ -116,6 +116,8 @@ pub struct TextEngine {
     layouts: LayoutContext<u32>,
     faces: Faces,
     cache: Cache,
+    /// What shrink-to-fit searches measured ([`layout_frame`]).
+    fits: Cache,
     counters: LayoutCounters,
 }
 
@@ -124,6 +126,7 @@ impl std::fmt::Debug for TextEngine {
         f.debug_struct("TextEngine")
             .field("faces", &self.faces)
             .field("cached", &self.cache.len())
+            .field("fits", &self.fits.len())
             .field("counters", &self.counters)
             .finish_non_exhaustive()
     }
@@ -151,6 +154,7 @@ impl TextEngine {
             layouts: LayoutContext::new(),
             faces: Faces::default(),
             cache: Cache::default(),
+            fits: Cache::fits(),
             counters: LayoutCounters::default(),
         }
     }
@@ -233,9 +237,9 @@ impl TextEngine {
         self.counters
     }
 
-    /// How many paragraph layouts the cache holds, with what shrink-to-fit
-    /// searches measured of paragraphs at the scales they tried
-    /// ([`layout_frame`]).
+    /// How many paragraph layouts the cache holds. What shrink-to-fit
+    /// searches measured ([`layout_frame`]) is kept apart, within bounds of
+    /// its own, and not counted.
     #[must_use]
     pub fn cached(&self) -> usize {
         self.cache.len()
@@ -248,9 +252,11 @@ impl TextEngine {
         self.cache.bytes()
     }
 
-    /// Drops every cached layout; the faces stay.
+    /// Drops every cached layout, and what searches measured; the faces
+    /// stay.
     pub fn clear_cache(&mut self) {
         self.cache.clear();
+        self.fits.clear();
     }
 }
 
