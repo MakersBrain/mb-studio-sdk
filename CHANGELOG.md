@@ -851,6 +851,95 @@ These changes make the first release, 0.1.0.
   module keeps its bytes (`npm run build` from git archives, each stamped
   with its own commit, which alone moves the brotli size by some 600
   bytes: 976,124 from 976,073).
+- `mb-studio-render` fits a story in its text frame (story E4-10):
+  `layout::layout_frame` lays the story out in the frame's content box, its
+  box less `inset` on each side, clamped at 0 so that an inset past the
+  middle lays out at width 0 and `layout.out_of_range` stays unreachable
+  from a document. `word-wrap` and `auto-height` wrap; `no-wrap`, `clip`
+  and `shrink-to-fit` lay out one line per paragraph, as the canvas does
+  and v5 does a text with runs, so a label set to shrink keeps its one
+  line, and shrink-to-fit never wraps (decision 14 of the E4 stories; v5
+  draws a text without runs on one line, its line feeds included; no
+  corpus frame has one). Every mode but `auto-height` keeps the lines
+  whose baseline lies in the content box, and always the first, and is
+  drawn clipped to its box, as v5 keeps them; `auto-height` keeps every
+  line and is as tall as its story plus both insets. `verticalAlign`
+  places the kept lines. Shrink-to-fit bisects the largest scale in
+  permille, at most 1000, in at most 11 layouts, measuring each without
+  reading it back, stopping a failing one at its first paragraph that does
+  not fit, and keeping each measured paragraph's fit in a cache of fits
+  beside the paragraph cache, with bounds of its own so that it never
+  pushes a layout out, so a frame laid out again lays out nothing. A story
+  fits when its lines are as narrow as the content box, none is dropped,
+  and its text height, each line's text its largest size centred in its
+  line box, is as short as it; one line fits by its size, as v5 fits a
+  text without runs and the canvas fits every text (decision 16 of the E4
+  stories), so "Mug" at 4 mm with a line height of 1200 keeps its size in
+  a 4 mm box, where fitting the line box would have shrunk it to 833
+  permille. A 5,000-word story of 50 paragraphs shrinks into an A6 frame
+  in 29 ms in a release build, which the test checks in release builds
+  only; the search stays a bisection without a closed-form first probe
+  (decision 15). `FrameContext::scale` lays a shrink-to-fit frame out at a
+  given scale in one layout, the editor's fallback for a frame whose
+  search misses the keystroke budget (mb-studio's E4-40 record).
+  `FrameLayout::metrics` gives mb-studio's `TextMetrics`: the kept lines,
+  the height, `overflows` (a line dropped, the story shrunk, or a kept line
+  wider than the clip) and the scale. On S2's 45 shrink-to-fit frames the
+  scale is S2's closed form rounded down to a permille, and v5's dot
+  stepping shrinks the same 24 frames to less than one dot below it; on
+  nine one-line frames bound by their height, at line heights of 1000 to
+  1200, v5's size is within one dot of E4-10's (`fixtures/layout/frames/`,
+  with the layouts of a page of every overflow mode at every vertical
+  alignment, which story E4-12's scene fixtures draw). No backend draws
+  text yet, so no output, record or golden changes, and
+  `fixtures/rebaseline-e4.json` stays empty. The Studio module, which does
+  not call the layout, keeps its 3,456,158 bytes raw and differs from
+  main's in four bytes only, line numbers of `v5/render.rs` that its panic
+  locations carry, which move its brotli size from 976,262 to 977,123
+  (`npm run build` of each tree's git archive, build stamp `unknown`, with
+  E4-05 merged); the PDF module keeps its bytes.
+
+- The scene draws every shape kind with the geometry mb-studio's canvas
+  draws (story E4-05). Polygons and stars are drawn, with the corners the
+  canvas's `shapeVertices` computes (the first at the top centre, 3 to 24 of
+  them, each varied from its seed), as a `Geometry::Polygon`, or with
+  rounded corners as a `Geometry::Path` of quadratic corners;
+  `scene.shape_pending` and `SceneErrorCode::ShapePending` are gone. The
+  projection's drawings take their corners from the same function, so the
+  scene and the print draw the same corners, with libm's sines and cosines
+  natively and in WebAssembly. A rectangle's radius is the document's, at
+  most half the shorter side of its box. A line is the segment through the
+  middle of its box, whatever its cap, dash or height, as the projection and
+  the canvas draw it (decision 4 of the E4 stories, changed on 2026-12-29).
+  An outline 0 wide is left out, and a shape with neither a fill nor an
+  outline leaves its element's group empty. `Shape::outline` gives the path
+  every backend fills and strokes, as the canvas draws each kind: a
+  rectangle's and an ellipse's inside the box by half the outline's width,
+  the rectangle's corners at most half the inset box across and down as SVG
+  draws a `rect`, and nothing when the outline is as wide as the box; a
+  triangle's, polygon's, star's, line's and path's centred on its edges; and
+  for a code's `Geometry::Modules`, which is only filled, a rectangle for
+  each run of dark cells in a row. `Shape::fill_rule` gives its fill rule,
+  and a backend strokes the path with the outline's `Stroke::miter_limit`,
+  `scene::DEFAULT_MITER_LIMIT` (SVG's 4) for every shape of the document, as
+  the canvas strokes it. The schema's `line` has a description that says so:
+  writers write a line in a box of no height, and a box with a height draws
+  the same segment (`schema/studio-v6.md`, "After the workshop", 8, with a
+  row of its v5 table for a v5 line whose box has a height); `generated.rs`
+  carries it as the doc comment of `Element::Line`, and mb-studio's
+  generated types take it at their next re-pin. `fixtures/v6/sampler/` holds
+  a shape sampler, every kind with solid paints, whose scene
+  `fixtures/scene/sampler/` holds and `tests/scene_shapes.rs` checks, with
+  its polygons' and stars' corners as mb-studio computes them in Node, and
+  holds a line's segment to the middle of the box the projection writes. The
+  scenes of `common`, `elements`, `shapes-drawn`, `leaflet-a5` and
+  `shape-sampler-sheets` change only where their polygons and stars are now
+  drawn. No backend draws a scene yet, so no output, record or golden
+  changes. The Studio module, which does not call the scene, goes from
+  3,455,798 bytes raw and 977,070 brotli to 3,456,190 and 977,013, and the
+  PDF module keeps its 3,496,034 bytes raw (`npm run build` from git
+  archives of main at 58d8af2 and of this change, each stamped with its own
+  commit, which alone moves the brotli size by a few hundred bytes).
 - A valid v6 document that the v5 code cannot draw yet is refused with the
   new code `render.unsupported` (story E3-21), "This design is valid, but
   part of it cannot be previewed or printed until a later update draws

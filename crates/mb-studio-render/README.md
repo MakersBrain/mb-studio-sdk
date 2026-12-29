@@ -138,15 +138,19 @@ a v6 document through an output profile (story E4-04):
 `scene::build_page` returns a `PageScene`, the page's items in paint order
 in micrometres, one group per element, which every backend composites once
 at the element's alpha, its opacity multiplied down its groups, with paints
-resolved: what the backends of E4 are to draw. An image keeps its crop
-exactly, in its own pixels, and its fit as written, and a placed SVG becomes
-vector items from its usvg tree (story E4-07); `scene::ImageCache` decodes
-each image once per resource hash for the backends that draw its pixels.
-The module documentation says how a page becomes a scene and what it does
-not draw yet.
-`fixtures/scene/` holds the scenes of the converted goldens (`corpus`) and
-of `fixtures/v6/valid` (`valid`), which `tests/scene_corpus.rs` and
-`tests/scene.rs` compare; `UPDATE_SCENES=1` writes them again. The archive
+resolved: what the backends of E4 are to draw. Every shape kind has the
+geometry mb-studio's canvas draws (story E4-05), and `Shape::outline` gives
+the path every backend fills and strokes, with each outline's
+`Stroke::miter_limit`. An image keeps its crop exactly, in its own pixels,
+and its fit as written, and a placed SVG becomes vector items from its usvg
+tree (story E4-07); `scene::ImageCache` decodes each image once per
+resource hash for the backends that draw its pixels. The module
+documentation says how a page becomes a scene and what it does not draw
+yet. `fixtures/scene/` holds the scenes of the converted goldens
+(`corpus`), of `fixtures/v6/valid` (`valid`) and of the shape sampler,
+`fixtures/v6/sampler` (`sampler`), which `tests/scene_corpus.rs`,
+`tests/scene.rs` and `tests/scene_shapes.rs` compare; `UPDATE_SCENES=1`
+writes them again. The archive
 leaves out the corpus test and its scenes, since the goldens live in
 `tools/convert-v5`, outside the crate.
 

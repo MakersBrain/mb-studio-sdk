@@ -52,6 +52,15 @@ minor version until epic E3 switches the editor to it (see `VERSIONING.md`).
 - [fixtures/v6/invalid-semantic/](../fixtures/v6/invalid-semantic/):
   documents that pass the schema and break one of the rules below. Each one
   is the marked document with one change, named after the rule it breaks.
+- [fixtures/v6/sampler/shape-sampler.mbs.json](../fixtures/v6/sampler/shape-sampler.mbs.json):
+  every shape kind with solid paints, one per cell of a 25 mm grid and each
+  named after what it shows (story E4-05): rectangles with and without
+  corners and outlines, ellipses, triangles, polygons and stars with each
+  join, rounded and varied corners, lines in boxes of no height and in
+  12 mm boxes, paths, and what draws nothing. The scene's tests hold its
+  scene to `crates/mb-studio-render/fixtures/scene/sampler/`, and the
+  browser test of story E4-37 compares the canvas with the engine's render
+  of it.
 - [fixtures/v6/converted/](../fixtures/v6/converted/): the four known v5
   labels converted by `tools/convert-v5` (story E1-18), each with the
   converter's report and the thermal record of what it printed in v5, which
@@ -134,6 +143,7 @@ and the questions cited here are the decisions recorded there.
 | element `id`, `type` | `id`, replaced with every reference when it does not match the v6 pattern; `type`, with `qr` as `qr-code` (W9) |
 | element `name`, `visible`, `locked` (editor state for the SDK file) | `name`, cut to 256 characters; the element's own `visible` and `locked`. A hidden or locked group hides or locks its children (question 11). |
 | `transform` `x`, `y`, `width`, `height` (editor in mm, SDK in µm), `rotation` in degrees (SDK `rotationMillidegrees`) | `transform` in µm, `rotation` in millidegrees |
+| SDK `line` whose box has a height, which v5 drew along the box's diagonal, from the top-left corner to the bottom-right one | a `line` in a box of no height along that diagonal, about the same centre: its width the diagonal's length, its rotation the box's plus the diagonal's angle (story E3-52, `printed_line`). A dashed, dotted or capped line, which v5 printed as a drawing across the middle of its box, keeps its box. |
 | `opacity` from 0 to 1 (SDK `opacityPermille`) | `opacity` in permille. Opacities multiply down the chain of groups (question 11). |
 | constraint kinds `aspect`, `zone`, `min-size`, `inside-media` (SDK `constraints` `preserveAspect`, `zone`) | `preserveAspect`, `zone`. `min-size` and `inside-media` are dropped (W8). A child without a zone takes its group's (question 11). |
 | `TextElement` `text`, `runs` and character settings | a `story` (W3). The frame keeps the box, overflow, vertical alignment and text path. |
@@ -339,3 +349,16 @@ and wide-gamut colours.
    a derived column's name and `quantityField` may have 1,024 characters,
    as the editor's table headers do (S13). The descriptions of
    `colour.spots` (S9), `outputs` (S10) and `colour.icc` (S12) change.
+8. Done on 2026-12-28, amended on 2026-12-29: `line` has a description
+   (story E4-05 of the
+   [E4 stories](https://github.com/MakersBrain/mb-studio/blob/main/docs/stories/e4-scene-backends.md),
+   decision 4, with story E3-52 of the editor stories). A line is the
+   segment through the middle of its box, from the middle of its left edge
+   to the middle of its right, turned with the box about its centre,
+   whatever its cap or dash. Writers write a line in a box of no height, 1
+   or 2 µm high so that its centre stays whole; a box with a height draws
+   the same segment. v5 drew a solid line with butt caps along its box's
+   diagonal, and the converter writes such a line as it printed, in a box of
+   no height along that diagonal (the table above). No document changes:
+   the description says how renderers read what the schema already allows,
+   as the projection has drawn it since E3-52.

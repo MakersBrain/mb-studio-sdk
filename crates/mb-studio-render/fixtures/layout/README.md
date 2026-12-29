@@ -94,3 +94,109 @@ the box by its own arithmetic):
   start at 0 rather than at -0.004 to -0.001 um, for the same reason;
 - 14 other centred or right-aligned lines, whose x E4-09 takes from
   parley, differ from S2's arithmetic by at most 0.004 um in `f32`.
+
+## Text frames
+
+The data of `tests/layout_frame.rs` (story E4-10), the frames that
+`layout::layout_frame` lays a story out in.
+
+- `frames/document.json` is a valid v6 document (package container) of one
+  210 x 120 mm page with 20 text frames, each with its own story in the
+  two faces above: every overflow mode at every vertical alignment (frame
+  ids `<overflow>-<verticalAlign>`, such as `clip-middle`), with three
+  lines of runs in the no-wrap, clip and shrink-to-fit frames, a justified
+  sentence in the word-wrap frames and the auto-height frames (these with
+  a 1.5 mm inset), and five more: `shrink-to-fit-fits`, which fits at
+  1000; `word-wrap-inset`, with a 2 mm inset; `clip-inset-past-middle`
+  and `word-wrap-inset-past-middle`, whose 4 mm inset is more than half
+  their 6 mm width, so their content box is 0 wide; and
+  `shrink-to-fit-height`, "Mug" at 4 mm with a line height of 1200 in a
+  30 x 4 mm frame, bound by its height, which fits at 1000 because one
+  line fits by its size, not its 4.8 mm line box (decision 16 of the E4
+  stories).
+- `frames/layouts.json` holds each frame's layout, one frame per line, in
+  page order: its content box (`[x, y, width, height]` from the frame's
+  top-left corner), the `top` of its first line in the content box, the
+  frame's drawn height, whether it is clipped, how many lines it keeps and
+  drops, the layouts it made, the `TextMetrics` the editor receives
+  (`lines` with UTF-16 offsets, `height`, `overflows` and `scale`), and
+  every line of the story with `kept`, its `x`, `baseline` (from the
+  content box's top, alignment included), `height`, `width` and
+  `naturalWidth`. Lengths are `f32` micrometres.
+
+`UPDATE_LAYOUT=1 cargo test -p mb-studio-render --features text-layout
+--test layout_frame` rewrites `layouts.json`.
+
+### Scene fixtures
+
+The scene cannot draw text until story E4-12, so the fixture of each
+overflow mode and vertical alignment is the frame layout that the scene
+will draw: `layouts.json` gives, for each frame of the page, the lines it
+draws and where. E4-12 builds the page of `document.json` with
+`scene::build_page` and records its scene as the other scene fixtures are
+recorded (`tests/scene.rs`), for example in `fixtures/scene/frames/`; each
+frame's drawn lines are then the kept lines of `layouts.json`, at the
+frame's position plus the content box's offset and the line's `x` and
+`baseline`, clipped to the frame where `clipped` is true, and an
+auto-height frame drawn `frameHeight` tall. A change to a frame's layout
+shows in `layouts.json` first, and in the scene fixture only through it.
+
+### Shrink-to-fit against v5
+
+A shrink-to-fit story fits its content box (decision 16 of the E4
+stories) when every line is as narrow as the box, no line after the first
+has its baseline below it, and its text height is as short as it: from
+the top of the first line's text to the lowest bottom of any line's text,
+a line's text being its largest size tall and centred in its line box.
+One line so fits by its size, as v5's `text_embedded` and the canvas fit
+it; v5's text with runs (`runs.rs`) fits whole line boxes instead.
+
+`frames/shrink-v5.json` compares E4-10's scale with v5's dot stepping on
+S2's 45 shrink-to-fit frames (from `s2/frames-200.json`), one frame per
+line, as the unit test `layout::shrink_v5` (feature `v5` too) computes
+them: the frame's box and size; E4-10's permille, size, widest line, story
+height and what binds it; v5's start and fitted size in dots at 203 dpi
+(`text_embedded`'s loop, which starts at the size in dots or the box's
+height if smaller, and steps down one dot while the advance is wider than
+the box or the size taller than it), its size in micrometres and what
+binds it; S2's closed-form scale; and v5's size over E4-10's. Nine rows
+marked `"set": "height"` follow S2's: "Mug" in 30 x 4 mm, "4.50" in 40 x
+9 mm and "SALE" in 50 x 10 mm, in DejaVu Sans Book at 1.5 times the box's
+height, each at a line height of 1000, 1100 and 1200
+(`lineHeightPermille`). The test checks what follows and
+`UPDATE_LAYOUT=1` rewrites the file.
+
+- Both shrink the same 24 of S2's frames, each for its width; none binds
+  on height in either, and the other 21 fit at 1000 in both.
+- The nine frames bound by their height shrink to the box's height in
+  both, at every line height: E4-10 at 666 permille, its size 0.999 of
+  the box's height, and v5 to the box's height in dots, 1.002 of
+  E4-10's, within one dot.
+- E4-10's permille is S2's closed-form scale rounded down to a permille
+  in every frame (439 for label-0's 0.43937): one line per paragraph, the
+  width scales with the size, so the bisection lands on the closed form.
+- v5's size is smaller by less than one dot (125 um at 203 dpi) where it
+  shrinks, 0.93 to 0.999 of E4-10's (median 0.986), because v5 rounds the
+  size down to whole dots and E4-10 to a permille. The ratio is lowest
+  where the fitted size is smallest: label-91 fits at 12 dots, 1501.5 um,
+  against 1614.4 um at 220 permille, a dot being 8 % of the size there.
+  Where both fit at 1000, v5's size differs only by its rounding of the
+  size to whole dots, 0.987 to 1.006.
+
+v5 measures with rustybuzz advances rounded to dots and E4-10 with
+parley's in `f32`; on these frames that moves no frame across a dot.
+
+Each of these frames is one paragraph without runs. v5 draws a text
+without runs on one line in every mode that does not wrap, its line feeds
+included (`text_embedded`), where E4-10 lays out one line per paragraph,
+as the canvas does and v5 does a text with runs; no corpus frame has such
+a text, and the difference belongs on story E4-22's re-baseline list.
+
+### Timing
+
+`five_thousand_words_shrink_into_an_a6_frame` shrinks 5,000 words into an
+A6 frame (105 x 148 mm, justified, 4 mm DejaVu Sans) and prints the times
+of five runs from an empty engine; only a release build checks that the
+median of the 50-paragraph story is under 50 ms. The same words as one paragraph
+are one line of 33,000 characters, which shrinks to 1 permille in 11
+layouts that each shape the whole line again, and are only printed.

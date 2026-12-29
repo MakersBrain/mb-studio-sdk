@@ -35,11 +35,20 @@
 //! The engine keeps each paragraph's layout in a bounded cache under a key
 //! of all that changes it (text, spans, settings, width, wrap, scale and
 //! faces), so a keystroke lays out the one paragraph it changes.
+//!
+//! [`layout_frame`] lays out a text frame (story E4-10): its story in the
+//! frame's box less its inset, wrapped or not as its `overflow` says,
+//! shrunk to fit or grown to its story's height, with the lines it keeps
+//! placed by its `verticalAlign` ([`FrameLayout`], and [`TextMetrics`] for
+//! the editor).
 
 mod cache;
 mod error;
 mod fonts;
+mod frame;
 mod paragraph;
+#[cfg(all(test, feature = "v5"))]
+mod shrink_v5;
 mod story;
 mod types;
 
@@ -51,6 +60,10 @@ use parley::{FontContext, LayoutContext};
 pub use cache::{MAX_CACHED_BYTES, MAX_CACHED_PARAGRAPHS};
 pub use error::{LayoutError, LayoutErrorCode};
 pub use fonts::FontSources;
+pub use frame::{
+    ContentBox, FrameContext, FrameLayout, MAX_SHRINK_LAYOUTS, Overflow, TextFrame, TextLine,
+    TextMetrics, VerticalAlign, layout_frame,
+};
 pub use types::{
     Align, Cluster, ClusterFlags, Glyph, GlyphRun, Hyphen, Line, LineEnd, ParagraphLayout, Piece,
     PlacedParagraph, Span, StoryLayout, TextOffset, TextRange,
@@ -60,6 +73,7 @@ use crate::model::{Font, Story};
 use cache::{Cache, Key, SpanKey};
 use fonts::Faces;
 use paragraph::Frame;
+use story::{Paragraph, ResolvedRun};
 
 /// What to lay out: a story, its fonts and where their bytes are, and the
 /// frame's width.
@@ -87,9 +101,11 @@ pub struct LayoutRequest<'a> {
 /// cache served, since it was made.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LayoutCounters {
-    /// Paragraphs laid out.
+    /// Paragraphs laid out, a shrink-to-fit search's included, which shape a
+    /// paragraph and measure it at each scale they try ([`layout_frame`]).
     pub layouts: u64,
-    /// Paragraphs served from the cache.
+    /// Paragraphs served from the cache, laid out or, in a shrink-to-fit
+    /// search, measured.
     pub hits: u64,
 }
 
@@ -100,6 +116,8 @@ pub struct TextEngine {
     layouts: LayoutContext<u32>,
     faces: Faces,
     cache: Cache,
+    /// What shrink-to-fit searches measured ([`layout_frame`]).
+    fits: Cache,
     counters: LayoutCounters,
 }
 
@@ -108,6 +126,7 @@ impl std::fmt::Debug for TextEngine {
         f.debug_struct("TextEngine")
             .field("faces", &self.faces)
             .field("cached", &self.cache.len())
+            .field("fits", &self.fits.len())
             .field("counters", &self.counters)
             .finish_non_exhaustive()
     }
@@ -135,6 +154,7 @@ impl TextEngine {
             layouts: LayoutContext::new(),
             faces: Faces::default(),
             cache: Cache::default(),
+            fits: Cache::fits(),
             counters: LayoutCounters::default(),
         }
     }
@@ -149,22 +169,8 @@ impl TextEngine {
     /// among the fonts or is the bitmap face, or a face's bytes are missing
     /// or unreadable. A layout either lays out the whole story or nothing.
     pub fn lay_out(&mut self, request: &LayoutRequest<'_>) -> Result<StoryLayout, LayoutError> {
-        if !(request.width.is_finite() && request.width >= 0.0)
-            || !(request.scale.is_finite() && request.scale > 0.0)
-        {
-            return Err(LayoutError::new(LayoutErrorCode::OutOfRange));
-        }
-        let runs = story::resolve_runs(request.story, request.fonts)?;
+        let runs = self.prepare(request)?;
         let has_runs = !request.story.runs.is_empty();
-        for (index, run) in runs.iter().enumerate() {
-            self.faces
-                .load(&mut self.fonts, &run.face, &request.sources)
-                .map_err(|code| LayoutError {
-                    code,
-                    font: Some(run.font),
-                    run: has_runs.then_some(index),
-                })?;
-        }
         let frame = Frame {
             width: request.width,
             wrap: request.wrap,
@@ -176,23 +182,7 @@ impl TextEngine {
             layouts: 0,
         };
         for paragraph in story::paragraphs(request.story, &runs) {
-            let key = Key {
-                text: paragraph.text.as_ref().into(),
-                spans: runs[paragraph.runs.clone()]
-                    .iter()
-                    .map(|run| SpanKey {
-                        len: run.within(&paragraph.range).len() as u32,
-                        face: Arc::clone(&run.face),
-                        size: run.size,
-                        letter_spacing: run.letter_spacing,
-                    })
-                    .collect(),
-                align: paragraph.align,
-                line_height: paragraph.line_height,
-                width: frame.width.to_bits(),
-                scale: frame.scale.to_bits(),
-                wrap: frame.wrap,
-            };
+            let key = key(&paragraph, &runs, frame);
             let laid = match self.cache.get(&key) {
                 Some(laid) => {
                     self.counters.hits += 1;
@@ -213,16 +203,31 @@ impl TextEngine {
                     laid
                 }
             };
-            let top = layout.height;
-            layout.height += laid.height;
-            layout.paragraphs.push(PlacedParagraph {
-                start: paragraph.start,
-                top,
-                first_run: has_runs.then_some(paragraph.runs.start),
-                layout: laid,
-            });
+            place(&mut layout, &paragraph, has_runs, laid);
         }
         Ok(layout)
+    }
+
+    /// The story's runs, resolved, once the request's width and scale are
+    /// checked and every face its runs name is registered.
+    fn prepare(&mut self, request: &LayoutRequest<'_>) -> Result<Vec<ResolvedRun>, LayoutError> {
+        if !(request.width.is_finite() && request.width >= 0.0)
+            || !(request.scale.is_finite() && request.scale > 0.0)
+        {
+            return Err(LayoutError::new(LayoutErrorCode::OutOfRange));
+        }
+        let runs = story::resolve_runs(request.story, request.fonts)?;
+        let has_runs = !request.story.runs.is_empty();
+        for (index, run) in runs.iter().enumerate() {
+            self.faces
+                .load(&mut self.fonts, &run.face, &request.sources)
+                .map_err(|code| LayoutError {
+                    code,
+                    font: Some(run.font),
+                    run: has_runs.then_some(index),
+                })?;
+        }
+        Ok(runs)
     }
 
     /// How many paragraphs the engine has laid out, and how many its cache
@@ -232,7 +237,9 @@ impl TextEngine {
         self.counters
     }
 
-    /// How many paragraph layouts the cache holds.
+    /// How many paragraph layouts the cache holds. What shrink-to-fit
+    /// searches measured ([`layout_frame`]) is kept apart, within bounds of
+    /// its own, and not counted.
     #[must_use]
     pub fn cached(&self) -> usize {
         self.cache.len()
@@ -245,8 +252,50 @@ impl TextEngine {
         self.cache.bytes()
     }
 
-    /// Drops every cached layout; the faces stay.
+    /// Drops every cached layout, and what searches measured; the faces
+    /// stay.
     pub fn clear_cache(&mut self) {
         self.cache.clear();
+        self.fits.clear();
     }
+}
+
+/// The cache key of `paragraph`, whose runs, resolved, are `runs`, laid out
+/// in `frame`.
+fn key(paragraph: &Paragraph<'_>, runs: &[ResolvedRun], frame: Frame) -> Key {
+    Key {
+        text: paragraph.text.as_ref().into(),
+        spans: runs[paragraph.runs.clone()]
+            .iter()
+            .map(|run| SpanKey {
+                len: run.within(&paragraph.range).len() as u32,
+                face: Arc::clone(&run.face),
+                size: run.size,
+                letter_spacing: run.letter_spacing,
+            })
+            .collect(),
+        align: paragraph.align,
+        line_height: paragraph.line_height,
+        width: frame.width.to_bits(),
+        scale: frame.scale.to_bits(),
+        wrap: frame.wrap,
+    }
+}
+
+/// Places `laid`, the layout of `paragraph`, under the paragraphs `layout`
+/// holds.
+fn place(
+    layout: &mut StoryLayout,
+    paragraph: &Paragraph<'_>,
+    has_runs: bool,
+    laid: Arc<ParagraphLayout>,
+) {
+    let top = layout.height;
+    layout.height += laid.height;
+    layout.paragraphs.push(PlacedParagraph {
+        start: paragraph.start,
+        top,
+        first_run: has_runs.then_some(paragraph.runs.start),
+        layout: laid,
+    });
 }

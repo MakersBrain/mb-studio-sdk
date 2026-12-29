@@ -944,6 +944,7 @@ pub enum Element {
         #[serde(default = "defaults::default_bool::<true>")]
         visible: bool,
     },
+    ///A straight line: the segment through the middle of its box, from the middle of its left edge to the middle of its right edge, turned with the box about its centre. Its stroke's cap and dash never move it. Writers write a line in a box of no height, 1 or 2 micrometres high so that its centre stays whole; a box with a height draws the same segment, through its middle.
     #[serde(rename = "line")]
     Line {
         #[serde(

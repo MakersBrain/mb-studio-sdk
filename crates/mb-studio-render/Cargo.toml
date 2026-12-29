@@ -44,6 +44,7 @@ exclude = [
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
     "/tests/layout.rs",
+    "/tests/layout_frame.rs",
     "/tests/scene_corpus.rs",
     "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
@@ -127,7 +128,8 @@ hash-count = []
 # rustybuzz for text, wuff for WOFF fonts, image and resvg for the images and
 # drawings, and hayro for `import-pdf`. The projection adds libm, already in
 # the tree for rustybuzz and ttf-parser, so that its drawings compute the
-# same sines and cosines natively and in WebAssembly (story E3-02).
+# same sines and cosines natively and in WebAssembly (story E3-02), and the
+# scene computes the corners of polygons and stars with it too (story E4-05).
 [dependencies]
 barcoders = { version = "2", default-features = false, optional = true }
 base64 = { version = "0.22", optional = true }
@@ -305,6 +307,11 @@ required-features = ["text-layout"]
 # The paragraph layout of story E4-09, on the fork too.
 [[test]]
 name = "layout"
+required-features = ["text-layout"]
+
+# The text frames of story E4-10, on the fork too.
+[[test]]
+name = "layout_frame"
 required-features = ["text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's
