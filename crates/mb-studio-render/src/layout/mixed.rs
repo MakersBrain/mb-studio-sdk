@@ -51,6 +51,13 @@
 //!   baseline, which a line with a box sets on a whole dot (`frame.rs`).
 //!   The word joiners and marks draw nothing and are left out of the
 //!   clusters, and every offset is the paragraph's text's.
+//! - **Line ends.** The white space a box ends with is part of the box, so
+//!   parley counts it when it breaks the line, where an outline line's white
+//!   space hangs past it. When that box ends a line, the line is aligned as
+//!   if the white space hung: set right or centred, it moves right by the
+//!   free space the white space leaves, or by half of it; justified, its
+//!   word separators share that space; and its width leaves it out. Not in
+//!   a paragraph set right to left.
 
 use std::ops::Range;
 
@@ -426,6 +433,37 @@ impl Boxes {
     /// text parley lays out.
     pub(crate) fn paragraph_range(&self, laid: Range<usize>) -> Range<usize> {
         self.paragraph_offset(laid.start)..self.paragraph_offset(laid.end)
+    }
+
+    /// The width of the white space that ends the last box of a line, in
+    /// micrometres at `dpi`, when that box ends the line, `runs` being the
+    /// line's runs in visual order: 0 when another cluster ends it, or in a
+    /// paragraph set right to left, whose lines end on their left. That
+    /// white space hangs past the line, as an outline line's does.
+    pub(crate) fn hang(&self, runs: impl Iterator<Item = Range<usize>>, dpi: u16) -> f32 {
+        if self.direction == Some(BaseDirection::Rtl) {
+            return 0.0;
+        }
+        // A box is a run of its own: its U+FFFC alone.
+        let mut last = None;
+        for run in runs {
+            match self.cluster(run) {
+                Cluster::Added => {}
+                Cluster::Box(index) => last = Some(index),
+                Cluster::Text(_) => last = None,
+            }
+        }
+        let Some(piece) = last.map(|index| &self.boxes[index]) else {
+            return 0.0;
+        };
+        let dots = piece
+            .characters
+            .iter()
+            .rev()
+            .take_while(|character| character.character.is_whitespace())
+            .map(|character| character.advance)
+            .fold(0, i64::saturating_add);
+        micrometres(dots, dpi)
     }
 
     /// What the cluster of the text parley lays out at `laid` stands for.

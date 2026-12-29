@@ -2,8 +2,8 @@
 //! Story E4-51 in the layout and the scene: a story that mixes the built-in
 //! bitmap face with an outline face, laid out by `layout_frame` at 203 dpi
 //! and drawn by the scene. Where its lines break, the characters its glyph
-//! runs and pieces hold, and the direction of its text in the bitmap face
-//! beside right-to-left text.
+//! runs and pieces hold, the direction of its text in the bitmap face
+//! beside right-to-left text, and how a line ends in that face.
 //!
 //! The outline faces are subsets of DejaVu Sans in `fixtures/layout/fonts/`
 //! (that folder's README): `dejavu-sans-400.ttf`, and
@@ -448,4 +448,80 @@ fn a_bitmap_word_wider_than_the_frame_breaks_between_its_cells() {
     assert_eq!(lines(&all, text), trimmed);
     let laid = lay(&document(20_000, "no-wrap", json!({}), text, runs));
     assert_eq!(lines(&laid, text), [text]);
+}
+
+/// The right edge of the last cell of the line `line`, in micrometres from
+/// the content box's left edge.
+fn last_cell_end(laid: &FrameLayout, line: usize, text: &str) -> f32 {
+    let (paragraph, line) = laid.story.lines().nth(line).expect("a line");
+    paragraph.layout.clusters[line.clusters.start as usize..line.clusters.end as usize]
+        .iter()
+        .filter(|cluster| {
+            let character = &text[cluster.text.offset_by(paragraph.start).bytes()];
+            !character.trim().is_empty()
+        })
+        .map(|cluster| cluster.x + cluster.advance)
+        .fold(f32::MIN, f32::max)
+}
+
+/// The review of story E4-51: the white space that ends a line's last box
+/// hangs past the line, as an outline line's does: a line set right ends
+/// at its last character, one centred is centred without the white space,
+/// a justified one reaches the frame's right edge by widening its outline
+/// spaces, and the line's width leaves the white space out; a line set
+/// left does not move.
+#[test]
+fn white_space_ending_a_line_s_last_box_hangs() {
+    // `CUP ` is four cells of 24 dots at 203 dpi, 12.01 mm; the first line,
+    // `aa bb CUP `, wraps before `dddddd` in 30 mm.
+    let text = "aa bb CUP dddddd";
+    let runs = json!([
+        { "text": "aa bb " },
+        { "text": "CUP ", "font": "bm" },
+        { "text": "dddddd" },
+    ]);
+    let dot = 25_400.0 / 203.0;
+    let space = 24.0 * dot;
+    let laid = |align: &str| {
+        lay(&document(
+            30_000,
+            "word-wrap",
+            json!({ "align": align }),
+            text,
+            runs.clone(),
+        ))
+    };
+    let left = laid("left");
+    assert_eq!(lines(&left, text), ["aa bb CUP ", "dddddd"]);
+    let width = |laid: &FrameLayout| laid.story.lines().next().expect("a line").1.width;
+    // The width ends where parley ends the box, its cells on the nearest
+    // dot.
+    let left_end = last_cell_end(&left, 0, text);
+    assert!(
+        (width(&left) - left_end).abs() <= dot / 2.0,
+        "{} {left_end}",
+        width(&left)
+    );
+    let right = laid("right");
+    let end = last_cell_end(&right, 0, text);
+    assert!((end - 30_000.0).abs() <= dot / 2.0, "{end}");
+    assert!((width(&right) - width(&left)).abs() < 0.05);
+    let centre = laid("center");
+    let end = last_cell_end(&centre, 0, text);
+    let start = centre.story.lines().next().unwrap().1.x;
+    assert!(
+        ((start + end) / 2.0 - 15_000.0).abs() <= dot,
+        "{start} {end}"
+    );
+    let justified = laid("justify");
+    let end = last_cell_end(&justified, 0, text);
+    assert!((end - 30_000.0).abs() <= dot / 2.0, "{end}");
+    let line = justified.story.lines().next().unwrap().1;
+    assert!((line.width - 30_000.0).abs() <= dot / 2.0, "{}", line.width);
+    // Its two outline spaces share the white space's width, above what
+    // parley gives them to reach the box's own right edge.
+    assert!(line.word_spacing > space / 2.0, "{}", line.word_spacing);
+    // The last line, which is not justified, does not move.
+    let last = justified.story.lines().nth(1).unwrap().1;
+    assert_eq!(last.x, 0.0);
 }

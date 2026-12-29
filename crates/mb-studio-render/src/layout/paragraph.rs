@@ -410,7 +410,12 @@ pub(super) fn measure(built: &Built, paragraph: &Paragraph<'_>) -> Fit {
     let mut used: Vec<u32> = Vec::new();
     for line in built.layout.lines() {
         let metrics = line.metrics();
-        fit.widest = fit.widest.max(metrics.advance - metrics.hanging_advance);
+        let hang = built.boxes.as_ref().map_or(0.0, |(boxes, dpi)| {
+            boxes.hang(line.runs().map(|run| run.text_range()), *dpi)
+        });
+        fit.widest = fit
+            .widest
+            .max(metrics.advance - metrics.hanging_advance - hang);
         used.clear();
         for run in line.runs() {
             for cluster in run.visual_clusters() {
@@ -484,9 +489,19 @@ pub(super) fn read(
         let cluster_start = out.clusters.len() as u32;
         let glyph_start = out.glyphs.len() as u32;
         let glyph_run_start = out.glyph_runs.len() as u32;
-        let mut x = metrics.offset + metrics.inline_min_coord;
+        // The white space that ends the line's last box hangs past the line
+        // (`mixed.rs`): the line is aligned as if it were not there, which
+        // parley does not know.
+        let hang = boxes.as_ref().map_or(0.0, |(boxes, dpi)| {
+            boxes.hang(line.runs().map(|run| run.text_range()), *dpi)
+        });
+        let Hung { shift, spread } = Hung::of(&line, paragraph.align, hang);
+        let mut x = metrics.offset + metrics.inline_min_coord + shift;
         let line_x = x;
         let mut word_spacing = 0.0f32;
+        // Where the glyphs of the clusters from each index on move right,
+        // past the word separators that `spread` widens.
+        let mut steps: Vec<(u32, f32)> = Vec::new();
         // The clusters, in visual order, and the cluster of each glyph:
         // [`DROPPED`] for a word joiner's or a mark's, which is left out.
         let mut owners: Vec<u32> = Vec::new();
@@ -638,7 +653,12 @@ pub(super) fn read(
                         flags = flags.union(flag);
                     }
                 }
-                let advance = cluster.advance();
+                let mut advance = cluster.advance();
+                if spread > 0.0 && flags.contains(ClusterFlags::SPACE) {
+                    advance += spread;
+                    let total = steps.last().map_or(0.0, |(_, total)| *total) + spread;
+                    steps.push((index + 1, total));
+                }
                 if let Some(natural) = &natural {
                     if let Some(unjustified) = natural
                         .get(natural_index)
@@ -659,11 +679,13 @@ pub(super) fn read(
                 x += advance;
             }
         }
-        let width = x - line_x - metrics.hanging_advance;
+        let width = x - line_x - metrics.hanging_advance - hang;
 
         // The glyphs, placed by parley; each line's glyph runs yield them in
         // the clusters' visual order.
         let mut glyph_index = 0usize;
+        let mut step = 0usize;
+        let mut moved = shift;
         for item in line.items() {
             let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
                 continue;
@@ -676,9 +698,13 @@ pub(super) fn read(
                 if cluster == DROPPED {
                     continue;
                 }
+                while let Some((_, total)) = steps.get(step).filter(|(from, _)| *from <= cluster) {
+                    moved = shift + total;
+                    step += 1;
+                }
                 out.glyphs.push(Glyph {
                     id: glyph.id,
-                    x: glyph.x,
+                    x: glyph.x + moved,
                     // Moved to the line's baseline below.
                     y: glyph.y - parley_baseline,
                     cluster,
@@ -730,7 +756,7 @@ pub(super) fn read(
             baseline: top + baseline,
             x: line_x,
             width,
-            natural_width: metrics.advance - metrics.hanging_advance,
+            natural_width: metrics.advance - metrics.hanging_advance - hang,
             word_spacing,
             end,
         });
@@ -768,6 +794,74 @@ pub(super) fn read(
 
 /// The owner of the glyph of a word joiner or a mark, which is left out.
 const DROPPED: u32 = u32::MAX;
+
+/// How a line whose last box ends with white space moves, so that it is
+/// aligned as if that white space hung past it.
+struct Hung {
+    /// How far the whole line moves right, in micrometres: the free space
+    /// the white space leaves, or half of it, in a line set right or
+    /// centred.
+    shift: f32,
+    /// How much wider each word separator becomes in a justified line, in
+    /// micrometres: that free space shared among them.
+    spread: f32,
+}
+
+impl Hung {
+    /// How `line`, set `align`, moves, `hang` micrometres of white space
+    /// ending its last box.
+    fn of(line: &parley::Line<'_, u32>, align: Align, hang: f32) -> Self {
+        let none = Self {
+            shift: 0.0,
+            spread: 0.0,
+        };
+        if hang <= 0.0 || align == Align::Left {
+            return none;
+        }
+        // The free space parley aligns the line in, and what the white
+        // space adds to it; parley does not align a line without free space.
+        let metrics = line.metrics();
+        let free = metrics.inline_max_coord - metrics.inline_min_coord - metrics.advance
+            + metrics.hanging_advance;
+        let extra = (free + hang).max(0.0) - free.max(0.0);
+        match align {
+            Align::Left => none,
+            Align::Right => Self {
+                shift: extra,
+                spread: 0.0,
+            },
+            Align::Center => Self {
+                shift: extra / 2.0,
+                spread: 0.0,
+            },
+            // parley justifies a line that wraps, at its word separators,
+            // which are its spaces: a box holds none.
+            Align::Justify => {
+                if !matches!(
+                    line.break_reason(),
+                    BreakReason::Regular | BreakReason::Emergency
+                ) {
+                    return none;
+                }
+                let separators = line
+                    .runs()
+                    .flat_map(|run| {
+                        run.visual_clusters()
+                            .map(|cluster| cluster.is_space_or_nbsp())
+                    })
+                    .filter(|space| *space)
+                    .count();
+                if separators == 0 {
+                    return none;
+                }
+                Self {
+                    shift: 0.0,
+                    spread: extra / separators as f32,
+                }
+            }
+        }
+    }
+}
 
 /// The glyphs of word joiners and marks, which the character a face shaped
 /// them into takes.
