@@ -23,8 +23,9 @@ publish = false
 # `cargo package` drops the workspace's [patch.crates-io], so the archive
 # resolves crates.io's parley and krilla, which those files do not build
 # against or fail; build.rs turns each feature into a compile error there
-# instead. `src/layout/` is where the layout code goes (story E4-09), and
-# `src/backend/pdf` the PDF backend (story E4-23).
+# instead. `src/layout/` holds the layout code (story E4-09), and
+# `tests/layout.rs` and `fixtures/layout/` its tests; `src/backend/pdf` is the
+# PDF backend (story E4-23).
 # The scene test of the corpus, tests/scene_corpus.rs (story E4-04), reads the
 # converted goldens of tools/convert-v5, outside the crate, so the archive
 # leaves it out, and the scenes it holds them to with it. The thermal identity
@@ -35,12 +36,14 @@ publish = false
 # files outside the crate, and every file that only a fork's feature compiles;
 # CI tests the archive.
 exclude = [
+    "/fixtures/layout/",
     "/fixtures/scene/corpus/",
     "/src/backend/pdf.rs",
     "/src/backend/pdf/",
     "/src/layout/",
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
+    "/tests/layout.rs",
     "/tests/scene_corpus.rs",
     "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
@@ -56,16 +59,10 @@ workspace = true
 
 [features]
 default = ["model"]
-# Document types, validation and limits of the v6 schema, and the scene,
-# which encodes barcodes and QR codes and sets their human-readable line in
-# the bitmap face (story E4-08).
+# Document types, validation and limits of the v6 schema.
 model = [
-    "dep:barcoders",
     "dep:base64",
-    "dep:font8x8",
     "dep:json-serde",
-    "dep:libm",
-    "dep:qrcode",
     "dep:serde",
     "dep:serde_json",
     "dep:sha2",
@@ -100,8 +97,10 @@ v5 = [
 import-pdf = ["v5", "dep:hayro"]
 # Text layout with parley (story E4-01; spike S2), from the MakersBrain fork
 # that the workspace's [patch.crates-io] pins. The crate archive cannot build
-# it: there it is a compile error that names the fork (build.rs).
-text-layout = ["dep:parley"]
+# it: there it is a compile error that names the fork (build.rs). The
+# `layout` module (story E4-09) reads v6 stories, so it takes `model`, and
+# unwraps WOFF and WOFF2 faces with wuff, as v5 does.
+text-layout = ["model", "dep:parley", "dep:wuff"]
 # PDF pages with krilla (story E4-02; spike S4), from the MakersBrain fork that
 # the workspace's [patch.crates-io] pins, whose `Surface::push_overprint` lets
 # a spot colour overprint. The crate archive cannot build it: there it is a
@@ -114,16 +113,13 @@ hash-count = []
 # The crates the generated types in src/model/generated.rs name: serde for the
 # derives, serde_json for the values of `extensions` and json-serde to refuse
 # `null` for optional fields, which the schema never allows. The validation
-# adds base64 and sha2, which check a flat file's resources, and the scene
-# adds libm, so that it computes the corners of polygons and stars the same
-# natively and in WebAssembly (story E4-05). The string patterns the generated
-# types and the schema check match are not a crate:
+# adds base64 and sha2, which check a flat file's resources. The string
+# patterns the generated types and the schema check match are not a crate:
 # src/model/pattern.rs matches the schema's seven patterns by hand under the
 # name `regress` (story E2-40), which the regress crate and its Unicode tables
-# cost the WebAssembly module about 67 KB brotli for. The scene adds the QR
-# and barcode encoders v5 takes, qrcode and barcoders, and font8x8 for a
-# barcode's human-readable line (story E4-08). All are optional, so a build
-# without `model` compiles none.
+# cost the WebAssembly module about 67 KB brotli for. All are optional, so a
+# build without `model` compiles none. The scene, which needs `v5` as well,
+# takes v5's QR and barcode encoders and font8x8 from there (story E4-08).
 #
 # The v5 code takes the crates it used in mb-printer-core, at the same
 # versions, all optional too: serde, serde_json, sha2, base64, thiserror and
@@ -131,7 +127,8 @@ hash-count = []
 # rustybuzz for text, wuff for WOFF fonts, image and resvg for the images and
 # drawings, and hayro for `import-pdf`. The projection adds libm, already in
 # the tree for rustybuzz and ttf-parser, so that its drawings compute the
-# same sines and cosines natively and in WebAssembly (story E3-02).
+# same sines and cosines natively and in WebAssembly (story E3-02), and the
+# scene computes the corners of polygons and stars with it too (story E4-05).
 [dependencies]
 barcoders = { version = "2", default-features = false, optional = true }
 base64 = { version = "0.22", optional = true }
@@ -256,6 +253,10 @@ name = "v5_store"
 required-features = ["v5"]
 
 [[test]]
+name = "v5_svg_references"
+required-features = ["v5"]
+
+[[test]]
 name = "v5_template_corpus"
 required-features = ["v5"]
 
@@ -269,6 +270,10 @@ required-features = ["v5"]
 
 [[test]]
 name = "v5_wasm_fixture"
+required-features = ["v5"]
+
+[[test]]
+name = "v5_woff"
 required-features = ["v5"]
 
 # The projection of a v6 page onto v5 (story E3-01) needs both.
@@ -296,6 +301,11 @@ required-features = ["model", "v5"]
 # parley fails; the archive leaves the test out.
 [[test]]
 name = "soft_hyphen"
+required-features = ["text-layout"]
+
+# The paragraph layout of story E4-09, on the fork too.
+[[test]]
+name = "layout"
 required-features = ["text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's

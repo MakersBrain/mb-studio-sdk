@@ -768,6 +768,90 @@ These changes make the first release, 0.1.0.
   No backend draws the scene yet, so no output, record or golden changes;
   the Studio module goes from 3,452,021 bytes raw and 974,901 brotli to
   3,451,988 and 975,098, and the PDF module keeps its bytes.
+- `mb-studio-render` lays out text with parley (story E4-09): the `layout`
+  module, with `text-layout`, which now also takes `model` and wuff.
+  `layout::TextEngine::lay_out` lays out a v6 story in a frame's width, one
+  parley layout per paragraph, from the document's font resources (TrueType,
+  OpenType, WOFF and WOFF2, read from the resource store or the document's
+  `dataBase64`) in a font collection with no system font. It returns each
+  paragraph's lines, clusters and glyphs in micrometres, with UTF-8 and
+  UTF-16 ranges, the justified word spacing of each line and the character
+  a line that wraps at a soft hyphen draws (U+2010, else U+002D, else none),
+  enough for the editor's per-cluster table of E4-14 without a second
+  layout. Paragraphs keep their own `align` and `lineHeight`; without a line
+  height, lines are one size apart, as v4 laid them out. Lines break with
+  `overflow-wrap: anywhere`, two or more soft hyphens in a row count as one,
+  and a character the run's face lacks draws its `.notdef`, with no
+  fallback to another font or to another face of a collection, which lays
+  out as its first face, as v5 draws it. The document's own `dataBase64`
+  must have its resource's hash. A WOFF or WOFF2 file whose headers claim
+  more than 50 MiB is refused before wuff decompresses it, by a check of
+  the headers in the crate's `woff` module, which v5's unwrapping can share.
+  Each engine keeps a bounded cache of paragraph layouts, so a keystroke
+  lays out one paragraph. Errors are typed (`resource.missing`,
+  `resource.hash_mismatch`, `layout.*`) but not yet in
+  `fixtures/engine-errors.json`, since no export lays text out. Spike
+  S2's 200 frames keep S2's lines and widths bit for bit
+  (`fixtures/layout/`), and the crate archive leaves the module, its test
+  and its fixtures out. The WebAssembly engine does not call the module, and
+  the Studio module carries none of it, but its code generation shifts: it
+  is 3,453,274 bytes raw and 975,781 brotli, from 3,452,719 and 975,544 on
+  main (`npm run build` with the build stamp `unknown`, before and after).
+  The PDF module keeps its bytes.
+- `mb-studio-render`'s scene draws images and placed SVGs (story E4-07).
+  An image is an `Image` of its resource with its size in pixels from its
+  header (`pixels`), its `source`, the document's crop in those pixels
+  exactly, and its `target`, where its fit as written places the source in
+  the element's box: each crop edge lies at its permille of the image, a
+  whole number of thousandths of a pixel, where the projection rounds it to
+  whole pixels, and `cover` covers the box, which the projection draws as a
+  stretch. Its alpha and raster hint travel with it. The permille `crop`
+  and the `Crop` type go. `scene::ImageCache` decodes a PNG or a JPEG once
+  per resource hash into 8-bit sRGB with straight alpha, for the backends
+  that draw pixels; the scene reads headers only, and an image of more than
+  25 megapixels (`scene::MAX_IMAGE_PIXELS`) is refused from its header with
+  `scene.image_too_large`. A placed SVG becomes the items of its usvg tree,
+  never a raster: paths as shapes (an outline under a transform that does
+  not scale evenly as the filled shape it covers), gradients as the new
+  `Paint::Axial` and `Paint::Elliptical`, laid out on the page, clip paths
+  as `Clip::Path`, `Clip::Union` and `Clip::Intersection`, a group's
+  opacity as a nested group's new `opacity`, which composites its items as
+  SVG, the canvas and v5 do, and embedded PNG and JPEG images as images
+  whose bytes the scene holds (`PageScene::embedded`), all contained in the
+  element's box and clipped to where the SVG lands. `Stroke` gains
+  `dashOffset` and `miterLimit`, 4 unless an SVG sets it. What the scene
+  cannot draw as vectors in every backend, text (usvg is built without
+  text, as v5's resvg is), filters, masks, blend modes, patterns and
+  embedded GIF and WebP images, it draws without and reports
+  (`PageScene::leftOut`). An SVG that refers outside itself is refused as v5
+  refuses it, with `scene.resource`, as is one that does not parse, and the
+  scene parses with v5's `safe_svg_options`, so an `<image>` whose
+  reference is not a data URL is never read. A page's
+  placed SVGs draw at most 1,000,000 path commands and images
+  (`scene::MAX_SVG_COMMANDS`) and nest at most 32 deep
+  (`scene::MAX_SVG_NESTING`), past which `scene.limit`; bytes in neither
+  the store nor `dataBase64` give `scene.resource_missing`, and
+  `scene.svg_pending` goes. Every new length and coordinate is a whole
+  number of nanometres within `scene::MAX_COORDINATE`; a placed SVG's
+  points, which usvg computes in `f32` with the platform's `atan2`, `sin`
+  and `cos`, may lie 1 nm apart in a wasm32 and a native scene. The
+  `scene` module needs `v5` beside `model` now, as `project` does, and so
+  does the `codes` module of story E4-08: `model` no longer takes
+  `barcoders`, `qrcode` and `font8x8`, which the scene takes from `v5`, so
+  a model-only build compiles none of them. The scenes of the pages
+  with images or placed SVGs change in `fixtures/scene/` (`common`,
+  `elements`, `image-crop-small`, `images`, `media-continuous-fixed`,
+  `media-rectangle`, `product-label` and `resources` of the corpus,
+  `label-thermal` and `shape-sampler-sheets` of the valid documents). No
+  backend draws the scene yet, so no thermal record, golden or output
+  changes, and the WebAssembly engine does not call the scene: the Studio
+  module, which holds none of the scene, grows 510 bytes raw, 3,453,943
+  from 3,453,433 on main, where v5's external-reference check moves into a
+  function the scene shares (`v5::resources::refers_outside`), and the PDF
+  module keeps its bytes (`npm run build` from git archives, each stamped
+  with its own commit, which alone moves the brotli size by some 600
+  bytes: 976,124 from 976,073).
+
 - The scene draws every shape kind with the geometry mb-studio's canvas
   draws (story E4-05). Polygons and stars are drawn, with the corners the
   canvas's `shapeVertices` computes (the first at the top centre, 3 to 24 of
@@ -775,35 +859,75 @@ These changes make the first release, 0.1.0.
   rounded corners as a `Geometry::Path` of quadratic corners;
   `scene.shape_pending` and `SceneErrorCode::ShapePending` are gone. The
   projection's drawings take their corners from the same function, so the
-  scene and the print draw the same corners, and `model` now enables `libm`.
-  A rectangle's radius is the document's, at most half the shorter side of
-  its box. A line is the segment through the middle of its box, whatever its
-  cap, dash or height, as the projection and the canvas draw it (decision 4
-  of the E4 stories, changed on 2026-12-29). An outline 0 wide is left out,
-  and a shape with neither a fill nor an outline leaves its element's group
-  empty. `Shape::outline` gives the path every backend fills and strokes, as
-  the canvas draws each kind: a rectangle's and an ellipse's inside the box
-  by half the outline's width, the rectangle's corners at most half the
-  inset box across and down as SVG draws a `rect`, and nothing when the
-  outline is as wide as the box; a triangle's, polygon's, star's, line's and
-  path's centred on its edges; and for a code's `Geometry::Modules`, which
-  is only filled, a rectangle for each run of dark cells in a row.
-  `Shape::fill_rule` gives its fill rule and `scene::MITER_LIMIT`, SVG's 4,
-  the miter limit of every outline. The schema's `line` has a description
-  that says so: writers write a line in a box of no height, and a box with a
-  height draws the same segment (`schema/studio-v6.md`, "After the
-  workshop", 8, with a row of its v5 table for a v5 line whose box has a
-  height); `generated.rs` carries it as the doc comment of `Element::Line`,
-  and mb-studio's generated types take it at their next re-pin.
-  `fixtures/v6/sampler/` holds a shape sampler, every kind with solid
-  paints, whose scene `fixtures/scene/sampler/` holds and
-  `tests/scene_shapes.rs` checks, with its polygons' and stars' corners as
-  mb-studio computes them in Node, and holds a line's segment to the middle
-  of the box the projection writes. The scenes of `common`, `elements`,
-  `shapes-drawn`, `leaflet-a5` and `shape-sampler-sheets` change only where
-  their polygons and stars are now drawn. No backend draws a scene yet, so
-  no output, record or golden changes. In a plain `npm run build` of each
-  commit, stamped with it, the Studio module goes from 3,452,750 bytes raw
-  and 975,737 brotli at main (2928e05) to 3,453,142 and 975,505; its brotli
-  size moves by a few hundred bytes with the commit it records. The PDF
-  module, which builds no scene, keeps its 3,496,034 bytes raw.
+  scene and the print draw the same corners, with libm's sines and cosines
+  natively and in WebAssembly. A rectangle's radius is the document's, at
+  most half the shorter side of its box. A line is the segment through the
+  middle of its box, whatever its cap, dash or height, as the projection and
+  the canvas draw it (decision 4 of the E4 stories, changed on 2026-12-29).
+  An outline 0 wide is left out, and a shape with neither a fill nor an
+  outline leaves its element's group empty. `Shape::outline` gives the path
+  every backend fills and strokes, as the canvas draws each kind: a
+  rectangle's and an ellipse's inside the box by half the outline's width,
+  the rectangle's corners at most half the inset box across and down as SVG
+  draws a `rect`, and nothing when the outline is as wide as the box; a
+  triangle's, polygon's, star's, line's and path's centred on its edges; and
+  for a code's `Geometry::Modules`, which is only filled, a rectangle for
+  each run of dark cells in a row. `Shape::fill_rule` gives its fill rule,
+  and a backend strokes the path with the outline's `Stroke::miter_limit`,
+  `scene::DEFAULT_MITER_LIMIT` (SVG's 4) for every shape of the document, as
+  the canvas strokes it. The schema's `line` has a description that says so:
+  writers write a line in a box of no height, and a box with a height draws
+  the same segment (`schema/studio-v6.md`, "After the workshop", 8, with a
+  row of its v5 table for a v5 line whose box has a height); `generated.rs`
+  carries it as the doc comment of `Element::Line`, and mb-studio's
+  generated types take it at their next re-pin. `fixtures/v6/sampler/` holds
+  a shape sampler, every kind with solid paints, whose scene
+  `fixtures/scene/sampler/` holds and `tests/scene_shapes.rs` checks, with
+  its polygons' and stars' corners as mb-studio computes them in Node, and
+  holds a line's segment to the middle of the box the projection writes. The
+  scenes of `common`, `elements`, `shapes-drawn`, `leaflet-a5` and
+  `shape-sampler-sheets` change only where their polygons and stars are now
+  drawn. No backend draws a scene yet, so no output, record or golden
+  changes.
+
+### Fixed
+
+- A placed SVG can no longer make a native build read a local file. v5
+  parsed placed SVGs with usvg's default options, which read an `<image>`
+  or `<feImage>` whose reference has no scheme from the file system; the
+  text check before the parse refuses only `http:`, `https:` and `file:`
+  references, so mb-printer-cli, or any native caller printing a document
+  it did not write, could draw a file of the machine into the print.
+  WebAssembly has no file system and was not affected. v5 now parses
+  them with the crate-private `safe_svg_options`, which resolves a data
+  URL as usvg does and no other reference, for the scene's placed SVGs to
+  take too. `tests/v5_svg_references.rs` checks that a path in any form
+  draws nothing and reads nothing and that a data URL still draws. No
+  output changes: every thermal record, golden and fixture keeps its
+  bytes, and `fixtures/rebaseline-e4.json` stays empty. The Studio module
+  goes from 3,452,750 bytes raw and 975,737 brotli to 3,452,878 and
+  976,489; the PDF module keeps its bytes.
+- A font whose WOFF or WOFF2 headers claim more than the limit is now
+  refused before it is decompressed, so a small crafted font can no
+  longer exhaust memory or stop the module. v5 handed a web font to wuff
+  before any size check, and wuff sizes its buffers by the file's own
+  headers: a 76-byte WOFF file that claims a 3.75 GiB table made it
+  reserve that much, and a small file whose table really inflates past
+  the limit was decompressed in full before the check after it refused
+  the face. That reached the editor's thermal preview and print in
+  WebAssembly, whose memory never shrinks, and mb-printer-cli natively.
+  v5 now reads the headers first with the crate-private
+  `declared_sfnt_size` that the text layout uses (story E4-09), and
+  refuses a face that claims more than
+  `ProcessingLimits::max_decoded_resource_bytes` (8 MiB by default) as
+  too large, and one whose headers are cut short as unreadable, with the
+  errors it already gave; the check after wuff stays.
+  `tests/v5_woff.rs` checks that four such files, the E4-09 review's
+  among them, are refused without a large allocation, and
+  `tests/v5_render.rs` that the fixtures' WOFF and WOFF2 faces still
+  render as their TrueType face does. No output changes: every thermal
+  record, golden and fixture keeps its bytes, and
+  `fixtures/rebaseline-e4.json` stays empty. The Studio module, which now
+  carries the header check, goes from 3,453,402 bytes raw and 976,313
+  brotli to 3,455,257 and 976,885 (`npm run build` with the build stamp
+  `unknown`, before and after); the PDF module keeps its bytes.

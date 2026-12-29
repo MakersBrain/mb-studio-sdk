@@ -28,10 +28,11 @@
 //! renderer draws (story E3-01), so that v6 prints the dots the editor prints
 //! today until the scene replaces it.
 //!
-//! The `scene` module, with `model`, builds the scene of one page of a v6
-//! document through an output profile, the document's or another (story
+//! The `scene` module, with both features, builds the scene of one page of a
+//! v6 document through an output profile, the document's or another (story
 //! E4-04): the one drawing of the page, in paint order, that the backends
-//! are to draw.
+//! are to draw, its images cropped and fitted exactly and its placed SVGs as
+//! vectors (story E4-07).
 //!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
@@ -39,14 +40,16 @@
 //! `hash-count` feature, for test builds only, counts the resources it
 //! hashes.
 //!
-//! The `text-layout` feature adds parley, from the MakersBrain fork that the
-//! mb-studio-sdk workspace patches in (story E4-01), for the text layout that
-//! later stories build. The `pdf` feature adds krilla, from the MakersBrain
-//! fork with its overprint switch (story E4-02), for the PDF backend that
-//! later stories build. The crate archive, which `cargo package` writes
-//! without the workspace's `[patch]`, cannot build either: there, and in any
-//! other workspace, each feature is a compile error that names its fork
-//! (`build.rs`).
+//! The `layout` module, with the `text-layout` feature, lays out a v6 story's
+//! paragraphs with parley (story E4-09): lines, clusters and glyphs in
+//! micrometres, from the document's font resources, with a paragraph cache.
+//! The feature takes parley from the MakersBrain fork that the mb-studio-sdk
+//! workspace patches in (story E4-01). The `pdf` feature adds krilla, from the
+//! MakersBrain fork with its overprint switch (story E4-02), for the PDF
+//! backend that later stories build. The crate archive, which `cargo package`
+//! writes without the workspace's `[patch]` and without the layout module,
+//! cannot build either: there, and in any other workspace, each feature is a
+//! compile error that names its fork (`build.rs`).
 //!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
@@ -100,19 +103,28 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
-#[cfg(any(feature = "model", feature = "v5"))]
+#[cfg(feature = "v5")]
 mod codes;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod import;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod impose;
+// Without the fork, the compile error above is the build's only error.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+pub mod layout;
 #[cfg(all(feature = "model", feature = "v5"))]
 pub mod project;
-#[cfg(feature = "model")]
+#[cfg(all(feature = "model", feature = "v5"))]
 pub mod scene;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod store;
+#[cfg(feature = "v5")]
+mod svg_options;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod template;
 #[cfg(feature = "v5")]
 pub mod v5;
+// The WOFF headers' sizes, which the text layout (story E4-09) and v5's
+// renderer check before wuff decompresses a face.
+#[cfg(any(feature = "v5", all(feature = "text-layout", mb_studio_forks)))]
+mod woff;

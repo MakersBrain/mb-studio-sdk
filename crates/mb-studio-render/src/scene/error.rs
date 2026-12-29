@@ -34,8 +34,23 @@ pub enum SceneErrorCode {
     OutOfRange,
     /// The page has more element placements than
     /// [`MAX_PLACEMENTS`](super::MAX_PLACEMENTS): its elements, each drawn
-    /// again in every zone that clones its own.
+    /// again in every zone that clones its own; or its placed SVGs draw more
+    /// path commands than [`MAX_SVG_COMMANDS`](super::MAX_SVG_COMMANDS) or
+    /// nest deeper than [`MAX_SVG_NESTING`](super::MAX_SVG_NESTING).
     Limit,
+    /// The bytes of an image's or a placed SVG's resource are neither in the
+    /// document's `dataBase64` nor in the resource store
+    /// ([`SceneOptions::store`](super::SceneOptions::store)).
+    ResourceMissing,
+    /// An image's or a placed SVG's resource cannot be read: an image whose
+    /// header or pixels do not decode as PNG or JPEG, an SVG that is not
+    /// UTF-8, does not parse or refers to anything outside itself (as v5
+    /// refuses it, `v5/resources.rs`), or a media type the scene does not
+    /// read.
+    Resource,
+    /// An image, placed or embedded in a placed SVG, has more pixels than
+    /// [`MAX_IMAGE_PIXELS`](super::MAX_IMAGE_PIXELS), 25 megapixels.
+    ImageTooLarge,
     /// A barcode's data cannot be encoded in its barcode type, as v5's
     /// encoders refuse it (story E4-08): the engine's `render.barcode`.
     Barcode,
@@ -46,8 +61,6 @@ pub enum SceneErrorCode {
     /// modules and quiet zone, one dot each (story E4-08): the engine's
     /// `render.qr_too_small`. [`SceneError::dots`] gives the dots it needs.
     QrTooSmall,
-    /// A placed SVG, which story E4-07 turns into items.
-    SvgPending,
     /// A text frame, whose lines stories E4-11 (the bitmap face) and E4-12
     /// (outline faces) draw.
     TextPending,
@@ -66,10 +79,12 @@ impl SceneErrorCode {
             Self::Reference => "scene.reference",
             Self::OutOfRange => "scene.out_of_range",
             Self::Limit => "scene.limit",
+            Self::ResourceMissing => "scene.resource_missing",
+            Self::Resource => "scene.resource",
+            Self::ImageTooLarge => "scene.image_too_large",
             Self::Barcode => "scene.barcode",
             Self::Qr => "scene.qr",
             Self::QrTooSmall => "scene.qr_too_small",
-            Self::SvgPending => "scene.svg_pending",
             Self::TextPending => "scene.text_pending",
             Self::TextPathPending => "scene.text_path_pending",
         }
@@ -95,13 +110,18 @@ impl SceneErrorCode {
                 "A length or coordinate is over a thousand kilometres, or a value is outside what \
                  a valid document holds."
             }
-            Self::Limit => "The page draws more elements than the scene holds.",
+            Self::Limit => {
+                "The page draws more elements, or its placed SVGs more paths, than the scene \
+                 holds."
+            }
+            Self::ResourceMissing => "An image's or an SVG's bytes are not available.",
+            Self::Resource => "An image or an SVG cannot be read.",
+            Self::ImageTooLarge => "An image is over 25 megapixels.",
             Self::Barcode => "A barcode's data cannot be encoded in its barcode type.",
             Self::Qr => "A QR code's data is not valid or is too long.",
             Self::QrTooSmall => {
                 "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
             }
-            Self::SvgPending => "The scene does not draw placed SVG images yet.",
             Self::TextPending => "The scene does not draw text yet.",
             Self::TextPathPending => "The scene does not draw text along a path yet.",
         }
@@ -112,10 +132,7 @@ impl SceneErrorCode {
     /// refusing the page.
     #[must_use]
     pub const fn is_pending(self) -> bool {
-        matches!(
-            self,
-            Self::SvgPending | Self::TextPending | Self::TextPathPending
-        )
+        matches!(self, Self::TextPending | Self::TextPathPending)
     }
 }
 

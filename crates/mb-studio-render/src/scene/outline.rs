@@ -4,13 +4,9 @@
 //! canvas draws it (`ui/canvas/element-style.ts` and `ElementLayer.svelte`),
 //! from one function.
 
+#[cfg(doc)]
+use super::types::{DEFAULT_MITER_LIMIT, Stroke};
 use super::types::{FillRule, Geometry, PathCommand, Point, Rect, Shape};
-
-/// The miter limit of every outline: SVG's default, 4, which the canvas
-/// strokes its shapes with. A mitred corner whose miter would be longer than
-/// 4 times the outline's width is bevelled instead. PDF's default is 10, so
-/// the PDF backend writes it.
-pub const MITER_LIMIT: f64 = 4.0;
 
 /// How far along its tangent a cubic curve's control point lies from each
 /// end of a quarter of an ellipse, as a fraction of the radius: 4/3 times
@@ -46,7 +42,10 @@ impl Shape {
     ///
     /// The fill and the outline share the path, as the canvas's SVG drawing
     /// does: under a translucent outline, the fill shows inside the path and
-    /// not outside it. Empty, so nothing is drawn, for a rectangle or an
+    /// not outside it. A backend strokes it with the [`Stroke`]'s width,
+    /// dashes, cap, join and [`Stroke::miter_limit`], which for every shape
+    /// of the document is [`DEFAULT_MITER_LIMIT`], SVG's 4, as the canvas
+    /// strokes it, and only a placed SVG sets otherwise. Empty, so nothing is drawn, for a rectangle or an
     /// ellipse whose outline is as wide as its box or its height, or wider:
     /// its inset box has no width or no height, and the canvas draws no
     /// `rect` or `ellipse` without one.

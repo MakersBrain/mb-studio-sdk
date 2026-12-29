@@ -301,6 +301,7 @@ fn code_group() -> Group {
         transform: None,
         clip: None,
         code: None,
+        opacity: None,
         items: Vec::new(),
     }
 }

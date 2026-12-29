@@ -7,7 +7,7 @@
 //! polygons and stars, and what draws nothing. `tests/scene.rs` and
 //! `tests/scene_corpus.rs` hold the other fixtures, `shapes-drawn` and
 //! `elements` among them.
-#![cfg(feature = "model")]
+#![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
 
@@ -15,7 +15,7 @@ use std::path::Path;
 
 use mb_studio_render::model::StudioDocument;
 use mb_studio_render::scene::{
-    FillRule, Geometry, Group, Item, MITER_LIMIT, PageScene, PathCommand, Point, Rect,
+    DEFAULT_MITER_LIMIT, FillRule, Geometry, Group, Item, PageScene, PathCommand, Point, Rect,
     SceneOptions, Shape, build_page, build_page_by_id,
 };
 use serde_json::{Value, json};
@@ -200,7 +200,6 @@ fn a_line_runs_through_the_middle_of_its_box_whatever_its_outline() {
 /// projection writes for it (`project/drawing.rs`, `line_box`), today's print
 /// of a v6 line, whatever its box's height: the scene and the print draw
 /// every v6 line in one place (decision 4 of the E4 stories).
-#[cfg(feature = "v5")]
 #[test]
 fn a_line_lies_on_the_middle_of_the_box_the_projection_writes() {
     use mb_studio_render::project::{ProjectOptions, project_page};
@@ -355,11 +354,28 @@ fn an_ellipse_keeps_its_outline_inside_its_box() {
 
 /// A triangle's outline is centred on its edges, its apex at the top centre
 /// of its box; a polygon's and a star's corners are the canvas's, centred
-/// on their edges too; and every outline is mitred to [`MITER_LIMIT`].
+/// on their edges too; and every outline of the sampler has the miter limit
+/// the canvas strokes with, [`DEFAULT_MITER_LIMIT`], SVG's 4, as its
+/// `Stroke::miter_limit`.
 #[test]
 fn triangles_polygons_and_stars_are_stroked_on_their_edges() {
-    assert_eq!(MITER_LIMIT, 4.0);
+    assert_eq!(DEFAULT_MITER_LIMIT, 4.0);
     let (document, scene) = sampler_scene();
+    let strokes: Vec<f64> = scene
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Group(group) => Some(&group.items),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|item| match item {
+            Item::Shape(shape) => shape.stroke.as_ref().map(|stroke| stroke.miter_limit),
+            _ => None,
+        })
+        .collect();
+    assert!(strokes.len() > 30, "{}", strokes.len());
+    assert!(strokes.iter().all(|limit| *limit == DEFAULT_MITER_LIMIT));
     let triangle = shape(&document, &scene, "triangle-mitre");
     assert_eq!(
         triangle.outline(),

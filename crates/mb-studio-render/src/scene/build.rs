@@ -6,18 +6,20 @@ use std::collections::HashMap;
 
 use crate::model::generated::{
     Bounds, ColorRef, Dither as DocumentDither, Element, ElementErrorCorrection, ElementFillRule,
-    ElementFit, ElementOverflow, ElementSymbology, ImageCrop, OutputProfile, Page, PageTrimShape,
-    Paint as DocumentPaint, PaintPattern, PathCommand as DocumentCommand, PathGenerator,
-    RasterHint as DocumentHint, Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin,
-    StudioDocument, SwatchSpotRole, Transform as DocumentTransform,
+    ElementOverflow, ElementSymbology, OutputProfile, Page, PageTrimShape, Paint as DocumentPaint,
+    PaintPattern, PathCommand as DocumentCommand, PathGenerator, RasterHint as DocumentHint,
+    Stroke as DocumentStroke, StrokeCap, StrokeDash, StrokeJoin, StudioDocument, SwatchSpotRole,
+    Transform as DocumentTransform,
 };
+use crate::store::ResourceStore;
 
 use super::code::{self, Ink, Placed, Refusal};
 use super::error::{SceneError, SceneErrorCode};
+use super::media::Media;
 use super::shapes::{self, Corners, fraction};
 use super::types::{
-    Cap, Clip, Colour, Crop, Dither, ErrorCorrection, FillRule, Fit, Geometry, Group, Image, Item,
-    Join, PageScene, Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot,
+    Cap, Clip, Colour, DEFAULT_MITER_LIMIT, Dither, ErrorCorrection, FillRule, Geometry, Group,
+    Item, Join, PageScene, Paint, PathCommand, Pattern, Point, RasterHint, Rect, Shape, Size, Spot,
     SpotRole, Stop, Stroke, Symbology, Transform, Trim,
 };
 use super::{MAX_COORDINATE, MAX_PLACEMENTS, SceneOptions};
@@ -81,13 +83,14 @@ pub(super) fn build(
         None => Trim::Rectangle { corner_radius: 0.0 },
     };
     let bleed = micrometres(page.bleed.0.max(0)).ok_or(out_of_range)?;
-    let mut builder = Builder::new(document, page, page_index, dpi, partial);
+    let mut builder = Builder::new(document, page, page_index, dpi, partial, options.store);
     let background = page
         .background
         .as_ref()
         .map(|paint| builder.paint(paint, None))
         .transpose()?;
     let items = builder.items()?;
+    let (embedded, left_out) = builder.media.finish();
     let scene = PageScene {
         size,
         trim,
@@ -95,6 +98,8 @@ pub(super) fn build(
         dpi,
         background,
         items,
+        embedded,
+        left_out,
     };
     Ok((scene, builder.pending))
 }
@@ -136,11 +141,6 @@ fn micrometres(value: impl Into<i128>) -> Option<f64> {
 /// 1000.
 fn permille(value: i64) -> u16 {
     u16::try_from(value.clamp(0, 1000)).unwrap_or(1000)
-}
-
-/// [`permille`] of an unsigned value.
-fn permille_u(value: u64) -> u16 {
-    u16::try_from(value.min(1000)).unwrap_or(1000)
 }
 
 /// The fields every element has, whatever its kind.
@@ -356,6 +356,8 @@ struct Builder<'d> {
     partial: bool,
     /// What the scene does not draw yet, one entry per element.
     pending: Vec<SceneError>,
+    /// The images and placed SVGs read so far, and what the SVGs add.
+    media: Media<'d>,
     /// The links from an element to the one that encloses it followed so
     /// far, for the test that the work grows with the page's elements.
     #[cfg(test)]
@@ -369,6 +371,7 @@ impl<'d> Builder<'d> {
         page_index: usize,
         dpi: Option<u16>,
         partial: bool,
+        store: Option<&'d ResourceStore>,
     ) -> Self {
         let mut parents = HashMap::new();
         let mut first = HashMap::new();
@@ -411,6 +414,7 @@ impl<'d> Builder<'d> {
             placed: 0,
             partial,
             pending: Vec::new(),
+            media: Media::new(document, store),
             #[cfg(test)]
             links: 0,
         }
@@ -659,6 +663,7 @@ impl<'d> Builder<'d> {
             },
             clip: None,
             code: None,
+            opacity: None,
             items: Vec::new(),
         };
         let at = Some(index);
@@ -757,6 +762,8 @@ impl<'d> Builder<'d> {
                 alpha,
                 at,
             )?,
+            // Its crop in its pixels exactly, and its fit as written (story
+            // E4-07).
             Element::Image {
                 resource,
                 fit,
@@ -764,28 +771,21 @@ impl<'d> Builder<'d> {
                 raster_hint,
                 ..
             } => {
-                if !self
-                    .document
-                    .resources
-                    .iter()
-                    .any(|candidate| candidate.sha256 == *resource)
-                {
-                    return Err(self.error(SceneErrorCode::Reference, at));
-                }
-                vec![Item::Image(Image {
-                    bounds,
-                    resource: resource.to_string(),
-                    fit: match fit {
-                        ElementFit::Contain => Fit::Contain,
-                        ElementFit::Cover => Fit::Cover,
-                        ElementFit::Stretch => Fit::Stretch,
-                    },
-                    crop: crop.as_ref().map(scene_crop),
-                    hint: raster_hint.as_ref().map(scene_hint),
-                    alpha,
-                })]
+                let hint = raster_hint.as_ref().map(scene_hint);
+                self.media
+                    .image(resource.as_str(), bounds, *fit, crop.as_ref(), hint, alpha)
+                    .map_err(|code| self.error(code, at))?
             }
-            Element::Svg { .. } => self.pending(index, SceneErrorCode::SvgPending)?,
+            // Its usvg tree as items, contained in the box and clipped to
+            // where it lands (story E4-07).
+            Element::Svg { resource, .. } => {
+                let (items, clip) = self
+                    .media
+                    .svg(resource.as_str(), index, bounds, alpha)
+                    .map_err(|code| self.error(code, at))?;
+                group.clip = Some(clip);
+                items
+            }
             Element::Barcode {
                 data,
                 symbology,
@@ -1017,6 +1017,8 @@ impl<'d> Builder<'d> {
                 StrokeJoin::Round => Join::Round,
                 StrokeJoin::Bevel => Join::Bevel,
             },
+            dash_offset: 0.0,
+            miter_limit: DEFAULT_MITER_LIMIT,
         })
     }
 
@@ -1185,15 +1187,6 @@ fn subpaths(commands: &[PathCommand]) -> Vec<&[PathCommand]> {
     result
 }
 
-fn scene_crop(crop: &ImageCrop) -> Crop {
-    Crop {
-        x: permille(crop.x.0),
-        y: permille(crop.y.0),
-        width: permille_u(crop.width.get()),
-        height: permille_u(crop.height.get()),
-    }
-}
-
 fn scene_hint(hint: &DocumentHint) -> RasterHint {
     RasterHint {
         dither: hint.dither.map(|dither| match dither {
@@ -1317,7 +1310,7 @@ mod tests {
     /// the page of [`chained`] follows, and the alphas of its rectangles.
     fn build_chained(groups: usize, leaves: usize, cycle: usize) -> (usize, Vec<u16>) {
         let document = chained(groups, leaves, cycle);
-        let mut builder = Builder::new(&document, &document.pages[0], 0, None, false);
+        let mut builder = Builder::new(&document, &document.pages[0], 0, None, false, None);
         let alphas = builder
             .items()
             .unwrap()
