@@ -1257,38 +1257,56 @@ These changes make the first release, 0.1.0.
   writes since story E3-52 as a box of no height along the diagonal, longer
   than its box is wide, lost the end nearest the label's left or right edge:
   the 12 by 12 mm review line of E3-52, 0.3 mm wide from (2, 2) mm, printed
-  374 dots from (2.252, 2.377) mm at 203 dpi, where the canvas shows it from
-  (1.876, 1.876) mm. A rotated part is now drawn on a layer that holds every
+  374 dots at 203 dpi, its first row from (2.377, 2.377) mm and its ink from
+  (2.252, 2.377) mm. A rotated part is now drawn on a layer that holds every
   dot of its ink that can turn onto the canvas: its box, grown by the reach
   of its stroke (open below auto-height text and across a barcode or QR code
   larger than its box), within the canvas dots the turn reads, turned back.
-  The review line now prints its first row from (1.876, 1.876) mm, and the
-  390 dots E3-52 recorded, the same dots as 1 mm to the right; v5's square
-  brush, 3 dots wide for 0.3 mm, reaches one dot further left in the row
-  below, so its measured bounds start at (1.751, 1.876) mm. A point halfway
-  between two dots of the layer goes to the dot on the right or below on
-  both sides of the canvas's left and top edges, as it did on the canvas, so
-  a part turned across those edges skips no column or row. The square of
-  canvas dots a part is turned onto, which held the circle of its box's
-  diagonal, now holds the circle of its box grown by the reach of its
-  stroke, so the ends of a wide line and the corners of a wide outline print
-  whole wherever the part is: the square cut a line's ends from a stroke 8
-  dots wide (1 mm at 203 dpi) turned a right angle, wider at other angles,
-  and a triangle outline's corners from 6 dots turned 30 degrees. The
-  measure's canvas grows with the square. The layer never holds more than
-  the turned image of the canvas, however large the part: like the canvas it
-  is refused as too large past `ProcessingLimits::max_canvas_pixels` and
-  counts in `max_total_pixels`, and a glyph is still held to the canvas's
-  pixels. `tests/v5_rotation.rs` checks the review line, as v6 and as the v5
-  it projects to, every element kind turned 30, 90, 135 and 300 degrees
-  across each edge of a label against the same element on a larger label,
-  wide strokes turned a right angle, a huge turned element and the errors
-  and measure of a turned part. No thermal record, golden or fixture
-  changes, and `fixtures/rebaseline-e4.json` stays empty: every corpus file,
-  v5 and projected v6, prints and measures the same bytes. The Studio module
-  goes from 3,459,042 bytes raw and 978,636 brotli to 3,461,075 and 978,905
-  (`npm run build` from git archives, so with the build stamp `unknown`,
-  before and after); the PDF module keeps its bytes.
+  The review line now prints the 390 dots E3-52 recorded, the same dots as 1
+  mm to the right, its first row from (1.876, 1.876) mm; v5's square brush,
+  3 dots wide for 0.3 mm, reaches one dot further left in the row below, so
+  its ink, and the measure, start at (1.751, 1.876) mm.
+
+  Subject to E3 decision 19, two more print changes come with it. First, the
+  square of canvas dots a part is turned onto held only the circle of its
+  box's diagonal, which cut the ends of a stroke and the corners of an
+  outline wherever the part was: at 203 dpi, from a stroke 4 dots wide (0.5
+  mm) for a line in a box with a height and for a small triangle's outline,
+  6 dots for a short flat line near horizontal, and 8 dots (1 mm) for a long
+  flat line turned a right angle. The square now holds the circle of the box
+  grown by the reach of the stroke, so these print whole, and the measure's
+  canvas grows with it. Second, a point halfway between two dots of the
+  unrotated drawing goes to the dot on the right or below. v5 rounded it
+  half away from zero, which sent the left edge of the canvas's first
+  column, and the top edge of its first row, to the column or row before it,
+  which the canvas does not have, so a part whose unrotated ink starts in
+  the first column or row lost the dots the turn reads there: a filled 20 by
+  2.1 mm rectangle at the left edge of a 50 by 30 mm label, turned 90
+  degrees, printed 2,703 of its 2,720 dots at 203 dpi, and now prints them
+  all. On a layer that reaches past the canvas, that rounding would also
+  skip a column or row of a part turned across the left or top edge; the
+  review line would print 388 dots, without (14, 16) and (15, 15).
+
+  The layer never holds more than the part's own box, grown by its reach, or
+  the box of the turned image of the canvas: up to (W + H)² / 2 dots for a W
+  by H canvas, twice a square canvas and more for a long one. Like the
+  canvas it is refused as too large past
+  `ProcessingLimits::max_canvas_pixels` (100,000,000 by default) and counts
+  in `max_total_pixels`. So a part turned about 45 degrees over most of a
+  label whose sides add up to more than 14,142 dots (1.2 m at 300 dpi) can
+  now be refused as too large where its canvas-sized layer was drawn; a
+  glyph is still held to the canvas's pixels. `tests/v5_rotation.rs` checks
+  the review line, as v6 and as the v5 it projects to; every element kind
+  turned 30, 90, 135 and 300 degrees across each edge of a label against the
+  same element on a larger label; wide strokes, auto-height text and codes
+  wider than their box turned a right angle; the layer's count in the total,
+  to the dot; and the errors and measure of a turned part. No thermal
+  record, golden or fixture changes, and `fixtures/rebaseline-e4.json` stays
+  empty: every corpus file, v5 and projected v6, prints and measures the
+  same bytes. The Studio module goes from 4,831,036 bytes raw and 1,394,647
+  brotli to 4,833,051 and 1,396,083 (`npm run build` from git archives, so
+  with the build stamp `unknown`, before and after); the PDF module keeps
+  its bytes.
 - A placed SVG can no longer make a native build read a local file. v5
   parsed placed SVGs with usvg's default options, which read an `<image>`
   or `<feImage>` whose reference has no scheme from the file system; the
