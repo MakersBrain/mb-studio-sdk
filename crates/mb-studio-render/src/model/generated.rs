@@ -3452,33 +3452,36 @@ pub enum Paint {
     Solid { color: ColorRef },
     #[serde(rename = "linear")]
     Linear {
-        ///Linear gradients only.
+        ///Linear gradients only: the gradient's direction in millidegrees, clockwise, read as the editor's canvas reads it, which depends on the element. For every element type but path, and for a page's background: CSS's linear-gradient angle in the element's box (a page's bleed box), turned with the box. 0 runs from the bottom edge to the top and 90000 from left to right; the gradient line passes through the box's centre, and offsets 0 and 1000 lie on the lines through two opposite corners perpendicular to it. For a path: SVG's linearGradient from x1 0 to x2 1 in objectBoundingBox units with gradientTransform rotate(angle .5 .5), in the box the path's geometry spans (its curves' extremes, not their control points; the element's box when that geometry has no width or no height). 0 runs from left to right and 90000 from top to bottom, and the angle turns in that box's unit square, so in a box that is not square it is sheared on the page. An outline's gradient is laid out as the element's fill would be.
         #[serde(default = "defaults::paint_linear_angle")]
         angle: Millidegrees,
+        ///Between two stops, colour and alpha each change linearly (straight alpha), as SVG and PDF mix them.
         stops: ::std::vec::Vec<GradientStop>,
     },
     #[serde(rename = "radial")]
     Radial {
-        ///Linear gradients only.
+        ///Linear gradients only: the gradient's direction in millidegrees, clockwise, read as the editor's canvas reads it, which depends on the element. For every element type but path, and for a page's background: CSS's linear-gradient angle in the element's box (a page's bleed box), turned with the box. 0 runs from the bottom edge to the top and 90000 from left to right; the gradient line passes through the box's centre, and offsets 0 and 1000 lie on the lines through two opposite corners perpendicular to it. For a path: SVG's linearGradient from x1 0 to x2 1 in objectBoundingBox units with gradientTransform rotate(angle .5 .5), in the box the path's geometry spans (its curves' extremes, not their control points; the element's box when that geometry has no width or no height). 0 runs from left to right and 90000 from top to bottom, and the angle turns in that box's unit square, so in a box that is not square it is sheared on the page. An outline's gradient is laid out as the element's fill would be.
         #[serde(
             default,
             deserialize_with = "::json_serde::deserialize_some",
             skip_serializing_if = "::std::option::Option::is_none"
         )]
         angle: ::std::option::Option<Millidegrees>,
+        ///Between two stops, colour and alpha each change linearly (straight alpha), as SVG and PDF mix them.
         stops: ::std::vec::Vec<GradientStop>,
     },
     #[serde(rename = "pattern")]
     Pattern {
         background: ColorRef,
         foreground: ColorRef,
+        ///Drawn tile after tile, the foreground over the background, in the box the element's gradient would be laid out in (see angle; for a path, the box its geometry spans), as the editor's canvas draws it, with a square tile of side s (scale). dots: a dot centred in each tile, tiles from the box's top-left corner, its radius the midpoint of max(1/96 inch, 0.12 s) and max(1/96 inch, 0.13 s): 1/96 inch for tiles up to 2.035 mm and s/8 from 2.205 mm. diagonal: stripes from top left to bottom right, at 45 degrees to the box's edges, 0.2 s wide every 0.6 s measured across them, each from 0.4 s to 0.6 s of its period counted from the line through the box's bottom-left corner. grid: lines 0.1 s wide every s, tiles from the box's bottom-left corner, each with a line along its top and one down its right side.
         pattern: PaintPattern,
-        ///Permille of the default pattern size.
+        ///Permille of the default pattern size, 1 mm: the side of the pattern's square tile. Drawn from 500 to 20000; a scale outside that range is drawn at the nearer end, as the editor's inspector keeps it.
         #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 1000>")]
         scale: ::std::num::NonZeroU64,
     },
 }
-///`PaintPattern`
+///Drawn tile after tile, the foreground over the background, in the box the element's gradient would be laid out in (see angle; for a path, the box its geometry spans), as the editor's canvas draws it, with a square tile of side s (scale). dots: a dot centred in each tile, tiles from the box's top-left corner, its radius the midpoint of max(1/96 inch, 0.12 s) and max(1/96 inch, 0.13 s): 1/96 inch for tiles up to 2.035 mm and s/8 from 2.205 mm. diagonal: stripes from top left to bottom right, at 45 degrees to the box's edges, 0.2 s wide every 0.6 s measured across them, each from 0.4 s to 0.6 s of its period counted from the line through the box's bottom-left corner. grid: lines 0.1 s wide every s, tiles from the box's bottom-left corner, each with a line along its top and one down its right side.
 #[derive(
     ::serde::Deserialize,
     ::serde::Serialize,
