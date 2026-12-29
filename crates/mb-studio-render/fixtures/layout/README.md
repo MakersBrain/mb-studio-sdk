@@ -57,6 +57,12 @@ the Arev Fonts licence, with the DejaVu changes in the public domain
   (justification included), `top`, `height` and `baseline` the line box.
 - `s2/diff.json` lists each value of `lines.json` that differs from S2's
   lines, which the test recomputes and compares; `[]` when none does.
+- `s2/frames-keystroke.json` is S2's `spikes/s2/data/frames-keystroke.json`,
+  unchanged from the same commit: 30 states of one justified 110 by 150 mm
+  frame as its story is typed, the keystroke set on which
+  `scripts/perf_measure_text.mjs` times the Studio module's `measureText`
+  in Chromium (story E4-14), with the 45 shrink-to-fit frames of
+  `s2/frames-200.json`. No test reads it.
 
 `UPDATE_LAYOUT=1 cargo test -p mb-studio-render --features text-layout
 --test layout` rewrites `lines.json` and `diff.json`.
