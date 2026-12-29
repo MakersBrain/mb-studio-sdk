@@ -91,6 +91,10 @@ pub(super) struct Face {
     /// that character's glyph.
     pub(super) hyphen: Hyphen,
     pub(super) hyphen_glyph: Option<u32>,
+    /// Its sfnt bytes, which the font collection shares, and which the
+    /// scene reads its glyphs' outlines and its underline from (story
+    /// E4-12, [`TextEngine::face_data`](super::TextEngine::face_data)).
+    pub(super) data: Arc<Vec<u8>>,
 }
 
 /// The faces an engine holds, by the SHA-256 of their resource, and the
@@ -145,13 +149,94 @@ impl Faces {
 
 /// The sfnt face inside `bytes`: a WOFF or WOFF2 face unwrapped with wuff,
 /// as v5 unwraps one (`v5/render.rs`, `sfnt_bytes`), the first face of a
-/// collection on its own, any other bytes as they are.
+/// collection on its own, any other bytes as they are; given a `name` table
+/// if it has none ([`with_name_table`]).
 fn sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, LayoutErrorCode> {
     let bytes = unwrap_woff(bytes)?;
-    if bytes.starts_with(b"ttcf") {
-        return first_face(&bytes);
+    let bytes = if bytes.starts_with(b"ttcf") {
+        first_face(&bytes)?
+    } else {
+        bytes
+    };
+    Ok(with_name_table(bytes))
+}
+
+/// A `name` table without a name: format 0, no records, its strings at 6.
+const EMPTY_NAME: [u8; 6] = [0, 0, 0, 0, 0, 6];
+
+/// The face `bytes` with an empty `name` table added when it has none, so
+/// that fontique, which passes over a face without one (`scan.rs`,
+/// `scan_font`), registers it: the family it is registered under is its
+/// resource's SHA-256, not a name it carries, and v5 draws such a face (the
+/// corpus's demo face, of the `text` and `resources` goldens, has none;
+/// story E4-12). Its tables keep their order, the new record goes where its
+/// tag sorts, and each table is padded to 4 bytes. Bytes whose table
+/// directory cannot be read are returned as they are, for the collection
+/// to refuse.
+fn with_name_table(bytes: Vec<u8>) -> Vec<u8> {
+    let be32 = |field: &[u8]| u32::from_be_bytes([field[0], field[1], field[2], field[3]]);
+    let Some(tables) = bytes
+        .get(4..6)
+        .map(|count| usize::from(u16::from_be_bytes([count[0], count[1]])))
+    else {
+        return bytes;
+    };
+    let Some(directory) = bytes.get(..12 + 16 * tables) else {
+        return bytes;
+    };
+    let records = directory[12..].as_chunks::<16>().0;
+    if records.iter().any(|record| &record[..4] == b"name") {
+        return bytes;
     }
-    Ok(bytes)
+    let mut parts: Vec<([u8; 4], [u8; 4], &[u8])> = Vec::with_capacity(tables + 1);
+    for record in records {
+        let Some(table) = bytes
+            .get(be32(&record[8..12]) as usize..)
+            .and_then(|rest| rest.get(..be32(&record[12..16]) as usize))
+        else {
+            return bytes;
+        };
+        let tag = [record[0], record[1], record[2], record[3]];
+        let checksum = [record[4], record[5], record[6], record[7]];
+        parts.push((tag, checksum, table));
+    }
+    let at = parts.partition_point(|(tag, ..)| tag.as_slice() < b"name".as_slice());
+    let checksum = EMPTY_NAME
+        .chunks(4)
+        .map(|word| {
+            let mut padded = [0; 4];
+            padded[..word.len()].copy_from_slice(word);
+            u32::from_be_bytes(padded)
+        })
+        .fold(0u32, u32::wrapping_add);
+    parts.insert(at, (*b"name", checksum.to_be_bytes(), &EMPTY_NAME));
+    let count = parts.len() as u16;
+    // The binary search fields of the sfnt header.
+    let entry_selector = count.ilog2() as u16;
+    let search_range = (1u16 << entry_selector) * 16;
+    let mut out = Vec::with_capacity(bytes.len() + 16 + 8);
+    out.extend_from_slice(&directory[..4]);
+    for field in [
+        count,
+        search_range,
+        entry_selector,
+        count * 16 - search_range,
+    ] {
+        out.extend_from_slice(&field.to_be_bytes());
+    }
+    let mut offset = 12 + 16 * parts.len() as u32;
+    for (tag, checksum, table) in &parts {
+        out.extend_from_slice(tag);
+        out.extend_from_slice(checksum);
+        out.extend_from_slice(&offset.to_be_bytes());
+        out.extend_from_slice(&(table.len() as u32).to_be_bytes());
+        offset += (table.len() as u32).next_multiple_of(4);
+    }
+    for (_, _, table) in &parts {
+        out.extend_from_slice(table);
+        out.resize(out.len().next_multiple_of(4), 0);
+    }
+    out
 }
 
 /// The sfnt inside a WOFF or WOFF2 file, any other bytes as they are.
@@ -277,5 +362,6 @@ fn register(
         width: info.width(),
         hyphen,
         hyphen_glyph,
+        data,
     })
 }
