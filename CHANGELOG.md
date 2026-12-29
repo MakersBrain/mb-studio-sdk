@@ -1222,10 +1222,10 @@ These changes make the first release, 0.1.0.
   larger of its box and its story plus both insets, as v5 measures it.
   `TextEngine::lay_out` refuses the face as before, and
   `layout.bitmap_pending` now means a story that mixes it with an outline
-  face. Each of the 32 frames in the face whose cells the goldens' scenes
-  draw (all but a hidden one, the two below the page of `groups`, and one
-  set on a path, which story E4-13 draws) lays out the cells its scene
-  draws (`tests/layout_bitmap.rs`).
+  face. Each of the 33 frames in the face whose cells the goldens' scenes
+  draw (all but a hidden one and the two below the page of `groups`, the
+  one set on a path included, which story E4-13 sets straight in its
+  frame) lays out the cells its scene draws (`tests/layout_bitmap.rs`).
 
   `measureText` (story E4-14) lays a story in the face alone out at its
   request's `dpi`, with its pieces and the editor's table: of the
@@ -1281,9 +1281,11 @@ These changes make the first release, 0.1.0.
   and spaces are kept, as mb-studio's SVG export draws them; an underlined
   run is preceded by one `Shape` path of one quadrilateral per character,
   as Chromium draws a `textPath`'s underline. A story with a run in the
-  bitmap face is set straight in its frame and clipped to its box, as v5
-  prints it (E1 decision T8): `layout.bitmap_pending` until stories E4-11
-  and E4-51. A path that names nothing, or no path element, is
+  bitmap face is set straight in its frame, as v5 prints it (E1 decision
+  T8): one all in the face by story E4-11, in whole dots, and one that
+  mixes it with an outline face clipped to its box and
+  `layout.bitmap_pending` until story E4-51. A path that names nothing, or
+  no path element, is
   `scene.reference`. `SceneErrorCode::TextPathPending`
   (`scene.text_path_pending`) is removed; in a build without
   `text-layout`, such a frame is `scene.text_pending`, as any text frame.
@@ -1296,17 +1298,20 @@ These changes make the first release, 0.1.0.
   of Chromium's start and rotation (at most 0.19 µm and 0.0008 degrees on
   these frames' 167 characters) and of the test's own walk of the path.
   The corpus's one frame along a path, in the `text`
-  golden, is in the bitmap face, so its scene now reports
-  `layout.bitmap_pending` and is clipped to its box; no other scene
-  fixture, output, record or golden changes, and the projection prints
-  such text straight until story E4-17. The PDF module is byte for byte
-  that of main at 315bf39, 3,496,554 bytes raw and 1,329,039 brotli. The
+  golden, is all in the bitmap face, so its scene no longer reports
+  `scene.text_path_pending`: E4-11 draws it straight, a group without a
+  clip of its own holding one `BitmapText` clipped to the frame's box on
+  dots (decision 22), and `tests/layout_bitmap.rs` checks its cells with
+  the other 32 frames in the face. No other scene fixture, output, record
+  or golden changes, and the projection prints text along a path straight
+  until story E4-17. The PDF module is byte for byte
+  that of main at 3fc2967, 3,496,554 bytes raw and 1,329,039 brotli. The
   Studio module, which carries the text layout since story E4-14 but
-  reaches neither `layout_on_path` nor the scene, keeps its 4,808,215 bytes
+  reaches neither `layout_on_path` nor the scene, keeps its 4,831,036 bytes
   raw and differs from main's in one byte, the line of a panic location in
   `layout/mod.rs`, whose module documentation this change lengthens:
-  1,387,342 bytes brotli against 1,386,892 (`npm run build` from git
-  archives of 315bf39 and of this change, with the build stamp
+  1,395,573 bytes brotli against 1,394,647 (`npm run build` from git
+  archives of 3fc2967 and of this change, with the build stamp
   `unknown`).
 
 ### Fixed
