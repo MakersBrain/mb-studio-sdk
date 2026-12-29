@@ -427,6 +427,23 @@ fn a_profile_without_a_dpi_lays_the_face_out_at_the_canvas_s_dpi() {
         bitmap_texts(&scene(&document, "o-pdf", None)),
         bitmap_texts(&scene(&document, "o-thermal", None))
     );
+    // No default profile, the first an image profile at 300 dpi before the
+    // thermal one at 203: the face at the first profile's 300.
+    let mut value = sampler();
+    let outputs = value["outputs"].as_array().unwrap().clone();
+    value["outputs"] = json!([png.clone(), outputs[0], outputs[1]]);
+    let document = validated(value);
+    let through_pdf = scene(&document, "o-pdf", None);
+    assert_eq!(through_pdf.dpi, None);
+    assert_eq!(
+        bitmap_texts(&through_pdf),
+        bitmap_texts(&scene(&document, "o-png", None))
+    );
+    assert!(
+        bitmap_texts(&through_pdf)
+            .iter()
+            .all(|(_, text)| text.dot == 84.667)
+    );
     // A default profile at 300 dpi: the face at 300, as through that
     // profile, whatever the thermal one's dpi.
     let mut value = sampler();
