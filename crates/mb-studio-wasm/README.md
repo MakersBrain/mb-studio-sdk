@@ -197,8 +197,9 @@ The outputs of a v6 document (story E3-05): `exportDocument(document,
 requestJson)` returns the bytes of a PDF or a PNG of the pages of each
 record (`ExportRequest`, `{"format": "pdf", "profile": "sheet", "records":
 {"indices": [0, 1]}}`), drawn through the output profile at its `dpi` or
-300, onto the sheets of a `label-sheet` profile's imposition; `svg` and
-`cut` throw `export.unsupported`. `planSheetV6(requestJson)` returns the
+300, onto the sheets of a `label-sheet` profile's imposition, or the SVG of
+one page of one record, written from the page's scene (story E4-29); `cut`
+throws `export.unsupported`. `planSheetV6(requestJson)` returns the
 sheet plan of an imposition (`SheetPlanRequest`), and
 `renderMonoPageV6(document, page, optionsJson)` the `MonoPage` of a page,
 as `renderMonoPage` returns it for a v5 document, for the printer module's
