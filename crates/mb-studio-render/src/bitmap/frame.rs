@@ -7,10 +7,14 @@
 //! its defaults styling the whole text; a story with runs is v5's text with
 //! runs ([`lay_out`](super::lay_out)), each run styled by its own settings
 //! over the defaults'. The defaults' `align` and `lineHeight` set a story
-//! without runs, whose lines do not follow its paragraphs; a paragraph's own
-//! settings override them in a story with runs, which v5 could not hold
-//! (the projection refuses such a story). A `justify` paragraph is set left:
-//! v5 justifies nothing.
+//! without runs and without a line feed, laid out dot for dot as v5 lays it
+//! out. A story without runs whose text holds a line feed has one paragraph
+//! per line feed, each laid out by v5's rules alone (decision 21 of the E4
+//! stories, story E4-51), where v5 draws the line feed as an empty cell or,
+//! wrapping, as the white space between two words. A paragraph's own
+//! settings override the defaults' in a story with a line feed or with
+//! runs, which v5 could not hold (the projection refuses such a story). A
+//! `justify` paragraph is set left: v5 justifies nothing.
 //!
 //! Sizes and letter spacing are clamped to the schema's 10^8 µm, and line
 //! heights to its 100 to 10,000 permille, so that a document validation
@@ -124,8 +128,10 @@ pub(crate) struct FrameText {
     pub(crate) truncated: bool,
     /// How many times the lines were broken.
     pub(crate) layouts: u32,
-    /// Whether the lines follow the story's paragraphs: false for a story
-    /// without runs, whose lines v5 breaks in its whole text.
+    /// Whether the lines follow the story's paragraphs, each line's
+    /// [`FrameLine::paragraph`] the index of its own: false for a story
+    /// without runs and without a line feed, whose lines v5 breaks in its
+    /// whole text.
     pub(crate) by_paragraph: bool,
     /// How each run's characters are drawn, as laid out; one for a story
     /// without runs.
@@ -153,7 +159,8 @@ impl RunCells {
 /// One line of a [`FrameText`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FrameLine {
-    /// The index of its paragraph, 0 in a story without runs.
+    /// The index of its paragraph, 0 in a story without runs and without a
+    /// line feed.
     pub(crate) paragraph: usize,
     /// The byte range of its characters in the story's text.
     pub(crate) range: Range<usize>,
@@ -267,7 +274,11 @@ pub(crate) fn lay_out_frame(story: &Story, frame: Frame) -> FrameText {
         line_height: line_height(defaults.line_height),
     };
     if story.runs.is_empty() {
-        return plain_frame(story.text.as_str(), story_style, settings, frame, defaults);
+        let text = story.text.as_str();
+        if !text.contains('\n') {
+            return plain_frame(text, story_style, settings, frame, defaults);
+        }
+        return plain_paragraphs(story, story_style, settings, frame);
     }
     let styles: Vec<Style> = story
         .runs
@@ -398,7 +409,7 @@ fn permille(part: i64, whole: i64) -> u16 {
     u16::try_from(permille.clamp(1, 1000)).unwrap_or(1000)
 }
 
-/// A story without runs: v5's [`plain`].
+/// A story without runs and without a line feed: v5's [`plain`].
 fn plain_frame(
     text: &str,
     style: Style,
@@ -477,5 +488,209 @@ fn plain_frame(
             italic: style.italic,
             underline: style.underline,
         }],
+    }
+}
+
+/// One paragraph of a story without runs ([`plain_paragraphs`]): where it
+/// starts in the story's text, its text, and its settings.
+struct PlainParagraph<'t> {
+    start: usize,
+    text: &'t str,
+    align: Align,
+    line_height: Option<i64>,
+}
+
+/// The distance between two baselines of glyphs `glyph` dots high at
+/// `line_height`, as [`plain`] spaces its lines.
+fn pitch(glyph: i64, line_height: Option<i64>) -> i64 {
+    match line_height {
+        Some(permille) => (glyph.saturating_mul(permille) / 1000).max(1),
+        None => glyph,
+    }
+}
+
+/// Whether the paragraphs fit a shrink-to-fit box of `settings` at the
+/// glyph scale `scale`, one line each (decision 21 of the E4 stories): the
+/// widest, of `widest` characters, across by v5's count, each character 8
+/// times the scale; and down as decision 16 has it, from the first line's
+/// cell top to the last line's baseline no taller than the box, and no line
+/// after the first with its baseline below it, so that none is dropped.
+fn paragraphs_fit(paragraphs: &[PlainParagraph<'_>], scale: i64, widest: i64, settings: Settings) -> bool {
+    let glyph = super::GLYPH.saturating_mul(scale);
+    if widest.saturating_mul(glyph) > settings.width {
+        return false;
+    }
+    let (mut top, mut first_cell_top, mut last_baseline) = (0i64, 0i64, 0i64);
+    for (index, paragraph) in paragraphs.iter().enumerate() {
+        let pitch = pitch(glyph, paragraph.line_height);
+        let lead = (pitch - glyph) / 2;
+        let baseline = top.saturating_add(lead + glyph);
+        if index == 0 {
+            first_cell_top = top + lead;
+        } else if baseline > settings.height {
+            return false;
+        }
+        last_baseline = baseline;
+        top = top.saturating_add(pitch);
+    }
+    last_baseline.saturating_sub(first_cell_top) <= settings.height
+}
+
+/// A story without runs whose text holds a line feed (decision 21 of the E4
+/// stories, story E4-51): one paragraph per line feed, as every other story
+/// has, each laid out alone by v5's [`plain`] and its [`wrap`](super::wrap),
+/// which v5 keeps calling unchanged: wrapped alone, or the first characters
+/// that whole cells hold when the frame does not wrap. Its lines follow the
+/// paragraph before, an empty paragraph is one empty line, and a
+/// paragraph's own `align` and `lineHeight` override the defaults'.
+/// Shrink-to-fit steps the glyphs' scale down one at a time, as v5 does,
+/// until the paragraphs fit ([`paragraphs_fit`]). The lines kept are the
+/// first and each after it whose baseline is in the box, placed by the
+/// frame's vertical alignment as [`plain_frame`] places them.
+fn plain_paragraphs(story: &Story, style: Style, settings: Settings, frame: Frame) -> FrameText {
+    let defaults = &story.defaults;
+    let text = story.text.as_str();
+    let mut paragraphs = Vec::new();
+    let mut start = 0;
+    for (index, part) in text.split('\n').enumerate() {
+        let own = story.paragraphs.get(index);
+        paragraphs.push(PlainParagraph {
+            start,
+            text: part,
+            align: match own.and_then(|settings| settings.align) {
+                Some(ParagraphSettingsAlign::Center) => Align::Middle,
+                Some(ParagraphSettingsAlign::Right) => Align::End,
+                Some(ParagraphSettingsAlign::Left | ParagraphSettingsAlign::Justify) => {
+                    Align::Start
+                }
+                None => align(defaults.align),
+            },
+            line_height: line_height(
+                own.and_then(|settings| settings.line_height)
+                    .or(defaults.line_height),
+            ),
+        });
+        start += part.len() + 1;
+    }
+    let unshrunk = scale(style.face.size);
+    let mut glyph_scale = unshrunk;
+    let shrinks = settings.overflow == Overflow::ShrinkToFit;
+    if shrinks {
+        let widest = paragraphs
+            .iter()
+            .map(|paragraph| i64::try_from(paragraph.text.chars().count()).unwrap_or(i64::MAX))
+            .max()
+            .unwrap_or(0);
+        while glyph_scale > 1 && !paragraphs_fit(&paragraphs, glyph_scale, widest, settings) {
+            glyph_scale -= 1;
+        }
+    }
+    // Each paragraph at the scale found, without `plain`'s own steps: a
+    // shrink-to-fit frame does not wrap.
+    let overflow = if shrinks {
+        Overflow::NoWrap
+    } else {
+        settings.overflow
+    };
+    let size = super::GLYPH.saturating_mul(glyph_scale);
+    let mut lines = Vec::new();
+    let mut truncated = false;
+    let mut top = 0i64;
+    for (index, paragraph) in paragraphs.iter().enumerate() {
+        let laid = plain(
+            paragraph.text,
+            size,
+            style.face.spacing,
+            Settings {
+                overflow,
+                line_height: paragraph.line_height,
+                ..settings
+            },
+        );
+        truncated |= laid.truncated;
+        let count = laid.lines.len();
+        for (at, characters) in laid.lines.iter().enumerate() {
+            let mut ranged = Vec::with_capacity(characters.len());
+            for (next, &(offset, character)) in characters.iter().enumerate() {
+                let end = characters.get(next + 1).map_or_else(
+                    || {
+                        offset
+                            + paragraph.text[offset..]
+                                .chars()
+                                .next()
+                                .map_or(0, char::len_utf8)
+                    },
+                    |following| following.0,
+                );
+                ranged.push((paragraph.start + offset..paragraph.start + end, character));
+            }
+            let piece = FramePiece {
+                run: None,
+                size: style.face.size,
+                scale: laid.scale,
+                cell: laid.cell,
+                spacing: style.face.spacing,
+                italic: style.italic,
+                underline: style.underline,
+                x: 0,
+                characters: ranged,
+            };
+            let width = piece.advance();
+            let x = super::offset(paragraph.align, frame.width - width);
+            let range = match (piece.characters.first(), piece.characters.last()) {
+                (Some(first), Some(last)) => first.0.start..last.0.end,
+                _ => paragraph.start..paragraph.start,
+            };
+            lines.push(FrameLine {
+                paragraph: index,
+                range,
+                top,
+                pitch: laid.pitch,
+                baseline: top + laid.baseline(),
+                x,
+                width,
+                end: if at + 1 == count {
+                    End::Paragraph
+                } else {
+                    End::Wrap
+                },
+                pieces: vec![FramePiece { x, ..piece }],
+            });
+            top = top.saturating_add(laid.pitch);
+        }
+    }
+    // The first line, and each after it whose baseline is in the box.
+    let kept = if settings.overflow.clips() {
+        1 + lines[1..]
+            .iter()
+            .take_while(|line| line.baseline <= settings.height)
+            .count()
+    } else {
+        lines.len()
+    };
+    let total = lines[..kept]
+        .iter()
+        .map(|line| line.pitch)
+        .fold(0, i64::saturating_add);
+    let shift = super::offset(frame.vertical, frame.height - total);
+    for line in &mut lines {
+        line.top = line.top.saturating_add(shift);
+        line.baseline = line.baseline.saturating_add(shift);
+    }
+    FrameText {
+        kept,
+        height: top,
+        scale: shrinks.then(|| permille(glyph_scale, unshrunk)),
+        shrunk: glyph_scale < unshrunk,
+        truncated,
+        layouts: 1,
+        by_paragraph: true,
+        styles: vec![RunCells {
+            scale: glyph_scale,
+            spacing: style.face.spacing,
+            italic: style.italic,
+            underline: style.underline,
+        }],
+        lines,
     }
 }

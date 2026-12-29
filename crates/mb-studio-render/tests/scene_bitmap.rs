@@ -105,8 +105,12 @@ fn at(x: i64, y: i64, width: i64, height: i64) -> Value {
 }
 
 /// Every setting the bitmap face reads, in frames the projection hands v5.
+/// A text without runs holds no line feed, which starts a paragraph where
+/// v5 keeps it on its line (decision 21 of the E4 stories, story E4-51): a
+/// carriage return stands in it, which both print as v5 does, an empty cell
+/// or the white space between two words.
 fn sampler() -> Value {
-    let wrap = "Words that wrap over lines,\nwith a line feed and a verylongwordthatbreaks.";
+    let wrap = "Words that wrap over lines,\rwith a carriage return and a verylongwordthatbreaks.";
     let frames = vec![
         // Text without runs: v5's `text`.
         (
@@ -114,7 +118,7 @@ fn sampler() -> Value {
             "no-wrap",
             "top",
             json!({}),
-            "No wrap: the cells past the box are lost\nwith the line feed",
+            "No wrap: the cells past the box are lost\rwith the carriage return",
             Value::Null,
         ),
         (
@@ -416,6 +420,55 @@ fn the_inset_lays_the_face_out_in_the_content_box_and_clips_at_the_box() {
             .iter()
             .all(|rectangle| rectangle.x + rectangle.width <= 320)
     );
+}
+
+/// Decision 21 of the E4 stories (story E4-51): a text without runs has one
+/// paragraph per line feed. In a top-aligned frame without a line height,
+/// `A\n\nB C` gives three lines, `A`, an empty one and `B C`, one cell
+/// height apart, each with the cells v5 prints for its paragraph alone, in
+/// a `no-wrap` frame and in a `word-wrap` frame wide enough for `A B C`.
+#[test]
+fn a_line_feed_without_runs_starts_a_paragraph() {
+    for overflow in ["no-wrap", "word-wrap"] {
+        // 40 mm is 320 dots, 13 cells of 24 at 3 mm, a scale of 3.
+        let frames = ["A\n\nB C", "A", "B C"].map(|text| {
+            let box_ = at(10000, 10000, 40000, 12000);
+            (box_, overflow, "top", json!({}), text, Value::Null)
+        });
+        // The paragraphs alone, each in a frame of its own, print v5's dots.
+        let alone = validated(document(&frames[1..], &[]));
+        let (dots, _, inked) = differences(&alone, "p1", "o-thermal");
+        assert!(inked > 0, "{overflow}");
+        assert!(dots.is_empty(), "{overflow}: {dots:?}");
+        let document = validated(document(&frames, &[]));
+        let scene =
+            build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default()).unwrap();
+        let texts = bitmap_texts(&scene);
+        let cells = |element: usize| -> Vec<BitmapCell> {
+            texts
+                .iter()
+                .filter(|(index, _)| *index == element)
+                .flat_map(|(_, text)| text.cells.clone())
+                .collect()
+        };
+        let [(_, story)] = texts
+            .iter()
+            .filter(|(index, _)| *index == 0)
+            .copied()
+            .collect::<Vec<_>>()[..]
+        else {
+            panic!("one item: {texts:?}");
+        };
+        assert_eq!(story.scale, 3);
+        // `A` where it stands alone, `B C` two lines of 24 dots lower.
+        let mut expected = cells(1);
+        expected.extend(cells(2).into_iter().map(|cell| BitmapCell {
+            y: cell.y + 48,
+            ..cell
+        }));
+        assert_eq!(cells(0), expected, "{overflow}");
+        assert_eq!(cells(0).len(), 3, "{overflow}");
+    }
 }
 
 /// A paragraph's own alignment, which v5 could not hold, sets the lines of

@@ -75,9 +75,8 @@ pub enum Align {
 /// The story's layout: each paragraph, placed one under the other.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryLayout {
-    /// The paragraphs, in the story's order: the text between line feeds.
-    /// A story without runs in the bitmap face is one paragraph, whose lines
-    /// v5 breaks across its line feeds (story E4-11).
+    /// The paragraphs, in the story's order: the text between line feeds,
+    /// in every face (decision 21 of the E4 stories, story E4-51).
     pub paragraphs: Vec<PlacedParagraph>,
     /// The height of all the lines, in micrometres: the sum of the
     /// paragraphs' heights.

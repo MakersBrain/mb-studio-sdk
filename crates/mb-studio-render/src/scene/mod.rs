@@ -387,11 +387,14 @@
 //! least 1; a character takes a cell of `8 x scale` dots plus its letter
 //! spacing, its glyph standing on the cell's bottom, the baseline; a
 //! character outside ASCII takes its cell and draws nothing. A story
-//! without runs is v5's text without runs, its defaults styling it: lines
-//! break by characters at white space, line feeds included, and a frame
-//! that does not wrap draws the text's first characters that whole cells
-//! hold, its line feeds as empty cells; shrink-to-fit steps the glyphs'
-//! scale down. A story with runs is v5's text with runs: one paragraph per
+//! without runs is v5's text without runs, its defaults styling it, one
+//! paragraph per line feed (decision 21 of the E4 stories, story E4-51,
+//! where v5 keeps a line feed on its line): each paragraph's lines break by
+//! characters at white space, and a frame that does not wrap draws each
+//! paragraph's first characters that whole cells hold; shrink-to-fit steps
+//! the glyphs' scale down until the widest paragraph fits across and the
+//! lines fit down. A story without a line feed is v5's dot for dot. A story
+//! with runs is v5's text with runs: one paragraph per
 //! line feed, each run's size, letter spacing, italic, underline and colour
 //! its own over the defaults', a paragraph's own alignment and line height
 //! over the defaults' (which v5 could not hold), `justify` set left;

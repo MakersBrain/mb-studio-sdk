@@ -164,9 +164,10 @@ fn a_line_that_does_not_wrap_keeps_what_whole_cells_hold() {
     assert!(paragraph.layout.glyphs.is_empty());
 }
 
-/// Without runs, a frame that wraps breaks the whole text at white space,
-/// its line feeds included, as many characters to a line as whole cells
-/// fit, and keeps the lines whose baseline is in its box.
+/// Without runs, a frame that wraps breaks each paragraph at white space,
+/// as many characters to a line as whole cells fit, a paragraph's lines
+/// after the one before (decision 21 of the E4 stories, story E4-51), and
+/// keeps the lines whose baseline is in its box.
 #[test]
 fn lines_without_runs_wrap_by_characters() {
     let text = "ab  cd\nefghij";
@@ -176,11 +177,16 @@ fn lines_without_runs_wrap_by_characters() {
     );
     // Four cells to a line: `ab cd` would take five.
     assert_eq!(line_texts(&laid, text), ["ab", "cd", "efgh", "ij"]);
-    // One paragraph holds them all.
-    assert_eq!(laid.story.paragraphs.len(), 1);
+    // One paragraph per line feed.
+    assert_eq!(laid.story.paragraphs.len(), 2);
+    assert_eq!(laid.story.paragraphs[1].start, offset(7, 7));
     // Lines 12 dots apart, the cell centred: baselines at 10, 22, 34 and
     // 46 dots; the box, 40 dots high, keeps three.
-    let baselines: Vec<f32> = laid.story.lines().map(|(_, line)| line.baseline).collect();
+    let baselines: Vec<f32> = laid
+        .story
+        .lines()
+        .map(|(paragraph, line)| paragraph.top + line.baseline)
+        .collect();
     assert_eq!(baselines, [1000.0, 2200.0, 3400.0, 4600.0]);
     assert_eq!((laid.kept, laid.dropped()), (3, 1));
     assert!(laid.overflows);
@@ -190,7 +196,7 @@ fn lines_without_runs_wrap_by_characters() {
         ends,
         [
             LineEnd::Wrap,
-            LineEnd::Wrap,
+            LineEnd::Paragraph,
             LineEnd::Wrap,
             LineEnd::Paragraph
         ]
@@ -199,6 +205,37 @@ fn lines_without_runs_wrap_by_characters() {
     assert_eq!(metrics.lines.len(), 3);
     assert_eq!(metrics.lines[2].baseline, 3400.0);
     assert_eq!(metrics.height, 4800.0);
+    // Where v5 joins the paragraphs' words with a space, `a b` on one line,
+    // each paragraph takes its own.
+    let text = "a\nb";
+    let laid = at254(
+        &frame(3200, 4000, Overflow::WordWrap, VerticalAlign::Top),
+        &story(json!({}), text, Value::Null),
+    );
+    assert_eq!(line_texts(&laid, text), ["a", "b"]);
+    // `A\n\nB C`, top-aligned, without a line height: three lines a cell
+    // height apart, the empty one too, unwrapped or wrapped in a box wide
+    // enough for `A B C`.
+    let text = "A\n\nB C";
+    for overflow in [Overflow::NoWrap, Overflow::WordWrap] {
+        let laid = at254(
+            &frame(4000, 4000, overflow, VerticalAlign::Top),
+            &story(json!({}), text, Value::Null),
+        );
+        assert_eq!(line_texts(&laid, text), ["A", "", "B C"]);
+        let baselines: Vec<f32> = laid
+            .lines()
+            .map(|(paragraph, line)| laid.baseline(paragraph, line))
+            .collect();
+        assert_eq!(baselines, [800.0, 1600.0, 2400.0]);
+        let starts: Vec<u32> = laid
+            .story
+            .paragraphs
+            .iter()
+            .map(|paragraph| paragraph.start.byte)
+            .collect();
+        assert_eq!(starts, [0, 2, 3]);
+    }
 }
 
 /// Without runs, shrink-to-fit steps the glyphs' scale down while the text
@@ -220,6 +257,50 @@ fn shrink_without_runs_steps_the_glyphs_scale() {
     );
     assert_eq!(fits.scale, Some(1000));
     assert!(!fits.overflows);
+}
+
+/// Decision 21 of the E4 stories (story E4-51): without runs, shrink-to-fit
+/// steps the glyphs' scale down until the widest paragraph fits across, by
+/// v5's count of 8 dots a character at the scale, and the lines, one a
+/// paragraph, fit down, from the first one's cell top to the last one's
+/// baseline, none dropped; a story of one paragraph keeps v5's scale.
+#[test]
+fn shrink_without_runs_fits_every_paragraph() {
+    let shrink = |width: u64, height: u64, defaults: Value, text: &str| {
+        at254(
+            &frame(width, height, Overflow::ShrinkToFit, VerticalAlign::Top),
+            &story(defaults, text, Value::Null),
+        )
+    };
+    let size = json!({ "size": 3200 });
+    // A scale of 4. Across 100 dots, six cells fit at a scale of 2, 96
+    // dots; down 40 dots, two lines of 16 dots each at 2, 32 dots.
+    let laid = shrink(10_000, 4000, size.clone(), "abc\nabcdef");
+    assert_eq!(laid.scale, Some(500));
+    assert_eq!((laid.kept, laid.dropped()), (2, 0));
+    // Down 30 dots, two lines fit at 1 only.
+    let laid = shrink(10_000, 3000, size.clone(), "abc\nabcdef");
+    assert_eq!(laid.scale, Some(250));
+    assert_eq!(laid.kept, 2);
+    // One paragraph keeps v5's scale: a glyph of 16 dots fits 30.
+    let laid = shrink(10_000, 3000, size.clone(), "abcdef");
+    assert_eq!(laid.scale, Some(500));
+    // With a line height of 1500, lines 12 x scale dots apart, the cell 2 x
+    // scale below its line box's top: at 2 the text is 40 dots tall, from
+    // the first cell's top at 4 to the second baseline at 44, and that
+    // baseline must lie in the box, 44 dots high, and does; one dot lower
+    // drops it, and the scale is 1.
+    let tall = json!({ "size": 3200, "lineHeight": 1500 });
+    assert_eq!(
+        shrink(10_000, 4400, tall.clone(), "abc\nabcdef").scale,
+        Some(500)
+    );
+    assert_eq!(
+        shrink(10_000, 4300, tall.clone(), "abc\nabcdef").scale,
+        Some(250)
+    );
+    // An empty paragraph is one line too.
+    assert_eq!(shrink(10_000, 3000, size, "abc\n").scale, Some(250));
 }
 
 /// With runs, shrink-to-fit steps the largest size down one dot at a time,
@@ -389,12 +470,12 @@ fn each_piece_carries_its_cells() {
 
 /// Without runs, the defaults draw the cells, at the scale shrink-to-fit
 /// keeps; and where a frame that wraps sets one space for the white space
-/// between two words, or for a line feed, that space is one cell that
+/// between two words, or for a carriage return, that space is one cell that
 /// lights nothing, as the scene draws it, though the piece's text covers
 /// all of that white space.
 #[test]
 fn a_story_without_runs_draws_its_defaults_cells() {
-    let text = "ab  cd\nef";
+    let text = "ab  cd\ref";
     let laid = at254(
         &frame(8000, 2000, Overflow::WordWrap, VerticalAlign::Top),
         &story(json!({ "italic": true }), text, Value::Null),
