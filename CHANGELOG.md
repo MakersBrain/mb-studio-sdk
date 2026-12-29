@@ -1065,6 +1065,10 @@ These changes make the first release, 0.1.0.
   3,496,167 bytes raw and 1,328,736 brotli (`npm run build` from git
   archives of main at 32fe1ef and of this change, with the build stamp
   `unknown`).
+- The schema's `paint` describes how a gradient and a pattern lie in their
+  element: `angle` in the canvas's two readings, the radial gradient,
+  straight-alpha mixing, the pattern's tiles and the range a scale is drawn
+  in (decision 18 of the E4 stories). No document changes.
 
 ### Fixed
 
