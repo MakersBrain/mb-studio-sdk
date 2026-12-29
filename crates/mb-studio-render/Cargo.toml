@@ -115,7 +115,9 @@ import-pdf = ["v5", "dep:hayro"]
 # `layout` module (story E4-09) reads v6 stories, so it takes `model`, and
 # unwraps WOFF and WOFF2 faces with wuff, as v5 does. The scene draws text
 # frames with it (story E4-12), its glyphs' outlines read with read-fonts.
-text-layout = ["model", "dep:parley", "dep:read-fonts", "dep:wuff"]
+# Each piece of a story in the built-in bitmap face carries its cells' bits,
+# from font8x8 as the scene draws them (story E4-14).
+text-layout = ["model", "dep:font8x8", "dep:parley", "dep:read-fonts", "dep:wuff"]
 # PDF pages with krilla (story E4-02; spike S4), from the MakersBrain fork that
 # the workspace's [patch.crates-io] pins, whose `Surface::push_overprint` lets
 # a spot colour overprint. The crate archive cannot build it: there it is a
