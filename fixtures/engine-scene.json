@@ -39,10 +39,10 @@
       "name": "elements",
       "page": "page-1",
       "dots": {
-        "black": 64170,
+        "black": 65290,
         "dither": "Threshold(160)",
         "height": 384,
-        "sha256": "28b5aa2ba3d4b0c9d86b49f9b42de8dfd3e138a887311daebcf0f2245fe48d8d",
+        "sha256": "dde1a4c5b0e780d0fe3b9dc19c1fe507f699829009b7cea004048a992481e947",
         "width": 719
       }
     },
@@ -740,15 +740,15 @@
       ],
       "head": {
         "height": 384,
-        "sha256": "fdf57e177a815c184061f11c5136bca0109870f608316517d2690246f4160926",
+        "sha256": "bbe28ebf4595897ea637b5b0c1ad0fe2e5b8b7986fc311d75c4f8aa49d6e98db",
         "widthBytes": 102
       },
       "model": "pm241",
       "name": "defaults v5/elements pm241",
       "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
       "plan": {
-        "length": 149418,
-        "sha256": "5a76c98d3a7f1bf4b88102fee605ce1f25f8872fd08e0c05d854af0c43e1274e"
+        "length": 149138,
+        "sha256": "c1e079f5b20a85edf18a35a8f2c279165f9bb36b7fcdb77fd5cd0235540c213b"
       }
     },
     {
@@ -773,15 +773,15 @@
       ],
       "head": {
         "height": 384,
-        "sha256": "824a21acd33cef88f1b1e26c90fe761a5f892682212ebcf55d67b0b0b3e91a20",
+        "sha256": "f9ce9b5b622918f866c1720c78c8ca504d190efcb5c43b4785ac5a43efcd53cc",
         "widthBytes": 162
       },
       "model": "ql-1100",
       "name": "defaults v5/elements ql-1100",
       "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
       "plan": {
-        "length": 60589,
-        "sha256": "58a3f1427b7c29acf0a820ac8c4107ed87370bbc2b40ef1b38114cb5d9b3e8d5"
+        "length": 61079,
+        "sha256": "a1b999e766fc6d5f5246d495263d5a45d14c6fbfa338cf5dcc16b675b88ce5c3"
       }
     },
     {
@@ -791,15 +791,15 @@
       ],
       "head": {
         "height": 384,
-        "sha256": "824a21acd33cef88f1b1e26c90fe761a5f892682212ebcf55d67b0b0b3e91a20",
+        "sha256": "f9ce9b5b622918f866c1720c78c8ca504d190efcb5c43b4785ac5a43efcd53cc",
         "widthBytes": 162
       },
       "model": "ql-1110nwb",
       "name": "defaults v5/elements ql-1110nwb",
       "options": "{\"copies\":1,\"streaming\":false,\"lzo\":false}",
       "plan": {
-        "length": 60589,
-        "sha256": "58a3f1427b7c29acf0a820ac8c4107ed87370bbc2b40ef1b38114cb5d9b3e8d5"
+        "length": 61079,
+        "sha256": "a1b999e766fc6d5f5246d495263d5a45d14c6fbfa338cf5dcc16b675b88ce5c3"
       }
     },
     {

@@ -12,7 +12,10 @@
 //! the editor prints, and writes the projected v5 pages with the v5 code:
 //! a batch PDF as `renderBatchPdf` writes one (`batch_pdf`), the PDF of a
 //! `label-sheet` profile as `buildSheetPdf` writes one (`sheet::pdf`), and a
-//! PNG as `renderPng` writes one. The sheet layouts and their plan are the
+//! PNG as `renderPng` writes one. An SVG is the first export written from
+//! the page's scene (story E4-29): the page is built as a scene through the
+//! profile, its text laid out with the module's text engine, and written by
+//! `backend::svg`. The sheet layouts and their plan are the
 //! version-neutral `mb_studio_render::impose`, which reads the profile's
 //! imposition (`impose::sheet_definition`).
 //!
@@ -221,6 +224,8 @@ pub struct ExportedFile {
 enum Output {
     /// One PNG.
     Png,
+    /// One SVG, from the page's scene.
+    Svg,
     /// A PDF of one page per label.
     Batch,
     /// The PDF of a label sheet.
@@ -250,19 +255,25 @@ enum Output {
 ///   them.
 /// - `png` writes one page of at most one record, once, at `dpi`, else the
 ///   profile's, else 300, as `renderPng` writes it.
-/// - `svg` and `cut` are refused with `export.unsupported` until E4 and
-///   E6b; the editor's SVG export stays its own.
+/// - `svg` writes one page of at most one record, once, as the page's scene
+///   through the profile (`scene::build_page`), with the profile's own dpi
+///   if it has one, written by `backend::svg` (story E4-29): editable
+///   vectors sized in millimetres, the text as outlines, each code with its
+///   `data-mb` markers, a filled code's template expression from the
+///   document as stored.
+/// - `cut` is refused with `export.unsupported` until E6b.
 ///
 /// # Errors
 ///
 /// `request.too_large` for a request over the encoded input limit or a
 /// document over 16 MiB; `request.invalid_json` for a request that does not
-/// parse or has another key; `export.unsupported` for `svg` and `cut`,
-/// before the document is read; then those of reading the document as
+/// parse or has another key; `export.unsupported` for `cut`, before the
+/// document is read, and for `svg` in a build without the Studio module's
+/// text layout; then those of reading the document as
 /// `renderPage` reads it; `request.invalid_json` for a profile the document
 /// does not have, `dpi` on another format than `png`, `firstSlot` on
 /// another output than a label sheet, a preset sheet, an empty `pages`, or
-/// a `png` of more than one page, record or copy; `request.too_many_documents`
+/// a `png` or `svg` of more than one page, record or copy; `request.too_many_documents`
 /// for more than 1,000 records, or more than 100 PDF pages or 1,000 sheet
 /// labels; `request.empty_batch` for no record; the `sheet.*` codes of the
 /// layout and its plan; `request.too_large` where the inline resource data
@@ -270,7 +281,9 @@ enum Output {
 /// `template.*` code for the first record that does not fill, with `item`,
 /// its index in the request; then the errors of `renderPage`'s projection
 /// and validation for each page, with the `item` of its record where the
-/// request has records, and those of the v5 batch PDF, sheet PDF or PNG.
+/// request has records, and those of the v5 batch PDF, sheet PDF or PNG;
+/// for `svg`, those of the page's scene and of writing it instead
+/// (`scene_error`, `svg_error`).
 ///
 /// Each record is filled and its pages projected in turn, each label of a
 /// sheet is borrowed once for all its copies, and every page shares the
@@ -278,16 +291,18 @@ enum Output {
 /// (`share_inline_resources`), so the memory an export takes does not
 /// grow with the copies of a large image.
 ///
-/// The file comes with its notices ([`ExportedFile`], story E4-24), none
-/// until story E4-28.
+/// The file comes with its notices ([`ExportedFile`], story E4-24): none
+/// until story E4-28 writes PDFs from the page scenes, and none for `svg`
+/// until story E4-30 gives the SVG backend its own.
 pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFile, StudioError> {
     enforce_json_wire(&[request_json])?;
     let request: ExportRequestWire = serde_json::from_str(request_json).map_err(invalid_json)?;
     match request.format {
+        #[cfg(not(feature = "studio"))]
         ExportFormat::Svg => {
             return Err(StudioError::new(
                 ErrorCode::ExportUnsupported,
-                "the svg export is not written until E4",
+                "the svg export needs the Studio module's text layout",
             ));
         }
         ExportFormat::Cut => {
@@ -296,7 +311,7 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
                 "the cut export is not written until E6b",
             ));
         }
-        ExportFormat::Pdf | ExportFormat::Png => {}
+        _ => {}
     }
     let mut document = v6::parse(document)?;
     let index = document
@@ -307,6 +322,7 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
     let profile = &document.outputs[index];
     let output = match (request.format, profile.kind, &profile.imposition) {
         (ExportFormat::Png, ..) => Output::Png,
+        (ExportFormat::Svg, ..) => Output::Svg,
         (ExportFormat::Pdf, OutputProfileKind::LabelSheet, Some(imposition)) => {
             Output::Sheet(imposition.clone())
         }
@@ -338,7 +354,7 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
     // The dpi each page is projected at, and the sheets' dpi.
     let (dpi, sheet_dpi) = match &output {
         Output::Png => (request.dpi.or(own_dpi).unwrap_or_else(default_dpi), None),
-        Output::Batch => (own_dpi.unwrap_or_else(default_dpi), None),
+        Output::Svg | Output::Batch => (own_dpi.unwrap_or_else(default_dpi), None),
         Output::Sheet(_) => {
             let sheet_dpi = own_dpi.unwrap_or_else(default_dpi);
             let thermal = document
@@ -349,9 +365,6 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
             (thermal.unwrap_or(sheet_dpi), Some(sheet_dpi))
         }
     };
-    // The projection takes the profile's dpi over its own: without one, each
-    // page is projected at `dpi`.
-    document.outputs[index].dpi = None;
     let records = match request.records {
         None => None,
         Some(selection) => Some(v6::selected_records(&document, selection)?),
@@ -373,6 +386,11 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
         Output::Png if labels > 1 => {
             return Err(invalid_request(
                 "a png export writes one page of one record",
+            ));
+        }
+        Output::Svg if labels > 1 => {
+            return Err(invalid_request(
+                "an svg export writes one page of one record",
             ));
         }
         Output::Batch if labels > u64::from(limits.max_pages) => {
@@ -413,6 +431,24 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
         }
         _ => {}
     }
+    #[cfg(feature = "studio")]
+    if matches!(output, Output::Svg) {
+        let record = records.and_then(|records| records.into_iter().next());
+        let fill = templates::Options {
+            locale: &request.locale,
+            current_date: &request.current_date,
+        };
+        // The SVG backend's notices are story E4-30's.
+        return svg_page(&document, &pages[0], index, record.as_ref(), fill).map(|bytes| {
+            ExportedFile {
+                bytes,
+                notices: Vec::new(),
+            }
+        });
+    }
+    // The projection takes the profile's dpi over its own: without one, each
+    // page is projected at `dpi`.
+    document.outputs[index].dpi = None;
     // Each page projected shares the bytes of the document's resources,
     // its inline ones too, and each record is filled and projected in turn,
     // its filled document dropped before the next.
@@ -462,6 +498,11 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
         .flat_map(|record| (0..copies).flat_map(move |_| record.iter()))
         .collect();
     let bytes = match output {
+        // Written from the page's scene above.
+        Output::Svg => Err(StudioError::new(
+            ErrorCode::ExportUnsupported,
+            "the svg export needs the Studio module's text layout",
+        )),
         Output::Png => {
             let page = labels[0];
             let raster =
@@ -485,6 +526,162 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFi
     Ok(ExportedFile {
         bytes,
         notices: Vec::new(),
+    })
+}
+
+/// The SVG of the page whose id is `page` of `document`, filled with
+/// `record` if there is one, through its profile at `profile`: the page's
+/// scene (`scene::build_page`), its text laid out with the module's text
+/// engine and its resources read from the module's store, then the
+/// document's `dataBase64`, written by `backend::svg` with each code's
+/// template expression from the page as `document` holds it.
+#[cfg(feature = "studio")]
+fn svg_page(
+    document: &StudioDocument,
+    page: &str,
+    profile: usize,
+    record: Option<&std::collections::BTreeMap<String, String>>,
+    fill: templates::Options<'_>,
+) -> Result<Vec<u8>, StudioError> {
+    use mb_studio_render::backend::svg::{SvgSources, write_svg};
+    use mb_studio_render::scene::{SceneOptions, build_page};
+
+    let filled = match record {
+        None => None,
+        Some(record) => {
+            let filled = templates::materialize(document, record, fill)
+                .map_err(|error| v6::template_failure(&error, None))?;
+            Some(filled.document)
+        }
+    };
+    let drawn = filled.as_ref().unwrap_or(document);
+    let template = document
+        .pages
+        .iter()
+        .find(|candidate| candidate.id.as_str() == page);
+    STORE.with(|store| {
+        let store = store.borrow();
+        crate::text::with_engine(|engine| {
+            let options = SceneOptions {
+                dpi: None,
+                store: Some(&store),
+                text: Some(engine),
+            };
+            let scene = build_page(drawn, page, &drawn.outputs[profile], &options)
+                .map_err(|error| scene_error(&error, drawn))?;
+            let engine = engine.borrow();
+            let sources = SvgSources {
+                document: drawn,
+                store: Some(&store),
+                text: Some(&engine),
+                template,
+            };
+            write_svg(&scene, &sources)
+                .map(String::into_bytes)
+                .map_err(|error| svg_error(&error, drawn, scene_page(drawn, page)))
+        })
+    })
+}
+
+/// The index of the page whose id is `page`, which the scene found.
+#[cfg(feature = "studio")]
+fn scene_page(document: &StudioDocument, page: &str) -> Option<usize> {
+    document
+        .pages
+        .iter()
+        .position(|candidate| candidate.id.as_str() == page)
+}
+
+/// The pointer of an element, or of the data of the resource an image or a
+/// placed SVG element names.
+#[cfg(feature = "studio")]
+fn element_pointer(
+    document: &StudioDocument,
+    page: Option<usize>,
+    element: Option<usize>,
+    data: bool,
+) -> Option<String> {
+    let (page, element) = (page?, element?);
+    let resource = data
+        .then(|| match document.pages.get(page)?.elements.get(element)? {
+            mb_studio_render::model::Element::Image { resource, .. }
+            | mb_studio_render::model::Element::Svg { resource, .. } => document
+                .resources
+                .iter()
+                .position(|candidate| candidate.sha256 == *resource)
+                .map(|index| format!("/resources/{index}/dataBase64")),
+            _ => None,
+        })
+        .flatten();
+    resource.or_else(|| Some(format!("/pages/{page}/elements/{element}")))
+}
+
+/// A page's scene that cannot be built, for the SVG export, with the codes
+/// of the projection's refusals (`renderPage`): `request.invalid_json` for
+/// a page or profile the document lacks; `resource.missing` for an image's
+/// or a placed SVG's bytes that neither the store nor the document holds,
+/// at its data; `render.resource` for one that cannot be read;
+/// `render.too_large` for an image over 25 megapixels, a value past the
+/// scene's range, or a page past its limits; `render.barcode`, `render.qr`
+/// and `render.qr_too_small`, with its `dots`, for a code; the layout's
+/// code for a text frame that does not lay out (`measureText`'s);
+/// `render.unsupported` for an element the scene does not draw yet; and
+/// `document.invalid` for a reference to nothing or printable bounds
+/// outside the page, which validation refuses first. Each but the first
+/// has the element's pointer where the scene names one.
+#[cfg(feature = "studio")]
+fn scene_error(
+    error: &mb_studio_render::scene::SceneError,
+    document: &StudioDocument,
+) -> StudioError {
+    use mb_studio_render::scene::SceneErrorCode;
+
+    let at = |data: bool| element_pointer(document, error.page, error.element, data);
+    let (code, field) = match error.code {
+        SceneErrorCode::UnknownPage | SceneErrorCode::UnknownProfile => {
+            (ErrorCode::RequestInvalidJson, None)
+        }
+        SceneErrorCode::ResourceMissing => (ErrorCode::ResourceMissing, at(true)),
+        SceneErrorCode::Resource => (ErrorCode::RenderResource, at(false)),
+        SceneErrorCode::ImageTooLarge | SceneErrorCode::OutOfRange | SceneErrorCode::Limit => {
+            (ErrorCode::RenderTooLarge, at(false))
+        }
+        SceneErrorCode::Barcode => (ErrorCode::RenderBarcode, at(false)),
+        SceneErrorCode::Qr => (ErrorCode::RenderQr, at(false)),
+        SceneErrorCode::QrTooSmall => (ErrorCode::RenderQrTooSmall, at(false)),
+        SceneErrorCode::TextPending => (ErrorCode::RenderUnsupported, at(false)),
+        SceneErrorCode::Layout(layout) => (crate::text::layout_code(layout.code), at(false)),
+        _ => (ErrorCode::DocumentInvalid, at(false)),
+    };
+    StudioError::new(code, error.to_string()).with_details(ErrorDetails {
+        field,
+        dots: error.dots,
+        ..ErrorDetails::default()
+    })
+}
+
+/// A page's SVG that cannot be written: `resource.missing` for an image's
+/// or a face's bytes that neither the store, the document nor the text
+/// engine holds, at its data; `render.resource` for one that is not a PNG
+/// or a JPEG or cannot be read; `render.too_large` for a page that is no
+/// size, which the scene never builds.
+#[cfg(feature = "studio")]
+fn svg_error(
+    error: &mb_studio_render::backend::svg::SvgError,
+    document: &StudioDocument,
+    page: Option<usize>,
+) -> StudioError {
+    use mb_studio_render::backend::svg::SvgErrorCode;
+
+    let at = |data: bool| element_pointer(document, page, error.element, data);
+    let (code, field) = match error.code {
+        SvgErrorCode::ResourceMissing => (ErrorCode::ResourceMissing, at(true)),
+        SvgErrorCode::Resource => (ErrorCode::RenderResource, at(false)),
+        _ => (ErrorCode::RenderTooLarge, None),
+    };
+    StudioError::new(code, error.to_string()).with_details(ErrorDetails {
+        field,
+        ..ErrorDetails::default()
     })
 }
 

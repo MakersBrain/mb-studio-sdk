@@ -618,6 +618,22 @@ fn lay_out(
     })
 }
 
+/// `f` with the module's text engine, which the SVG export lays a page's
+/// text frames out with and draws their glyphs from (story E4-29).
+pub(crate) fn with_engine<R>(f: impl FnOnce(&RefCell<TextEngine>) -> R) -> R {
+    ENGINE.with(f)
+}
+
+/// The wire code of a refusal of the layout, as [`LAYOUT_ERRORS`] maps it,
+/// for a page's text frame that the SVG export lays out (story E4-29):
+/// `document.invalid` for a code without its row.
+pub(crate) fn layout_code(code: LayoutErrorCode) -> ErrorCode {
+    LAYOUT_ERRORS
+        .iter()
+        .find(|(layout_code, _, _)| *layout_code == code)
+        .map_or(ErrorCode::DocumentInvalid, |&(_, code, _)| code)
+}
+
 /// Drops from the module's engine each face whose resource the module's
 /// store no longer holds (`retainResources`, story E2-47): the engine's
 /// faces are copies of the store's bytes, outside its ceiling.
