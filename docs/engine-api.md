@@ -376,9 +376,7 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
     filled code's template expression from the document as stored in
     `data-mb-template`. A round page is not clipped to its trim, as today's
     export clips it: the bleed shows, as in the PDF, so that a design tool
-    keeps it. A text frame that mixes the bitmap face with an
-    outline face is refused with `layout.bitmap_pending` until story E4-51.
-    A scene that cannot be built is refused with the codes of the
+    keeps it. A scene that cannot be built is refused with the codes of the
     projection's refusals (`render.qr`, `render.qr_too_small` with `dots`,
     `render.barcode`, `resource.missing` at the resource's data,
     `render.resource`, `render.too_large`), a text frame's with the codes
@@ -1103,13 +1101,15 @@ copying either into objects (mb-studio's story E4-15). `metrics` is:
   the right by its slant, lies wholly outside the page's bleed box on dots,
   rounded outwards (`scene::bitmap`); the canvas may draw such cells off the
   page or leave them out too. The underlines stay. `tests/measure_text.rs`
-  draws the pieces so and holds every frame in the face of the converted
-  goldens to the dots of its scene's `BitmapText::rectangles`
-  (`the_bitmap_pieces_draw_the_dots_of_the_scene`), and frames the corpus
-  does not have: a right-aligned `x` 300 mm out at 2400 and 2364 dpi,
-  underlined and slanted runs at scales 3 and 2 in two paragraphs, and
-  frames with an inset that is not whole dots, whose content boxes it places
-  by the formula above
+  draws the pieces so and holds every frame with text in the face of the
+  converted goldens to the dots of its scene's `BitmapText::rectangles`
+  (`the_bitmap_pieces_draw_the_dots_of_the_scene`), the 3 that mix it with
+  an outline face among them since story E4-51, and frames the corpus does
+  not have: a right-aligned `x` 300 mm out at 2400 and 2364 dpi, a
+  bottom-aligned `x` 300 mm down at 2400 dpi, underlined and slanted runs
+  at scales 3 and 2 in two paragraphs, and frames with an inset that is not
+  whole dots, whose content boxes it places by the formula above, each in
+  the face alone and beside an outline face
   (`the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach`).
 
   The cells cross as bytes beside the JSON, as the table's clusters do
@@ -1178,15 +1178,16 @@ copying either into objects (mb-studio's story E4-15). `metrics` is:
   v5's rules (story E4-11), not by the text engine, so its `layouts` and
   `cached` are 0, and each character of a line is one cluster, one cell
   wide, in the same `Float64Array`; the character a line wraps at is in no
-  line, as in `lines`, and so in no cluster. A
-  story without runs in the face is one paragraph, as v5 lays it out:
-  every line reports paragraph 0, and a line feed is a cluster on the line
-  it falls on, flagged 2 (a space) in a frame that wraps, which breaks at
-  it as at a space, and 0 in a frame that does not, which draws it as an
-  empty cell; a tab is the same, and neither is a `control` piece. A story
-  with runs in the face has one paragraph per line feed, as above. Decision
-  21 of the E4 stories has story E4-51 start a paragraph at each line feed
-  of a story without runs, which brings it into line with this table.
+  line, as in `lines`, and so in no cluster. A story in the face has one
+  paragraph per line feed, with runs or without (decision 21 of the E4
+  stories, story E4-51), so a line feed is no cluster. A tab in a story
+  without runs is a cluster, flagged 2 (a space) in a frame that wraps,
+  which breaks at it as at a space, and 0 in a frame that does not, which
+  draws it as an empty cell; it is not a `control` piece. A story without
+  runs and without a line feed is laid out dot for dot as v5 lays it out.
+  A story that mixes the face with an outline face is laid out by the text
+  engine (story E4-51), each character in the face a cluster of its own on
+  whole dots.
 
 It rejects with:
 
@@ -1214,17 +1215,15 @@ It rejects with:
   font whose bytes the inline store lacks, `layout.font_unreadable` for
   bytes that are not a TrueType, OpenType, WOFF or WOFF2 face and
   `layout.font_too_large` for a WOFF or WOFF2 face that unwraps past the
-  50 MiB of a resource, each at `/fonts/<i>/source/resource`;
-  `layout.bitmap_pending` at `/fonts/<i>/source/builtin` for a story that
-  mixes the bitmap face with an outline face, which story E4-51 lays out
-  (story E4-11 lays out a story in the bitmap face alone, at `dpi`); and
+  50 MiB of a resource, each at `/fonts/<i>/source/resource`; and
   `layout.out_of_range` at `/scale` for a fixed scale outside 1 to 1000 on
-  a shrink-to-fit frame. The layout's other codes, `layout.unknown_font`,
-  `layout.story_runs`, `resource.hash_mismatch` and `layout.bitmap_no_dpi`,
-  are refused by the request's checks first, as validation refuses such a
-  document and a `builtin` font without `dpi` is refused above, and would
-  be `document.invalid`, the last at `/dpi` (`src/text.rs`,
-  `LAYOUT_ERRORS`).
+  a shrink-to-fit frame. A story in the bitmap face is laid out at `dpi`,
+  alone (story E4-11) or beside an outline face (story E4-51). The
+  layout's other codes, `layout.unknown_font`, `layout.story_runs`,
+  `resource.hash_mismatch` and `layout.bitmap_no_dpi`, are refused by the
+  request's checks first, as validation refuses such a document and a
+  `builtin` font without `dpi` is refused above, and would be
+  `document.invalid`, the last at `/dpi` (`src/text.rs`, `LAYOUT_ERRORS`).
 
 `fixtures/engine-errors.json` holds a case for each, its fonts put into the
 store first (a case's `puts`), and `fixtures/engine-text.json` what
@@ -1248,10 +1247,9 @@ to the `TextMetrics` that E4-10's `layouts.json` records, and each text
 frame of the converted goldens to what `layout_frame` gives the frame in
 its document, filled with its preview record: of their 40 text frames, the
 one in the corpus's stand-in face, which the layout reads since story
-E4-12, and the 36 in the bitmap face alone, which it lays out at the
-request's dpi since story E4-11, give their lines, and the 3 that mix the
-bitmap face with an outline face give `layout.bitmap_pending` until story
-E4-51.
+E4-12, the 36 in the bitmap face alone, which it lays out at the
+request's dpi since story E4-11, and the 3 that mix the bitmap face with an
+outline face, which it lays out since story E4-51, give their lines.
 
 The module keeps one text engine (`layout::TextEngine`) for its instance
 beside its store: the faces it has read, by the SHA-256 of their resource,
@@ -1401,7 +1399,7 @@ module. The codes:
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
 | export (E3-05) | `export.unsupported`: an `exportDocument` to `cut`, until E6b (`svg` until story E4-29); and the notice `export.font_outlined` (story E4-24), which an export returns beside its file and never throws ("The v6 outputs") |
-| text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), `layout.bitmap_pending` (`/fonts/<i>/source/builtin`), from `measureText` ("Synchronous calls on the inline host") |
+| text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), from `measureText` ("Synchronous calls on the inline host") |
 
 The materialization, zone batch and sheet codes are those the five structured
 functions returned before. Three sheet codes that no request could reach
@@ -1445,15 +1443,17 @@ call that needs it, so the call's outcome does not change.
 Story E3-06 added `print.too_large`, index 49 of the fixture's codes,
 story E3-05 `export.unsupported`, "This export format is not available
 yet.", index 50, and story E3-21 `render.unsupported`, index 51. Story
-E4-14 added the four codes of the text layout (story E4-09) that a valid
-`measureText` request can reach beside `resource.missing`, after it:
+E4-14 added the codes of the text layout (story E4-09) that a valid
+`measureText` request can reach beside `resource.missing`, after it. It
+added a fourth, `layout.bitmap_pending` at index 55, for a story that
+mixed the bitmap face with an outline face, which story E4-51 removed
+when it laid such a story out:
 
 | Index | Code | Message | `details.field` |
 | --- | --- | --- | --- |
 | 52 | `layout.font_unreadable` | A font of this text is not a TrueType, OpenType, WOFF or WOFF2 font. | `/fonts/<i>/source/resource` |
 | 53 | `layout.font_too_large` | A font of this text is larger than the label engine accepts. | `/fonts/<i>/source/resource` |
 | 54 | `layout.out_of_range` | The text's shrink-to-fit scale is out of range. | `/scale` |
-| 55 | `layout.bitmap_pending` | The label engine cannot lay out this text in the bitmap font yet. | `/fonts/<i>/source/builtin` |
 
 mb-studio's `STUDIO_ERROR_CODES` follows in the story that pins this
 release.

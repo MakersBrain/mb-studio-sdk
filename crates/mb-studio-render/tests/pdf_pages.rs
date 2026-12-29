@@ -16,7 +16,8 @@
 //!   `tests/scene_text.rs` holds the glyph runs' text to the stories'. Text
 //!   in the built-in bitmap face, a barcode's human-readable line included,
 //!   is drawn as dots (decision 19), not glyph runs, and gives no text until
-//!   story E4-52 (decision 24). `tests/pdf_text.rs` holds the rest of E4-24.
+//!   story E4-52 (decision 24), beside outline text in a mixed frame too
+//!   (story E4-51). `tests/pdf_text.rs` holds the rest of E4-24.
 //! - In the `groups` golden each translucent element is composited once
 //!   where they overlap, and a translucent shape's outline does not darken
 //!   its fill.
@@ -507,10 +508,11 @@ fn every_corpus_page_passes_qpdf_has_its_boxes_and_draws_as_its_scene() {
         pages, 25,
         "the corpus's 18 pages and the valid documents' 7"
     );
-    // The documents with text in outline faces today; story E4-51 adds the
-    // stories that mix the bitmap face with them.
+    // The documents with text in outline faces, `resources` in its frame
+    // that mixes them with the bitmap face (story E4-51).
     for name in [
         "text",
+        "resources",
         "leaflet-a5",
         "price-tags-batch",
         "sticker-print-and-cut",

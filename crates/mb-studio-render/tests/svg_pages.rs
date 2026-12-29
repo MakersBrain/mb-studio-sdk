@@ -20,6 +20,8 @@
 //!   own opacity is a `<g opacity>`.
 //! - The same scene gives the same bytes, each page's ids are its own, and
 //!   a page whose resources cannot be read is refused.
+//! - A frame that mixes the bitmap face with an outline face (story E4-51)
+//!   writes its cells' dots and its outline text, and nothing unsafe.
 //! - Where Inkscape is on `PATH`, it draws the pages as poppler draws the
 //!   PDF backend's (`svg_pages/inkscape.rs`, skipped without it unless
 //!   `MB_STUDIO_REQUIRE_INKSCAPE` is set; CI does not run it). Inkscape 1.4
@@ -1334,4 +1336,104 @@ fn the_same_scene_gives_the_same_bytes_and_a_page_that_cannot_be_drawn_is_refuse
         assert_eq!(page.matches(" id=\"").count(), page.matches(&own).count());
     }
     assert_ne!(prefix(&exotic), prefix(&svg));
+}
+
+/// Story E4-51 after story E4-29: a frame that mixes the bitmap face with
+/// an outline face writes an SVG that holds nothing unsafe, in which resvg
+/// fills every dot the scene's bitmap text lights and draws the outline
+/// text beside it. The PDF profile has no dpi: the cells are on decision
+/// 20's grid.
+#[test]
+fn a_frame_that_mixes_the_bitmap_face_with_an_outline_face_writes_its_cells_and_its_outlines() {
+    let face = fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/layout/fonts/dejavu-sans-400.ttf"
+    ))
+    .unwrap();
+    let value = json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "svg-mixed",
+        "title": "SVG mixed",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+        "resources": [resource(&face, "font/ttf")],
+        "fonts": [
+            {"id": "bm", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+             "source": {"builtin": "bitmap-8x8"}},
+            {"id": "dv", "family": "DejaVu Sans", "weight": 400, "style": "normal",
+             "source": {"resource": sha256_hex(&face)}},
+        ],
+        "stories": [{
+            "id": "s", "defaults": {"font": "dv", "size": 3000}, "text": "Mug CUP 350 tea",
+            "runs": [{"text": "Mug "}, {"text": "CUP 350", "font": "bm"}, {"text": " tea"}],
+        }],
+        "pages": [{"id": "p", "size": {"width": 40000, "height": 40000}, "elements": [{
+            "id": "t", "type": "text", "story": "s", "overflow": "word-wrap",
+            "transform": {"x": 5000, "y": 5000, "width": 30000, "height": 20000},
+        }]}]
+    });
+    let mixed = validate_value(value, Container::Flat, &DocumentLimits::default())
+        .unwrap_or_else(|errors| panic!("{errors:?}"));
+    let engine = RefCell::new(TextEngine::new());
+    let options = SceneOptions {
+        text: Some(&engine),
+        ..SceneOptions::default()
+    };
+    let scene = build_page_by_id(&mixed, "p", "o", &options).unwrap();
+    let mut runs = Vec::new();
+    let mut texts = Vec::new();
+    for item in &scene.items {
+        let Item::Group(group) = item else { continue };
+        for item in &group.items {
+            match item {
+                Item::GlyphRun(run) => runs.push(run.clone()),
+                Item::BitmapText(text) => texts.push(text.clone()),
+                _ => {}
+            }
+        }
+    }
+    runs.retain(|run| !run.text.trim().is_empty());
+    let words: Vec<&str> = runs.iter().map(|run| run.text.trim()).collect();
+    assert_eq!((words.as_slice(), texts.len()), (&["Mug", "tea"][..], 1));
+    let engine = engine.borrow();
+    let mut sources = SvgSources::new(&mixed);
+    sources.text = Some(&engine);
+    let svg = write_svg(&scene, &sources).unwrap();
+    safety::check(&svg).unwrap_or_else(|why| panic!("{why}: {svg}"));
+    // 40 pixels a millimetre: a dot at 300 dpi is more than three.
+    let scale = 0.04;
+    let side = (40000.0 * scale) as u32;
+    let drawn = render(&svg, side, side);
+    let dark = |x: f64, y: f64| {
+        let pixel = drawn
+            .pixel((x * scale) as u32, (y * scale) as u32)
+            .unwrap()
+            .demultiply();
+        pixel.red() < 128
+    };
+    let text = &texts[0];
+    let pitch = 25_400.0 / (25_400.0 / text.dot).round();
+    let rectangles = text.rectangles();
+    assert!(!rectangles.is_empty());
+    for rectangle in &rectangles {
+        let x = (rectangle.x as f64 + rectangle.width as f64 / 2.0) * pitch;
+        let y = (rectangle.y as f64 + rectangle.height as f64 / 2.0) * pitch;
+        assert!(dark(x, y), "{rectangle:?}");
+    }
+    // Each glyph run lights pixels in the box of its first glyph.
+    for run in &runs {
+        let glyph = &run.glyphs[0];
+        let lit = (0..30).any(|across| {
+            (0..30).any(|down| {
+                dark(
+                    glyph.x + run.size * f64::from(across) / 50.0,
+                    glyph.y - run.size * f64::from(down) / 40.0,
+                )
+            })
+        });
+        assert!(lit, "{}", run.text);
+    }
 }

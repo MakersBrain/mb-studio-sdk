@@ -11,19 +11,20 @@
 //!   document's preview record: of their 40 text frames, the one in the
 //!   corpus's stand-in face, which the layout reads since story E4-12, and
 //!   the 36 in the bitmap face alone, which it lays out on whole dots at the
-//!   request's dpi since story E4-11, give their lines, and the 3 that mix
-//!   the bitmap face with an outline face give `layout.bitmap_pending` until
-//!   story E4-51.
+//!   request's dpi since story E4-11, and the 3 that mix the bitmap face
+//!   with an outline face, its cells on whole dots since story E4-51, give
+//!   their lines.
 //! - Each piece in the bitmap face carries what its cells are drawn with
 //!   (decision 19 of the E4 stories): its dot, scale, advance, slant,
 //!   underline, its x and its line's baseline in whole dots, and where its
 //!   cells are in the bytes beside the JSON, each character's eight rows.
-//!   Drawn from its content box placed on dots, the pieces of every frame in
-//!   the face of the converted goldens light the dots of its scene's
-//!   `BitmapText::rectangles`, but for the 3 stories that mix faces, which
-//!   wait for story E4-51; so do the pieces of frames at 2400 and 2364 dpi
+//!   Drawn from its content box placed on dots, the pieces of every frame
+//!   with text in the face of the converted goldens light the dots of its
+//!   scene's `BitmapText::rectangles`, the 3 stories that mix faces among
+//!   them since story E4-51; so do the pieces of frames at 2400 and 2364 dpi
 //!   300 mm wide, of underlined and slanted runs at scales 2 and 3 in two
-//!   paragraphs, and of a frame with an inset.
+//!   paragraphs, and of a frame with an inset, in the face alone and beside
+//!   an outline face.
 //! - A character that the run's face lacks is a `missing` piece of its
 //!   own, and a control character a `control` piece; a ligature across two
 //!   runs is one piece; a line that wraps at a soft hyphen gives the hyphen
@@ -377,18 +378,18 @@ fn golden(path: &str) -> (StudioDocument, Value) {
 /// Acceptance: each text frame of the converted goldens gives through the
 /// request what `layout_frame` gives the frame in its document, filled with
 /// the document's preview record, at the request's dpi: its lines, as the
-/// frame in the corpus's stand-in face does since story E4-12 and the
-/// frames in the bitmap face alone since story E4-11, or the same refusal
-/// at the same font's source, as `layout.bitmap_pending` for a story that
-/// mixes the bitmap face with an outline face until story E4-51.
+/// frame in the corpus's stand-in face does since story E4-12, the frames
+/// in the bitmap face alone since story E4-11 and those that mix it with an
+/// outline face since story E4-51, or the same refusal at the same font's
+/// source.
 #[test]
 fn every_golden_text_frame_gives_the_native_lines() {
     let mut frames = 0;
     let mut laid_out = 0;
     // The frames laid out in the bitmap face alone, at the request's dpi.
     let mut bitmap = 0;
-    // The frames refused in the bitmap face and for an unreadable font.
-    let mut refused_by = [0; 2];
+    // The frames refused for an unreadable font.
+    let mut unreadable = 0;
     let mut entries: Vec<_> = fs::read_dir(workspace().join(CORPUS))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
@@ -491,9 +492,23 @@ fn every_golden_text_frame_gives_the_native_lines() {
                         check_pieces(&at, &metrics);
                         // Each piece in the bitmap face carries its cells,
                         // and no other piece does.
-                        let face = request.get("dpi").is_some();
+                        let in_face = |run: Option<u64>| {
+                            let story = &request["story"];
+                            let font = run
+                                .and_then(|run| story["runs"][run as usize]["font"].as_str())
+                                .or(story["defaults"]["font"].as_str());
+                            request["fonts"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .any(|candidate| {
+                                    candidate["id"].as_str() == font
+                                        && candidate["source"].get("builtin").is_some()
+                                })
+                        };
                         for line in metrics["lines"].as_array().unwrap() {
                             for piece in line["pieces"].as_array().unwrap() {
+                                let face = in_face(piece["run"].as_u64());
                                 assert_eq!(piece.get("bitmap").is_some(), face, "{at}");
                             }
                         }
@@ -510,7 +525,6 @@ fn every_golden_text_frame_gives_the_native_lines() {
                         let refused = refusal(&request);
                         assert_eq!(refused.code().as_str(), error.code.as_str(), "{at}");
                         let source = match refused.code() {
-                            ErrorCode::LayoutBitmapPending => "builtin",
                             ErrorCode::LayoutFontUnreadable => "resource",
                             other => panic!("{at}: {}", other.as_str()),
                         };
@@ -523,17 +537,7 @@ fn every_golden_text_frame_gives_the_native_lines() {
                             .unwrap();
                         let font = &filled.fonts[error.font.unwrap()];
                         assert_eq!(request["fonts"][index]["id"], font.id.as_str(), "{at}");
-                        // Only a story that mixes the bitmap face with an
-                        // outline face is pending (story E4-51).
-                        if source == "builtin" {
-                            let resource = request["fonts"]
-                                .as_array()
-                                .unwrap()
-                                .iter()
-                                .any(|font| font["source"].get("resource").is_some());
-                            assert!(resource, "{at}: the bitmap face alone is pending");
-                        }
-                        refused_by[usize::from(source == "resource")] += 1;
+                        unreadable += 1;
                     }
                 }
             }
@@ -541,7 +545,7 @@ fn every_golden_text_frame_gives_the_native_lines() {
     }
     eprintln!(
         "{frames} text frames: {laid_out} laid out, {bitmap} of them in the bitmap face, \
-         {refused_by:?} refused"
+         {unreadable} refused"
     );
     assert!(frames > 30, "{frames} text frames");
     assert!(
@@ -612,12 +616,15 @@ fn placed_on_dots(start: i64, length: u64, dpi: u16) -> (i64, i64) {
 }
 
 /// How far a bitmap piece's x or baseline in micrometres, read on the dots
-/// of `dpi` (`x * dpi / 25400`), may lie from its whole dots: the layout's
-/// `f32` lies 0.00063 dots from them in the frame 300 mm wide at 2400 dpi,
-/// the farthest of these frames, and within 0.00001 dots in the corpus.
-/// Divided by the dot rounded to nanometres instead, the x of that frame
-/// is 0.89 dots off, and rounds to the dot after its own.
-const WHOLE_DOTS: f64 = 0.001;
+/// of `dpi` (`x * dpi / 25400`), may lie from its whole dots: a tenth of a
+/// micrometre at 2400 dpi, within which the layout's `f32` keeps a box
+/// narrower than a metre. It lies 0.00063 dots from them for the x of the
+/// frame 300 mm wide at 2400 dpi, 0.0031 dots for the baseline of the frame
+/// 300 mm tall, the farthest of these frames, and within 0.00001 dots in
+/// the corpus. Divided by the dot rounded to nanometres instead, the x of
+/// the first is 0.89 dots off, and rounds to the dot after its own, as does
+/// the baseline of the second.
+const WHOLE_DOTS: f64 = 0.01;
 
 /// The dots that the pieces of `metrics`, a frame in the bitmap face laid
 /// out at `dpi`, draw, as the canvas draws them (story E4-37): each line's
@@ -642,7 +649,13 @@ fn piece_dots(
         }
     };
     for line in metrics["lines"].as_array().unwrap() {
-        for piece in line["pieces"].as_array().unwrap() {
+        // A piece in an outline face draws glyphs (story E4-51).
+        let in_face = line["pieces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|piece| piece.get("bitmap").is_some());
+        for piece in in_face {
             let bitmap = &piece["bitmap"];
             let whole = |micrometres: &Value, dots: &Value| {
                 let exact = micrometres.as_f64().unwrap() * f64::from(dpi) / 25_400.0;
@@ -702,7 +715,8 @@ fn piece_dots(
 struct Compared {
     /// The groups whose dots were compared.
     drawn: usize,
-    /// The frames that mix the bitmap face with an outline face.
+    /// The frames that mix the bitmap face with an outline face, compared
+    /// too (story E4-51).
     mixed: Vec<String>,
     /// The frames in the face that the scene draws no cells for.
     undrawn: Vec<String>,
@@ -719,12 +733,24 @@ struct Compared {
 /// pieces are drawn from the content box, which is the frame's box, the
 /// scene's clip, for a frame without an inset, and otherwise the content box
 /// placed by [`placed_on_dots`], the frame's box placed so being the clip.
+/// A frame that mixes the face with an outline face (story E4-51) is
+/// compared the same way, its pieces in the face alone drawing cells, its
+/// outline faces put into the module's store first.
 fn compare_with_scene(
     name: &str,
     document: &StudioDocument,
     value: &Value,
     compared: &mut Compared,
 ) {
+    for resource in value["resources"].as_array().into_iter().flatten() {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(resource["dataBase64"].as_str().unwrap())
+            .unwrap();
+        let sha256 = resource["sha256"].as_str().unwrap();
+        let media = resource["mediaType"].as_str().unwrap();
+        mb_studio_wasm::put_resource(sha256, media, bytes).unwrap();
+    }
     let record: Option<BTreeMap<String, String>> = value["data"].get("records").map(|records| {
         let index = value["data"]["previewRecord"].as_u64().unwrap_or(0) as usize;
         serde_json::from_value(records[index].clone()).unwrap()
@@ -762,7 +788,6 @@ fn compare_with_scene(
             }
             if !fonts.iter().all(builtin) {
                 compared.mixed.push(format!("{name} {}", element["story"]));
-                continue;
             }
             request["dpi"] = json!(dpi);
             if let Some(record) = &record {
@@ -827,7 +852,12 @@ fn compare_with_scene(
                     }
                 }
                 for line in metrics["lines"].as_array().unwrap() {
-                    for piece in line["pieces"].as_array().unwrap() {
+                    let in_face = line["pieces"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .filter(|piece| piece.get("bitmap").is_some());
+                    for piece in in_face {
                         let bitmap = &piece["bitmap"];
                         assert_eq!(bitmap["dot"].as_f64(), Some(first.dot), "{at}");
                         let scale = bitmap["scale"].as_u64().unwrap();
@@ -859,12 +889,12 @@ fn compare_with_scene(
 
 /// Decision 19's criterion for E4-14: for each frame in the bitmap face of
 /// the corpus, the dots drawn from its pieces are those of the scene's
-/// `BitmapText::rectangles` for it ([`compare_with_scene`]). The stories
+/// `BitmapText::rectangles` for it ([`compare_with_scene`]), the stories
 /// that mix the bitmap face with an outline face (`text`'s `runs` and
-/// `runs-shared-face`, `resources`' `shared-face`) are left out until story
-/// E4-51 lays them out, and so are the frames the scene draws no cells for:
-/// the hidden ones of `common` and `groups`, and the two of `groups` in
-/// zones below its page, whose cells cannot show on it.
+/// `runs-shared-face`, `resources`' `shared-face`) among them since story
+/// E4-51. The frames the scene draws no cells for are left out: the hidden
+/// ones of `common` and `groups`, and the two of `groups` in zones below
+/// its page, whose cells cannot show on it.
 #[test]
 fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
     let mut compared = Compared::default();
@@ -879,9 +909,10 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene() {
         compare_with_scene(&name, &document, &value, &mut compared);
     }
     // Every group with cells, those that `layout_bitmap.rs` holds to their
-    // scene's cells: 32 frames, `media-rectangle`'s `in-zone` drawn twice,
-    // by its zone and by the zone that clones it.
-    assert_eq!(compared.drawn, 33);
+    // scene's cells: 35 frames, `media-rectangle`'s `in-zone` drawn twice,
+    // by its zone and by the zone that clones it, the 3 that mix faces
+    // among them.
+    assert_eq!(compared.drawn, 36);
     assert_eq!(
         compared.mixed,
         [
@@ -911,7 +942,33 @@ fn bitmap_document(
     elements: Value,
     stories: Value,
 ) -> (StudioDocument, Value) {
-    let mut value = json_file(&format!("{CORPUS}/sdk-v5-text.mbs.json"));
+    corpus_document("sdk-v5-text", dpi, [width, height], elements, stories)
+}
+
+/// [`bitmap_document`] with the `text` golden's fonts: `bitmap-8x8` and the
+/// corpus's outline face, `font-demo`, whose resource it holds, for stories
+/// that mix the two (story E4-51).
+fn mixed_document(
+    dpi: u16,
+    width: u64,
+    height: u64,
+    elements: Value,
+    stories: Value,
+) -> (StudioDocument, Value) {
+    corpus_document("text", dpi, [width, height], elements, stories)
+}
+
+/// The golden `name` of the corpus with one page `size` micrometres, output
+/// at `dpi`, whose elements are `elements` and stories `stories`.
+fn corpus_document(
+    name: &str,
+    dpi: u16,
+    size: [u64; 2],
+    elements: Value,
+    stories: Value,
+) -> (StudioDocument, Value) {
+    let [width, height] = size;
+    let mut value = json_file(&format!("{CORPUS}/{name}.mbs.json"));
     value["outputs"][0]["dpi"] = json!(dpi);
     value["pages"][0]["size"] = json!({ "width": width, "height": height });
     value["pages"][0]["elements"] = elements;
@@ -938,12 +995,25 @@ fn bitmap_frame(id: &str, transform: [u64; 4], overflow: &str, inset: u64) -> Va
 /// whose piece's x is some 28,000 dots right of the content box's left
 /// edge, where the micrometres divided by the dot rounded to nanometres give
 /// the dot after it; underlined and slanted runs at scales 3 and 2 in two
-/// paragraphs, whose underlines are 3 and 2 dots thick; and frames with an
+/// paragraphs, whose underlines are 3 and 2 dots thick; frames with an
 /// inset that is not whole dots, at 203 and 1200 dpi, laid out in their
-/// content boxes.
+/// content boxes; and a bottom-aligned `x` some 300 mm down at 2400 dpi,
+/// whose baseline divided by the dot gives the dot after it (X04 of the
+/// review, [`low_baseline`]). Each again with its runs in the face beside
+/// the corpus's outline face (story E4-51).
 #[test]
 fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach() {
     let mut compared = Compared::default();
+    let (document, value) = bitmap_document(
+        2400,
+        30_000,
+        310_000,
+        json!([low_frame()]),
+        json!([{ "id": "low", "text": "x",
+            "defaults": { "font": "bitmap-8x8", "size": 2000 } }]),
+    );
+    compare_with_scene("low x at 2400 dpi", &document, &value, &mut compared);
+    low_baseline(&value, 2400);
     for (dpi, dots) in [(2400, 28_162), (2364, 27_737)] {
         let (document, value) = bitmap_document(
             dpi,
@@ -1007,12 +1077,142 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach(
             "defaults": { "font": "bitmap-8x8", "size": 1000, "underline": true } }]),
     );
     compare_with_scene("inset at 1200 dpi", &document, &value, &mut compared);
-    assert_eq!(compared.drawn, 5);
+    assert_eq!(compared.drawn, 6);
     assert!(compared.mixed.is_empty() && compared.undrawn.is_empty());
     assert!(
         compared.underlines.contains(&2) && compared.underlines.contains(&3),
         "{:?}",
         compared.underlines
+    );
+
+    // The same frames beside the corpus's outline face (story E4-51), its
+    // glyphs of `A` before each run in the bitmap face.
+    let mut compared = Compared::default();
+    let (document, value) = mixed_document(
+        2400,
+        30_000,
+        310_000,
+        json!([low_frame()]),
+        json!([{ "id": "low", "text": "A x",
+            "defaults": { "font": "font-demo", "size": 2000 },
+            "runs": [{ "text": "A " }, { "text": "x", "font": "bitmap-8x8" }] }]),
+    );
+    compare_with_scene(
+        "low x beside A at 2400 dpi",
+        &document,
+        &value,
+        &mut compared,
+    );
+    low_baseline(&value, 2400);
+    for dpi in [2400, 2364] {
+        let (document, value) = mixed_document(
+            dpi,
+            310_000,
+            30_000,
+            json!([bitmap_frame("far", [0, 0, 300_000, 20_000], "no-wrap", 0)]),
+            json!([{ "id": "far", "text": "AA x",
+                "defaults": { "font": "font-demo", "size": 2000, "align": "right" },
+                "runs": [{ "text": "AA " }, { "text": "x", "font": "bitmap-8x8" }] }]),
+        );
+        compare_with_scene(
+            &format!("far x beside A at {dpi} dpi"),
+            &document,
+            &value,
+            &mut compared,
+        );
+    }
+    let (document, value) = mixed_document(
+        203,
+        63_500,
+        33_900,
+        json!([
+            bitmap_frame("runs", [1250, 2500, 40_000, 20_000], "word-wrap", 0),
+            bitmap_frame("inset", [3027, 23_013, 30_013, 9000], "word-wrap", 1027),
+        ]),
+        json!([
+            { "id": "runs", "text": "A b\nA cd ef",
+              "defaults": { "font": "font-demo", "size": 2000, "lineHeight": 1200 },
+              "runs": [
+                  { "text": "A " },
+                  { "text": "b\n", "font": "bitmap-8x8", "size": 3000, "underline": true },
+                  { "text": "A " },
+                  { "text": "cd ef", "font": "bitmap-8x8", "italic": true, "underline": true },
+              ] },
+            { "id": "inset", "text": "A Mug caf\u{e9}",
+              "defaults": { "font": "font-demo", "size": 1500 },
+              "runs": [
+                  { "text": "A " },
+                  { "text": "Mug caf\u{e9}", "font": "bitmap-8x8", "underline": true },
+              ] },
+        ]),
+    );
+    compare_with_scene(
+        "runs and inset beside A at 203 dpi",
+        &document,
+        &value,
+        &mut compared,
+    );
+    let (document, value) = mixed_document(
+        1200,
+        43_213,
+        23_278,
+        json!([bitmap_frame(
+            "inset",
+            [14_028, 135, 3021, 21_221],
+            "auto-height",
+            1027
+        )]),
+        json!([{ "id": "inset", "text": "A x\nab",
+            "defaults": { "font": "font-demo", "size": 1000, "underline": true },
+            "runs": [{ "text": "A " }, { "text": "x\nab", "font": "bitmap-8x8" }] }]),
+    );
+    compare_with_scene(
+        "inset beside A at 1200 dpi",
+        &document,
+        &value,
+        &mut compared,
+    );
+    assert_eq!(compared.drawn, 6);
+    assert_eq!(compared.mixed.len(), 6, "{:?}", compared.mixed);
+    assert!(compared.undrawn.is_empty(), "{:?}", compared.undrawn);
+    assert!(
+        compared.underlines.contains(&2) && compared.underlines.contains(&3),
+        "{:?}",
+        compared.underlines
+    );
+}
+
+/// A bottom-aligned frame 300 mm tall, for [`low_baseline`].
+fn low_frame() -> Value {
+    let mut frame = bitmap_frame("low", [0, 0, 20_000, 300_000], "no-wrap", 0);
+    frame["verticalAlign"] = json!("bottom");
+    frame
+}
+
+/// X04 of the review of decision 19's change: the first line of the frame
+/// of `value` at `dpi` is so far down that its baseline's micrometres
+/// divided by the dot rounded to nanometres give another dot than they give
+/// at `dpi`, and its first piece in the bitmap face carries the second.
+fn low_baseline(value: &Value, dpi: u16) {
+    let elements = value["pages"][0]["elements"].as_array().unwrap();
+    let mut request = frame_request(value, elements, &elements[0]);
+    request["dpi"] = json!(dpi);
+    let metrics = measure(&request);
+    let line = &metrics["lines"][0];
+    let bitmap = line["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find_map(|piece| piece.get("bitmap"))
+        .expect("a piece in the bitmap face");
+    let micrometres = line["baseline"].as_f64().unwrap();
+    let at_dpi = (micrometres * f64::from(dpi) / 25_400.0).round();
+    let by_dot = (micrometres / bitmap["dot"].as_f64().unwrap()).round();
+    assert_ne!(at_dpi, by_dot, "{micrometres} µm");
+    assert_eq!(
+        bitmap["baseline"].as_f64(),
+        Some(at_dpi),
+        "{micrometres} µm"
     );
 }
 
@@ -1705,14 +1905,15 @@ fn the_table_clusters_cross_as_six_numbers_beside_the_json() {
             }
         }
     }
-    assert_eq!(tables, 4);
+    assert_eq!(tables, 5);
 }
 
 /// A story in the bitmap face, which story E4-11 lays out on whole dots
 /// outside the text engine, gives its table's clusters beside the JSON as
 /// six numbers each too: one a character of each line, each one cell wide,
-/// tiling the line, its line feed among them, flagged a space in a frame
-/// that wraps, and `layouts` and `cached` 0.
+/// tiling the line, a space flagged in a frame that wraps, and `layouts`
+/// and `cached` 0. Its line feed ends a paragraph, as an outline story's
+/// does (decision 21 of the E4 stories), and is no cluster.
 #[test]
 fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
     let request = bitmap_table_request();
@@ -1725,8 +1926,19 @@ fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
         (&json!(0), &json!(0))
     );
     let lines = table["lines"].as_array().unwrap();
-    assert_eq!(lines.len(), 2, "{metrics}");
-    assert!(lines.iter().all(|line| line["paragraph"] == 0), "{metrics}");
+    let spans: Vec<(&Value, &Value, &Value)> = lines
+        .iter()
+        .map(|line| (&line["paragraph"], &line["start"], &line["end"]))
+        .collect();
+    assert_eq!(
+        spans,
+        [
+            (&json!(0), &json!(0), &json!(1)),
+            (&json!(1), &json!(2), &json!(6)),
+            (&json!(1), &json!(7), &json!(9)),
+        ],
+        "{metrics}"
+    );
     let clusters = measured.clusters.unwrap();
     let (clusters, rest) = clusters.as_chunks::<TABLE_CLUSTER_STRIDE>();
     assert!(rest.is_empty());
@@ -1742,19 +1954,15 @@ fn a_bitmap_story_s_table_clusters_cross_as_numbers_too() {
             next += 1;
             assert_eq!((from, to, line), (start, start + 1.0, index as f64));
             assert_eq!((left, advance), (x, cell), "line {index}");
-            let space = matches!(text[start as usize], 0x20 | 0x0a);
+            let space = text[start as usize] == 0x20;
             assert_eq!(flags as u64 & 2 == 2, space, "line {index} at {start}");
             start = to;
             x = f64::from((left + advance) as f32);
         }
     }
     assert_eq!(next, clusters.len());
-    // The line feed is a cluster of the first line.
-    assert!(
-        clusters
-            .iter()
-            .any(|cluster| cluster[..3] == [1.0, 2.0, 0.0])
-    );
+    // The line feed is no cluster.
+    assert!(clusters.iter().all(|cluster| cluster[0] != 1.0));
 }
 
 /// Decision 19's amendment of E4-14: a piece in the bitmap face carries,
@@ -2042,6 +2250,10 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
         bitmap_runs_request(),
     ));
     calls.push((
+        "the editor's table of a story that mixes the bitmap face with an outline face".to_owned(),
+        mixed_table_request(face("f400")),
+    ));
+    calls.push((
         "the editor's table of a right-to-left word the face lacks".to_owned(),
         json!({
             "frame": frame_value("word-wrap", 30_000, 10_000),
@@ -2089,14 +2301,39 @@ fn bitmap_runs_request() -> Value {
 const BITMAP_TEXT: &str = "A\nB CD EF";
 
 /// A request for the editor's table of a story without runs in the bitmap
-/// face, at 203 dpi, in a frame six cells wide that wraps: its first line
-/// holds the line feed, a cluster there (story E4-11), and it wraps at the
-/// space before `EF`.
+/// face, at 203 dpi, in a frame six cells wide that wraps: its line feed
+/// ends its first paragraph, `A` (decision 21 of the E4 stories), and its
+/// second wraps at the space before `EF`, which is in neither line, as
+/// v5 wraps (story E4-11).
 fn bitmap_table_request() -> Value {
     json!({
-        "frame": frame_value("word-wrap", 7_000, 10_000),
+        "frame": frame_value("word-wrap", 6_000, 10_000),
         "story": story_value(BITMAP_TEXT, json!({ "font": "bitmap", "size": 1_000 }), Value::Null),
         "fonts": [bitmap_font()],
+        "dpi": 203,
+        "table": true,
+    })
+}
+
+/// A request for the editor's table of a story that mixes the bitmap face
+/// with an outline face (story E4-51), at 203 dpi, in a frame 24 mm wide
+/// that wraps, a line a paragraph: `Mug, ` in the outline face `outline`,
+/// `cup` italic in the bitmap face and ` tea`, then `EUR` and `12,50`
+/// underlined in the bitmap face, which a word joiner keeps beside it.
+fn mixed_table_request(outline: Value) -> Value {
+    json!({
+        "frame": frame_value("word-wrap", 24_000, 20_000),
+        "story": story_value(
+            "Mug, cup tea\nEUR12,50",
+            json!({ "size": 3_000 }),
+            json!([
+                { "text": "Mug, " },
+                { "text": "cup", "font": "bitmap", "italic": true },
+                { "text": " tea\nEUR" },
+                { "text": "12,50", "font": "bitmap", "underline": true },
+            ]),
+        ),
+        "fonts": [outline, bitmap_font()],
         "dpi": 203,
         "table": true,
     })

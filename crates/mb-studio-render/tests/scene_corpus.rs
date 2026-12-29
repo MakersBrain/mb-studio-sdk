@@ -493,6 +493,46 @@ mod against_v5 {
         assert_eq!(dots_changed, [("common", 480), ("elements", 1628)]);
     }
 
+    /// Decision 21's criterion for story E4-51: every frame in the bitmap
+    /// face whose text has no line feed gives the items story E4-11 gives
+    /// it, the dots v5 prints, in every overflow mode. Each golden's text in
+    /// the face is drawn as above with every such frame set to each mode;
+    /// a story without runs that has a line feed, which decision 21 lays out
+    /// one paragraph per line feed, is hidden.
+    #[test]
+    fn every_corpus_text_without_a_line_feed_prints_v5_s_dots_in_every_overflow_mode() {
+        let mut checked = 0;
+        for named in goldens() {
+            for overflow in [
+                "no-wrap",
+                "word-wrap",
+                "clip",
+                "shrink-to-fit",
+                "auto-height",
+            ] {
+                let document = text::against_v5::with_overflow(&named.document, overflow);
+                for page in &document.pages {
+                    let page = page.id.as_str();
+                    let profile = profile_for(&document, page);
+                    let (dots, scene, _) = text::against_v5::differences(&document, page, profile);
+                    if text::bitmap_texts(&scene).is_empty() {
+                        continue;
+                    }
+                    assert!(
+                        dots.is_empty(),
+                        "{} {page} {overflow}: {} dots differ, first {:?}",
+                        named.name,
+                        dots.len(),
+                        &dots[..dots.len().min(5)]
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        // The 14 goldens of the test above, in each of the 5 modes.
+        assert_eq!(checked, 14 * 5);
+    }
+
     /// Story E4-11: the text of every golden in the bitmap face, upright and
     /// alone on its page, drawn from its scene over the blank page v5
     /// prints, gives the dots v5 prints for it, in its greys, at its

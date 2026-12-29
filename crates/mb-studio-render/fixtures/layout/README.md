@@ -22,6 +22,11 @@ with the MakersBrain fork of parley.
   `.woff2` are the same face wrapped by fontTools (`--flavor`);
 - `dejavu-sans-no-hyphens.ttf`: the same without U+002D, so a soft hyphen
   draws nothing, and Greek is missing;
+- `dejavu-sans-no-space.ttf`: the Book face with only `0` to `9`, `A` to
+  `Z`, `a` to `z`, U+002C, U+002E and U+003B: without a space, a word
+  joiner (U+2060) or a left-to-right mark (U+200E), so that it shapes the
+  word joiner and the mark that story E4-51's layout adds into the
+  character beside them (`tests/layout_mixed.rs`);
 - `dejavu-sans-collection.ttc`: a font collection of
   `dejavu-sans-no-u2010.ttf` and of the Book face with only the space and
   `A` to `Z`, so that a capital is missing from the first face alone

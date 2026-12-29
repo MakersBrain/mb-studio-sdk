@@ -3,7 +3,9 @@
 //! bitmap face" in the module documentation of [`scene`](super)): a text
 //! frame whose every run is in `bitmap-8x8`, laid out on whole dots as v5
 //! lays it out (`bitmap.rs`), as [`BitmapText`] items: the scene's dots, or
-//! in a scene without a dpi those of decision 20's.
+//! in a scene without a dpi those of decision 20's. [`Cells`] holds what
+//! the cells of a frame that mixes the face with an outline face are drawn
+//! on, the same way (story E4-51).
 
 use super::SceneErrorCode;
 use super::code::{Dots, Placed, on_dots, placement};
@@ -155,6 +157,105 @@ pub(super) fn text(
         }
     }
     Ok(texts.into_iter().map(Item::BitmapText).collect())
+}
+
+/// What the cells of a text frame that mixes the bitmap face with an
+/// outline face are drawn on (story E4-51), as [`text`] draws a frame all
+/// in the face: its content box on dots, which its layout's cells count
+/// from, the frame's box on dots, which clips them (decision 22), and the
+/// page, which refuses a cell larger than itself and shows only some.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+pub(super) struct Cells {
+    /// One dot, as each item holds it.
+    dot: f64,
+    /// The content box on dots.
+    pub(super) content: Dots,
+    clip: DotClip,
+    canvas: u128,
+    shown: Shown,
+}
+
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+impl Cells {
+    /// What `frame`, whose box clips its cells where `clips`, draws its
+    /// cells on, on `page` at `dpi`.
+    pub(super) fn new(
+        frame: &Placed,
+        content: &Placed,
+        clips: bool,
+        page: &Page,
+        dpi: u16,
+    ) -> Result<Self, SceneErrorCode> {
+        let content_dots = placement(content, dpi);
+        let length = |micrometres: u64| {
+            u128::try_from(bitmap::dots(
+                i64::try_from(micrometres).unwrap_or(i64::MAX),
+                dpi,
+            ))
+            .unwrap_or(0)
+        };
+        let edges = placement(frame, dpi);
+        Ok(Self {
+            dot: on_dots(1, dpi).ok_or(SceneErrorCode::OutOfRange)?,
+            shown: shown(page, dpi, &content_dots, content.turned),
+            content: content_dots,
+            clip: DotClip {
+                x: edges.x,
+                y: edges.y,
+                width: edges.width,
+                height: clips.then_some(edges.height),
+            },
+            canvas: length(page.width).saturating_mul(length(page.height)),
+        })
+    }
+
+    /// The item that draws `cells`, which light a dot, and `rules`, at
+    /// `scale` and `slant`, in `colour` at `alpha`: only the cells that can
+    /// show on the page; `None` when nothing is left.
+    ///
+    /// # Errors
+    ///
+    /// [`SceneErrorCode::Limit`] when a cell has more dots than the page, as
+    /// [`text`] refuses it.
+    pub(super) fn item(
+        &self,
+        cells: Vec<BitmapCell>,
+        rules: Vec<DotRect>,
+        scale: u32,
+        slant: u16,
+        colour: Colour,
+        alpha: u16,
+    ) -> Result<Option<BitmapText>, SceneErrorCode> {
+        let side = bitmap::GLYPH.saturating_mul(i64::from(scale));
+        let square = u128::try_from(side).unwrap_or(0).saturating_pow(2);
+        if !cells.is_empty() && square > self.canvas {
+            return Err(SceneErrorCode::Limit);
+        }
+        let reach = side.saturating_add(side.saturating_mul(i64::from(slant)) / 1000);
+        let shown = &self.shown;
+        let cells: Vec<BitmapCell> = cells
+            .into_iter()
+            .filter(|cell| {
+                cell.x < shown.right
+                    && cell.x.saturating_add(reach) > shown.left
+                    && cell.y < shown.bottom
+                    && cell.y.saturating_add(side) > shown.top
+            })
+            .collect();
+        if cells.is_empty() && rules.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(BitmapText {
+            dot: self.dot,
+            scale,
+            colour,
+            slant,
+            cells,
+            rules,
+            clip: Some(self.clip),
+            alpha,
+        }))
+    }
 }
 
 /// The dots a page shows, from `left` and `top` to `right` and `bottom`, the

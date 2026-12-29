@@ -17,7 +17,8 @@
 //! - `planSheetV6` gives the plan of the v5 `planSheet` for the same layout,
 //!   but the layout's id.
 //! - An SVG export (story E4-29) is the SVG the crate writes for the page's
-//!   scene.
+//!   scene, a frame that mixes the bitmap face with an outline face
+//!   included (story E4-51).
 //!
 //! `calls` of `fixtures/engine-outputs.json` record the SHA-256 of what each
 //! of a few calls returns natively, and an export's notices (story E4-24),
@@ -639,6 +640,55 @@ fn plan_sheet_v6_gives_the_v5_plan() {
         code(mb_studio_wasm::plan_sheet_v6_json(&small.to_string())),
         "sheet.label_size_mismatch"
     );
+}
+
+/// Story E4-51 after story E4-29: the SVG export of the `text` golden,
+/// whose `runs` frame mixes the bitmap face with an outline face, through
+/// its thermal profile, is the crate's SVG of the page's scene, in which
+/// that frame draws both its glyph runs and its cells.
+#[test]
+fn an_svg_export_draws_a_frame_that_mixes_the_bitmap_face_with_an_outline_face() {
+    use mb_studio_render::backend::svg::{SvgSources, write_svg};
+    use mb_studio_render::layout::TextEngine;
+    use mb_studio_render::model::{Container, DocumentLimits, validate_value};
+    use mb_studio_render::scene::{Item, SceneOptions, build_page_by_id};
+    use std::cell::RefCell;
+
+    let path = format!("{CORPUS}/text.mbs.json");
+    let svg = String::from_utf8(export(
+        &read(&path),
+        &json!({ "format": "svg", "profile": "thermal" }),
+    ))
+    .unwrap();
+    let value = json_file(&path);
+    let index = value["pages"][0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|element| element["id"] == "runs")
+        .unwrap();
+    let document = validate_value(value, Container::Flat, &DocumentLimits::default()).unwrap();
+    let engine = RefCell::new(TextEngine::new());
+    let options = SceneOptions {
+        text: Some(&engine),
+        ..SceneOptions::default()
+    };
+    let scene = build_page_by_id(&document, "page-1", "thermal", &options).unwrap();
+    let mixed = scene
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Group(group) if group.element == Some(index) => Some(group),
+            _ => None,
+        })
+        .flat_map(|group| &group.items)
+        .collect::<Vec<_>>();
+    assert!(mixed.iter().any(|item| matches!(item, Item::GlyphRun(_))));
+    assert!(mixed.iter().any(|item| matches!(item, Item::BitmapText(_))));
+    let engine = engine.borrow();
+    let mut sources = SvgSources::new(&document);
+    sources.text = Some(&engine);
+    assert_eq!(svg, write_svg(&scene, &sources).unwrap());
 }
 
 /// Story E4-29, task 5: `svg` is no longer refused. An SVG export of one
