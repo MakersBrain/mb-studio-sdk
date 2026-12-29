@@ -154,9 +154,8 @@ built-in bitmap face is drawn as `BitmapText` cells on the scene's dots,
 whose `rectangles` are the dots v5 prints for it (story E4-11); in a scene
 without a dpi, on the dots of the document's default profile, else its
 first thermal profile, else 300 dpi (decision 20 of the E4 stories). The
-module
-documentation says how a page becomes a scene and what it does not draw
-yet. `fixtures/scene/` holds the scenes of the converted goldens
+module documentation says how a page becomes a scene and what it does not
+draw yet. `fixtures/scene/` holds the scenes of the converted goldens
 (`corpus`), of `fixtures/v6/valid` (`valid`) and of the shape sampler,
 `fixtures/v6/sampler` (`sampler`), which `tests/scene_corpus.rs`,
 `tests/scene.rs` and `tests/scene_shapes.rs` compare; `UPDATE_SCENES=1`
