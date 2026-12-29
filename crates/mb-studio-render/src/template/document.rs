@@ -242,18 +242,75 @@ fn resolve(
     options: Options<'_>,
     budget: &mut Budget,
 ) -> Result<BTreeMap<String, String>, MaterializeError> {
+    let columns = document.data.iter().flat_map(|data| &data.derived);
+    resolve_columns(
+        columns.map(|column| (column.name.as_str(), column.expression.as_str())),
+        record,
+        options,
+        budget,
+    )
+}
+
+/// `record` with `columns`, each a name and an expression, computed in
+/// order and written over any field of the same name, as [`resolve`]
+/// computes a document's.
+fn resolve_columns<'c>(
+    columns: impl Iterator<Item = (&'c str, &'c str)>,
+    record: &BTreeMap<String, String>,
+    options: Options<'_>,
+    budget: &mut Budget,
+) -> Result<BTreeMap<String, String>, MaterializeError> {
     let mut resolved = record.clone();
-    let Some(data) = &document.data else {
-        return Ok(resolved);
-    };
-    for (index, column) in data.derived.iter().enumerate() {
+    for (index, (name, expression)) in columns.enumerate() {
         let at = |source| MaterializeError::Derived { index, source };
-        let value = evaluate_with_context(column.expression.as_str(), context(&resolved, options))
-            .map_err(at)?;
+        let value = evaluate_with_context(expression, context(&resolved, options)).map_err(at)?;
         budget.spend(value.len()).map_err(at)?;
-        resolved.insert(column.name.as_str().to_owned(), value);
+        resolved.insert(name.to_owned(), value);
     }
     Ok(resolved)
+}
+
+/// `record` with the derived columns `derived` computed in order, as
+/// [`resolve_record`] computes a document's `data.derived`: for a caller
+/// that holds the columns without their document, such as the engine's
+/// `measureText`, which lays out one text frame's story (story E4-14).
+///
+/// # Errors
+///
+/// [`MaterializeError::Derived`], with the column's index in `derived`, for
+/// the first column that does not evaluate.
+pub fn resolve_derived(
+    derived: &[DerivedColumn],
+    record: &BTreeMap<String, String>,
+    options: Options<'_>,
+) -> Result<BTreeMap<String, String>, MaterializeError> {
+    resolve_columns(
+        derived
+            .iter()
+            .map(|column| (column.name.as_str(), column.expression.as_str())),
+        record,
+        options,
+        &mut Budget(0),
+    )
+}
+
+/// `story` filled with `record`, as [`materialize`] fills the story of a
+/// text frame: every expression of its text replaced by its value, its runs
+/// merged and normalised, its paragraph settings following their
+/// paragraphs. `record` is the one [`resolve_derived`] or [`resolve_record`]
+/// gives, its derived columns computed. The engine's `measureText` lays out
+/// one story filled so (story E4-14).
+///
+/// # Errors
+///
+/// The story's [`TemplateError`], as [`materialize`] gives it in
+/// [`MaterializeError::Element`].
+pub fn fill_story(
+    story: &Story,
+    record: &BTreeMap<String, String>,
+    options: Options<'_>,
+) -> Result<Story, TemplateError> {
+    fill(story, record, options, &mut Budget(0))
 }
 
 /// A copy of `document` filled with `record`, after its derived columns are
@@ -322,7 +379,7 @@ pub fn materialize(
                         continue;
                     };
                     copy.stories[index] =
-                        fill_story(&document.stories[index], &record, options, &mut budget)
+                        fill(&document.stories[index], &record, options, &mut budget)
                             .map_err(at)?;
                 }
                 Element::Barcode { data, .. } | Element::QrCode { data, .. } => {
@@ -343,7 +400,7 @@ pub fn materialize(
 }
 
 /// `source` filled with `record`: `mergeText`, then [`fill_paragraphs`].
-fn fill_story(
+fn fill(
     source: &Story,
     record: &BTreeMap<String, String>,
     options: Options<'_>,
@@ -784,6 +841,57 @@ mod tests {
             .collect()
     }
 
+    /// A story filled with `fill_story` after `resolve_derived` is the one
+    /// `materialize` fills in its document, and a column that does not
+    /// evaluate gives its index.
+    #[test]
+    fn a_story_fills_without_its_document() {
+        let mut source = story("s", "{{name}}: {{total}}\n{{@date}}");
+        source["runs"] =
+            json!([{ "text": "{{name}}: " }, { "text": "{{total}}\n{{@date}}", "size": 3000 }]);
+        let data = json!({
+            "fields": [{ "key": "name" }, { "key": "price" }],
+            "derived": [
+                { "name": "net", "expression": "{{price | number:2}}" },
+                { "name": "total", "expression": "{{net}} EUR" },
+            ],
+            "records": [{ "name": "Mug", "price": "12.5" }],
+        });
+        let document = document(with(json!([frame("s")]), json!([source]), Some(data)));
+        let fields = record(&[("name", "Mug"), ("price", "12.5")]);
+        let options = Options {
+            locale: "fr",
+            current_date: "2026-12-29",
+        };
+        let filled = materialize(&document, &fields, options).unwrap().document;
+        let columns: Vec<DerivedColumn> = document
+            .data
+            .as_ref()
+            .unwrap()
+            .derived
+            .iter()
+            .map(|column| DerivedColumn {
+                name: column.name.as_str().to_owned(),
+                expression: column.expression.as_str().to_owned(),
+            })
+            .collect();
+        let resolved = resolve_derived(&columns, &fields, options).unwrap();
+        assert_eq!(
+            resolved,
+            resolve_record(&document, &fields, options).unwrap()
+        );
+        let story = fill_story(&document.stories[0], &resolved, options).unwrap();
+        assert_eq!(story, filled.stories[0]);
+        let broken = [DerivedColumn {
+            name: "x".to_owned(),
+            expression: "{{missing}}".to_owned(),
+        }];
+        assert!(matches!(
+            resolve_derived(&broken, &fields, options),
+            Err(MaterializeError::Derived { index: 0, .. })
+        ));
+    }
+
     #[test]
     fn run_settings_are_the_schema_char_style() {
         // `normalize_runs` compares and clears these six settings; a seventh
@@ -999,19 +1107,19 @@ mod tests {
         let spent = 9 + 10 * entry;
         let story = &source.stories[0];
         let mut budget = Budget(MAX_OUTPUT_BYTES - spent);
-        let filled = fill_story(story, &fields, Options::default(), &mut budget).unwrap();
+        let filled = fill(story, &fields, Options::default(), &mut budget).unwrap();
         assert_eq!(filled.paragraphs.len(), 10);
         assert_eq!(budget.0, MAX_OUTPUT_BYTES);
         let mut budget = Budget(MAX_OUTPUT_BYTES - spent + 1);
         assert_eq!(
-            fill_story(story, &fields, Options::default(), &mut budget),
+            fill(story, &fields, Options::default(), &mut budget),
             Err(TemplateError::Limit)
         );
         // The text alone fits: the settings are what goes past the limit.
         let mut budget = Budget(MAX_OUTPUT_BYTES - 9);
         let mut bare = story.clone();
         bare.paragraphs.clear();
-        assert!(fill_story(&bare, &fields, Options::default(), &mut budget).is_ok());
+        assert!(fill(&bare, &fields, Options::default(), &mut budget).is_ok());
     }
 
     #[test]

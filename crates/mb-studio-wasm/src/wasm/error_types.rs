@@ -82,7 +82,11 @@ export type StudioErrorCode =
     | "resource.store_full"
     | "print.too_large"
     | "export.unsupported"
-    | "render.unsupported";
+    | "render.unsupported"
+    | "layout.font_unreadable"
+    | "layout.font_too_large"
+    | "layout.out_of_range"
+    | "layout.bitmap_pending";
 
 /**
  * What every export that can fail throws: a plain object of version 1, a dotted lower-case code of

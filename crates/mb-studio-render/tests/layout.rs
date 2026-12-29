@@ -20,7 +20,7 @@ use mb_studio_render::layout::{
     Align, ClusterFlags, FontSources, Hyphen, LayoutErrorCode, LayoutRequest, LineEnd,
     ParagraphLayout, StoryLayout, TextEngine,
 };
-use mb_studio_render::model::{Font, Resource, Story};
+use mb_studio_render::model::{Font, FontSource, Resource, Story};
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use serde_json::{Value, json};
 
@@ -1604,4 +1604,51 @@ fn errors_name_their_code_font_and_run() {
     ] {
         assert!(code.as_str().contains('.') && code.message().ends_with('.'));
     }
+}
+
+/// `retain_faces` drops the faces of the resources it does not keep, and
+/// what the engine refused of them; the faces it keeps lay out as before in
+/// the new font collection, and a dropped face is read again, laying out as
+/// it did.
+#[test]
+fn a_face_dropped_from_the_engine_is_read_again() {
+    let fonts = Fonts::dejavu();
+    let bold = story(
+        json!({ "font": "f1" }),
+        "Speckled stoneware mug",
+        Value::Null,
+        Value::Null,
+    );
+    let book = story(
+        json!({}),
+        "Speckled stoneware mug",
+        Value::Null,
+        Value::Null,
+    );
+    let mut engine = TextEngine::new();
+    let book_first = lay_out(&mut engine, &fonts.request(&book, 30_000.0));
+    let bold_first = lay_out(&mut engine, &fonts.request(&bold, 30_000.0));
+    assert_eq!(engine.faces(), 2);
+    let FontSource::Resource(kept) = &fonts.fonts[1].source else {
+        panic!("a resource");
+    };
+    let kept = kept.as_str().to_owned();
+    assert_eq!(engine.retain_faces(|sha256| sha256 == kept), 1);
+    assert_eq!(engine.faces(), 1);
+    assert_eq!(engine.retain_faces(|sha256| sha256 == kept), 0);
+    engine.clear_cache();
+    let paragraphs = |layout: &StoryLayout| -> Vec<ParagraphLayout> {
+        layout
+            .paragraphs
+            .iter()
+            .map(|paragraph| (*paragraph.layout).clone())
+            .collect()
+    };
+    let bold_again = lay_out(&mut engine, &fonts.request(&bold, 30_000.0));
+    assert_eq!(paragraphs(&bold_again), paragraphs(&bold_first));
+    let book_again = lay_out(&mut engine, &fonts.request(&book, 30_000.0));
+    assert_eq!(paragraphs(&book_again), paragraphs(&book_first));
+    assert_eq!(engine.faces(), 2);
+    assert_eq!(engine.retain_faces(|_| false), 2);
+    assert_eq!(engine.faces(), 0);
 }

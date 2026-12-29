@@ -38,21 +38,22 @@
 //!   line's text being its largest size tall and centred in its line box.
 //!   Without a line height that is the story's height; with one, the
 //!   story's height less the half-leading above its first line and below
-//!   its last. One line fits when its largest size is as short as the box,
-//!   as v5 fits a text without runs (`v5/render.rs`, `text_embedded`) and
-//!   the canvas fits every text (`text-fit.ts`, `fittedFontSize` and
-//!   `runsFit`); v5's text with runs fits whole line boxes (`runs.rs`), so
-//!   such a frame bound by its height takes the canvas's size, larger than
-//!   v5 printed it. The scale's layouts are measured, not read back, and
-//!   only the scale found is read back; a failing layout stops at its first
-//!   paragraph that does not fit, and the engine keeps what each layout
-//!   measured, in a cache of its own beside the paragraph cache, so laying
-//!   the frame out again lays out nothing. When the story does not fit at 1
-//!   permille it is laid out there, and drops its lines as above.
-//!   [`FrameContext::scale`] lays a shrink-to-fit frame out at a scale the
-//!   caller gives instead, in one layout: the editor's fallback for a frame
-//!   whose search misses the keystroke budget, such as a story of many
-//!   paragraphs (mb-studio's E4-40 record).
+//!   its last (at a line height of 1000 or more; below it, the lowest bottom
+//!   of any line's text). One line fits when its largest size is as short as
+//!   the box, as v5 fits a text without runs (`v5/render.rs`,
+//!   `text_embedded`) and the canvas fits every text (`text-fit.ts`,
+//!   `fittedFontSize` and `runsFit`); v5's text with runs fits whole line
+//!   boxes (`runs.rs`), so such a frame bound by its height takes the
+//!   canvas's size, larger than v5 printed it. The scale's layouts are
+//!   measured, not read back, and only the scale found is read back; a
+//!   failing layout stops at its first paragraph that does not fit, and the
+//!   engine keeps what each layout measured, in a cache of its own beside
+//!   the paragraph cache, so laying the frame out again lays out nothing.
+//!   When the story does not fit at 1 permille it is laid out there, and
+//!   drops its lines as above. [`FrameContext::scale`] lays a shrink-to-fit
+//!   frame out at a scale the caller gives instead, in one layout: the
+//!   editor's fallback for a frame whose search misses the keystroke budget,
+//!   such as a story of many paragraphs (mb-studio's E4-40 record).
 //! - **Overflow.** [`FrameLayout::overflows`] is true when a line is
 //!   dropped, when the story is shrunk, or when a frame that clips keeps a
 //!   line wider than its content box, which the clip cuts.
@@ -78,7 +79,9 @@ use super::cache::{Cached, Key};
 use super::error::{LayoutError, LayoutErrorCode};
 use super::paragraph::{self, Built, Fit, Frame};
 use super::story::{self, Paragraph, ResolvedRun};
-use super::types::{Line, ParagraphLayout, PlacedParagraph, StoryLayout, TextRange};
+use super::types::{
+    Hyphen, Line, LineEnd, ParagraphLayout, PlacedParagraph, StoryLayout, TextRange,
+};
 use super::{FontSources, LayoutRequest, TextEngine, key, place};
 use crate::bitmap::frame::{StoryFaces, story_faces};
 use crate::model::generated::{ElementOverflow, ElementVerticalAlign};
@@ -296,8 +299,59 @@ impl FrameLayout {
         self.top + paragraph.top + line.baseline
     }
 
+    /// The editor's table of the lines the frame keeps and their clusters
+    /// (story E4-14 task 6).
+    #[must_use]
+    pub fn table(&self) -> TextTable {
+        let mut table = TextTable {
+            lines: Vec::new(),
+            clusters: Vec::new(),
+        };
+        let lines = self
+            .story
+            .paragraphs
+            .iter()
+            .enumerate()
+            .flat_map(|(index, paragraph)| {
+                paragraph
+                    .layout
+                    .lines
+                    .iter()
+                    .map(move |line| (index, paragraph, line))
+            })
+            .take(self.kept);
+        for (paragraph_index, paragraph, line) in lines {
+            let index = table.lines.len();
+            let top = self.top + paragraph.top;
+            table.lines.push(TableLine {
+                text: line.text.offset_by(paragraph.start),
+                top: top + line.top,
+                height: line.height,
+                baseline: top + line.baseline,
+                x: line.x,
+                width: line.width,
+                paragraph: paragraph_index,
+            });
+            let clusters = line.clusters.start as usize..line.clusters.end as usize;
+            table
+                .clusters
+                .extend(
+                    paragraph.layout.clusters[clusters]
+                        .iter()
+                        .map(|cluster| TableCluster {
+                            text: cluster.text.offset_by(paragraph.start),
+                            line: index,
+                            x: cluster.x,
+                            advance: cluster.advance,
+                            flags: cluster.flags,
+                        }),
+                );
+        }
+        table
+    }
+
     /// The frame's layout as `TextMetrics` gives it to the editor (mb-studio's
-    /// `engine.ts`; story E4-14 adds each line's pieces).
+    /// `engine.ts`), each line with its pieces (story E4-14).
     #[must_use]
     pub fn metrics(&self) -> TextMetrics {
         TextMetrics {
@@ -307,6 +361,7 @@ impl FrameLayout {
                     text: line.text.offset_by(paragraph.start),
                     baseline: self.baseline(paragraph, line),
                     width: line.width,
+                    pieces: pieces(paragraph, line),
                 })
                 .collect(),
             height: self.height,
@@ -314,6 +369,30 @@ impl FrameLayout {
             scale: self.scale,
         }
     }
+}
+
+/// The pieces of `line`, of `paragraph`, as [`TextLine::pieces`] gives them.
+fn pieces(paragraph: &PlacedParagraph, line: &Line) -> Vec<TextPiece> {
+    let hyphen = match line.end {
+        LineEnd::SoftHyphen(hyphen) => Some(hyphen),
+        _ => None,
+    };
+    paragraph
+        .layout
+        .pieces(line)
+        .map(|piece| TextPiece {
+            text: piece.text.offset_by(paragraph.start),
+            x: piece.x,
+            width: piece.width,
+            run: paragraph.run(piece.span),
+            word_spacing: line.word_spacing,
+            // The soft hyphen the line wraps at is its last character, and
+            // the hyphen it draws belongs to its cluster.
+            hyphen: hyphen.filter(|_| piece.text.end == line.text.end),
+            missing: piece.missing,
+            control: piece.control,
+        })
+        .collect()
 }
 
 /// A frame's layout as the editor reads it: mb-studio's `TextMetrics`
@@ -340,6 +419,113 @@ pub struct TextLine {
     pub baseline: f32,
     /// Its width in the box ([`Line::width`]).
     pub width: f32,
+    /// Its pieces, left to right (story E4-14): spike S2's piece mode, which
+    /// the canvas draws one SVG `<text>` per piece in (E4-37), and from which
+    /// the agent route builds its v5 text (E4-35).
+    pub pieces: Vec<TextPiece>,
+}
+
+/// One piece of a [`TextLine`] ([`ParagraphLayout::pieces`](super::ParagraphLayout::pieces)):
+/// consecutive clusters of the line, in visual order, of one run, which
+/// either all have a glyph in the run's face or all lack one.
+///
+/// A piece covers its characters as the story's text holds them: soft
+/// hyphens (U+00AD) included, which draw nothing, but for the one a line
+/// wraps at, which draws [`hyphen`](TextPiece::hyphen); a line's trailing
+/// spaces included.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextPiece {
+    /// Its text, in the story's text laid out: `start` and `end` are its
+    /// UTF-16 offsets.
+    pub text: TextRange,
+    /// The left edge of its first cluster, in micrometres from the content
+    /// box's left edge, the line's alignment included.
+    pub x: f32,
+    /// From its first cluster's left edge to its last one's right edge, in
+    /// micrometres: letter spacing, justification and the hyphen at a soft
+    /// hyphen the line wraps at included.
+    pub width: f32,
+    /// The index in the story's `runs` of its run, whose colour, underline
+    /// and italic it is drawn with; `None` when the story has no runs and
+    /// its defaults style the whole text.
+    pub run: Option<usize>,
+    /// The extra advance, in micrometres, that justification gives each of
+    /// the line's word separators ([`Line::word_spacing`]): 0 but on a
+    /// justified line that is not its paragraph's last. The same for every
+    /// piece of a line.
+    pub word_spacing: f32,
+    /// What the line ends with when it wraps at a soft hyphen, on the piece
+    /// that ends with that soft hyphen: U+2010, else U+002D, else nothing,
+    /// as its face has them ([`Hyphen`]). `None` on every other piece.
+    pub hyphen: Option<Hyphen>,
+    /// Whether its run's face has no glyph for its characters, which it
+    /// draws as the face's `.notdef` (decision 10): the canvas draws them in
+    /// its fallback face, and the text inspector shows its notice (E4-37).
+    pub missing: bool,
+    /// Whether its characters are control characters only
+    /// ([`ClusterFlags::CONTROL`](super::ClusterFlags::CONTROL)), such as a
+    /// tab: they take the advance of the face's `.notdef` and draw nothing,
+    /// in the scene (story E4-12) and on the canvas. Never
+    /// [`missing`](TextPiece::missing).
+    pub control: bool,
+}
+
+/// The editor's table of a frame's layout (story E4-14 task 6, mb-studio's
+/// E4-40 record), from which its helpers place the caret and the selection
+/// without calling the engine (E4-41): the lines the frame keeps, and their
+/// clusters in visual order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextTable {
+    /// The lines the frame keeps, in order: [`TextMetrics::lines`]'s.
+    pub lines: Vec<TableLine>,
+    /// The clusters of those lines, line by line, each line's left to
+    /// right.
+    pub clusters: Vec<TableCluster>,
+}
+
+/// One line of a [`TextTable`]. Lengths are micrometres; x counts from the
+/// content box's left edge and y from its top, the frame's vertical
+/// alignment included.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableLine {
+    /// Its text, in the story's text laid out, its trailing spaces
+    /// included.
+    pub text: TextRange,
+    /// The top of its line box.
+    pub top: f32,
+    /// Its line box's height: from its baseline to the next line's.
+    pub height: f32,
+    /// Its baseline.
+    pub baseline: f32,
+    /// The left edge of its first cluster, after alignment ([`Line::x`]).
+    pub x: f32,
+    /// Its width, justification included and its hanging spaces left out
+    /// ([`Line::width`]).
+    pub width: f32,
+    /// The index of its paragraph in the story: the text between line
+    /// feeds.
+    pub paragraph: usize,
+}
+
+/// One cluster of a [`TextTable`]: a grapheme, on either side of which the
+/// caret can stand ([`Cluster`](super::Cluster)).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableCluster {
+    /// Its text, in the story's text laid out. A soft hyphen that a line
+    /// wraps at keeps its own range, and the hyphen it draws, with its
+    /// width, belongs to it (the fork's soft hyphen fix, story E4-01).
+    pub text: TextRange,
+    /// The index of its line in [`TextTable::lines`].
+    pub line: usize,
+    /// Its left edge, from the content box's left edge.
+    pub x: f32,
+    /// Its advance, letter spacing and justification included; the clusters
+    /// of a ligature share its advance evenly.
+    pub advance: f32,
+    /// Its flags: right to left, a space, a word's start, the end of a line
+    /// that wraps, a ligature's continuation, missing from its face, and a
+    /// control character.
+    pub flags: super::ClusterFlags,
 }
 
 /// Lays out `story`, the story `frame` shows, whose runs name `fonts`, in the

@@ -25,8 +25,9 @@ use std::fmt;
 mod document;
 #[cfg(feature = "model")]
 pub use document::{
-    DerivedColumn, Fields, MaterializeError, Materialized, Options, Quantity, fields, materialize,
-    placeholder_fields, quantity, resolve_record, resolve_record_lenient,
+    DerivedColumn, Fields, MaterializeError, Materialized, Options, Quantity, fields, fill_story,
+    materialize, placeholder_fields, quantity, resolve_derived, resolve_record,
+    resolve_record_lenient,
 };
 #[cfg(feature = "model")]
 mod zones;
@@ -128,6 +129,25 @@ pub fn evaluate_with_context(input: &str, context: Context<'_>) -> Result<String
     out.push_str(&input[copied..]);
     Ok(out)
 }
+/// Checks that every `{{...}}` expression of `source` parses, without
+/// evaluating it, as [`validate`](crate::model::validate) checks a story's
+/// text (rule 8): [`TemplateError::Unclosed`] for a `{{` without a later
+/// `}}`, and [`TemplateError::Transform`], with an empty name, for a
+/// transform that one of the evaluators refuses. The engine's `measureText`
+/// checks a story it lays out without a record so (story E4-14).
+///
+/// # Errors
+///
+/// The first expression that does not parse, as above.
+#[cfg(feature = "model")]
+pub fn check_expressions(source: &str) -> Result<(), TemplateError> {
+    use crate::model::expression::{ExpressionError, check_template};
+    check_template(source).map_err(|error| match error {
+        ExpressionError::Unclosed => TemplateError::Unclosed,
+        ExpressionError::Transform => TemplateError::Transform(String::new()),
+    })
+}
+
 /// Every `{{...}}` expression in `input`, as its byte range there and its value, in order.
 /// The text between them is copied unchanged, so a caller can map positions in the input
 /// (such as the boundaries of styled text runs) to positions in the output.
@@ -339,5 +359,22 @@ fn format_decimal(value: &str, decimals: usize) -> Result<String, TemplateError>
                 .map(|v| char::from(b'0' + v))
                 .collect::<String>()
         ))
+    }
+}
+
+#[cfg(all(test, feature = "model"))]
+mod tests {
+    use super::{TemplateError, check_expressions};
+
+    /// The expressions of a story checked without a record, as `validate`
+    /// checks them: an unclosed `{{` and an unknown transform, not a field.
+    #[test]
+    fn expressions_are_checked_without_a_record() {
+        assert_eq!(check_expressions("{{name}} {{@date | date:short}}"), Ok(()));
+        assert_eq!(check_expressions("{{name"), Err(TemplateError::Unclosed));
+        assert_eq!(
+            check_expressions("{{name | shout}}"),
+            Err(TemplateError::Transform(String::new()))
+        );
     }
 }

@@ -379,6 +379,13 @@ pub(super) fn read(
                     missing |= glyph.id == 0;
                     owners.push(index);
                 }
+                // A control character, such as a tab, which the face draws
+                // as its `.notdef`, is drawn as nothing, by the scene as by
+                // the canvas: it is not missing from the face.
+                let control = text
+                    .get(cluster.text_range())
+                    .is_some_and(|text| !text.is_empty() && text.chars().all(char::is_control));
+                let missing = missing && !control;
                 let mut flags = ClusterFlags::default();
                 for (on, flag) in [
                     (cluster.is_rtl(), ClusterFlags::RTL),
@@ -390,6 +397,7 @@ pub(super) fn read(
                         ClusterFlags::LIGATURE_CONTINUATION,
                     ),
                     (missing, ClusterFlags::MISSING),
+                    (control, ClusterFlags::CONTROL),
                 ] {
                     if on {
                         flags = flags.union(flag);

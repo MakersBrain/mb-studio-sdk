@@ -1,0 +1,4338 @@
+{
+  "spdxLicense": "AGPL-3.0-or-later",
+  "description": "What measureText (story E4-14) returns natively, for the Node and Chromium runs of @makersbrain/studio-sdk to compare with the module's and for mb-studio's inline host (story E4-15). puts are putResource's argument triples, {\"$file\": path} the bytes of the file at the path from the repository's root: the DejaVu Sans subsets of crates/mb-studio-render/fixtures/layout/fonts, which the harnesses put into the module's store first. In calls, each request, the JSON of TextFrameRequest, with the result that measureText returns for it natively, parsed: the 20 text frames of crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is a control piece, a ligature across two runs, and the editor's table (table: true) of a justified story of two paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and took from the engine's cache, so the first call lays both out and the second takes both from the cache. A result's lengths are the layout's f32 micrometres, each written as the shortest decimal that reads back as it. crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.",
+  "puts": [
+    [
+      "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64",
+      "font/ttf",
+      {
+        "$file": "crates/mb-studio-render/fixtures/layout/fonts/dejavu-sans-400.ttf"
+      }
+    ],
+    [
+      "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27",
+      "font/ttf",
+      {
+        "$file": "crates/mb-studio-render/fixtures/layout/fonts/dejavu-sans-700.ttf"
+      }
+    ],
+    [
+      "cccf30a70e07b3ca2f0899257f0574094a73efbeaa5b64b430342cc2b9828ef2",
+      "font/ttf",
+      {
+        "$file": "crates/mb-studio-render/fixtures/layout/fonts/dejavu-sans-no-u2010.ttf"
+      }
+    ],
+    [
+      "62b1b6f81bb2809aec7908ebc9f37f2ebadb3533d9dadf7a2c7700f01c678a71",
+      "font/ttf",
+      {
+        "$file": "crates/mb-studio-render/fixtures/layout/fonts/dejavu-sans-no-hyphens.ttf"
+      }
+    ]
+  ],
+  "calls": [
+    {
+      "name": "no-wrap-top",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "no-wrap-top",
+          "name": "no-wrap, top",
+          "overflow": "no-wrap",
+          "story": "s-no-wrap-top",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 8000,
+            "y": 10000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-no-wrap-top",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 12650.0,
+        "lines": [
+          {
+            "baseline": 4032.8613,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 35670.406,
+                "wordSpacing": 0.0,
+                "x": 164.79492
+              }
+            ],
+            "start": 0,
+            "width": 35670.406
+          },
+          {
+            "baseline": 8086.67,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 33029.543,
+                "wordSpacing": 0.0,
+                "x": 1485.2305
+              }
+            ],
+            "start": 13,
+            "width": 33029.543
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "no-wrap-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "no-wrap-middle",
+          "name": "no-wrap, middle",
+          "overflow": "no-wrap",
+          "story": "s-no-wrap-middle",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 8000,
+            "y": 34000
+          },
+          "type": "text",
+          "verticalAlign": "middle"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-no-wrap-middle",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 12650.0,
+        "lines": [
+          {
+            "baseline": 4632.8613,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 35670.406,
+                "wordSpacing": 0.0,
+                "x": 164.79492
+              }
+            ],
+            "start": 0,
+            "width": 35670.406
+          },
+          {
+            "baseline": 8686.67,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 33029.543,
+                "wordSpacing": 0.0,
+                "x": 1485.2305
+              }
+            ],
+            "start": 13,
+            "width": 33029.543
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "no-wrap-bottom",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "no-wrap-bottom",
+          "name": "no-wrap, bottom",
+          "overflow": "no-wrap",
+          "story": "s-no-wrap-bottom",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 8000,
+            "y": 58000
+          },
+          "type": "text",
+          "verticalAlign": "bottom"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-no-wrap-bottom",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 12650.0,
+        "lines": [
+          {
+            "baseline": 5232.8613,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 35670.406,
+                "wordSpacing": 0.0,
+                "x": 164.79492
+              }
+            ],
+            "start": 0,
+            "width": 35670.406
+          },
+          {
+            "baseline": 9286.67,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 33029.543,
+                "wordSpacing": 0.0,
+                "x": 1485.2305
+              }
+            ],
+            "start": 13,
+            "width": 33029.543
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "word-wrap-top",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "word-wrap-top",
+          "name": "word-wrap, top",
+          "overflow": "word-wrap",
+          "story": "s-word-wrap-top",
+          "transform": {
+            "height": 15000,
+            "width": 36000,
+            "x": 48000,
+            "y": 10000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-word-wrap-top",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 24000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 8000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 37271.484,
+                "wordSpacing": 3650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 36000.0
+          },
+          {
+            "baseline": 12000.0,
+            "end": 41,
+            "pieces": [
+              {
+                "end": 41,
+                "start": 24,
+                "width": 37271.484,
+                "wordSpacing": 88.86719,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 36000.0
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "word-wrap-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "word-wrap-middle",
+          "name": "word-wrap, middle",
+          "overflow": "word-wrap",
+          "story": "s-word-wrap-middle",
+          "transform": {
+            "height": 15000,
+            "width": 36000,
+            "x": 48000,
+            "y": 34000
+          },
+          "type": "text",
+          "verticalAlign": "middle"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-word-wrap-middle",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 24000.0,
+        "lines": [
+          {
+            "baseline": 5500.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 9500.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 37271.484,
+                "wordSpacing": 3650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 36000.0
+          },
+          {
+            "baseline": 13500.0,
+            "end": 41,
+            "pieces": [
+              {
+                "end": 41,
+                "start": 24,
+                "width": 37271.484,
+                "wordSpacing": 88.86719,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 36000.0
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "word-wrap-bottom",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "word-wrap-bottom",
+          "name": "word-wrap, bottom",
+          "overflow": "word-wrap",
+          "story": "s-word-wrap-bottom",
+          "transform": {
+            "height": 15000,
+            "width": 36000,
+            "x": 48000,
+            "y": 58000
+          },
+          "type": "text",
+          "verticalAlign": "bottom"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-word-wrap-bottom",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 24000.0,
+        "lines": [
+          {
+            "baseline": 7000.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 11000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 37271.484,
+                "wordSpacing": 3650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 36000.0
+          },
+          {
+            "baseline": 15000.0,
+            "end": 41,
+            "pieces": [
+              {
+                "end": 41,
+                "start": 24,
+                "width": 37271.484,
+                "wordSpacing": 88.86719,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 36000.0
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "clip-top",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "clip-top",
+          "name": "clip, top",
+          "overflow": "clip",
+          "story": "s-clip-top",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 88000,
+            "y": 10000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-clip-top",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 12650.0,
+        "lines": [
+          {
+            "baseline": 4032.8613,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 35670.406,
+                "wordSpacing": 0.0,
+                "x": 164.79492
+              }
+            ],
+            "start": 0,
+            "width": 35670.406
+          },
+          {
+            "baseline": 8086.67,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 33029.543,
+                "wordSpacing": 0.0,
+                "x": 1485.2305
+              }
+            ],
+            "start": 13,
+            "width": 33029.543
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "clip-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "clip-middle",
+          "name": "clip, middle",
+          "overflow": "clip",
+          "story": "s-clip-middle",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 88000,
+            "y": 34000
+          },
+          "type": "text",
+          "verticalAlign": "middle"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-clip-middle",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 12650.0,
+        "lines": [
+          {
+            "baseline": 4632.8613,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 35670.406,
+                "wordSpacing": 0.0,
+                "x": 164.79492
+              }
+            ],
+            "start": 0,
+            "width": 35670.406
+          },
+          {
+            "baseline": 8686.67,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 33029.543,
+                "wordSpacing": 0.0,
+                "x": 1485.2305
+              }
+            ],
+            "start": 13,
+            "width": 33029.543
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "clip-bottom",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "clip-bottom",
+          "name": "clip, bottom",
+          "overflow": "clip",
+          "story": "s-clip-bottom",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 88000,
+            "y": 58000
+          },
+          "type": "text",
+          "verticalAlign": "bottom"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-clip-bottom",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 12650.0,
+        "lines": [
+          {
+            "baseline": 5232.8613,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 35670.406,
+                "wordSpacing": 0.0,
+                "x": 164.79492
+              }
+            ],
+            "start": 0,
+            "width": 35670.406
+          },
+          {
+            "baseline": 9286.67,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 33029.543,
+                "wordSpacing": 0.0,
+                "x": 1485.2305
+              }
+            ],
+            "start": 13,
+            "width": 33029.543
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "shrink-to-fit-top",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "shrink-to-fit-top",
+          "name": "shrink-to-fit, top",
+          "overflow": "shrink-to-fit",
+          "story": "s-shrink-to-fit-top",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 128000,
+            "y": 10000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-shrink-to-fit-top",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 9867.0,
+        "lines": [
+          {
+            "baseline": 3145.6316,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 27822.918,
+                "wordSpacing": 0.0,
+                "x": 4088.541
+              }
+            ],
+            "start": 0,
+            "width": 27822.918
+          },
+          {
+            "baseline": 6307.6025,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 25763.049,
+                "wordSpacing": 0.0,
+                "x": 5118.4785
+              }
+            ],
+            "start": 13,
+            "width": 25763.049
+          },
+          {
+            "baseline": 9310.603,
+            "end": 56,
+            "pieces": [
+              {
+                "end": 56,
+                "run": 1,
+                "start": 31,
+                "width": 35963.227,
+                "wordSpacing": 0.0,
+                "x": 18.388672
+              }
+            ],
+            "start": 31,
+            "width": 35963.227
+          }
+        ],
+        "overflows": true,
+        "scale": 780
+      }
+    },
+    {
+      "name": "shrink-to-fit-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "shrink-to-fit-middle",
+          "name": "shrink-to-fit, middle",
+          "overflow": "shrink-to-fit",
+          "story": "s-shrink-to-fit-middle",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 128000,
+            "y": 34000
+          },
+          "type": "text",
+          "verticalAlign": "middle"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-shrink-to-fit-middle",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 9867.0,
+        "lines": [
+          {
+            "baseline": 3212.1316,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 27822.918,
+                "wordSpacing": 0.0,
+                "x": 4088.541
+              }
+            ],
+            "start": 0,
+            "width": 27822.918
+          },
+          {
+            "baseline": 6374.1025,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 25763.049,
+                "wordSpacing": 0.0,
+                "x": 5118.4785
+              }
+            ],
+            "start": 13,
+            "width": 25763.049
+          },
+          {
+            "baseline": 9377.103,
+            "end": 56,
+            "pieces": [
+              {
+                "end": 56,
+                "run": 1,
+                "start": 31,
+                "width": 35963.227,
+                "wordSpacing": 0.0,
+                "x": 18.388672
+              }
+            ],
+            "start": 31,
+            "width": 35963.227
+          }
+        ],
+        "overflows": true,
+        "scale": 780
+      }
+    },
+    {
+      "name": "shrink-to-fit-bottom",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          },
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "shrink-to-fit-bottom",
+          "name": "shrink-to-fit, bottom",
+          "overflow": "shrink-to-fit",
+          "story": "s-shrink-to-fit-bottom",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 128000,
+            "y": 58000
+          },
+          "type": "text",
+          "verticalAlign": "bottom"
+        },
+        "story": {
+          "defaults": {
+            "align": "center",
+            "font": "f400",
+            "lineHeight": 1100,
+            "size": 3500
+          },
+          "id": "s-shrink-to-fit-bottom",
+          "runs": [
+            {
+              "font": "f700",
+              "size": 4500,
+              "text": "Speckled mug"
+            },
+            {
+              "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+            }
+          ],
+          "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      },
+      "result": {
+        "height": 9867.0,
+        "lines": [
+          {
+            "baseline": 3278.6316,
+            "end": 12,
+            "pieces": [
+              {
+                "end": 12,
+                "run": 0,
+                "start": 0,
+                "width": 27822.918,
+                "wordSpacing": 0.0,
+                "x": 4088.541
+              }
+            ],
+            "start": 0,
+            "width": 27822.918
+          },
+          {
+            "baseline": 6440.6025,
+            "end": 30,
+            "pieces": [
+              {
+                "end": 30,
+                "run": 1,
+                "start": 13,
+                "width": 25763.049,
+                "wordSpacing": 0.0,
+                "x": 5118.4785
+              }
+            ],
+            "start": 13,
+            "width": 25763.049
+          },
+          {
+            "baseline": 9443.603,
+            "end": 56,
+            "pieces": [
+              {
+                "end": 56,
+                "run": 1,
+                "start": 31,
+                "width": 35963.227,
+                "wordSpacing": 0.0,
+                "x": 18.388672
+              }
+            ],
+            "start": 31,
+            "width": 35963.227
+          }
+        ],
+        "overflows": true,
+        "scale": 780
+      }
+    },
+    {
+      "name": "auto-height-top",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "auto-height-top",
+          "inset": 1500,
+          "name": "auto-height, top",
+          "overflow": "auto-height",
+          "story": "s-auto-height-top",
+          "transform": {
+            "height": 5000,
+            "width": 36000,
+            "x": 168000,
+            "y": 10000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-auto-height-top",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 31000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 8000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 34271.484,
+                "wordSpacing": 650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 33000.0
+          },
+          {
+            "baseline": 12000.0,
+            "end": 37,
+            "pieces": [
+              {
+                "end": 37,
+                "start": 24,
+                "width": 34271.484,
+                "wordSpacing": 5974.6094,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 33000.0
+          },
+          {
+            "baseline": 16000.0,
+            "end": 50,
+            "pieces": [
+              {
+                "end": 50,
+                "start": 37,
+                "width": 34271.484,
+                "wordSpacing": 4919.922,
+                "x": 0.0
+              }
+            ],
+            "start": 37,
+            "width": 33000.0
+          },
+          {
+            "baseline": 20000.0,
+            "end": 64,
+            "pieces": [
+              {
+                "end": 64,
+                "start": 50,
+                "width": 34271.484,
+                "wordSpacing": 2020.1821,
+                "x": 0.0
+              }
+            ],
+            "start": 50,
+            "width": 33000.0
+          },
+          {
+            "baseline": 24000.0,
+            "end": 76,
+            "pieces": [
+              {
+                "end": 76,
+                "start": 64,
+                "width": 34271.484,
+                "wordSpacing": 8835.9375,
+                "x": 0.0
+              }
+            ],
+            "start": 64,
+            "width": 33000.0
+          },
+          {
+            "baseline": 28000.0,
+            "end": 82,
+            "pieces": [
+              {
+                "end": 82,
+                "start": 76,
+                "width": 11933.594,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 76,
+            "width": 11933.594
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "auto-height-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "auto-height-middle",
+          "inset": 1500,
+          "name": "auto-height, middle",
+          "overflow": "auto-height",
+          "story": "s-auto-height-middle",
+          "transform": {
+            "height": 5000,
+            "width": 36000,
+            "x": 168000,
+            "y": 34000
+          },
+          "type": "text",
+          "verticalAlign": "middle"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-auto-height-middle",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 31000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 8000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 34271.484,
+                "wordSpacing": 650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 33000.0
+          },
+          {
+            "baseline": 12000.0,
+            "end": 37,
+            "pieces": [
+              {
+                "end": 37,
+                "start": 24,
+                "width": 34271.484,
+                "wordSpacing": 5974.6094,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 33000.0
+          },
+          {
+            "baseline": 16000.0,
+            "end": 50,
+            "pieces": [
+              {
+                "end": 50,
+                "start": 37,
+                "width": 34271.484,
+                "wordSpacing": 4919.922,
+                "x": 0.0
+              }
+            ],
+            "start": 37,
+            "width": 33000.0
+          },
+          {
+            "baseline": 20000.0,
+            "end": 64,
+            "pieces": [
+              {
+                "end": 64,
+                "start": 50,
+                "width": 34271.484,
+                "wordSpacing": 2020.1821,
+                "x": 0.0
+              }
+            ],
+            "start": 50,
+            "width": 33000.0
+          },
+          {
+            "baseline": 24000.0,
+            "end": 76,
+            "pieces": [
+              {
+                "end": 76,
+                "start": 64,
+                "width": 34271.484,
+                "wordSpacing": 8835.9375,
+                "x": 0.0
+              }
+            ],
+            "start": 64,
+            "width": 33000.0
+          },
+          {
+            "baseline": 28000.0,
+            "end": 82,
+            "pieces": [
+              {
+                "end": 82,
+                "start": 76,
+                "width": 11933.594,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 76,
+            "width": 11933.594
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "auto-height-bottom",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "auto-height-bottom",
+          "inset": 1500,
+          "name": "auto-height, bottom",
+          "overflow": "auto-height",
+          "story": "s-auto-height-bottom",
+          "transform": {
+            "height": 5000,
+            "width": 36000,
+            "x": 168000,
+            "y": 58000
+          },
+          "type": "text",
+          "verticalAlign": "bottom"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-auto-height-bottom",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 31000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 8000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 34271.484,
+                "wordSpacing": 650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 33000.0
+          },
+          {
+            "baseline": 12000.0,
+            "end": 37,
+            "pieces": [
+              {
+                "end": 37,
+                "start": 24,
+                "width": 34271.484,
+                "wordSpacing": 5974.6094,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 33000.0
+          },
+          {
+            "baseline": 16000.0,
+            "end": 50,
+            "pieces": [
+              {
+                "end": 50,
+                "start": 37,
+                "width": 34271.484,
+                "wordSpacing": 4919.922,
+                "x": 0.0
+              }
+            ],
+            "start": 37,
+            "width": 33000.0
+          },
+          {
+            "baseline": 20000.0,
+            "end": 64,
+            "pieces": [
+              {
+                "end": 64,
+                "start": 50,
+                "width": 34271.484,
+                "wordSpacing": 2020.1821,
+                "x": 0.0
+              }
+            ],
+            "start": 50,
+            "width": 33000.0
+          },
+          {
+            "baseline": 24000.0,
+            "end": 76,
+            "pieces": [
+              {
+                "end": 76,
+                "start": 64,
+                "width": 34271.484,
+                "wordSpacing": 8835.9375,
+                "x": 0.0
+              }
+            ],
+            "start": 64,
+            "width": 33000.0
+          },
+          {
+            "baseline": 28000.0,
+            "end": 82,
+            "pieces": [
+              {
+                "end": 82,
+                "start": 76,
+                "width": 11933.594,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 76,
+            "width": 11933.594
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "shrink-to-fit-fits",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "shrink-to-fit-fits",
+          "name": "shrink-to-fit that fits",
+          "overflow": "shrink-to-fit",
+          "story": "s-shrink-to-fit-fits",
+          "transform": {
+            "height": 10000,
+            "width": 36000,
+            "x": 8000,
+            "y": 82000
+          },
+          "type": "text",
+          "verticalAlign": "middle"
+        },
+        "story": {
+          "defaults": {
+            "align": "left",
+            "font": "f700",
+            "lineHeight": 1200,
+            "size": 5000
+          },
+          "id": "s-shrink-to-fit-fits",
+          "text": "Mug"
+        }
+      },
+      "result": {
+        "height": 6000.0,
+        "lines": [
+          {
+            "baseline": 6730.957,
+            "end": 3,
+            "pieces": [
+              {
+                "end": 3,
+                "start": 0,
+                "width": 12114.258,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 12114.258
+          }
+        ],
+        "overflows": false,
+        "scale": 1000
+      }
+    },
+    {
+      "name": "word-wrap-inset",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "word-wrap-inset",
+          "inset": 2000,
+          "name": "word-wrap with an inset",
+          "overflow": "word-wrap",
+          "story": "s-word-wrap-inset",
+          "transform": {
+            "height": 19000,
+            "width": 40000,
+            "x": 48000,
+            "y": 82000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "s-word-wrap-inset",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 28000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 9,
+            "pieces": [
+              {
+                "end": 9,
+                "start": 0,
+                "width": 19437.5,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 18166.016
+          },
+          {
+            "baseline": 8000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 9,
+                "width": 37271.484,
+                "wordSpacing": 3650.3906,
+                "x": 0.0
+              }
+            ],
+            "start": 9,
+            "width": 36000.0
+          },
+          {
+            "baseline": 12000.0,
+            "end": 41,
+            "pieces": [
+              {
+                "end": 41,
+                "start": 24,
+                "width": 37271.484,
+                "wordSpacing": 88.86719,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 36000.0
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "clip-inset-past-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "clip-inset-past-middle",
+          "inset": 4000,
+          "name": "clip with an inset past its middle",
+          "overflow": "clip",
+          "story": "s-clip-inset-past-middle",
+          "transform": {
+            "height": 10000,
+            "width": 6000,
+            "x": 92000,
+            "y": 82000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "left",
+            "font": "f700",
+            "lineHeight": 1200,
+            "size": 5000
+          },
+          "id": "s-clip-inset-past-middle",
+          "text": "Mug"
+        }
+      },
+      "result": {
+        "height": 14000.0,
+        "lines": [
+          {
+            "baseline": 4730.957,
+            "end": 3,
+            "pieces": [
+              {
+                "end": 3,
+                "start": 0,
+                "width": 12114.258,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 12114.258
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "word-wrap-inset-past-middle",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "word-wrap-inset-past-middle",
+          "inset": 4000,
+          "name": "word-wrap with an inset past its middle",
+          "overflow": "word-wrap",
+          "story": "s-word-wrap-inset-past-middle",
+          "transform": {
+            "height": 10000,
+            "width": 6000,
+            "x": 102000,
+            "y": 82000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "left",
+            "font": "f700",
+            "lineHeight": 1200,
+            "size": 5000
+          },
+          "id": "s-word-wrap-inset-past-middle",
+          "text": "Mug"
+        }
+      },
+      "result": {
+        "height": 26000.0,
+        "lines": [
+          {
+            "baseline": 4730.957,
+            "end": 1,
+            "pieces": [
+              {
+                "end": 1,
+                "start": 0,
+                "width": 4975.586,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 4975.586
+          }
+        ],
+        "overflows": true
+      }
+    },
+    {
+      "name": "shrink-to-fit-height",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f700",
+            "source": {
+              "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+            },
+            "style": "normal",
+            "weight": 700
+          }
+        ],
+        "frame": {
+          "id": "shrink-to-fit-height",
+          "name": "shrink-to-fit bound by its height",
+          "overflow": "shrink-to-fit",
+          "story": "s-shrink-to-fit-height",
+          "transform": {
+            "height": 4000,
+            "width": 30000,
+            "x": 128000,
+            "y": 82000
+          },
+          "type": "text",
+          "verticalAlign": "top"
+        },
+        "story": {
+          "defaults": {
+            "align": "left",
+            "font": "f700",
+            "lineHeight": 1200,
+            "size": 4000
+          },
+          "id": "s-shrink-to-fit-height",
+          "text": "Mug"
+        }
+      },
+      "result": {
+        "height": 4800.0,
+        "lines": [
+          {
+            "baseline": 3784.7656,
+            "end": 3,
+            "pieces": [
+              {
+                "end": 3,
+                "start": 0,
+                "width": 9691.406,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 9691.406
+          }
+        ],
+        "overflows": false,
+        "scale": 1000
+      }
+    },
+    {
+      "name": "a Greek pair the face lacks",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "62b1b6f81bb2809aec7908ebc9f37f2ebadb3533d9dadf7a2c7700f01c678a71"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "no-wrap",
+          "story": "story",
+          "transform": {
+            "height": 10000,
+            "width": 80000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "mug αβ cup"
+        }
+      },
+      "result": {
+        "height": 4000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 10,
+            "pieces": [
+              {
+                "end": 4,
+                "start": 0,
+                "width": 10242.1875,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              },
+              {
+                "end": 6,
+                "missing": true,
+                "start": 4,
+                "width": 4800.7812,
+                "wordSpacing": 0.0,
+                "x": 10242.1875
+              },
+              {
+                "end": 10,
+                "start": 6,
+                "width": 8544.922,
+                "wordSpacing": 0.0,
+                "x": 15042.969
+              }
+            ],
+            "start": 0,
+            "width": 23587.89
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "a soft hyphen in a face with U+2010",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 30000,
+            "width": 32000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "pottery wheel­thrown mugs"
+        }
+      },
+      "result": {
+        "height": 8000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 14,
+            "pieces": [
+              {
+                "end": 14,
+                "hyphen": "‐",
+                "start": 0,
+                "width": 29150.39,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 29150.39
+          },
+          {
+            "baseline": 8000.0,
+            "end": 25,
+            "pieces": [
+              {
+                "end": 25,
+                "start": 14,
+                "width": 26240.234,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 14,
+            "width": 26240.234
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "a soft hyphen in a face with U+002D alone",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "cccf30a70e07b3ca2f0899257f0574094a73efbeaa5b64b430342cc2b9828ef2"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 30000,
+            "width": 32000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "pottery wheel­thrown mugs"
+        }
+      },
+      "result": {
+        "height": 8000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 14,
+            "pieces": [
+              {
+                "end": 14,
+                "hyphen": "-",
+                "start": 0,
+                "width": 29150.39,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 29150.39
+          },
+          {
+            "baseline": 8000.0,
+            "end": 25,
+            "pieces": [
+              {
+                "end": 25,
+                "start": 14,
+                "width": 26240.234,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 14,
+            "width": 26240.234
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "a soft hyphen in a face with neither",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "62b1b6f81bb2809aec7908ebc9f37f2ebadb3533d9dadf7a2c7700f01c678a71"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 30000,
+            "width": 32000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "pottery wheel­thrown mugs"
+        }
+      },
+      "result": {
+        "height": 8000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 14,
+            "pieces": [
+              {
+                "end": 14,
+                "hyphen": "",
+                "start": 0,
+                "width": 27707.031,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 27707.031
+          },
+          {
+            "baseline": 8000.0,
+            "end": 25,
+            "pieces": [
+              {
+                "end": 25,
+                "start": 14,
+                "width": 26240.234,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 14,
+            "width": 26240.234
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "a justified paragraph",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 60000,
+            "width": 60000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+        }
+      },
+      "result": {
+        "height": 16000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 24,
+            "pieces": [
+              {
+                "end": 24,
+                "start": 0,
+                "width": 61271.484,
+                "wordSpacing": 4106.4453,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 60000.0
+          },
+          {
+            "baseline": 8000.0,
+            "end": 50,
+            "pieces": [
+              {
+                "end": 50,
+                "start": 24,
+                "width": 61271.484,
+                "wordSpacing": 2135.7422,
+                "x": 0.0
+              }
+            ],
+            "start": 24,
+            "width": 60000.0
+          },
+          {
+            "baseline": 12000.0,
+            "end": 76,
+            "pieces": [
+              {
+                "end": 76,
+                "start": 50,
+                "width": 61271.484,
+                "wordSpacing": 1525.0,
+                "x": 0.0
+              }
+            ],
+            "start": 50,
+            "width": 60000.0
+          },
+          {
+            "baseline": 16000.0,
+            "end": 82,
+            "pieces": [
+              {
+                "end": 82,
+                "start": 76,
+                "width": 11933.594,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 76,
+            "width": 11933.594
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "a story filled with a record and its derived columns",
+      "request": {
+        "currentDate": "2026-12-29",
+        "derived": [
+          {
+            "expression": "{{amount | number:2}}",
+            "name": "number"
+          },
+          {
+            "expression": "{{number}} EUR",
+            "name": "price"
+          }
+        ],
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "auto-height",
+          "story": "story",
+          "transform": {
+            "height": 10000,
+            "width": 80000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "locale": "fr",
+        "record": {
+          "amount": "1234.5",
+          "name": "Mug"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "runs": [
+            {
+              "text": "{{name}} "
+            },
+            {
+              "size": 3000,
+              "text": "{{price}}\n{{@date}}"
+            }
+          ],
+          "text": "{{name}} {{price}}\n{{@date}}"
+        }
+      },
+      "result": {
+        "height": 7000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 15,
+            "pieces": [
+              {
+                "end": 4,
+                "run": 0,
+                "start": 0,
+                "width": 9796.875,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              },
+              {
+                "end": 15,
+                "run": 1,
+                "start": 4,
+                "width": 19535.156,
+                "wordSpacing": 0.0,
+                "x": 9796.875
+              }
+            ],
+            "start": 0,
+            "width": 29332.031
+          },
+          {
+            "baseline": 7000.0,
+            "end": 26,
+            "pieces": [
+              {
+                "end": 26,
+                "run": 1,
+                "start": 16,
+                "width": 17434.57,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 16,
+            "width": 17434.57
+          }
+        ],
+        "overflows": false,
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "runs": [
+            {
+              "text": "Mug "
+            },
+            {
+              "size": 3000,
+              "text": "1234,50 EUR\n2026-12-29"
+            }
+          ],
+          "text": "Mug 1234,50 EUR\n2026-12-29"
+        }
+      }
+    },
+    {
+      "name": "a shrink-to-fit frame at a fixed scale",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "shrink-to-fit",
+          "story": "story",
+          "transform": {
+            "height": 10000,
+            "width": 20000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "scale": 600,
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "Speckled stoneware mug"
+        }
+      },
+      "result": {
+        "height": 2400.0,
+        "lines": [
+          {
+            "baseline": 2400.0,
+            "end": 22,
+            "pieces": [
+              {
+                "end": 22,
+                "start": 0,
+                "width": 30309.375,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 30309.375
+          }
+        ],
+        "overflows": true,
+        "scale": 600
+      }
+    },
+    {
+      "name": "a tab",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "no-wrap",
+          "story": "story",
+          "transform": {
+            "height": 10000,
+            "width": 80000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "mug\tcup"
+        }
+      },
+      "result": {
+        "height": 4000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 7,
+            "pieces": [
+              {
+                "end": 3,
+                "start": 0,
+                "width": 8970.703,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              },
+              {
+                "control": true,
+                "end": 4,
+                "start": 3,
+                "width": 2400.3906,
+                "wordSpacing": 0.0,
+                "x": 8970.703
+              },
+              {
+                "end": 7,
+                "start": 4,
+                "width": 7273.4375,
+                "wordSpacing": 0.0,
+                "x": 11371.094
+              }
+            ],
+            "start": 0,
+            "width": 18644.531
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "a ligature across two runs",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "no-wrap",
+          "story": "story",
+          "transform": {
+            "height": 10000,
+            "width": 80000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "runs": [
+            {
+              "text": "f"
+            },
+            {
+              "color": "#ff0000",
+              "text": "ine"
+            }
+          ],
+          "text": "fine"
+        }
+      },
+      "result": {
+        "height": 4000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 4,
+            "pieces": [
+              {
+                "end": 2,
+                "run": 0,
+                "start": 0,
+                "width": 2519.5312,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              },
+              {
+                "end": 4,
+                "run": 1,
+                "start": 2,
+                "width": 4996.0938,
+                "wordSpacing": 0.0,
+                "x": 2519.5312
+              }
+            ],
+            "start": 0,
+            "width": 7515.625
+          }
+        ],
+        "overflows": false
+      }
+    },
+    {
+      "name": "the editor's table",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 60000,
+            "width": 30000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "Glazed porcelain bowl, wheel­thrown and fired.\nFine celadon glaze inside"
+        },
+        "table": true
+      },
+      "result": {
+        "height": 28000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 7,
+            "pieces": [
+              {
+                "end": 7,
+                "start": 0,
+                "width": 15033.203,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 13761.719
+          },
+          {
+            "baseline": 8000.0,
+            "end": 17,
+            "pieces": [
+              {
+                "end": 17,
+                "start": 7,
+                "width": 19683.594,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 7,
+            "width": 18412.11
+          },
+          {
+            "baseline": 12000.0,
+            "end": 29,
+            "pieces": [
+              {
+                "end": 29,
+                "hyphen": "‐",
+                "start": 17,
+                "width": 30000.0,
+                "wordSpacing": 4804.6875,
+                "x": 0.0
+              }
+            ],
+            "start": 17,
+            "width": 30000.0
+          },
+          {
+            "baseline": 16000.0,
+            "end": 40,
+            "pieces": [
+              {
+                "end": 40,
+                "start": 29,
+                "width": 31271.484,
+                "wordSpacing": 7289.0625,
+                "x": 0.0
+              }
+            ],
+            "start": 29,
+            "width": 30000.0
+          },
+          {
+            "baseline": 20000.0,
+            "end": 46,
+            "pieces": [
+              {
+                "end": 46,
+                "start": 40,
+                "width": 10347.656,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 40,
+            "width": 10347.656
+          },
+          {
+            "baseline": 24000.0,
+            "end": 60,
+            "pieces": [
+              {
+                "end": 60,
+                "start": 47,
+                "width": 31271.484,
+                "wordSpacing": 4867.1875,
+                "x": 0.0
+              }
+            ],
+            "start": 47,
+            "width": 30000.0
+          },
+          {
+            "baseline": 28000.0,
+            "end": 72,
+            "pieces": [
+              {
+                "end": 72,
+                "start": 60,
+                "width": 23775.39,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 60,
+            "width": 23775.39
+          }
+        ],
+        "overflows": false,
+        "table": {
+          "cached": 0,
+          "clusters": [
+            {
+              "advance": 3099.6094,
+              "end": 1,
+              "flags": 4,
+              "line": 0,
+              "start": 0,
+              "x": 0.0
+            },
+            {
+              "advance": 1111.3281,
+              "end": 2,
+              "flags": 0,
+              "line": 0,
+              "start": 1,
+              "x": 3099.6094
+            },
+            {
+              "advance": 2451.1719,
+              "end": 3,
+              "flags": 0,
+              "line": 0,
+              "start": 2,
+              "x": 4210.9375
+            },
+            {
+              "advance": 2099.6094,
+              "end": 4,
+              "flags": 0,
+              "line": 0,
+              "start": 3,
+              "x": 6662.1094
+            },
+            {
+              "advance": 2460.9375,
+              "end": 5,
+              "flags": 0,
+              "line": 0,
+              "start": 4,
+              "x": 8761.719
+            },
+            {
+              "advance": 2539.0625,
+              "end": 6,
+              "flags": 0,
+              "line": 0,
+              "start": 5,
+              "x": 11222.656
+            },
+            {
+              "advance": 1271.4844,
+              "end": 7,
+              "flags": 14,
+              "line": 0,
+              "start": 6,
+              "x": 13761.719
+            },
+            {
+              "advance": 2539.0625,
+              "end": 8,
+              "flags": 4,
+              "line": 1,
+              "start": 7,
+              "x": 0.0
+            },
+            {
+              "advance": 2447.2656,
+              "end": 9,
+              "flags": 0,
+              "line": 1,
+              "start": 8,
+              "x": 2539.0625
+            },
+            {
+              "advance": 1556.6406,
+              "end": 10,
+              "flags": 0,
+              "line": 1,
+              "start": 9,
+              "x": 4986.328
+            },
+            {
+              "advance": 2199.2188,
+              "end": 11,
+              "flags": 0,
+              "line": 1,
+              "start": 10,
+              "x": 6542.9688
+            },
+            {
+              "advance": 2460.9375,
+              "end": 12,
+              "flags": 0,
+              "line": 1,
+              "start": 11,
+              "x": 8742.1875
+            },
+            {
+              "advance": 1111.3281,
+              "end": 13,
+              "flags": 0,
+              "line": 1,
+              "start": 12,
+              "x": 11203.125
+            },
+            {
+              "advance": 2451.1719,
+              "end": 14,
+              "flags": 0,
+              "line": 1,
+              "start": 13,
+              "x": 12314.453
+            },
+            {
+              "advance": 1111.3281,
+              "end": 15,
+              "flags": 0,
+              "line": 1,
+              "start": 14,
+              "x": 14765.625
+            },
+            {
+              "advance": 2535.1562,
+              "end": 16,
+              "flags": 0,
+              "line": 1,
+              "start": 15,
+              "x": 15876.953
+            },
+            {
+              "advance": 1271.4844,
+              "end": 17,
+              "flags": 14,
+              "line": 1,
+              "start": 16,
+              "x": 18412.11
+            },
+            {
+              "advance": 2539.0625,
+              "end": 18,
+              "flags": 4,
+              "line": 2,
+              "start": 17,
+              "x": 0.0
+            },
+            {
+              "advance": 2447.2656,
+              "end": 19,
+              "flags": 0,
+              "line": 2,
+              "start": 18,
+              "x": 2539.0625
+            },
+            {
+              "advance": 3271.4844,
+              "end": 20,
+              "flags": 0,
+              "line": 2,
+              "start": 19,
+              "x": 4986.328
+            },
+            {
+              "advance": 1111.3281,
+              "end": 21,
+              "flags": 0,
+              "line": 2,
+              "start": 20,
+              "x": 8257.8125
+            },
+            {
+              "advance": 1271.4844,
+              "end": 22,
+              "flags": 4,
+              "line": 2,
+              "start": 21,
+              "x": 9369.141
+            },
+            {
+              "advance": 6076.172,
+              "end": 23,
+              "flags": 6,
+              "line": 2,
+              "start": 22,
+              "x": 10640.625
+            },
+            {
+              "advance": 3271.4844,
+              "end": 24,
+              "flags": 4,
+              "line": 2,
+              "start": 23,
+              "x": 16716.797
+            },
+            {
+              "advance": 2535.1562,
+              "end": 25,
+              "flags": 0,
+              "line": 2,
+              "start": 24,
+              "x": 19988.281
+            },
+            {
+              "advance": 2460.9375,
+              "end": 26,
+              "flags": 0,
+              "line": 2,
+              "start": 25,
+              "x": 22523.438
+            },
+            {
+              "advance": 2460.9375,
+              "end": 27,
+              "flags": 0,
+              "line": 2,
+              "start": 26,
+              "x": 24984.375
+            },
+            {
+              "advance": 1111.3281,
+              "end": 28,
+              "flags": 0,
+              "line": 2,
+              "start": 27,
+              "x": 27445.312
+            },
+            {
+              "advance": 1443.3594,
+              "end": 29,
+              "flags": 8,
+              "line": 2,
+              "start": 28,
+              "x": 28556.64
+            },
+            {
+              "advance": 1568.3594,
+              "end": 30,
+              "flags": 0,
+              "line": 3,
+              "start": 29,
+              "x": 0.0
+            },
+            {
+              "advance": 2535.1562,
+              "end": 31,
+              "flags": 0,
+              "line": 3,
+              "start": 30,
+              "x": 1568.3594
+            },
+            {
+              "advance": 1556.6406,
+              "end": 32,
+              "flags": 0,
+              "line": 3,
+              "start": 31,
+              "x": 4103.5156
+            },
+            {
+              "advance": 2447.2656,
+              "end": 33,
+              "flags": 0,
+              "line": 3,
+              "start": 32,
+              "x": 5660.1562
+            },
+            {
+              "advance": 3271.4844,
+              "end": 34,
+              "flags": 0,
+              "line": 3,
+              "start": 33,
+              "x": 8107.422
+            },
+            {
+              "advance": 2535.1562,
+              "end": 35,
+              "flags": 0,
+              "line": 3,
+              "start": 34,
+              "x": 11378.906
+            },
+            {
+              "advance": 8560.547,
+              "end": 36,
+              "flags": 6,
+              "line": 3,
+              "start": 35,
+              "x": 13914.0625
+            },
+            {
+              "advance": 2451.1719,
+              "end": 37,
+              "flags": 4,
+              "line": 3,
+              "start": 36,
+              "x": 22474.61
+            },
+            {
+              "advance": 2535.1562,
+              "end": 38,
+              "flags": 0,
+              "line": 3,
+              "start": 37,
+              "x": 24925.781
+            },
+            {
+              "advance": 2539.0625,
+              "end": 39,
+              "flags": 0,
+              "line": 3,
+              "start": 38,
+              "x": 27460.938
+            },
+            {
+              "advance": 1271.4844,
+              "end": 40,
+              "flags": 14,
+              "line": 3,
+              "start": 39,
+              "x": 30000.0
+            },
+            {
+              "advance": 1259.7656,
+              "end": 41,
+              "flags": 4,
+              "line": 4,
+              "start": 40,
+              "x": 0.0
+            },
+            {
+              "advance": 1259.7656,
+              "end": 42,
+              "flags": 16,
+              "line": 4,
+              "start": 41,
+              "x": 1259.7656
+            },
+            {
+              "advance": 1556.6406,
+              "end": 43,
+              "flags": 0,
+              "line": 4,
+              "start": 42,
+              "x": 2519.5312
+            },
+            {
+              "advance": 2460.9375,
+              "end": 44,
+              "flags": 0,
+              "line": 4,
+              "start": 43,
+              "x": 4076.1719
+            },
+            {
+              "advance": 2539.0625,
+              "end": 45,
+              "flags": 0,
+              "line": 4,
+              "start": 44,
+              "x": 6537.1094
+            },
+            {
+              "advance": 1271.4844,
+              "end": 46,
+              "flags": 4,
+              "line": 4,
+              "start": 45,
+              "x": 9076.172
+            },
+            {
+              "advance": 2009.7656,
+              "end": 48,
+              "flags": 4,
+              "line": 5,
+              "start": 47,
+              "x": 0.0
+            },
+            {
+              "advance": 1111.3281,
+              "end": 49,
+              "flags": 0,
+              "line": 5,
+              "start": 48,
+              "x": 2009.7656
+            },
+            {
+              "advance": 2535.1562,
+              "end": 50,
+              "flags": 0,
+              "line": 5,
+              "start": 49,
+              "x": 3121.0938
+            },
+            {
+              "advance": 2460.9375,
+              "end": 51,
+              "flags": 0,
+              "line": 5,
+              "start": 50,
+              "x": 5656.25
+            },
+            {
+              "advance": 6138.672,
+              "end": 52,
+              "flags": 6,
+              "line": 5,
+              "start": 51,
+              "x": 8117.1875
+            },
+            {
+              "advance": 2199.2188,
+              "end": 53,
+              "flags": 4,
+              "line": 5,
+              "start": 52,
+              "x": 14255.859
+            },
+            {
+              "advance": 2460.9375,
+              "end": 54,
+              "flags": 0,
+              "line": 5,
+              "start": 53,
+              "x": 16455.078
+            },
+            {
+              "advance": 1111.3281,
+              "end": 55,
+              "flags": 0,
+              "line": 5,
+              "start": 54,
+              "x": 18916.016
+            },
+            {
+              "advance": 2451.1719,
+              "end": 56,
+              "flags": 0,
+              "line": 5,
+              "start": 55,
+              "x": 20027.344
+            },
+            {
+              "advance": 2539.0625,
+              "end": 57,
+              "flags": 0,
+              "line": 5,
+              "start": 56,
+              "x": 22478.516
+            },
+            {
+              "advance": 2447.2656,
+              "end": 58,
+              "flags": 0,
+              "line": 5,
+              "start": 57,
+              "x": 25017.578
+            },
+            {
+              "advance": 2535.1562,
+              "end": 59,
+              "flags": 0,
+              "line": 5,
+              "start": 58,
+              "x": 27464.844
+            },
+            {
+              "advance": 1271.4844,
+              "end": 60,
+              "flags": 14,
+              "line": 5,
+              "start": 59,
+              "x": 30000.0
+            },
+            {
+              "advance": 2539.0625,
+              "end": 61,
+              "flags": 4,
+              "line": 6,
+              "start": 60,
+              "x": 0.0
+            },
+            {
+              "advance": 1111.3281,
+              "end": 62,
+              "flags": 0,
+              "line": 6,
+              "start": 61,
+              "x": 2539.0625
+            },
+            {
+              "advance": 2451.1719,
+              "end": 63,
+              "flags": 0,
+              "line": 6,
+              "start": 62,
+              "x": 3650.3906
+            },
+            {
+              "advance": 2099.6094,
+              "end": 64,
+              "flags": 0,
+              "line": 6,
+              "start": 63,
+              "x": 6101.5625
+            },
+            {
+              "advance": 2460.9375,
+              "end": 65,
+              "flags": 0,
+              "line": 6,
+              "start": 64,
+              "x": 8201.172
+            },
+            {
+              "advance": 1271.4844,
+              "end": 66,
+              "flags": 6,
+              "line": 6,
+              "start": 65,
+              "x": 10662.109
+            },
+            {
+              "advance": 1111.3281,
+              "end": 67,
+              "flags": 4,
+              "line": 6,
+              "start": 66,
+              "x": 11933.594
+            },
+            {
+              "advance": 2535.1562,
+              "end": 68,
+              "flags": 0,
+              "line": 6,
+              "start": 67,
+              "x": 13044.922
+            },
+            {
+              "advance": 2083.9844,
+              "end": 69,
+              "flags": 0,
+              "line": 6,
+              "start": 68,
+              "x": 15580.078
+            },
+            {
+              "advance": 1111.3281,
+              "end": 70,
+              "flags": 0,
+              "line": 6,
+              "start": 69,
+              "x": 17664.062
+            },
+            {
+              "advance": 2539.0625,
+              "end": 71,
+              "flags": 0,
+              "line": 6,
+              "start": 70,
+              "x": 18775.39
+            },
+            {
+              "advance": 2460.9375,
+              "end": 72,
+              "flags": 0,
+              "line": 6,
+              "start": 71,
+              "x": 21314.453
+            }
+          ],
+          "layouts": 2,
+          "lines": [
+            {
+              "baseline": 4000.0,
+              "end": 7,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 0,
+              "top": 0.0,
+              "width": 13761.719,
+              "x": 0.0
+            },
+            {
+              "baseline": 8000.0,
+              "end": 17,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 7,
+              "top": 4000.0,
+              "width": 18412.11,
+              "x": 0.0
+            },
+            {
+              "baseline": 12000.0,
+              "end": 29,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 17,
+              "top": 8000.0,
+              "width": 30000.0,
+              "x": 0.0
+            },
+            {
+              "baseline": 16000.0,
+              "end": 40,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 29,
+              "top": 12000.0,
+              "width": 30000.0,
+              "x": 0.0
+            },
+            {
+              "baseline": 20000.0,
+              "end": 46,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 40,
+              "top": 16000.0,
+              "width": 10347.656,
+              "x": 0.0
+            },
+            {
+              "baseline": 24000.0,
+              "end": 60,
+              "height": 4000.0,
+              "paragraph": 1,
+              "start": 47,
+              "top": 20000.0,
+              "width": 30000.0,
+              "x": 0.0
+            },
+            {
+              "baseline": 28000.0,
+              "end": 72,
+              "height": 4000.0,
+              "paragraph": 1,
+              "start": 60,
+              "top": 24000.0,
+              "width": 23775.39,
+              "x": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the editor's table again, from the cache",
+      "request": {
+        "fonts": [
+          {
+            "family": "DejaVu Sans",
+            "id": "f400",
+            "source": {
+              "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+            },
+            "style": "normal",
+            "weight": 400
+          }
+        ],
+        "frame": {
+          "id": "frame-e2-36-marker",
+          "overflow": "word-wrap",
+          "story": "story",
+          "transform": {
+            "height": 60000,
+            "width": 30000,
+            "x": 0,
+            "y": 0
+          },
+          "type": "text"
+        },
+        "story": {
+          "defaults": {
+            "align": "justify",
+            "font": "f400",
+            "size": 4000
+          },
+          "id": "story",
+          "text": "Glazed porcelain bowl, wheel­thrown and fired.\nFine celadon glaze inside"
+        },
+        "table": true
+      },
+      "result": {
+        "height": 28000.0,
+        "lines": [
+          {
+            "baseline": 4000.0,
+            "end": 7,
+            "pieces": [
+              {
+                "end": 7,
+                "start": 0,
+                "width": 15033.203,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 0,
+            "width": 13761.719
+          },
+          {
+            "baseline": 8000.0,
+            "end": 17,
+            "pieces": [
+              {
+                "end": 17,
+                "start": 7,
+                "width": 19683.594,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 7,
+            "width": 18412.11
+          },
+          {
+            "baseline": 12000.0,
+            "end": 29,
+            "pieces": [
+              {
+                "end": 29,
+                "hyphen": "‐",
+                "start": 17,
+                "width": 30000.0,
+                "wordSpacing": 4804.6875,
+                "x": 0.0
+              }
+            ],
+            "start": 17,
+            "width": 30000.0
+          },
+          {
+            "baseline": 16000.0,
+            "end": 40,
+            "pieces": [
+              {
+                "end": 40,
+                "start": 29,
+                "width": 31271.484,
+                "wordSpacing": 7289.0625,
+                "x": 0.0
+              }
+            ],
+            "start": 29,
+            "width": 30000.0
+          },
+          {
+            "baseline": 20000.0,
+            "end": 46,
+            "pieces": [
+              {
+                "end": 46,
+                "start": 40,
+                "width": 10347.656,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 40,
+            "width": 10347.656
+          },
+          {
+            "baseline": 24000.0,
+            "end": 60,
+            "pieces": [
+              {
+                "end": 60,
+                "start": 47,
+                "width": 31271.484,
+                "wordSpacing": 4867.1875,
+                "x": 0.0
+              }
+            ],
+            "start": 47,
+            "width": 30000.0
+          },
+          {
+            "baseline": 28000.0,
+            "end": 72,
+            "pieces": [
+              {
+                "end": 72,
+                "start": 60,
+                "width": 23775.39,
+                "wordSpacing": 0.0,
+                "x": 0.0
+              }
+            ],
+            "start": 60,
+            "width": 23775.39
+          }
+        ],
+        "overflows": false,
+        "table": {
+          "cached": 2,
+          "clusters": [
+            {
+              "advance": 3099.6094,
+              "end": 1,
+              "flags": 4,
+              "line": 0,
+              "start": 0,
+              "x": 0.0
+            },
+            {
+              "advance": 1111.3281,
+              "end": 2,
+              "flags": 0,
+              "line": 0,
+              "start": 1,
+              "x": 3099.6094
+            },
+            {
+              "advance": 2451.1719,
+              "end": 3,
+              "flags": 0,
+              "line": 0,
+              "start": 2,
+              "x": 4210.9375
+            },
+            {
+              "advance": 2099.6094,
+              "end": 4,
+              "flags": 0,
+              "line": 0,
+              "start": 3,
+              "x": 6662.1094
+            },
+            {
+              "advance": 2460.9375,
+              "end": 5,
+              "flags": 0,
+              "line": 0,
+              "start": 4,
+              "x": 8761.719
+            },
+            {
+              "advance": 2539.0625,
+              "end": 6,
+              "flags": 0,
+              "line": 0,
+              "start": 5,
+              "x": 11222.656
+            },
+            {
+              "advance": 1271.4844,
+              "end": 7,
+              "flags": 14,
+              "line": 0,
+              "start": 6,
+              "x": 13761.719
+            },
+            {
+              "advance": 2539.0625,
+              "end": 8,
+              "flags": 4,
+              "line": 1,
+              "start": 7,
+              "x": 0.0
+            },
+            {
+              "advance": 2447.2656,
+              "end": 9,
+              "flags": 0,
+              "line": 1,
+              "start": 8,
+              "x": 2539.0625
+            },
+            {
+              "advance": 1556.6406,
+              "end": 10,
+              "flags": 0,
+              "line": 1,
+              "start": 9,
+              "x": 4986.328
+            },
+            {
+              "advance": 2199.2188,
+              "end": 11,
+              "flags": 0,
+              "line": 1,
+              "start": 10,
+              "x": 6542.9688
+            },
+            {
+              "advance": 2460.9375,
+              "end": 12,
+              "flags": 0,
+              "line": 1,
+              "start": 11,
+              "x": 8742.1875
+            },
+            {
+              "advance": 1111.3281,
+              "end": 13,
+              "flags": 0,
+              "line": 1,
+              "start": 12,
+              "x": 11203.125
+            },
+            {
+              "advance": 2451.1719,
+              "end": 14,
+              "flags": 0,
+              "line": 1,
+              "start": 13,
+              "x": 12314.453
+            },
+            {
+              "advance": 1111.3281,
+              "end": 15,
+              "flags": 0,
+              "line": 1,
+              "start": 14,
+              "x": 14765.625
+            },
+            {
+              "advance": 2535.1562,
+              "end": 16,
+              "flags": 0,
+              "line": 1,
+              "start": 15,
+              "x": 15876.953
+            },
+            {
+              "advance": 1271.4844,
+              "end": 17,
+              "flags": 14,
+              "line": 1,
+              "start": 16,
+              "x": 18412.11
+            },
+            {
+              "advance": 2539.0625,
+              "end": 18,
+              "flags": 4,
+              "line": 2,
+              "start": 17,
+              "x": 0.0
+            },
+            {
+              "advance": 2447.2656,
+              "end": 19,
+              "flags": 0,
+              "line": 2,
+              "start": 18,
+              "x": 2539.0625
+            },
+            {
+              "advance": 3271.4844,
+              "end": 20,
+              "flags": 0,
+              "line": 2,
+              "start": 19,
+              "x": 4986.328
+            },
+            {
+              "advance": 1111.3281,
+              "end": 21,
+              "flags": 0,
+              "line": 2,
+              "start": 20,
+              "x": 8257.8125
+            },
+            {
+              "advance": 1271.4844,
+              "end": 22,
+              "flags": 4,
+              "line": 2,
+              "start": 21,
+              "x": 9369.141
+            },
+            {
+              "advance": 6076.172,
+              "end": 23,
+              "flags": 6,
+              "line": 2,
+              "start": 22,
+              "x": 10640.625
+            },
+            {
+              "advance": 3271.4844,
+              "end": 24,
+              "flags": 4,
+              "line": 2,
+              "start": 23,
+              "x": 16716.797
+            },
+            {
+              "advance": 2535.1562,
+              "end": 25,
+              "flags": 0,
+              "line": 2,
+              "start": 24,
+              "x": 19988.281
+            },
+            {
+              "advance": 2460.9375,
+              "end": 26,
+              "flags": 0,
+              "line": 2,
+              "start": 25,
+              "x": 22523.438
+            },
+            {
+              "advance": 2460.9375,
+              "end": 27,
+              "flags": 0,
+              "line": 2,
+              "start": 26,
+              "x": 24984.375
+            },
+            {
+              "advance": 1111.3281,
+              "end": 28,
+              "flags": 0,
+              "line": 2,
+              "start": 27,
+              "x": 27445.312
+            },
+            {
+              "advance": 1443.3594,
+              "end": 29,
+              "flags": 8,
+              "line": 2,
+              "start": 28,
+              "x": 28556.64
+            },
+            {
+              "advance": 1568.3594,
+              "end": 30,
+              "flags": 0,
+              "line": 3,
+              "start": 29,
+              "x": 0.0
+            },
+            {
+              "advance": 2535.1562,
+              "end": 31,
+              "flags": 0,
+              "line": 3,
+              "start": 30,
+              "x": 1568.3594
+            },
+            {
+              "advance": 1556.6406,
+              "end": 32,
+              "flags": 0,
+              "line": 3,
+              "start": 31,
+              "x": 4103.5156
+            },
+            {
+              "advance": 2447.2656,
+              "end": 33,
+              "flags": 0,
+              "line": 3,
+              "start": 32,
+              "x": 5660.1562
+            },
+            {
+              "advance": 3271.4844,
+              "end": 34,
+              "flags": 0,
+              "line": 3,
+              "start": 33,
+              "x": 8107.422
+            },
+            {
+              "advance": 2535.1562,
+              "end": 35,
+              "flags": 0,
+              "line": 3,
+              "start": 34,
+              "x": 11378.906
+            },
+            {
+              "advance": 8560.547,
+              "end": 36,
+              "flags": 6,
+              "line": 3,
+              "start": 35,
+              "x": 13914.0625
+            },
+            {
+              "advance": 2451.1719,
+              "end": 37,
+              "flags": 4,
+              "line": 3,
+              "start": 36,
+              "x": 22474.61
+            },
+            {
+              "advance": 2535.1562,
+              "end": 38,
+              "flags": 0,
+              "line": 3,
+              "start": 37,
+              "x": 24925.781
+            },
+            {
+              "advance": 2539.0625,
+              "end": 39,
+              "flags": 0,
+              "line": 3,
+              "start": 38,
+              "x": 27460.938
+            },
+            {
+              "advance": 1271.4844,
+              "end": 40,
+              "flags": 14,
+              "line": 3,
+              "start": 39,
+              "x": 30000.0
+            },
+            {
+              "advance": 1259.7656,
+              "end": 41,
+              "flags": 4,
+              "line": 4,
+              "start": 40,
+              "x": 0.0
+            },
+            {
+              "advance": 1259.7656,
+              "end": 42,
+              "flags": 16,
+              "line": 4,
+              "start": 41,
+              "x": 1259.7656
+            },
+            {
+              "advance": 1556.6406,
+              "end": 43,
+              "flags": 0,
+              "line": 4,
+              "start": 42,
+              "x": 2519.5312
+            },
+            {
+              "advance": 2460.9375,
+              "end": 44,
+              "flags": 0,
+              "line": 4,
+              "start": 43,
+              "x": 4076.1719
+            },
+            {
+              "advance": 2539.0625,
+              "end": 45,
+              "flags": 0,
+              "line": 4,
+              "start": 44,
+              "x": 6537.1094
+            },
+            {
+              "advance": 1271.4844,
+              "end": 46,
+              "flags": 4,
+              "line": 4,
+              "start": 45,
+              "x": 9076.172
+            },
+            {
+              "advance": 2009.7656,
+              "end": 48,
+              "flags": 4,
+              "line": 5,
+              "start": 47,
+              "x": 0.0
+            },
+            {
+              "advance": 1111.3281,
+              "end": 49,
+              "flags": 0,
+              "line": 5,
+              "start": 48,
+              "x": 2009.7656
+            },
+            {
+              "advance": 2535.1562,
+              "end": 50,
+              "flags": 0,
+              "line": 5,
+              "start": 49,
+              "x": 3121.0938
+            },
+            {
+              "advance": 2460.9375,
+              "end": 51,
+              "flags": 0,
+              "line": 5,
+              "start": 50,
+              "x": 5656.25
+            },
+            {
+              "advance": 6138.672,
+              "end": 52,
+              "flags": 6,
+              "line": 5,
+              "start": 51,
+              "x": 8117.1875
+            },
+            {
+              "advance": 2199.2188,
+              "end": 53,
+              "flags": 4,
+              "line": 5,
+              "start": 52,
+              "x": 14255.859
+            },
+            {
+              "advance": 2460.9375,
+              "end": 54,
+              "flags": 0,
+              "line": 5,
+              "start": 53,
+              "x": 16455.078
+            },
+            {
+              "advance": 1111.3281,
+              "end": 55,
+              "flags": 0,
+              "line": 5,
+              "start": 54,
+              "x": 18916.016
+            },
+            {
+              "advance": 2451.1719,
+              "end": 56,
+              "flags": 0,
+              "line": 5,
+              "start": 55,
+              "x": 20027.344
+            },
+            {
+              "advance": 2539.0625,
+              "end": 57,
+              "flags": 0,
+              "line": 5,
+              "start": 56,
+              "x": 22478.516
+            },
+            {
+              "advance": 2447.2656,
+              "end": 58,
+              "flags": 0,
+              "line": 5,
+              "start": 57,
+              "x": 25017.578
+            },
+            {
+              "advance": 2535.1562,
+              "end": 59,
+              "flags": 0,
+              "line": 5,
+              "start": 58,
+              "x": 27464.844
+            },
+            {
+              "advance": 1271.4844,
+              "end": 60,
+              "flags": 14,
+              "line": 5,
+              "start": 59,
+              "x": 30000.0
+            },
+            {
+              "advance": 2539.0625,
+              "end": 61,
+              "flags": 4,
+              "line": 6,
+              "start": 60,
+              "x": 0.0
+            },
+            {
+              "advance": 1111.3281,
+              "end": 62,
+              "flags": 0,
+              "line": 6,
+              "start": 61,
+              "x": 2539.0625
+            },
+            {
+              "advance": 2451.1719,
+              "end": 63,
+              "flags": 0,
+              "line": 6,
+              "start": 62,
+              "x": 3650.3906
+            },
+            {
+              "advance": 2099.6094,
+              "end": 64,
+              "flags": 0,
+              "line": 6,
+              "start": 63,
+              "x": 6101.5625
+            },
+            {
+              "advance": 2460.9375,
+              "end": 65,
+              "flags": 0,
+              "line": 6,
+              "start": 64,
+              "x": 8201.172
+            },
+            {
+              "advance": 1271.4844,
+              "end": 66,
+              "flags": 6,
+              "line": 6,
+              "start": 65,
+              "x": 10662.109
+            },
+            {
+              "advance": 1111.3281,
+              "end": 67,
+              "flags": 4,
+              "line": 6,
+              "start": 66,
+              "x": 11933.594
+            },
+            {
+              "advance": 2535.1562,
+              "end": 68,
+              "flags": 0,
+              "line": 6,
+              "start": 67,
+              "x": 13044.922
+            },
+            {
+              "advance": 2083.9844,
+              "end": 69,
+              "flags": 0,
+              "line": 6,
+              "start": 68,
+              "x": 15580.078
+            },
+            {
+              "advance": 1111.3281,
+              "end": 70,
+              "flags": 0,
+              "line": 6,
+              "start": 69,
+              "x": 17664.062
+            },
+            {
+              "advance": 2539.0625,
+              "end": 71,
+              "flags": 0,
+              "line": 6,
+              "start": 70,
+              "x": 18775.39
+            },
+            {
+              "advance": 2460.9375,
+              "end": 72,
+              "flags": 0,
+              "line": 6,
+              "start": 71,
+              "x": 21314.453
+            }
+          ],
+          "layouts": 0,
+          "lines": [
+            {
+              "baseline": 4000.0,
+              "end": 7,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 0,
+              "top": 0.0,
+              "width": 13761.719,
+              "x": 0.0
+            },
+            {
+              "baseline": 8000.0,
+              "end": 17,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 7,
+              "top": 4000.0,
+              "width": 18412.11,
+              "x": 0.0
+            },
+            {
+              "baseline": 12000.0,
+              "end": 29,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 17,
+              "top": 8000.0,
+              "width": 30000.0,
+              "x": 0.0
+            },
+            {
+              "baseline": 16000.0,
+              "end": 40,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 29,
+              "top": 12000.0,
+              "width": 30000.0,
+              "x": 0.0
+            },
+            {
+              "baseline": 20000.0,
+              "end": 46,
+              "height": 4000.0,
+              "paragraph": 0,
+              "start": 40,
+              "top": 16000.0,
+              "width": 10347.656,
+              "x": 0.0
+            },
+            {
+              "baseline": 24000.0,
+              "end": 60,
+              "height": 4000.0,
+              "paragraph": 1,
+              "start": 47,
+              "top": 20000.0,
+              "width": 30000.0,
+              "x": 0.0
+            },
+            {
+              "baseline": 28000.0,
+              "end": 72,
+              "height": 4000.0,
+              "paragraph": 1,
+              "start": 60,
+              "top": 24000.0,
+              "width": 23775.39,
+              "x": 0.0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
