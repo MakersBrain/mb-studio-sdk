@@ -807,6 +807,18 @@ fn a_translucent_shape_s_outline_does_not_darken_its_fill() {
             "({x}, {y}) mm is {colour:?}, not {expected:?}"
         );
     }
+    // An outline that paints nothing still insets the fill, as
+    // `Shape::outline` insets it and the canvas draws it.
+    let mut clear = shape.clone();
+    clear["stroke"]["paint"]["color"] = json!("#0000FF00");
+    let svg = svg_of(&document(20000, json!([clear]), Vec::new()));
+    assert!(
+        svg.contains(
+            "<g opacity=\"0.5\"><rect x=\"4\" y=\"4\" width=\"12\" height=\"12\" \
+             fill=\"#ff0000\"/></g>"
+        ),
+        "{svg}"
+    );
 
     let drawing = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
         <g opacity="0.4"><rect x="1" y="1" width="6" height="6" fill="#0000ff"/>

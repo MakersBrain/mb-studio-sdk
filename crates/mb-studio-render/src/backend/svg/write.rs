@@ -430,7 +430,9 @@ impl Writer<'_, '_> {
         if !fill.draws() && stroke.is_none() {
             return;
         }
-        let width = stroke.as_ref().map_or(0.0, |(_, stroke)| stroke.width);
+        // The box inset by half the outline's width, drawn or not, as
+        // `Shape::outline` insets it.
+        let width = shape.stroke.as_ref().map_or(0.0, |stroke| stroke.width);
         let element = match &shape.geometry {
             Geometry::Rect { radius } => {
                 // The box inset by half the outline, as `Shape::outline`
