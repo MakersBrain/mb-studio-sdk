@@ -798,6 +798,37 @@ These changes make the first release, 0.1.0.
   is 3,453,274 bytes raw and 975,781 brotli, from 3,452,719 and 975,544 on
   main (`npm run build` with the build stamp `unknown`, before and after).
   The PDF module keeps its bytes.
+- `mb-studio-render` fits a story in its text frame (story E4-10):
+  `layout::layout_frame` lays the story out in the frame's content box, its
+  box less `inset` on each side, clamped at 0 so that an inset past the
+  middle lays out at width 0 and `layout.out_of_range` stays unreachable
+  from a document. `word-wrap` and `auto-height` wrap; `no-wrap`, `clip`
+  and `shrink-to-fit` lay out one line per paragraph, as v5 and the canvas
+  do, so a label set to shrink keeps its one line. Every mode but
+  `auto-height` keeps the lines whose baseline lies in the content box, and
+  always the first, and is drawn clipped to its box, as v5 keeps them;
+  `auto-height` keeps every line and is as tall as its story plus both
+  insets. `verticalAlign` places the kept lines. Shrink-to-fit bisects the
+  largest scale in permille, at most 1000, in at most 11 layouts, measuring
+  each without reading it back, stopping a failing one at its first
+  paragraph that does not fit, and keeping each measured paragraph's fit in
+  the paragraph cache, so a frame laid out again lays out nothing; a
+  5,000-word story of 50 paragraphs shrinks into an A6 frame in 29 ms in a
+  release build. `FrameContext::scale` lays a shrink-to-fit frame out at a
+  given scale in one layout, the editor's fallback while the user types
+  (mb-studio's E4-40 record). `FrameLayout::metrics` gives mb-studio's
+  `TextMetrics`: the kept lines, the height, `overflows` (a line dropped,
+  the story shrunk, or a kept line wider than the clip) and the scale. On
+  S2's 45 shrink-to-fit frames the scale is S2's closed form rounded down
+  to a permille, and v5's dot stepping shrinks the same 24 frames to less
+  than one dot below it (`fixtures/layout/frames/`, with the layouts of a
+  page of every overflow mode at every vertical alignment, which story
+  E4-12's scene fixtures draw). No backend draws text yet, so no output,
+  record or golden changes, and `fixtures/rebaseline-e4.json` stays empty.
+  The Studio module, which does not call the layout, goes from 3,453,402
+  bytes raw and 976,313 brotli on main to 3,453,402 and 976,098 (`npm run
+  build` of each tree's git archive, build stamp `unknown`); the PDF module
+  keeps its bytes.
 
 ### Fixed
 
