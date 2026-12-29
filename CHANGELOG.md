@@ -1354,6 +1354,59 @@ These changes make the first release, 0.1.0.
   module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
   build` from git archives of main at 3fc2967 and of this change, with the
   build stamp `unknown`).
+- `mb-studio-render` writes PDF pages from page scenes (story E4-23):
+  `backend::pdf`, with `model`, `v5` and `pdf`, writes each `PageScene` as
+  one vector page at its physical size with krilla from the MakersBrain
+  fork, its media and bleed boxes at the bleed and its trim box at the
+  page. `write_pdf` writes a list of scenes and `PdfWriter` a page at a
+  time; `PdfSources` names the document, the resource store and, with
+  `text-layout`, the text engine whose faces the glyph runs are drawn
+  from, else the document's fonts. Each element's group is drawn opaque
+  and composited once at its alpha as a transparency group (decision 9,
+  after E4-04's review), and a placed SVG's own opacity inside it; shapes
+  are paths filled with their rule and stroked with their caps, joins,
+  miter limit and dashes; gradients are shadings, with straight alpha
+  between stops (E4-06), a radial one that repeats or reflects drawn with
+  its stops laid out again, at most 64 times, as PDF's radial shadings
+  only pad; patterns are their background and a tiling pattern; a union
+  of clips is a soft mask. Each image is embedded once per resource hash
+  for the whole document, a JPEG as its own bytes and a PNG without loss
+  with its alpha as a soft mask, drawn whole and clipped to its crop.
+  Bitmap text is the outline of its dots on the grid of its dpi, by bands
+  of rows, 1/128 of a dot inside, so that poppler, rendering the page at
+  that dpi without anti-aliasing, lights the dots v5 prints (decision 19).
+  Glyph runs are filled as their outlines until story E4-24, and spot
+  colours drawn as process colours until story E4-26. The same scenes
+  give the same bytes: no creation date unless `PdfOptions::created` gives
+  one, and a document id from the content; no `/ViewerPreferences`, which
+  story E6a-01 decides. Errors are the internal codes `pdf.page_size`,
+  `pdf.no_pages`, `pdf.resource_missing`, `pdf.resource` and `pdf.write`
+  with the page's index, for story E4-28 to map; a page whose resources
+  cannot be read is refused before it is begun. `tests/pdf_pages.rs`
+  checks every page of the 18 goldens and `fixtures/v6/valid` with `qpdf
+  --check` and `pdfinfo -box`, and holds poppler's render of it at 4
+  pixels a millimetre to a render of its scene that the test writes as
+  SVG for resvg, standing in for story E4-18's: where both are flat within
+  4, and averaged over 5 by 5 pixels and matched to the nearest pixel
+  within 64, over 16 on at most 5 % of the page (at most 2, 53.4 and
+  3.8 % on the corpus with poppler 26.06). It holds the `groups` golden's
+  overlap composited once, a placed SVG adding no image but those it
+  embeds, an image drawn on ten pages embedded once, a JPEG's bytes and a
+  PNG's pixels and alpha (`pdfimages`), the crop, a page of the clips,
+  transforms and paints no golden draws, the determinism and the errors.
+  `tests/scene_bitmap.rs` renders `label-thermal` and E4-11's sampler
+  through a `pdf` profile without a dpi, at 203 dpi without
+  anti-aliasing, to exactly v5's dots, and `tests/scene_text.rs` writes
+  its red run's PDF with the backend. E4-02's writer in
+  `tests/separations.rs` stays until story E4-26 writes separations. No
+  fixture, scene record, thermal record or golden changes, and no PDF is
+  committed. The PDF module is byte for byte main's at 946573c, 3,496,554
+  bytes raw and 1,329,039 brotli. The Studio module, which builds
+  `mb-studio-render` with `pdf` but reaches no backend, goes from 4,833,099
+  to 4,833,451 bytes raw and from 1,395,767 to 1,396,117 brotli, two
+  functions more and none of the backend's code or error texts (`npm run
+  build` from git archives of main at 946573c and of this change, with the
+  build stamp `unknown`).
 
 ### Fixed
 
