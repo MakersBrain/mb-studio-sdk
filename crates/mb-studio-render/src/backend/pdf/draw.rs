@@ -320,6 +320,19 @@ fn area(rect: Rect) -> Area {
     }
 }
 
+/// The box an outline of `stroke` along a path within `area` can paint:
+/// the area grown on every side by the stroke's width times its miter
+/// limit, which no join or cap passes.
+fn stroke_area(area: Area, stroke: &Stroke) -> Area {
+    let reach = stroke.width * stroke.miter_limit.max(1.0);
+    Area {
+        left: area.left - reach,
+        top: area.top - reach,
+        right: area.right + reach,
+        bottom: area.bottom + reach,
+    }
+}
+
 /// The box of every point of `commands`, their control points included.
 fn commands_area(commands: &[PathCommand]) -> Option<Area> {
     let mut area: Option<Area> = None;
@@ -405,15 +418,7 @@ fn draw_shape(surface: &mut Surface<'_>, shape: &Shape) {
     let Some(stroke) = &shape.stroke else {
         return;
     };
-    let grown = covered.map(|area| {
-        let reach = stroke.width * stroke.miter_limit.max(1.0);
-        Area {
-            left: area.left - reach,
-            top: area.top - reach,
-            right: area.right + reach,
-            bottom: area.bottom + reach,
-        }
-    });
+    let grown = covered.map(|area| stroke_area(area, stroke));
     for Layer { paint, opacity } in layers(surface, &stroke.paint, grown) {
         surface.set_fill(None);
         surface.set_stroke(Some(PdfStroke {
@@ -511,37 +516,63 @@ fn draw_image(surface: &mut Surface<'_>, image: &Image, resources: &Resources) {
 /// stories). It is far more than the error of an `f32` coordinate on a page
 /// a metre long at 600 dpi, and far less than any pixel a renderer that
 /// anti-aliases draws it in.
+///
+/// The geometry is chosen for poppler, which decision 19's criterion
+/// renders with: MuPDF's rasteriser without anti-aliasing, at the exact
+/// dpi, loses dots with the inset (652 of `label-thermal`'s 1,316), where
+/// an inset of 0 makes poppler gain them.
 const BITMAP_INSET: f64 = 1.0 / 128.0;
 
-/// Bitmap text: the dots it lights, filled in its colour as one path.
-///
-/// The path is the union of the dots, by rows of dots: each run of lit dots
-/// of a band of rows that light the same runs, drawn [`BITMAP_INSET`]
-/// inside, and between two bands that touch, a bridge where both light the
-/// same dots, so that no seam shows between rows. The dots lie on the grid
-/// of the dpi the text was laid out at: `dot` is its pitch rounded to a
-/// thousandth of a micrometre, which over a page would draw the grid a
-/// fraction of a dot away from that dpi's pixels.
-#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+/// Bitmap text: the dots it lights, filled in its colour as one path of
+/// the rectangles of [`bitmap_outline`].
+#[allow(clippy::cast_possible_truncation)]
 fn draw_bitmap(surface: &mut Surface<'_>, text: &BitmapText) {
-    let dpi = (25_400.0 / text.dot).round();
-    let pitch = if dpi >= 1.0 && (25_400.0 / dpi - text.dot).abs() <= 0.0005 {
-        25_400.0 / dpi
-    } else {
-        text.dot
-    };
-    let inset = BITMAP_INSET * pitch;
-    let bands = bands(&text.rectangles());
     let mut builder = PathBuilder::new();
-    let mut push = |left: i64, top: f64, right: i64, bottom: f64| {
-        if let Some(rect) = PdfRect::from_ltrb(
-            (left as f64 * pitch + inset) as f32,
-            top as f32,
-            (right as f64 * pitch - inset) as f32,
-            bottom as f32,
-        ) {
+    for [left, top, right, bottom] in bitmap_outline(&text.rectangles(), bitmap_pitch(text.dot)) {
+        if let Some(rect) = PdfRect::from_ltrb(left as f32, top as f32, right as f32, bottom as f32)
+        {
             builder.push_rect(rect);
         }
+    }
+    if let Some(path) = builder.finish() {
+        fill_colour(surface, &path, &text.colour);
+    }
+}
+
+/// The pitch of the grid bitmap text of dot `dot` lies on, in micrometres:
+/// that of the dpi it was laid out at. `dot` is that pitch rounded to a
+/// thousandth of a micrometre, which over a page would draw the grid a
+/// fraction of a dot away from that dpi's pixels: at 600 dpi, past the
+/// inset within 4 cm. A dot that is no dpi's, a barcode's own, is its own
+/// pitch.
+fn bitmap_pitch(dot: f64) -> f64 {
+    let dpi = (25_400.0 / dot).round();
+    if dpi >= 1.0 && (25_400.0 / dpi - dot).abs() <= 0.0005 {
+        25_400.0 / dpi
+    } else {
+        dot
+    }
+}
+
+/// The union of the dots `rectangles` light, on a grid of `pitch`
+/// micrometres, as rectangles, each its left, top, right and bottom edge
+/// in micrometres: by rows of dots, each run of lit dots of a band of rows
+/// that light the same runs, drawn [`BITMAP_INSET`] inside, and between
+/// two bands that touch, a bridge where both light the same dots, so that
+/// no seam shows between rows. The rectangles fill the dots, each edge of
+/// their union the inset inside the dots' edge, and nothing else.
+#[allow(clippy::cast_precision_loss)]
+fn bitmap_outline(rectangles: &[DotRect], pitch: f64) -> Vec<[f64; 4]> {
+    let inset = BITMAP_INSET * pitch;
+    let bands = bands(rectangles);
+    let mut outline = Vec::new();
+    let mut push = |left: i64, top: f64, right: i64, bottom: f64| {
+        outline.push([
+            left as f64 * pitch + inset,
+            top,
+            right as f64 * pitch - inset,
+            bottom,
+        ]);
     };
     for (index, band) in bands.iter().enumerate() {
         let top = band.top as f64 * pitch + inset;
@@ -567,9 +598,7 @@ fn draw_bitmap(surface: &mut Surface<'_>, text: &BitmapText) {
             }
         }
     }
-    if let Some(path) = builder.finish() {
-        fill_colour(surface, &path, &text.colour);
-    }
+    outline
 }
 
 /// Rows of dots `top` to `bottom` that light the same `runs`: each a left
@@ -628,3 +657,146 @@ fn draw_glyphs(surface: &mut Surface<'_>, run: &crate::scene::GlyphRun, resource
 /// with a glyph run ([`Resources::read`]).
 #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
 fn draw_glyphs(_: &mut Surface<'_>, _: &crate::scene::GlyphRun, _: &Resources) {}
+
+#[cfg(test)]
+mod tests {
+    use resvg::tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Rect, Transform};
+
+    use super::{BITMAP_INSET, DotRect, area, bitmap_outline, bitmap_pitch, stroke_area};
+    use crate::scene::{Rect as SceneRect, Stroke};
+
+    /// The box a gradient is laid out over: a rectangle's, and an
+    /// outline's grown by its width times its miter limit on every side.
+    #[test]
+    fn a_paint_s_area_is_the_box_it_can_paint() {
+        let box_area = area(SceneRect {
+            x: 1_000.0,
+            y: 2_000.0,
+            width: 3_000.0,
+            height: 4_000.0,
+        });
+        assert_eq!(
+            [box_area.left, box_area.top, box_area.right, box_area.bottom],
+            [1_000.0, 2_000.0, 4_000.0, 6_000.0]
+        );
+        let stroke: Stroke = serde_json::from_value(serde_json::json!({
+            "paint": {"type": "solid", "colour": "#000000"},
+            "width": 100.0, "miterLimit": 3.0, "cap": "butt", "join": "miter"
+        }))
+        .unwrap();
+        let grown = stroke_area(box_area, &stroke);
+        assert_eq!(
+            [grown.left, grown.top, grown.right, grown.bottom],
+            [700.0, 1_700.0, 4_300.0, 6_300.0]
+        );
+    }
+
+    /// Pixels a dot in the render of [`bitmap_outline`].
+    const SCALE: u32 = 64;
+
+    fn rect(x: i64, y: i64, width: i64, height: i64) -> DotRect {
+        DotRect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// Whether the dot at `x`, `y` is lit by one of `rectangles`.
+    fn lit(rectangles: &[DotRect], x: i64, y: i64) -> bool {
+        rectangles
+            .iter()
+            .any(|r| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height)
+    }
+
+    /// The outline of rectangles that overlap, touch along a row and down a
+    /// column, meet only at a corner, and light the same dots on two rows
+    /// with a row between them, drawn by
+    /// tiny-skia with anti-aliasing at 64 pixels a dot: each lit dot is
+    /// covered whole, but for the pixels along an edge of the dots' union,
+    /// each half covered (the inset, half a pixel); an edge between two lit
+    /// dots, across a row or between bands, is no seam; and no pixel of a
+    /// dot that is not lit is covered at all.
+    #[test]
+    #[allow(clippy::cast_possible_wrap, clippy::cast_possible_truncation)]
+    fn the_outline_covers_the_dots_inset_and_without_seams() {
+        let rectangles = [
+            rect(1, 1, 3, 1),
+            rect(2, 1, 4, 1),
+            rect(1, 2, 2, 1),
+            rect(3, 2, 3, 2),
+            rect(2, 4, 2, 2),
+            rect(6, 4, 1, 1),
+            rect(7, 5, 2, 1),
+            rect(1, 7, 8, 1),
+            rect(4, 7, 1, 1),
+            rect(4, 0, 2, 1),
+            rect(6, 0, 2, 1),
+            rect(1, 9, 2, 1),
+            rect(1, 11, 2, 1),
+        ];
+        let (columns, rows) = (10_u32, 13_u32);
+        let mut builder = PathBuilder::new();
+        for [left, top, right, bottom] in bitmap_outline(&rectangles, 1.0) {
+            builder.push_rect(
+                Rect::from_ltrb(left as f32, top as f32, right as f32, bottom as f32).unwrap(),
+            );
+        }
+        let path = builder.finish().unwrap();
+        let mut pixmap = Pixmap::new(columns * SCALE, rows * SCALE).unwrap();
+        let mut paint = Paint::default();
+        paint.set_color_rgba8(0, 0, 0, 255);
+        paint.anti_alias = true;
+        pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::from_scale(SCALE as f32, SCALE as f32),
+            None,
+        );
+        let last = SCALE - 1;
+        for py in 0..rows * SCALE {
+            for px in 0..columns * SCALE {
+                let (x, y) = (i64::from(px / SCALE), i64::from(py / SCALE));
+                let (ix, iy) = (px % SCALE, py % SCALE);
+                let coverage = pixmap.pixel(px, py).unwrap().alpha();
+                let at = format!("pixel ({px}, {py}) of dot ({x}, {y})");
+                if !lit(&rectangles, x, y) {
+                    assert_eq!(coverage, 0, "{at}");
+                    continue;
+                }
+                let edges = [
+                    (ix == 0, -1, 0),
+                    (ix == last, 1, 0),
+                    (iy == 0, 0, -1),
+                    (iy == last, 0, 1),
+                ];
+                let on: Vec<_> = edges.iter().filter(|(on, _, _)| *on).collect();
+                match on.as_slice() {
+                    [] => assert_eq!(coverage, 255, "{at}"),
+                    [(_, dx, dy)] if lit(&rectangles, x + dx, y + dy) => {
+                        assert_eq!(coverage, 255, "{at}: a seam");
+                    }
+                    [_] => assert!(coverage.abs_diff(128) <= 16, "{at}: {coverage}"),
+                    // A corner of a dot: covered as its neighbours are.
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// The grid of the dpi the text was laid out at, not its rounded dot;
+    /// a dot that is no dpi's, a barcode's own, as it is.
+    #[test]
+    fn the_pitch_is_the_dpi_s() {
+        assert_eq!(bitmap_pitch(125.123), 25_400.0 / 203.0);
+        assert_eq!(bitmap_pitch(42.333), 25_400.0 / 600.0);
+        assert_eq!(bitmap_pitch(84.667), 25_400.0 / 300.0);
+        assert_eq!(bitmap_pitch(33.0), 33.0);
+        // The rounded dot drifts past the inset within the 7,087 dots of a
+        // page 300 mm long at 600 dpi.
+        let exact = 25_400.0_f64 / 600.0;
+        assert!((7_087.0 * 42.333 - 7_087.0 * exact).abs() > BITMAP_INSET * exact);
+    }
+}
