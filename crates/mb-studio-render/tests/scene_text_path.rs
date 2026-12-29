@@ -7,9 +7,11 @@
 //!   nine paths: a quadratic arch in two runs of two faces and sizes, a
 //!   closed circle of four cubic curves that the text runs past the end of,
 //!   a polyline with two corners, two subpaths, an S curve with letter
-//!   spacing, a line turned by 30 degrees whose frame is turned by 45, a
-//!   cubic curve running right to left, a centred story of two paragraphs,
-//!   and an arch of ligatures, each placed as one character.
+//!   spacing, a slanted line off its box's middle turned by 30 degrees,
+//!   whose frame is turned by 45, a cubic curve running right to left, a
+//!   centred story of three paragraphs with a tab, a carriage return and a
+//!   line separator, and an arch of ligatures, each placed as one
+//!   character.
 //! - Every glyph the scene draws lies on its path, the middle of its
 //!   character within 1 µm of the point the path's own walk finds at its
 //!   distance, and turns to within 0.01 degrees of the path's direction
@@ -28,7 +30,7 @@
 #![cfg(all(feature = "model", feature = "v5", feature = "text-layout"))]
 
 use mb_studio_render::layout::{
-    AlongPath, FontSources, FrameContext, PathLayout, TextEngine, layout_on_path,
+    AlongPath, FontSources, FrameContext, PathCharacter, PathLayout, TextEngine, layout_on_path,
 };
 use mb_studio_render::model::{
     Container, DocumentLimits, Element, Story, StudioDocument, validate_value,
@@ -334,7 +336,7 @@ fn every_glyph_lies_on_its_path_turned_to_its_tangent() {
     let scene = scene(&document, &store);
     let mut checked = 0;
     for index in frames(&document) {
-        let (story, path, offset) = frame_parts(&document, index);
+        let (_, path, offset) = frame_parts(&document, index);
         let group = group(&scene, index);
         // Neither turned by the frame's rotation nor clipped to its box.
         assert_eq!((group.transform, group.clip.is_none()), (None, true));
@@ -358,7 +360,7 @@ fn every_glyph_lies_on_its_path_turned_to_its_tangent() {
                 continue;
             }
             let end = paragraph.start.byte as usize + cluster.text.end.byte as usize;
-            let character_text = &story.text[at..end];
+            let character_text = &laid.text[at..end];
             let Some((_, glyph)) = glyph else {
                 panic!("{index}: {at} ({character_text:?}) is not drawn");
             };
@@ -380,7 +382,7 @@ fn every_glyph_lies_on_its_path_turned_to_its_tangent() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 155);
+    assert_eq!(checked, 167);
 }
 
 /// The scene places each character as Chromium's `textPath` does: its start
@@ -410,9 +412,10 @@ fn every_character_lands_where_chromium_sets_it() {
         );
         let drawn = glyphs(group(&scene, index));
         let characters = frame["characters"].as_array().unwrap();
-        // Every story here is ASCII: one UTF-16 code unit, one byte and one
-        // glyph per character.
-        assert_eq!(characters.len(), story.text.len());
+        // Every story here is laid out in ASCII, its line separator a
+        // space: one UTF-16 code unit of the story, one byte of the laid-out
+        // text and one glyph per character.
+        assert_eq!(characters.len(), story.text.encode_utf16().count());
         for (at, character) in characters.iter().enumerate() {
             let glyph = drawn.iter().find(|(offset, _)| *offset == at);
             if character.is_null() {
@@ -458,7 +461,7 @@ fn every_character_lands_where_chromium_sets_it() {
         }
     }
     assert_eq!(hidden, 25);
-    assert_eq!((compared, ligated), (155, 6));
+    assert_eq!((compared, ligated), (167, 6));
 }
 
 /// The circle's text runs past its end, 25 characters of the 30 hidden, as
@@ -526,9 +529,9 @@ fn a_story_in_the_bitmap_face_stays_straight() {
             (rotated, "layout.bitmap_pending")
         ]
     );
-    let group = group(&scene, rotated);
+    let turned = group(&scene, rotated);
     assert_eq!(
-        group.clip,
+        turned.clip,
         Some(Clip::Rect(Rect {
             x: 110_000.0,
             y: 110_000.0,
@@ -537,12 +540,26 @@ fn a_story_in_the_bitmap_face_stays_straight() {
         }))
     );
     assert!(matches!(
-        group.transform,
+        turned.transform,
         Some(Transform::Rotate {
             millidegrees: 45_000,
             ..
         })
     ));
+    // The arch, with one run in the bitmap face and one not, is set
+    // straight too: clipped to its box, which does not turn, as no frame
+    // along a path is.
+    let mixed = group(&scene, arch);
+    assert_eq!(
+        mixed.clip,
+        Some(Clip::Rect(Rect {
+            x: 10_000.0,
+            y: 20_000.0,
+            width: 80_000.0,
+            height: 20_000.0,
+        }))
+    );
+    assert_eq!(mixed.transform, None);
 }
 
 /// A path that names nothing, or names an element that is not a path, which
@@ -589,14 +606,17 @@ fn a_path_without_length_draws_nothing() {
 #[test]
 fn an_underline_follows_the_path_one_piece_per_character() {
     let store = store();
-    let mut value = value();
-    value["stories"][2]["defaults"]["underline"] = json!(true);
-    let document = package(value);
+    let underlined = || {
+        let mut value = value();
+        value["stories"][2]["defaults"]["underline"] = json!(true);
+        value
+    };
+    let document = package(underlined());
     let scene = scene(&document, &store);
     let index = index_of(&document, "text-corner");
-    let group = group(&scene, index);
-    let [Item::Shape(shape), Item::GlyphRun(run)] = group.items.as_slice() else {
-        panic!("{:?}", group.items);
+    let frame = group(&scene, index);
+    let [Item::Shape(shape), Item::GlyphRun(run)] = frame.items.as_slice() else {
+        panic!("{:?}", frame.items);
     };
     let Geometry::Path { commands, .. } = &shape.geometry else {
         panic!("{:?}", shape.geometry);
@@ -634,6 +654,227 @@ fn an_underline_follows_the_path_one_piece_per_character() {
         assert!((down(a, d) - 90.0 / 2048.0 * 4000.0).abs() < 0.01);
         assert!((down(b, c) - 90.0 / 2048.0 * 4000.0).abs() < 0.01);
     }
+
+    // Through a profile at 72 dpi, where a dot is 352.8 µm, more than the
+    // rule's 175.8 µm at 4 mm, the rule is a dot thick, where it starts.
+    let mut thermal = underlined();
+    thermal["outputs"].as_array_mut().unwrap().push(json!({
+        "id": "o-thermal", "name": "Thermal", "kind": "image",
+        "colour": {"space": "mono"}, "dpi": 72
+    }));
+    let document = package(thermal);
+    let options = SceneOptions {
+        store: Some(&store),
+        ..SceneOptions::default()
+    };
+    let scene = build_page_by_id(&document, "p1", "o-thermal", &options).unwrap();
+    assert_eq!(scene.dpi, Some(72));
+    let [Item::Shape(shape), Item::GlyphRun(run)] = group(&scene, index).items.as_slice() else {
+        panic!("not one underlined run");
+    };
+    let Geometry::Path { commands, .. } = &shape.geometry else {
+        panic!("{:?}", shape.geometry);
+    };
+    assert_eq!(commands.len(), 5 * run.glyphs.len());
+    let dot = 25_400.0 / 72.0;
+    assert!(90.0 / 2048.0 * 4000.0 < dot);
+    for (quad, glyph) in commands.chunks(5).zip(&run.glyphs) {
+        let [PathCommand::MoveTo(a), _, _, PathCommand::LineTo(d), _] = quad else {
+            panic!("{quad:?}");
+        };
+        let (sin, cos) = (glyph.rotation as f64 / 1000.0).to_radians().sin_cos();
+        let down = -(d.x - a.x) * sin + (d.y - a.y) * cos;
+        let origin_down = -(a.x - glyph.x) * sin + (a.y - glyph.y) * cos;
+        assert!((down - dot).abs() < 0.01, "{down}");
+        assert!((origin_down - 40.0 / 2048.0 * 4000.0).abs() < 0.01);
+    }
+}
+
+/// The underline position and thickness of a face's `post` table, in ems.
+fn post_underline(bytes: &[u8]) -> (f64, f64) {
+    let be16 = |at: usize| i16::from_be_bytes([bytes[at], bytes[at + 1]]);
+    let be32 = |at: usize| {
+        u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]) as usize
+    };
+    let tables = be16(4) as usize;
+    let table = |tag: &[u8]| {
+        (0..tables)
+            .map(|index| 12 + 16 * index)
+            .find(|record| &bytes[*record..record + 4] == tag)
+            .map(|record| be32(record + 8))
+            .unwrap()
+    };
+    let units = f64::from(be16(table(b"head") + 18));
+    let post = table(b"post");
+    (
+        f64::from(be16(post + 8)) / units,
+        f64::from(be16(post + 10)) / units,
+    )
+}
+
+/// Each underlined run has an underline of its own, along its own
+/// characters, from its own face at its own size: the arch's 6 mm Bold run
+/// and 4 mm Book run.
+#[test]
+fn each_underlined_run_is_underlined_along_its_own_characters() {
+    let store = store();
+    let mut value = value();
+    value["stories"][0]["defaults"]["underline"] = json!(true);
+    let document = package(value);
+    let scene = scene(&document, &store);
+    let index = index_of(&document, "text-arch");
+    let [
+        Item::Shape(first),
+        Item::GlyphRun(bold),
+        Item::Shape(second),
+        Item::GlyphRun(book),
+    ] = group(&scene, index).items.as_slice()
+    else {
+        panic!("not two underlined runs");
+    };
+    assert_eq!(
+        (bold.text.as_str(), book.text.as_str()),
+        ("Handmade ", "with care")
+    );
+    let laid = laid_out(&document, &store, index);
+    let mut characters = laid.characters.iter();
+    for (shape, run, file, size) in [
+        (first, bold, FACES[1], 6000.0),
+        (second, book, FACES[0], 4000.0),
+    ] {
+        let (position, thickness) = post_underline(&face(file));
+        let Geometry::Path { commands, .. } = &shape.geometry else {
+            panic!("{:?}", shape.geometry);
+        };
+        assert_eq!(commands.len(), 5 * run.glyphs.len());
+        for (quad, glyph) in commands.chunks(5).zip(&run.glyphs) {
+            let character = characters.next().unwrap();
+            let [
+                PathCommand::MoveTo(a),
+                PathCommand::LineTo(b),
+                _,
+                PathCommand::LineTo(d),
+                _,
+            ] = quad
+            else {
+                panic!("{quad:?}");
+            };
+            let (sin, cos) = (glyph.rotation as f64 / 1000.0).to_radians().sin_cos();
+            let along = |from: &Point, to: &Point| (to.x - from.x) * cos + (to.y - from.y) * sin;
+            let down = |from: &Point, to: &Point| -(to.x - from.x) * sin + (to.y - from.y) * cos;
+            let origin = Point {
+                x: glyph.x,
+                y: glyph.y,
+            };
+            assert!(along(&origin, a).abs() < 0.01);
+            assert!((along(a, b) - character.advance).abs() < 0.01);
+            assert!((down(&origin, a) + position * size).abs() < 0.01);
+            assert!((down(a, d) - thickness * size).abs() < 0.01);
+        }
+    }
+    assert!(characters.next().is_none());
+}
+
+/// A line feed, a carriage return, a tab and a line separator are laid out
+/// as spaces, one each, as Chromium lays them out in SVG text: the breaks
+/// frame's story stays on one line, each character starting where the one
+/// before it ends, so the text after the line separator carries on along
+/// the path, and its glyph runs hold the spaces.
+#[test]
+fn breaks_and_tabs_are_spaces_and_the_text_carries_on() {
+    let store = store();
+    let document = package(value());
+    let index = index_of(&document, "text-breaks");
+    let (story, _, _) = frame_parts(&document, index);
+    assert_eq!(
+        story.text.as_str(),
+        "Line one\nLine\ttwo\r\nthree\u{2028}four"
+    );
+    let laid = laid_out(&document, &store, index);
+    assert_eq!(laid.text, "Line one Line two  three four");
+    assert_eq!(laid.story.paragraphs.len(), 1);
+    assert_eq!(laid.story.paragraphs[0].layout.lines.len(), 1);
+    assert_eq!(laid.characters.len(), 29);
+    for pair in laid.characters.windows(2) {
+        assert!((pair[1].at - (pair[0].at + pair[0].advance)).abs() < 0.001);
+    }
+    let space = laid.characters[4].advance;
+    for at in [8, 13, 17, 18, 24] {
+        assert!((laid.characters[at].advance - space).abs() < 0.001, "{at}");
+    }
+    let scene = scene(&document, &store);
+    let group = group(&scene, index);
+    let text: String = runs(group).iter().map(|run| run.text.as_str()).collect();
+    assert_eq!(text, laid.text);
+    assert_eq!(glyphs(group).len(), 29);
+}
+
+/// A character whose middle lies at the path's end, to the micrometre, is
+/// drawn, and the one after it is not: three H at 2.048 mm, whose advances
+/// are the face's 2048 units to the em in whole micrometres, along a line
+/// as long as the middle of the second.
+#[test]
+fn a_character_whose_middle_is_at_the_end_is_drawn() {
+    let store = store();
+    let shaped = |width: u64| {
+        let mut value = value();
+        value["stories"][2]["text"] = json!("HHH");
+        value["stories"][2]["defaults"]["size"] = json!(2048);
+        let path = &mut value["pages"][0]["elements"][4];
+        assert_eq!(path["id"], "path-corner");
+        path["commands"] =
+            json!([{"kind": "M", "values": [0, 0.5]}, {"kind": "L", "values": [1, 0.5]}]);
+        path["transform"]["width"] = json!(width);
+        package(value)
+    };
+    let document = shaped(100_000);
+    let index = index_of(&document, "text-corner");
+    let middle = laid_out(&document, &store, index).characters[1].middle();
+    assert_eq!(middle.fract(), 0.0, "{middle}");
+    let document = shaped(middle as u64);
+    let laid = laid_out(&document, &store, index);
+    assert_eq!(laid.length, middle);
+    let past: Vec<_> = laid
+        .characters
+        .iter()
+        .map(|character| character.past_end)
+        .collect();
+    assert_eq!(past, [false, false, true]);
+    assert!(laid.overflows);
+    let scene = scene(&document, &store);
+    let [run] = runs(group(&scene, index))[..] else {
+        panic!("not one run");
+    };
+    assert_eq!((run.text.as_str(), run.glyphs.len()), ("HH", 2));
+}
+
+/// A character that a negative letter spacing moves before the path's
+/// start, its middle there, is not drawn, as SVG hides it, but the
+/// characters after it are, and the run keeps its text: an i, 1.11 mm at
+/// 4 mm, less 1.5 mm, then three W.
+#[test]
+fn a_character_before_the_start_is_hidden_and_the_text_after_it_stays() {
+    let store = store();
+    let mut value = value();
+    value["stories"][2]["text"] = json!("iWWW");
+    value["stories"][2]["defaults"]["letterSpacing"] = json!(-1500);
+    let document = package(value);
+    let index = index_of(&document, "text-corner");
+    let laid = laid_out(&document, &store, index);
+    let middles: Vec<_> = laid.characters.iter().map(PathCharacter::middle).collect();
+    assert!(middles[0] < 0.0, "{middles:?}");
+    assert!(
+        middles[1..].iter().all(|middle| *middle > 0.0),
+        "{middles:?}"
+    );
+    assert!(!laid.overflows);
+    let scene = scene(&document, &store);
+    let [run] = runs(group(&scene, index))[..] else {
+        panic!("not one run");
+    };
+    assert_eq!(run.text, "iWWW");
+    let clusters: Vec<_> = run.glyphs.iter().map(|glyph| glyph.cluster).collect();
+    assert_eq!(clusters, [1, 2, 3]);
 }
 
 /// A frame and its path in the same zone are drawn again in the zone that

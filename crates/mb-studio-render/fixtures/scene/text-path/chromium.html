@@ -7,7 +7,8 @@
   <textPath> along its path element, whose startOffset is the frame's
   offset in percent, as mb-studio's canvas sets it, with a <tspan> per run
   in its run's font, size and letter spacing and white-space: pre, as
-  mb-studio's SVG export sets it, its line feeds spaces. The SVG's user unit
+  mb-studio's SVG export sets it, its text as the story holds it, line
+  feeds, carriage returns, tabs and separators included. The SVG's user unit
   is the micrometre, one pixel each, so that Chromium lays the text out at
   its own size in pixels, thousands of them, where its advances are the
   face's: at a few pixels it rounds them.
@@ -71,7 +72,7 @@ function measure(document_, svg, text, index) {
   for (const run of runs) {
     const span = document.createElementNS(NS, 'tspan');
     styled(span, run, story.defaults);
-    span.textContent = run.text.replaceAll('\n', ' ');
+    span.textContent = run.text;
     along.appendChild(span);
   }
   element.appendChild(along);

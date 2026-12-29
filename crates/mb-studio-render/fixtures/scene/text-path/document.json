@@ -358,14 +358,14 @@
               "kind": "M",
               "values": [
                 0,
-                0.5
+                0.2
               ]
             },
             {
               "kind": "L",
               "values": [
                 1,
-                0.5
+                0.9
               ]
             }
           ],
@@ -629,7 +629,7 @@
         "size": 4000,
         "align": "center"
       },
-      "text": "Line one\nLine two"
+      "text": "Line one\nLine\ttwo\r\nthree four"
     },
     {
       "id": "s-ligatures",

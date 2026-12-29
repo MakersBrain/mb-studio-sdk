@@ -12,15 +12,18 @@ builds only with the MakersBrain fork of parley.
   in two runs, Bold at 6 mm and Book at 4 mm, from 5 percent; a closed
   circle of four cubic curves from 90 percent, past whose end 25 of its 30
   characters lie; a polyline with two corners; two subpaths; an S curve
-  with 0.5 mm of letter spacing; a line turned by 30 degrees whose frame
-  is turned by 45, which the text ignores; a cubic curve running right to
-  left, so upside down; a centred story of two paragraphs, laid out as one
-  line from the start; and an arch of the ligatures `ffi`, `fl` and `ff`.
+  with 0.5 mm of letter spacing; a slanted line, off its box's middle,
+  turned by 30 degrees about the box's centre, whose frame is turned by
+  45, which the text ignores; a cubic curve running right to left, so
+  upside down; a centred story of three paragraphs with a tab, a carriage
+  return and a line separator, laid out as one line from the start, each
+  of those a space as Chromium lays it out; and an arch of the ligatures
+  `ffi`, `fl` and `ff`.
 - `chromium.html`: sets each frame as an SVG `<textPath>` along its path,
   `startOffset` the frame's offset in percent as mb-studio's canvas sets
   it, a `<tspan>` per run in its face, size and letter spacing with
-  `white-space: pre` as mb-studio's SVG export sets it, its line feeds
-  spaces, and reads where Chromium places each character
+  `white-space: pre` as mb-studio's SVG export sets it, its text as the
+  story holds it, and reads where Chromium places each character
   (`getStartPositionOfChar`, `getEndPositionOfChar`, `getRotationOfChar`)
   and each path's `getTotalLength`. The SVG's user unit is the micrometre,
   one CSS pixel each, so that Chromium lays the text out at its size in
@@ -57,16 +60,24 @@ agree, the canvas has to set text along a path as `chromium.html` does,
 which it does not yet (mb-studio's `ui/canvas/ElementLayer.svelte` at
 `345221a4`):
 
-- its user unit, now the millimetre, has to be small enough that Chromium
-  does not round the advances: the micrometre, as here, or a text scaled
-  up by a transform;
 - it draws the story's defaults only, where the scene draws each run in
   its face, size, colour, letter spacing, italic and underline, as the SVG
   export does with a `<tspan>` per run;
-- it collapses spaces, where the scene keeps them as the export does with
-  `white-space: pre`;
+- it collapses spaces and strips them at the ends, where the scene keeps
+  them as the export does with `white-space: pre`;
 - it sets a frame in the bitmap face along the path, where the scene sets
-  it straight in its frame (E1 decision T8).
+  it straight in its frame (E1 decision T8);
+- it draws every frame along a path above every element, in a layer of
+  its own (`.text-path-layer`, `z-index: 1`), where the scene draws it in
+  the document's order;
+- its user unit, now the millimetre, has to be small enough that Chromium
+  does not round the advances: the micrometre, as here, or a text scaled
+  up by a transform.
+
+Neither the canvas nor the export draws the other control characters as
+the scene does: Chromium draws the face's missing glyph for U+0001 and
+U+000B, leaves out U+000C and gives U+0085 no advance, where the scene
+draws none of them and gives each the advance the text engine gives it.
 
 The canvas and the scene already agree that the frame's own rotation, box,
 inset, overflow and vertical alignment play no part, that the path's
