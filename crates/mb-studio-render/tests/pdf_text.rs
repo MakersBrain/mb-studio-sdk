@@ -36,6 +36,10 @@
 //!   and returns the notices of the other three families in the order its
 //!   pages first draw them, each family once, two faces of one of them
 //!   included. Two families of one restricted face each get the notice.
+//! - A frame that mixes the bitmap face with an outline face (story E4-51)
+//!   draws its outline runs as text in the subset font, whose `ToUnicode`
+//!   map holds their characters alone, and its runs in the bitmap face as
+//!   dots, which give no text (decision 24).
 //! - A face whose licence lets a PDF embed it but which krilla cannot
 //!   subset, here one whose `post` table says it is of version 2 and is too
 //!   short for one, is drawn as outlines with the notice, and the PDF is
@@ -1091,6 +1095,77 @@ fn a_glyph_carries_the_text_it_draws() {
             _ => assert!(has("-") && !has("\u{ad}"), "{texts:?}"),
         }
     }
+}
+
+/// Story E4-51 after E4-24: a frame that mixes the bitmap face with an
+/// outline face draws its outline runs as text in the subset font, which
+/// the `ToUnicode` map gives the outline text alone, and its runs in the
+/// bitmap face as dots, which give no text (decision 24).
+#[test]
+fn a_mixed_frame_s_outline_runs_are_text_and_its_bitmap_runs_dots() {
+    let test = "a_mixed_frame_s_outline_runs_are_text_and_its_bitmap_runs_dots";
+    let Some(tools) = PdfTools::find(test, &[Tool::Pdffonts, Tool::Pdftotext, Tool::Qpdf]) else {
+        return;
+    };
+    let folder = pdf_support::scratch(test);
+    let book = face(FACES[0]);
+    let (store, hashes) = store_of(std::slice::from_ref(&book));
+    let document = package(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "pdf-text-mixed",
+        "title": "A mixed frame in the PDF (story E4-24)",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "pages": [{"id": "p", "size": {"width": 60000, "height": 30000}, "elements": [
+            {"id": "t", "type": "text", "story": "s", "overflow": "word-wrap",
+             "transform": {"x": 5000, "y": 5000, "width": 50000, "height": 20000}},
+        ]}],
+        "stories": [{
+            "id": "s", "defaults": {"font": "dv", "size": 3000}, "text": "Mug CUP 350 tea",
+            "runs": [{"text": "Mug "}, {"text": "CUP 350", "font": "bm"}, {"text": " tea"}],
+        }],
+        "fonts": [
+            {"id": "bm", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+             "source": {"builtin": "bitmap-8x8"}},
+            {"id": "dv", "family": "DejaVu Sans", "weight": 400, "style": "normal",
+             "source": {"resource": hashes[0]}},
+        ],
+        "resources": [{"sha256": hashes[0], "name": FACES[0], "mediaType": "font/ttf",
+                       "byteLength": book.len()}],
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+    }));
+    let scenes = scenes(&document, &store, "o");
+    let bitmap = |items: &[Item]| -> usize {
+        fn count(items: &[Item]) -> usize {
+            items
+                .iter()
+                .map(|item| match item {
+                    Item::BitmapText(_) => 1,
+                    Item::Group(group) => count(&group.items),
+                    _ => 0,
+                })
+                .sum()
+        }
+        count(items)
+    };
+    assert_eq!(bitmap(&scenes[0].items), 1);
+    let drawn = drawn_text(&scenes[0].items);
+    assert_eq!(words(&drawn), "Mug tea");
+    let file = pdf(&scenes, &document, &store);
+    assert_eq!(file.notices, []);
+    let path = write(&folder, "mixed.pdf", &file.bytes);
+    let fonts = tools.fonts(&path);
+    assert_eq!(fonts.len(), 1, "{fonts:?}");
+    assert!(
+        fonts[0].embedded && fonts[0].subset && fonts[0].unicode,
+        "{fonts:?}"
+    );
+    assert_eq!(words(&tools.text(&path, 1)), "Mug tea");
+    let (texts, actual) = to_unicode(&tools, &path);
+    assert_eq!(texts, [" ", "M", "a", "e", "g", "t", "u"]);
+    assert_eq!(actual, 0);
 }
 
 /// A face whose licence lets a PDF embed it but which krilla cannot read
