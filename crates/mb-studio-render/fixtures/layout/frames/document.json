@@ -1,0 +1,613 @@
+{
+  "format": "makersbrain.studio",
+  "version": 6,
+  "id": "fixture-layout-frames",
+  "title": "Text frames (story E4-10)",
+  "createdAt": "2026-12-29T10:00:00Z",
+  "modifiedAt": "2026-12-29T10:00:00Z",
+  "display": {
+    "unit": "mm"
+  },
+  "pages": [
+    {
+      "id": "p1",
+      "size": {
+        "width": 210000,
+        "height": 120000
+      },
+      "elements": [
+        {
+          "id": "no-wrap-top",
+          "type": "text",
+          "name": "no-wrap, top",
+          "transform": {
+            "x": 8000,
+            "y": 10000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "no-wrap",
+          "verticalAlign": "top",
+          "story": "s-no-wrap-top"
+        },
+        {
+          "id": "no-wrap-middle",
+          "type": "text",
+          "name": "no-wrap, middle",
+          "transform": {
+            "x": 8000,
+            "y": 34000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "no-wrap",
+          "verticalAlign": "middle",
+          "story": "s-no-wrap-middle"
+        },
+        {
+          "id": "no-wrap-bottom",
+          "type": "text",
+          "name": "no-wrap, bottom",
+          "transform": {
+            "x": 8000,
+            "y": 58000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "no-wrap",
+          "verticalAlign": "bottom",
+          "story": "s-no-wrap-bottom"
+        },
+        {
+          "id": "word-wrap-top",
+          "type": "text",
+          "name": "word-wrap, top",
+          "transform": {
+            "x": 48000,
+            "y": 10000,
+            "width": 36000,
+            "height": 15000
+          },
+          "overflow": "word-wrap",
+          "verticalAlign": "top",
+          "story": "s-word-wrap-top"
+        },
+        {
+          "id": "word-wrap-middle",
+          "type": "text",
+          "name": "word-wrap, middle",
+          "transform": {
+            "x": 48000,
+            "y": 34000,
+            "width": 36000,
+            "height": 15000
+          },
+          "overflow": "word-wrap",
+          "verticalAlign": "middle",
+          "story": "s-word-wrap-middle"
+        },
+        {
+          "id": "word-wrap-bottom",
+          "type": "text",
+          "name": "word-wrap, bottom",
+          "transform": {
+            "x": 48000,
+            "y": 58000,
+            "width": 36000,
+            "height": 15000
+          },
+          "overflow": "word-wrap",
+          "verticalAlign": "bottom",
+          "story": "s-word-wrap-bottom"
+        },
+        {
+          "id": "clip-top",
+          "type": "text",
+          "name": "clip, top",
+          "transform": {
+            "x": 88000,
+            "y": 10000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "clip",
+          "verticalAlign": "top",
+          "story": "s-clip-top"
+        },
+        {
+          "id": "clip-middle",
+          "type": "text",
+          "name": "clip, middle",
+          "transform": {
+            "x": 88000,
+            "y": 34000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "clip",
+          "verticalAlign": "middle",
+          "story": "s-clip-middle"
+        },
+        {
+          "id": "clip-bottom",
+          "type": "text",
+          "name": "clip, bottom",
+          "transform": {
+            "x": 88000,
+            "y": 58000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "clip",
+          "verticalAlign": "bottom",
+          "story": "s-clip-bottom"
+        },
+        {
+          "id": "shrink-to-fit-top",
+          "type": "text",
+          "name": "shrink-to-fit, top",
+          "transform": {
+            "x": 128000,
+            "y": 10000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "shrink-to-fit",
+          "verticalAlign": "top",
+          "story": "s-shrink-to-fit-top"
+        },
+        {
+          "id": "shrink-to-fit-middle",
+          "type": "text",
+          "name": "shrink-to-fit, middle",
+          "transform": {
+            "x": 128000,
+            "y": 34000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "shrink-to-fit",
+          "verticalAlign": "middle",
+          "story": "s-shrink-to-fit-middle"
+        },
+        {
+          "id": "shrink-to-fit-bottom",
+          "type": "text",
+          "name": "shrink-to-fit, bottom",
+          "transform": {
+            "x": 128000,
+            "y": 58000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "shrink-to-fit",
+          "verticalAlign": "bottom",
+          "story": "s-shrink-to-fit-bottom"
+        },
+        {
+          "id": "auto-height-top",
+          "type": "text",
+          "name": "auto-height, top",
+          "transform": {
+            "x": 168000,
+            "y": 10000,
+            "width": 36000,
+            "height": 5000
+          },
+          "overflow": "auto-height",
+          "verticalAlign": "top",
+          "inset": 1500,
+          "story": "s-auto-height-top"
+        },
+        {
+          "id": "auto-height-middle",
+          "type": "text",
+          "name": "auto-height, middle",
+          "transform": {
+            "x": 168000,
+            "y": 34000,
+            "width": 36000,
+            "height": 5000
+          },
+          "overflow": "auto-height",
+          "verticalAlign": "middle",
+          "inset": 1500,
+          "story": "s-auto-height-middle"
+        },
+        {
+          "id": "auto-height-bottom",
+          "type": "text",
+          "name": "auto-height, bottom",
+          "transform": {
+            "x": 168000,
+            "y": 58000,
+            "width": 36000,
+            "height": 5000
+          },
+          "overflow": "auto-height",
+          "verticalAlign": "bottom",
+          "inset": 1500,
+          "story": "s-auto-height-bottom"
+        },
+        {
+          "id": "shrink-to-fit-fits",
+          "type": "text",
+          "name": "shrink-to-fit that fits",
+          "transform": {
+            "x": 8000,
+            "y": 82000,
+            "width": 36000,
+            "height": 10000
+          },
+          "overflow": "shrink-to-fit",
+          "verticalAlign": "middle",
+          "story": "s-shrink-to-fit-fits"
+        },
+        {
+          "id": "word-wrap-inset",
+          "type": "text",
+          "name": "word-wrap with an inset",
+          "transform": {
+            "x": 48000,
+            "y": 82000,
+            "width": 40000,
+            "height": 19000
+          },
+          "overflow": "word-wrap",
+          "verticalAlign": "top",
+          "inset": 2000,
+          "story": "s-word-wrap-inset"
+        },
+        {
+          "id": "clip-inset-past-middle",
+          "type": "text",
+          "name": "clip with an inset past its middle",
+          "transform": {
+            "x": 92000,
+            "y": 82000,
+            "width": 6000,
+            "height": 10000
+          },
+          "overflow": "clip",
+          "verticalAlign": "top",
+          "inset": 4000,
+          "story": "s-clip-inset-past-middle"
+        },
+        {
+          "id": "word-wrap-inset-past-middle",
+          "type": "text",
+          "name": "word-wrap with an inset past its middle",
+          "transform": {
+            "x": 102000,
+            "y": 82000,
+            "width": 6000,
+            "height": 10000
+          },
+          "overflow": "word-wrap",
+          "verticalAlign": "top",
+          "inset": 4000,
+          "story": "s-word-wrap-inset-past-middle"
+        }
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "s-no-wrap-top",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-no-wrap-middle",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-no-wrap-bottom",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-word-wrap-top",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-word-wrap-middle",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-word-wrap-bottom",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-clip-top",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-clip-middle",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-clip-bottom",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-shrink-to-fit-top",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-shrink-to-fit-middle",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-shrink-to-fit-bottom",
+      "defaults": {
+        "font": "f400",
+        "size": 3500,
+        "align": "center",
+        "lineHeight": 1100
+      },
+      "text": "Speckled mug\nStoneware, 350 ml\nCone 6, matte white glaze",
+      "runs": [
+        {
+          "text": "Speckled mug",
+          "font": "f700",
+          "size": 4500
+        },
+        {
+          "text": "\nStoneware, 350 ml\nCone 6, matte white glaze"
+        }
+      ]
+    },
+    {
+      "id": "s-auto-height-top",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-auto-height-middle",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-auto-height-bottom",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-shrink-to-fit-fits",
+      "defaults": {
+        "font": "f700",
+        "size": 5000,
+        "align": "left",
+        "lineHeight": 1200
+      },
+      "text": "Mug"
+    },
+    {
+      "id": "s-word-wrap-inset",
+      "defaults": {
+        "font": "f400",
+        "size": 4000,
+        "align": "justify"
+      },
+      "text": "Speckled stoneware mug, wheel thrown and fired to cone 6 with a matte white glaze."
+    },
+    {
+      "id": "s-clip-inset-past-middle",
+      "defaults": {
+        "font": "f700",
+        "size": 5000,
+        "align": "left",
+        "lineHeight": 1200
+      },
+      "text": "Mug"
+    },
+    {
+      "id": "s-word-wrap-inset-past-middle",
+      "defaults": {
+        "font": "f700",
+        "size": 5000,
+        "align": "left",
+        "lineHeight": 1200
+      },
+      "text": "Mug"
+    }
+  ],
+  "fonts": [
+    {
+      "id": "f400",
+      "family": "DejaVu Sans",
+      "weight": 400,
+      "style": "normal",
+      "source": {
+        "resource": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64"
+      }
+    },
+    {
+      "id": "f700",
+      "family": "DejaVu Sans",
+      "weight": 700,
+      "style": "normal",
+      "source": {
+        "resource": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "sha256": "5b81a7c63d4b5546da685db1e2efe60b407fbcd5f551c7de736db0e71ce96e64",
+      "name": "dejavu-sans-400.ttf",
+      "mediaType": "font/ttf",
+      "byteLength": 43176
+    },
+    {
+      "sha256": "e1b83ddbb9130a42ea806b293d68a19fec523c021c82f815093938364addec27",
+      "name": "dejavu-sans-700.ttf",
+      "mediaType": "font/ttf",
+      "byteLength": 39720
+    }
+  ],
+  "outputs": [
+    {
+      "id": "o-pdf",
+      "name": "PDF",
+      "kind": "pdf",
+      "colour": {
+        "space": "srgb"
+      }
+    }
+  ]
+}

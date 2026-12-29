@@ -94,3 +94,54 @@ the box by its own arithmetic):
   start at 0 rather than at -0.004 to -0.001 um, for the same reason;
 - 14 other centred or right-aligned lines, whose x E4-09 takes from
   parley, differ from S2's arithmetic by at most 0.004 um in `f32`.
+
+## Text frames
+
+The data of `tests/layout_frame.rs` (story E4-10), the frames that
+`layout::layout_frame` lays a story out in.
+
+- `frames/document.json` is a valid v6 document (package container) of one
+  210 x 120 mm page with 19 text frames, each with its own story in the
+  two faces above: every overflow mode at every vertical alignment (frame
+  ids `<overflow>-<verticalAlign>`, such as `clip-middle`), with three
+  lines of runs in the no-wrap, clip and shrink-to-fit frames, a justified
+  sentence in the word-wrap frames and the auto-height frames (these with
+  a 1.5 mm inset), and four more: `shrink-to-fit-fits`, which fits at
+  1000; `word-wrap-inset`, with a 2 mm inset; and `clip-inset-past-middle`
+  and `word-wrap-inset-past-middle`, whose 4 mm inset is more than half
+  their 6 mm width, so their content box is 0 wide.
+- `frames/layouts.json` holds each frame's layout, one frame per line, in
+  page order: its content box (`[x, y, width, height]` from the frame's
+  top-left corner), the `top` of its first line in the content box, the
+  frame's drawn height, whether it is clipped, how many lines it keeps and
+  drops, the layouts it made, the `TextMetrics` the editor receives
+  (`lines` with UTF-16 offsets, `height`, `overflows` and `scale`), and
+  every line of the story with `kept`, its `x`, `baseline` (from the
+  content box's top, alignment included), `height`, `width` and
+  `naturalWidth`. Lengths are `f32` micrometres.
+
+`UPDATE_LAYOUT=1 cargo test -p mb-studio-render --features text-layout
+--test layout_frame` rewrites `layouts.json`.
+
+### Scene fixtures
+
+The scene cannot draw text until story E4-12, so the fixture of each
+overflow mode and vertical alignment is the frame layout that the scene
+will draw: `layouts.json` gives, for each frame of the page, the lines it
+draws and where. E4-12 builds the page of `document.json` with
+`scene::build_page` and records its scene as the other scene fixtures are
+recorded (`tests/scene.rs`), for example in `fixtures/scene/frames/`; each
+frame's drawn lines are then the kept lines of `layouts.json`, at the
+frame's position plus the content box's offset and the line's `x` and
+`baseline`, clipped to the frame where `clipped` is true, and an
+auto-height frame drawn `frameHeight` tall. A change to a frame's layout
+shows in `layouts.json` first, and in the scene fixture only through it.
+
+### Timing
+
+`five_thousand_words_shrink_into_an_a6_frame` shrinks 5,000 words into an
+A6 frame (105 x 148 mm, justified, 4 mm DejaVu Sans) and prints the times
+of five runs from an empty engine; a release build checks that the median
+of the 50-paragraph story is under 50 ms. The same words as one paragraph
+are one line of 33,000 characters, which shrinks to 1 permille in 11
+layouts that each shape the whole line again, and are only printed.

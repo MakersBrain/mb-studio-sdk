@@ -44,6 +44,7 @@ exclude = [
     "/tests/catalogue.rs",
     "/tests/dither_copies.rs",
     "/tests/layout.rs",
+    "/tests/layout_frame.rs",
     "/tests/scene_corpus.rs",
     "/tests/separations.rs",
     "/tests/soft_hyphen.rs",
@@ -303,6 +304,11 @@ required-features = ["text-layout"]
 # The paragraph layout of story E4-09, on the fork too.
 [[test]]
 name = "layout"
+required-features = ["text-layout"]
+
+# The text frames of story E4-10, on the fork too.
+[[test]]
+name = "layout_frame"
 required-features = ["text-layout"]
 
 # The overprint switch of the krilla fork (story E4-02), which crates.io's
