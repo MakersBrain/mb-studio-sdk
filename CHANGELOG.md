@@ -1468,6 +1468,62 @@ These changes make the first release, 0.1.0.
 
 ### Fixed
 
+- Printed Code 39 barcodes now scan. The Code 39 table listed `*`, the start
+  and stop character, last, where the standard and the patterns beside it
+  put it after the space, so five characters printed another's pattern: `*`
+  printed as `%`, `$` as `*`, `/` as `$`, `+` as `/` and `%` as `+`. Every
+  Code 39 therefore started and stopped with `%`, and no scanner read one:
+  zbar reads none of them, while it reads the SDK's EAN-13, UPC-A and Code
+  128. That reached the thermal print, its preview and the PNG and PDF
+  exports, in the v5 renderer and the scene alike, in every version: the
+  table came with the first v5 renderer in mb-printer-sdk, so mb-studio-sdk
+  0.1.0 and every build of `main` before this change have it, and so does
+  mb-printer-cli, which pins this SDK, until it moves its pin past this
+  change. The table now follows the standard's order, and every Code 39
+  starts and stops with `*` and prints each character as the standard draws
+  it. A barcode keeps its width, since every Code 39 character is 15
+  modules: only the bars inside its first and last character, and inside any
+  `$`, `/`, `+` and `%`, move. Data that holds `*` is now refused, as a
+  character Code 39 does not have is, with the text `unsupported Code 39
+  character * (the start and stop character)`, so `render.barcode` from the
+  Studio module and `scene.barcode` from the scene; before, it printed as
+  `%`, and with the fixed table it would print a stop inside the barcode.
+  `codes/barcode.rs` holds all 44 characters to the standard's table,
+  written out in the test, and `tests/barcode_scan.rs` draws Code 39s that
+  hold every character but `*`, with EAN-13, UPC-A and Code 128 as controls,
+  at 203 and 300 dpi through the projection onto v5 and through the scene:
+  it reads the start, the stop and the five characters from the dots, and
+  has zbar's `zbarimg` read every barcode's PNG as its data. That scan skips
+  where `zbarimg` is not on `PATH` and fails there with
+  `MB_STUDIO_REQUIRE_SCAN_TOOLS` set, as CI's `rust-tests` job now sets it
+  after installing Ubuntu's `zbar-tools`. `tests/v5_render.rs`,
+  `tests/scene_codes.rs` and a new case of `fixtures/engine-errors.json`
+  check the refusal.
+- This deliberately changes the thermal bytes of every label with a Code
+  39, and the records of such labels are written again, each with its own
+  switch: the `editor`, `saved` and `v6` rasters of `elements` in
+  `tools/convert-v5/fixtures/expected/elements.thermal.json`
+  (`UPDATE_THERMAL_RECORDS`; 1,120 more dots each, at the same 719 by 384
+  dots), the 33 plan records of `v5/elements`, `golden/codes` and
+  `thermal-plan/tape-12mm` in `fixtures/thermal-plan/records.json` whose
+  label prints (`UPDATE_THERMAL_PLANS`; each head raster keeps its size),
+  the three plans of `v5/elements` in `fixtures/engine-print.json`
+  (`UPDATE_ENGINE_PRINT`), the `elements` page and those three records in
+  `fixtures/engine-scene.json` (`UPDATE_SCENE_RECORDS`), the `elements`
+  page of `fixtures/engine-v6.json` (`UPDATE_ENGINE_V6`), the Code 39's
+  modules in `crates/mb-studio-render/fixtures/scene/corpus/elements.json`
+  (`UPDATE_SCENES`; 111 modules before and after), and the SHA-256 of the
+  `codes` case of `fixtures/wasm/render-goldens.json` and of its copy in
+  `crates/mb-studio-render/fixtures/wasm/`. `fixtures/rebaseline-e4.json`
+  stays empty: it lists only where the scene prints other dots than the
+  projection path, and the two print the fixed Code 39 alike. The PDF
+  import's input, `fixtures/pdf-import/render-goldens.pdf`, keeps its
+  bytes. No API or error code changes, and EAN-13, UPC-A and Code 128 print
+  the same bytes as before. The Studio module goes from 4,836,463 bytes raw
+  and 1,398,936 brotli to 4,836,713 and 1,397,728; the PDF module keeps its
+  bytes (`npm run build` from git archives of main at a577589 and of this
+  change, with the build stamp `unknown`).
+
 - The v5 renderer draws a rotated element whole (story E3-21b, decisions 17
   and 19 of the E3 stories). It drew a rotated part on a layer the size of
   the canvas and turned it from there, so whatever its unrotated placement
