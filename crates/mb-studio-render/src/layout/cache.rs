@@ -1,18 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The paragraph cache: each paragraph's layout under a key of all that
-//! changes it, the least recently used dropped first.
+//! changes it, the least recently used dropped first. What a shrink-to-fit
+//! search (story E4-10) measured of a paragraph at a scale it tried, its
+//! [`Fit`], goes in a second cache of the same kind, with bounds of its own
+//! ([`Cache::fits`]), so that a search never pushes a layout out.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+use super::paragraph::Fit;
 use super::types::{Align, Cluster, Glyph, GlyphRun, Line, ParagraphLayout, Span};
 
-/// How many paragraphs the cache keeps at most.
+/// How many paragraph layouts the cache keeps at most.
 pub const MAX_CACHED_PARAGRAPHS: usize = 4096;
 
 /// About how many bytes of layouts the cache keeps at most. A paragraph
 /// whose layout alone is larger is laid out every time.
 pub const MAX_CACHED_BYTES: usize = 16 * 1024 * 1024;
+
+/// How many fits the cache of fits keeps at most: about as many as 40
+/// searches of a story of 10 paragraphs.
+const MAX_CACHED_FITS: usize = 4096;
+
+/// About how many bytes the cache of fits keeps at most, its keys' texts
+/// counted.
+const MAX_CACHED_FIT_BYTES: usize = 4 * 1024 * 1024;
 
 /// One span as the key holds it: what of a run changes the layout.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -51,40 +63,101 @@ impl Key {
     }
 }
 
+/// What the cache holds under a key.
+#[derive(Debug, Clone)]
+pub(super) enum Cached {
+    /// The paragraph's layout.
+    Layout(Arc<ParagraphLayout>),
+    /// What a shrink-to-fit search measured of it, which its layout gives
+    /// too ([`Fit::of`]).
+    Fit(Fit),
+}
+
 #[derive(Debug)]
 struct Entry {
-    layout: Arc<ParagraphLayout>,
+    value: Cached,
     /// When it was last used.
     tick: u64,
     bytes: usize,
 }
 
-/// A bounded least-recently-used cache of paragraph layouts.
-#[derive(Debug, Default)]
+/// A bounded least-recently-used cache of paragraph layouts, or of fits.
+#[derive(Debug)]
 pub(super) struct Cache {
     entries: HashMap<Arc<Key>, Entry>,
     /// The keys by when they were last used, oldest first.
     order: BTreeMap<u64, Arc<Key>>,
     tick: u64,
     bytes: usize,
+    /// Its bounds, in entries and in bytes.
+    max_entries: usize,
+    max_bytes: usize,
+}
+
+impl Default for Cache {
+    /// The cache of layouts, within [`MAX_CACHED_PARAGRAPHS`] and
+    /// [`MAX_CACHED_BYTES`].
+    fn default() -> Self {
+        Self::bounded(MAX_CACHED_PARAGRAPHS, MAX_CACHED_BYTES)
+    }
 }
 
 impl Cache {
-    /// The layout under `key`, which becomes the most recently used.
+    /// The cache of fits, within its own bounds, so that the fits a search
+    /// keeps never push a layout out of the cache of layouts.
+    pub(super) fn fits() -> Self {
+        Self::bounded(MAX_CACHED_FITS, MAX_CACHED_FIT_BYTES)
+    }
+
+    fn bounded(max_entries: usize, max_bytes: usize) -> Self {
+        Self {
+            entries: HashMap::new(),
+            order: BTreeMap::new(),
+            tick: 0,
+            bytes: 0,
+            max_entries,
+            max_bytes,
+        }
+    }
+
+    /// The layout under `key`, which becomes the most recently used; `None`
+    /// when the cache holds no layout under it, a fit alone included.
     pub(super) fn get(&mut self, key: &Key) -> Option<Arc<ParagraphLayout>> {
+        match self.lookup(key)? {
+            Cached::Layout(layout) => Some(layout),
+            Cached::Fit(_) => None,
+        }
+    }
+
+    /// What the cache holds under `key`, which becomes the most recently
+    /// used.
+    pub(super) fn lookup(&mut self, key: &Key) -> Option<Cached> {
         let entry = self.entries.get_mut(key)?;
         let stored = self.order.remove(&entry.tick)?;
         self.tick += 1;
         entry.tick = self.tick;
         self.order.insert(self.tick, stored);
-        Some(Arc::clone(&entry.layout))
+        Some(entry.value.clone())
     }
 
-    /// Keeps `layout` under `key`, dropping the least recently used layouts
-    /// past the bounds.
+    /// Keeps `layout` under `key`, in place of what the cache held under it,
+    /// dropping the least recently used entries past the bounds.
     pub(super) fn insert(&mut self, key: Key, layout: Arc<ParagraphLayout>) {
         let bytes = key.bytes() + layout_bytes(&layout);
-        if bytes > MAX_CACHED_BYTES {
+        self.keep(key, Cached::Layout(layout), bytes);
+    }
+
+    /// Keeps `fit` under `key`, unless the cache holds the layout there.
+    pub(super) fn insert_fit(&mut self, key: Key, fit: Fit) {
+        if self.entries.contains_key(&key) {
+            return;
+        }
+        let bytes = key.bytes() + size_of::<Entry>();
+        self.keep(key, Cached::Fit(fit), bytes);
+    }
+
+    fn keep(&mut self, key: Key, value: Cached, bytes: usize) {
+        if bytes > self.max_bytes {
             return;
         }
         let key = Arc::new(key);
@@ -92,7 +165,7 @@ impl Cache {
         if let Some(old) = self.entries.insert(
             Arc::clone(&key),
             Entry {
-                layout,
+                value,
                 tick: self.tick,
                 bytes,
             },
@@ -102,7 +175,7 @@ impl Cache {
         }
         self.order.insert(self.tick, key);
         self.bytes += bytes;
-        while self.entries.len() > MAX_CACHED_PARAGRAPHS || self.bytes > MAX_CACHED_BYTES {
+        while self.entries.len() > self.max_entries || self.bytes > self.max_bytes {
             let Some((_, oldest)) = self.order.pop_first() else {
                 break;
             };
@@ -112,17 +185,17 @@ impl Cache {
         }
     }
 
-    /// How many layouts it keeps.
+    /// How many layouts and fits it keeps.
     pub(super) fn len(&self) -> usize {
         self.entries.len()
     }
 
-    /// About how many bytes its layouts and keys take.
+    /// About how many bytes its layouts, fits and keys take.
     pub(super) fn bytes(&self) -> usize {
         self.bytes
     }
 
-    /// Drops every layout.
+    /// Drops every layout and fit.
     pub(super) fn clear(&mut self) {
         self.entries.clear();
         self.order.clear();
@@ -181,6 +254,49 @@ mod tests {
         assert!(cache.get(&key("0")).is_some());
         assert!(cache.get(&key("1")).is_none());
         assert!(cache.get(&key("new")).is_some());
+    }
+
+    #[test]
+    fn a_fit_never_replaces_a_layout_and_a_layout_replaces_a_fit() {
+        let mut cache = Cache::default();
+        let fit = Fit {
+            widest: 1.0,
+            height: 2.0,
+            lead: 0.0,
+            text_bottom: 2.0,
+            baseline: 2.0,
+            later_baseline: 0.0,
+        };
+        cache.insert_fit(key("measured"), fit);
+        assert!(cache.get(&key("measured")).is_none());
+        assert!(matches!(cache.lookup(&key("measured")), Some(Cached::Fit(held)) if held == fit));
+        cache.insert(key("measured"), layout());
+        cache.insert_fit(key("measured"), fit);
+        assert!(cache.get(&key("measured")).is_some());
+        assert_eq!(cache.len(), 1);
+    }
+
+    #[test]
+    fn the_cache_of_fits_keeps_to_its_own_bounds() {
+        let mut fits = Cache::fits();
+        let fit = Fit {
+            widest: 1.0,
+            height: 2.0,
+            lead: 0.0,
+            text_bottom: 2.0,
+            baseline: 2.0,
+            later_baseline: 0.0,
+        };
+        for index in 0..=MAX_CACHED_FITS {
+            fits.insert_fit(key(&index.to_string()), fit);
+        }
+        assert_eq!(fits.len(), MAX_CACHED_FITS);
+        assert!(fits.lookup(&key("0")).is_none());
+        let big = "x".repeat(MAX_CACHED_FIT_BYTES / 3);
+        for index in 0..4 {
+            fits.insert_fit(key(&format!("{index}{big}")), fit);
+        }
+        assert!(fits.bytes() <= MAX_CACHED_FIT_BYTES);
     }
 
     #[test]

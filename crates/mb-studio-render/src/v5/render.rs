@@ -1621,7 +1621,14 @@ fn glyph_coverage(
     glyph_within_canvas(canvas, metrics.width as u64, metrics.height as u64)?;
     Ok(font.rasterize_indexed(glyph, size as f32))
 }
-fn embedded_advance(face: &rustybuzz::Face<'_>, text: &str, size: i32, spacing: i32) -> i32 {
+/// The advance of `text` in an embedded face at `size` dots, with `spacing` dots after each glyph.
+/// The text layout's tests compare shrink-to-fit with v5's through it (story E4-10).
+pub(crate) fn embedded_advance(
+    face: &rustybuzz::Face<'_>,
+    text: &str,
+    size: i32,
+    spacing: i32,
+) -> i32 {
     let mut buffer = rustybuzz::UnicodeBuffer::new();
     buffer.push_str(text);
     let shaped = rustybuzz::shape(face, &[], buffer);
