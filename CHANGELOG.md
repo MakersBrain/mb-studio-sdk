@@ -888,7 +888,11 @@ These changes make the first release, 0.1.0.
   scenes of `common`, `elements`, `shapes-drawn`, `leaflet-a5` and
   `shape-sampler-sheets` change only where their polygons and stars are now
   drawn. No backend draws a scene yet, so no output, record or golden
-  changes.
+  changes. The Studio module, which does not call the scene, goes from
+  3,455,798 bytes raw and 977,070 brotli to 3,456,190 and 977,013, and the
+  PDF module keeps its 3,496,034 bytes raw (`npm run build` from git
+  archives of main at 58d8af2 and of this change, each stamped with its own
+  commit, which alone moves the brotli size by a few hundred bytes).
 
 ### Fixed
 
