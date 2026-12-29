@@ -1057,9 +1057,9 @@ These changes make the first release, 0.1.0.
   its descent 0), one cluster per character (`MISSING` outside ASCII) and
   no glyphs; its kept lines and vertical alignment; its scale, the kept
   scale or size over the unshrunk one in permille rounded down
-  (`FrameContext::scale` is checked but not read); and `overflows`. An `auto-height`
-  frame is as tall as the larger of its box and its story plus both
-  insets, as v5 measures it. `TextEngine::lay_out` refuses the face as
+  (`FrameContext::scale` is checked but not read); and `overflows`. An
+  `auto-height` frame is as tall as the larger of its box and its story
+  plus both insets, as v5 measures it. `TextEngine::lay_out` refuses the face as
   before, and `layout.bitmap_pending` now means a story that mixes it
   with an outline face. Each of the 34 frames in the face that the
   goldens' scenes draw (all but a hidden one, and one set on a path, which
