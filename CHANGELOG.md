@@ -893,10 +893,11 @@ These changes make the first release, 0.1.0.
   alignment, which story E4-12's scene fixtures draw). No backend draws
   text yet, so no output, record or golden changes, and
   `fixtures/rebaseline-e4.json` stays empty. The Studio module, which does
-  not call the layout, keeps its 3,455,766 bytes raw and goes from 976,411
-  bytes brotli on main to 976,709 (`npm run build` of each tree's git
-  archive, build stamp `unknown`, with E4-07 merged); the PDF module keeps
-  its bytes.
+  not call the layout, keeps its 3,456,158 bytes raw and differs from
+  main's in four bytes only, line numbers of `v5/render.rs` that its panic
+  locations carry, which move its brotli size from 976,262 to 977,123
+  (`npm run build` of each tree's git archive, build stamp `unknown`, with
+  E4-05 merged); the PDF module keeps its bytes.
 
 - The scene draws every shape kind with the geometry mb-studio's canvas
   draws (story E4-05). Polygons and stars are drawn, with the corners the
