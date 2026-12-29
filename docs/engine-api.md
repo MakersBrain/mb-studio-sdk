@@ -1063,7 +1063,8 @@ copying either into objects (mb-studio's story E4-15). `metrics` is:
   not have: a right-aligned `x` 300 mm out at 2400 and 2364 dpi,
   underlined and slanted runs at scales 3 and 2 in two paragraphs, and
   frames with an inset that is not whole dots, whose content boxes it
-  places by the formula above
+  places by the formula above, each in the face alone and beside an outline
+  face
   (`the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach`).
 
   The cells cross as bytes beside the JSON, as the table's clusters do

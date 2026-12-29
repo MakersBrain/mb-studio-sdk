@@ -23,7 +23,8 @@
 //!   scene's `BitmapText::rectangles`, the 3 stories that mix faces among
 //!   them since story E4-51; so do the pieces of frames at 2400 and 2364 dpi
 //!   300 mm wide, of underlined and slanted runs at scales 2 and 3 in two
-//!   paragraphs, and of a frame with an inset.
+//!   paragraphs, and of a frame with an inset, in the face alone and beside
+//!   an outline face.
 //! - A character that the run's face lacks is a `missing` piece of its
 //!   own, and a control character a `control` piece; a ligature across two
 //!   runs is one piece; a line that wraps at a soft hyphen gives the hyphen
@@ -938,7 +939,33 @@ fn bitmap_document(
     elements: Value,
     stories: Value,
 ) -> (StudioDocument, Value) {
-    let mut value = json_file(&format!("{CORPUS}/sdk-v5-text.mbs.json"));
+    corpus_document("sdk-v5-text", dpi, [width, height], elements, stories)
+}
+
+/// [`bitmap_document`] with the `text` golden's fonts: `bitmap-8x8` and the
+/// corpus's outline face, `font-demo`, whose resource it holds, for stories
+/// that mix the two (story E4-51).
+fn mixed_document(
+    dpi: u16,
+    width: u64,
+    height: u64,
+    elements: Value,
+    stories: Value,
+) -> (StudioDocument, Value) {
+    corpus_document("text", dpi, [width, height], elements, stories)
+}
+
+/// The golden `name` of the corpus with one page `size` micrometres, output
+/// at `dpi`, whose elements are `elements` and stories `stories`.
+fn corpus_document(
+    name: &str,
+    dpi: u16,
+    size: [u64; 2],
+    elements: Value,
+    stories: Value,
+) -> (StudioDocument, Value) {
+    let [width, height] = size;
+    let mut value = json_file(&format!("{CORPUS}/{name}.mbs.json"));
     value["outputs"][0]["dpi"] = json!(dpi);
     value["pages"][0]["size"] = json!({ "width": width, "height": height });
     value["pages"][0]["elements"] = elements;
@@ -967,7 +994,8 @@ fn bitmap_frame(id: &str, transform: [u64; 4], overflow: &str, inset: u64) -> Va
 /// the dot after it; underlined and slanted runs at scales 3 and 2 in two
 /// paragraphs, whose underlines are 3 and 2 dots thick; and frames with an
 /// inset that is not whole dots, at 203 and 1200 dpi, laid out in their
-/// content boxes.
+/// content boxes. Each again with its runs in the face beside the corpus's
+/// outline face (story E4-51).
 #[test]
 fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach() {
     let mut compared = Compared::default();
@@ -1036,6 +1064,86 @@ fn the_bitmap_pieces_draw_the_dots_of_the_scene_where_the_corpus_does_not_reach(
     compare_with_scene("inset at 1200 dpi", &document, &value, &mut compared);
     assert_eq!(compared.drawn, 5);
     assert!(compared.mixed.is_empty() && compared.undrawn.is_empty());
+    assert!(
+        compared.underlines.contains(&2) && compared.underlines.contains(&3),
+        "{:?}",
+        compared.underlines
+    );
+
+    // The same frames beside the corpus's outline face (story E4-51), its
+    // glyphs of `A` before each run in the bitmap face.
+    let mut compared = Compared::default();
+    for dpi in [2400, 2364] {
+        let (document, value) = mixed_document(
+            dpi,
+            310_000,
+            30_000,
+            json!([bitmap_frame("far", [0, 0, 300_000, 20_000], "no-wrap", 0)]),
+            json!([{ "id": "far", "text": "AA x",
+                "defaults": { "font": "font-demo", "size": 2000, "align": "right" },
+                "runs": [{ "text": "AA " }, { "text": "x", "font": "bitmap-8x8" }] }]),
+        );
+        compare_with_scene(
+            &format!("far x beside A at {dpi} dpi"),
+            &document,
+            &value,
+            &mut compared,
+        );
+    }
+    let (document, value) = mixed_document(
+        203,
+        63_500,
+        33_900,
+        json!([
+            bitmap_frame("runs", [1250, 2500, 40_000, 20_000], "word-wrap", 0),
+            bitmap_frame("inset", [3027, 23_013, 30_013, 9000], "word-wrap", 1027),
+        ]),
+        json!([
+            { "id": "runs", "text": "A b\nA cd ef",
+              "defaults": { "font": "font-demo", "size": 2000, "lineHeight": 1200 },
+              "runs": [
+                  { "text": "A " },
+                  { "text": "b\n", "font": "bitmap-8x8", "size": 3000, "underline": true },
+                  { "text": "A " },
+                  { "text": "cd ef", "font": "bitmap-8x8", "italic": true, "underline": true },
+              ] },
+            { "id": "inset", "text": "A Mug caf\u{e9}",
+              "defaults": { "font": "font-demo", "size": 1500 },
+              "runs": [
+                  { "text": "A " },
+                  { "text": "Mug caf\u{e9}", "font": "bitmap-8x8", "underline": true },
+              ] },
+        ]),
+    );
+    compare_with_scene(
+        "runs and inset beside A at 203 dpi",
+        &document,
+        &value,
+        &mut compared,
+    );
+    let (document, value) = mixed_document(
+        1200,
+        43_213,
+        23_278,
+        json!([bitmap_frame(
+            "inset",
+            [14_028, 135, 3021, 21_221],
+            "auto-height",
+            1027
+        )]),
+        json!([{ "id": "inset", "text": "A x\nab",
+            "defaults": { "font": "font-demo", "size": 1000, "underline": true },
+            "runs": [{ "text": "A " }, { "text": "x\nab", "font": "bitmap-8x8" }] }]),
+    );
+    compare_with_scene(
+        "inset beside A at 1200 dpi",
+        &document,
+        &value,
+        &mut compared,
+    );
+    assert_eq!(compared.drawn, 5);
+    assert_eq!(compared.mixed.len(), 5, "{:?}", compared.mixed);
+    assert!(compared.undrawn.is_empty(), "{:?}", compared.undrawn);
     assert!(
         compared.underlines.contains(&2) && compared.underlines.contains(&3),
         "{:?}",
