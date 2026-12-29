@@ -113,8 +113,13 @@ headers claim more than 50 MiB is refused before wuff decompresses it
 where v5 can call it too. Each engine caches paragraph layouts, at most
 4096 paragraphs and about 16 MiB, under a key of the paragraph's text, its
 runs' faces, sizes and letter spacing, its settings, the width and the
-scale, so a keystroke lays out one paragraph. The bitmap face is not laid
-out yet (`layout.bitmap_pending`).
+scale, so a keystroke lays out one paragraph. `layout::layout_frame` lays
+a story in the built-in bitmap face out in whole dots at the frame's dpi
+(`layout.bitmap_no_dpi` without one), as v5 lays it out (story E4-11), by
+the rules `src/bitmap.rs` shares with v5's renderer and the scene, outside
+`src/layout/` so that v5 and the archive build without the layout; a story
+that mixes the face with an outline face is not laid out yet
+(`layout.bitmap_pending`; story E4-51).
 
 The `pdf` feature adds krilla 0.8.2 for the PDF backend of epic E4, without
 krilla's own text shaping and with its raster images (spike S4). The
@@ -144,9 +149,13 @@ the path every backend fills and strokes, with each outline's
 `Stroke::miter_limit`. An image keeps its crop exactly, in its own pixels,
 and its fit as written, and a placed SVG becomes vector items from its usvg
 tree (story E4-07); `scene::ImageCache` decodes each image once per
-resource hash for the backends that draw its pixels. The module
-documentation says how a page becomes a scene and what it does not draw
-yet. `fixtures/scene/` holds the scenes of the converted goldens
+resource hash for the backends that draw its pixels. A text frame in the
+built-in bitmap face is drawn as `BitmapText` cells on the scene's dots,
+whose `rectangles` are the dots v5 prints for it (story E4-11); in a scene
+without a dpi, on the dots of the document's default profile, else its
+first thermal profile, else 300 dpi (decision 20 of the E4 stories). The
+module documentation says how a page becomes a scene and what it does not
+draw yet. `fixtures/scene/` holds the scenes of the converted goldens
 (`corpus`), of `fixtures/v6/valid` (`valid`) and of the shape sampler,
 `fixtures/v6/sampler` (`sampler`), which `tests/scene_corpus.rs`,
 `tests/scene.rs` and `tests/scene_shapes.rs` compare; `UPDATE_SCENES=1`

@@ -366,7 +366,10 @@ fn line(dot: f64, cells: Vec<BitmapCell>, ink: &Ink) -> Option<Item> {
             dot,
             scale: 1,
             colour: ink.colour.clone(),
+            slant: 0,
             cells,
+            rules: Vec::new(),
+            clip: None,
             alpha: ink.alpha,
         })
     })
@@ -398,14 +401,14 @@ fn ink_is_light(colour: &Colour) -> bool {
 /// its centre rounded to dots, halves away from zero, the box starting half
 /// its width, rounded down, before that centre.
 #[derive(Debug, Clone, Copy)]
-struct Dots {
-    x: i64,
-    y: i64,
-    width: i64,
-    height: i64,
+pub(super) struct Dots {
+    pub x: i64,
+    pub y: i64,
+    pub width: i64,
+    pub height: i64,
 }
 
-fn placement(placed: &Placed, dpi: u16) -> Dots {
+pub(super) fn placement(placed: &Placed, dpi: u16) -> Dots {
     let dpi = i128::from(dpi);
     let length = |micrometres: u64| round_ratio(i128::from(micrometres) * dpi, INCH).max(1);
     let (width, height) = (length(placed.width), length(placed.height));
@@ -434,7 +437,7 @@ fn round_ratio(n: i128, d: i128) -> i128 {
 /// The micrometres of the dot edge `dot` dots from the page's corner, at
 /// `dpi`, as the scene holds them: whole nanometres, so that each edge lies
 /// within a millionth of a dot of its dot.
-fn on_dots(dot: i64, dpi: u16) -> Option<f64> {
+pub(super) fn on_dots(dot: i64, dpi: u16) -> Option<f64> {
     #[allow(clippy::cast_precision_loss)]
     coordinate(dot as f64 * 25_400.0 / f64::from(dpi))
 }

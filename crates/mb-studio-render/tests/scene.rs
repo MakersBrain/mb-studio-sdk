@@ -61,17 +61,32 @@ fn colour(hex: &str) -> Colour {
     Colour::from_hex(hex).unwrap()
 }
 
-/// The code of the title of `label-thermal.json`, a text frame in the bitmap
-/// face (font 0), whose runs story E4-11 lays out: what the scene does not
-/// draw yet. A build that lays text out (`text-layout`, story E4-12) gives
-/// the layout's `layout.bitmap_pending`, on the title's first run; one that
+/// `price-tags-batch.json` with its name, element 0, mixing the bitmap face
+/// (a font of its own, font 1) with its outline face: "Mug, " in `f-sans`,
+/// then "cup" in the bitmap face (run 1).
+fn mixed_tags() -> StudioDocument {
+    let mut value = read_value("price-tags-batch.json");
+    value["fonts"].as_array_mut().unwrap().push(json!({
+        "id": "f-bitmap", "family": "Built-in 8x8", "weight": 400, "style": "normal",
+        "source": { "builtin": "bitmap-8x8" },
+    }));
+    value["stories"][0]["text"] = json!("Mug, cup");
+    value["stories"][0]["runs"] =
+        json!([{ "text": "Mug, " }, { "text": "cup", "font": "f-bitmap" }]);
+    validated(value)
+}
+
+/// The code of the name of [`mixed_tags`], which mixes the bitmap face with
+/// an outline face: what the scene does not draw yet (story E4-51). A build
+/// that lays text out (`text-layout`, story E4-12) gives the layout's
+/// `layout.bitmap_pending`, on the bitmap face's font and run; one that
 /// cannot, the crate archive's, `scene.text_pending`.
-fn title_pending() -> SceneErrorCode {
+fn mixed_pending() -> SceneErrorCode {
     #[cfg(feature = "text-layout")]
     return SceneErrorCode::Layout(mb_studio_render::layout::LayoutError {
         code: mb_studio_render::layout::LayoutErrorCode::BitmapPending,
-        font: Some(0),
-        run: Some(0),
+        font: Some(1),
+        run: Some(1),
     });
     #[cfg(not(feature = "text-layout"))]
     return SceneErrorCode::TextPending;
@@ -482,16 +497,21 @@ fn the_scene_builds_a_page_the_projection_refuses() {
 
 #[test]
 fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
+    // The label's title, element 2, is in the bitmap face, which the scene
+    // draws in every build (story E4-11), as it draws the QR code and the
+    // barcode after it (story E4-08): nothing is pending.
     let document = validated(read_value("label-thermal.json"));
-    // The title is element 2, a text frame in the bitmap face (story E4-11);
-    // the QR code and the barcode follow it, and are drawn (story E4-08).
-    let error = build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap_err();
+    build_page_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+    // The price tags' name, element 0, made to mix the bitmap face with its
+    // outline face; the price, in the outline face, and the barcode follow.
+    let document = mixed_tags();
+    let error = build_page_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap_err();
     assert_eq!(
         error,
         SceneError {
-            code: title_pending(),
+            code: mixed_pending(),
             page: Some(0),
-            element: Some(2),
+            element: Some(0),
             dots: None,
         }
     );
@@ -501,8 +521,8 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
         assert_eq!(error.code.as_str(), "layout.bitmap_pending");
         assert_eq!(
             error.to_string(),
-            "layout.bitmap_pending: The layout does not lay out the bitmap face yet. (page 0, \
-             element 2)"
+            "layout.bitmap_pending: The layout lays out the bitmap face only in a text frame, \
+             and not yet beside an outline face. (page 0, element 0)"
         );
     }
     #[cfg(not(feature = "text-layout"))]
@@ -510,32 +530,44 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
         assert_eq!(error.code.as_str(), "scene.text_pending");
         assert_eq!(
             error.to_string(),
-            "scene.text_pending: The scene does not draw text yet. (page 0, element 2)"
+            "scene.text_pending: The scene does not draw text yet. (page 0, element 0)"
         );
     }
     let (scene, pending) =
-        build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
+        build_page_partial_by_id(&document, "tag", "o-m110", &SceneOptions::default()).unwrap();
     let codes: Vec<_> = pending
         .iter()
         .map(|error| (error.element.unwrap(), error.code))
         .collect();
-    assert_eq!(codes, [(2, title_pending())]);
+    // A build that lays text out draws the price (story E4-12).
+    #[cfg(feature = "text-layout")]
+    assert_eq!(codes, [(0, mixed_pending())]);
+    #[cfg(not(feature = "text-layout"))]
+    assert_eq!(
+        codes,
+        [
+            (0, SceneErrorCode::TextPending),
+            (1, SceneErrorCode::TextPending)
+        ]
+    );
     // Each undrawn element keeps its group, empty, in paint order, and a
     // text frame that is not `auto-height` its clip.
     let groups = groups(&scene);
     let elements: Vec<_> = groups.iter().map(|group| group.element).collect();
-    assert_eq!(elements, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
-    assert!(groups[2].items.is_empty());
+    assert_eq!(elements, [Some(0), Some(1), Some(2)]);
+    assert!(groups[0].items.is_empty());
     assert_eq!(
-        groups[2].clip,
+        groups[0].clip,
         Some(Clip::Rect(Rect {
-            x: 9000.0,
-            y: 3000.0,
-            width: 26000.0,
-            height: 12000.0
+            x: 2000.0,
+            y: 1500.0,
+            width: 36000.0,
+            height: 7000.0
         }))
     );
-    assert!(groups[3..].iter().all(|group| group.items.len() == 1));
+    #[cfg(feature = "text-layout")]
+    assert!(!groups[1].items.is_empty());
+    assert_eq!(groups[2].items.len(), 1);
 
     // The sampler's front page has a placed SVG and a polygon, which the
     // scene draws (stories E4-07 and E4-05): nothing is pending.
@@ -1324,10 +1356,13 @@ fn a_page_is_drawn_through_the_profile_it_is_given() {
     let options = SceneOptions::default();
     let (scene, pending) = build_page_partial(&document, "p1", &profile, &options).unwrap();
     assert_eq!(scene.dpi, Some(300));
-    // The title; the QR code and the barcode are drawn (story E4-08).
-    assert_eq!(pending.len(), 1);
-    let error = build_page(&document, "p1", &profile, &options).unwrap_err();
-    assert_eq!(error.code, title_pending());
+    // The title is drawn in the bitmap face at 300 dpi (story E4-11), the
+    // QR code and the barcode on its dots (story E4-08).
+    assert!(pending.is_empty());
+    assert_eq!(
+        build_page(&document, "p1", &profile, &options).unwrap(),
+        scene
+    );
     // Its printable bounds are held to the page too.
     changed["media"]["printableBounds"] = json!({"x": 0, "y": 0, "width": 50001, "height": 30000});
     let profile = serde_json::from_value(changed).unwrap();

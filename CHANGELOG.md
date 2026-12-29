@@ -1135,6 +1135,118 @@ These changes make the first release, 0.1.0.
   gain the four, goes from 3,496,167 to 3,496,554 bytes raw and from
   1,328,333 to 1,329,039 brotli (`npm run build` of each tree's git
   archive, main at 5019442, build stamp `unknown`).
+- `mb-studio-render` keeps text in the built-in bitmap face on whole dots
+  (story E4-11). `src/bitmap.rs` holds v5's rules for the face, which v5's
+  renderer now calls and the scene and the text layout share, so that they
+  cannot drift while v5 lives: sizes rounded to dots with a minimum of 8,
+  the integer scale `size / 8` and at least 1, a cell of `8 x scale` dots
+  plus the letter spacing, the cell's bottom as the baseline, a character
+  outside ASCII taking its cell and drawing nothing, v5's breakers for a
+  text without runs (by characters at white space, its line feeds
+  included) and with runs (one paragraph per line feed), its kept lines,
+  the italic slant of 213 permille, and its shrink-to-fit one dot at a
+  time, which decision 16 of the E4 stories keeps: a text without runs
+  steps its glyphs' scale down while it is wider than its box on one line
+  or a glyph taller than it, and a text with runs steps every size down by
+  a dot of the largest until its lines fit the box's width and their line
+  boxes its height. It lives outside `src/layout/`, which the crate
+  archive leaves out (decision 8), so that v5 and the archive build it;
+  `src/bitmap/frame.rs` reads a v6 story and frame into it. v5's output
+  does not change: the v5 tests, `tests/thermal_plan.rs` and
+  `tests/thermal_identity.rs` pass unchanged.
+
+  The scene draws a text frame whose every run is in the face as v5 prints
+  it, in every build, with `text-layout` or without, laid out on whole dots
+  in its content box, placed on dots as v5 places a box: its group holds
+  a `BitmapText` per colour, scale and slant in v5's order of grey passes,
+  each colour's Rec. 709 luma in the order the runs first use them.
+  `BitmapText` gains `slant` (213 for an italic run), `rules` (its
+  underlines, as `DotRect`s) and `clip` (its box in dots, its inset
+  included, as decision 22 of the E4 stories clips every text frame,
+  `DotClip`, open below for `auto-height`), which it carries whatever its
+  overflow, as v5 clips every text frame, so the group of a frame in the
+  face has no `Clip::Rect` of its own, which story E4-12 gives every other
+  text frame but an `auto-height` one; its `cells` hold only the cells
+  that light a dot and can show on the page (its bleed box in dots, or for
+  a turned frame every dot its turn can bring onto it), as v5 draws
+  nothing off its canvas, and `BitmapText::rectangles` gives the lit dots,
+  slanted and clipped, as rectangles of dots for every backend to draw,
+  passing over a cell outside the clip. A glyph that lights a dot and
+  whose cell has more dots than the page, wherever it lies, is refused,
+  `scene.limit`, as v5 refuses it (`render.too_large`), so that the work
+  of a frame stays within its page. A story without runs is v5's text
+  without runs; with runs, a paragraph's own alignment and line height
+  apply, which v5 could not hold (the projection refuses them, E3-21), and
+  `justify` sets left. The dots are the scene's;
+  through a profile without a dpi, such as a `pdf` or `label-sheet` profile,
+  the face is laid out at the dpi the canvas shows it at (decision 20 of the
+  E4 stories): the document's default profile's (`defaultOutput`, or else
+  its first profile), else its first `thermal` profile's, else 300, the dpi
+  every output without its own is drawn at today. The scene then keeps no
+  dpi of its own, so codes are drawn as story E4-08 draws them, each
+  `BitmapText` carries that dpi's `dot`, and `SceneOptions::dpi`, when
+  given, wins; no profile is refused for its dpi. A story that mixes the
+  face with an outline face stays pending, `layout.bitmap_pending` with
+  `text-layout` and `scene.text_pending` without: the `text` golden's
+  stories `runs` and `runs-shared-face` and the `resources` golden's
+  `shared-face` do, which story E4-51 lays out with parley (decision 19).
+  Every frame in the face of the 14 goldens that have one, drawn from the
+  scene to dots alone on its page and upright, gives the dots v5 prints for
+  it, its opacity included (`tests/scene_corpus.rs`), and so do
+  `label-thermal` and a sampler of 17 frames of every setting, cut by their
+  boxes on each side (`tests/scene_bitmap.rs`, which the crate archive
+  runs, and which checks each step of the dpi rule, a dpi given through a
+  `pdf` profile, a glyph larger than the page and a story of 20,000
+  lines, and holds the page's bounds to v5's: the characters the scene
+  leaves out, replaced by spaces, leave v5's page unchanged at every edge,
+  upright and turned, the cells it keeps reach each edge, a glyph as large
+  as the page is drawn, and so is an underlined space larger than it).
+  The scenes of those 14 goldens and of `label-thermal` hold the
+  cells where they held `layout.bitmap_pending`, their groups without
+  story E4-12's clip, and change nowhere else, but that the two frames in
+  the zones of `groups` below its page, `zone-inherits` and `zone-own`,
+  hold none.
+
+  `layout::layout_frame` lays such a story out at the new
+  `FrameContext::dpi` (`layout.bitmap_no_dpi` without one: the layout has no
+  document to take a dpi from, and `measureText` refuses a built-in font
+  without its request's `dpi` before it, E2-41), as v5 and the scene lay it
+  out, in micrometres from whole dots: its paragraphs (a story without runs
+  is one, whose lines break across its line feeds), lines, spans (face
+  `bitmap-8x8`, its size the em its cells are drawn at, its descent 0), one
+  cluster per character (`MISSING` outside ASCII) and no glyphs; its kept
+  lines and vertical alignment; its scale, the kept scale or size over the
+  unshrunk one in permille rounded down (`FrameContext::scale` is checked
+  but not read); and `overflows`. `justify` sets the lines left, and the
+  paragraph's `align` is `Left`. An `auto-height` frame is as tall as the
+  larger of its box and its story plus both insets, as v5 measures it.
+  `TextEngine::lay_out` refuses the face as before, and
+  `layout.bitmap_pending` now means a story that mixes it with an outline
+  face. Each of the 32 frames in the face whose cells the goldens' scenes
+  draw (all but a hidden one, the two below the page of `groups`, and one
+  set on a path, which story E4-13 draws) lays out the cells its scene
+  draws (`tests/layout_bitmap.rs`).
+
+  `measureText` (story E4-14) lays a story in the face alone out at its
+  request's `dpi`, with its pieces and the editor's table: of the
+  converted goldens' 40 text frames, 37 give the lines `layout_frame` gives
+  them, and the 3 that mix the face with an outline face stay
+  `layout.bitmap_pending` until E4-51. In the table of such a story,
+  `layouts` and `cached` are 0, as the text engine does not lay it out,
+  and in one without runs every line reports paragraph 0 and a line feed is
+  a cluster on its line, flagged a space in a frame that wraps; decision 21
+  has E4-51 start a paragraph at each line feed (`docs/engine-api.md`).
+  `layout.bitmap_no_dpi`, which the request's checks refuse first, would
+  be `document.invalid` at `/dpi`, and the case of
+  `fixtures/engine-errors.json` that mixes the faces takes the layout's
+  new text. No backend draws a scene yet, so no
+  output, record or golden changes, and `fixtures/rebaseline-e4.json`
+  stays empty. The Studio module, whose v5 text now goes through the
+  shared rules and whose text layout now lays the face out, goes from
+  4,808,215 bytes raw and 1,386,892 brotli to 4,831,036 and 1,394,647; the
+  PDF module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
+  build` from git archives of main at 315bf39 and of this change, with the
+  build stamp `unknown`).
 - The scene sets a text frame with a `path` along the path element it
   names (story E4-13), as mb-studio's canvas sets it, an SVG `textPath`
   whose `startOffset` is the frame's offset. With `text-layout`,

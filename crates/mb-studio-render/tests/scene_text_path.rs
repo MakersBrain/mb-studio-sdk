@@ -36,9 +36,9 @@ use mb_studio_render::model::{
     Container, DocumentLimits, Element, Story, StudioDocument, validate_value,
 };
 use mb_studio_render::scene::{
-    Clip, Geometry, Glyph, GlyphOutlines, GlyphRun, Group, Item, PageScene, PathCommand, Point,
-    Rect, SceneErrorCode, SceneOptions, Transform, build_page_by_id, build_page_partial_by_id,
-    path_length,
+    Clip, DotClip, Geometry, Glyph, GlyphOutlines, GlyphRun, Group, Item, PageScene, PathCommand,
+    Point, Rect, SceneErrorCode, SceneOptions, Transform, build_page_by_id,
+    build_page_partial_by_id, path_length,
 };
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use serde_json::{Value, json};
@@ -179,6 +179,7 @@ fn laid_out(document: &StudioDocument, store: &ResourceStore, index: usize) -> P
                 resources: &document.resources,
             },
             scale: None,
+            dpi: None,
         },
         AlongPath {
             length: path_length(path).unwrap(),
@@ -492,10 +493,10 @@ fn characters_past_the_end_are_not_drawn_and_the_layout_overflows() {
     assert_eq!(run.glyphs.len(), 5);
 }
 
-/// A story in the bitmap face is set straight in its frame, clipped to its
-/// box and turned by its rotation, as v5 prints it (E1 decision T8), and so
-/// is a story that mixes it with an outline face: both pending until stories
-/// E4-11 and E4-51.
+/// A story in the bitmap face is set straight in its frame and turned by its
+/// rotation, as v5 prints it (E1 decision T8): in whole dots, clipped to its
+/// box on dots (story E4-11, decision 22). So is a story that mixes it with
+/// an outline face, clipped to its box: pending until story E4-51.
 #[test]
 fn a_story_in_the_bitmap_face_stays_straight() {
     let store = store();
@@ -522,23 +523,13 @@ fn a_story_in_the_bitmap_face_stays_straight() {
         .iter()
         .map(|error| (error.element.unwrap(), error.code.as_str()))
         .collect();
-    assert_eq!(
-        codes,
-        [
-            (arch, "layout.bitmap_pending"),
-            (rotated, "layout.bitmap_pending")
-        ]
-    );
+    assert_eq!(codes, [(arch, "layout.bitmap_pending")]);
+    // The rotated frame turned by its own rotation, not along its path, its
+    // clip in its one bitmap text, not its group: the frame's box, 60 by
+    // 10 mm at (110, 110) mm, on dots as story E4-11 places it, at decision
+    // 20's 300 dpi for a document whose profiles have none.
     let turned = group(&scene, rotated);
-    assert_eq!(
-        turned.clip,
-        Some(Clip::Rect(Rect {
-            x: 110_000.0,
-            y: 110_000.0,
-            width: 60_000.0,
-            height: 10_000.0,
-        }))
-    );
+    assert_eq!(turned.clip, None);
     assert!(matches!(
         turned.transform,
         Some(Transform::Rotate {
@@ -546,6 +537,24 @@ fn a_story_in_the_bitmap_face_stays_straight() {
             ..
         })
     ));
+    let [Item::BitmapText(text)] = turned.items.as_slice() else {
+        panic!("{:?}", turned.items);
+    };
+    assert!(
+        (text.dot - 25_400.0 / 300.0).abs() < 0.000_5,
+        "{}",
+        text.dot
+    );
+    assert!(!text.cells.is_empty());
+    assert_eq!(
+        text.clip,
+        Some(DotClip {
+            x: 1300,
+            y: 1299,
+            width: 709,
+            height: Some(118),
+        })
+    );
     // The arch, with one run in the bitmap face and one not, is set
     // straight too: clipped to its box, which does not turn, as no frame
     // along a path is.

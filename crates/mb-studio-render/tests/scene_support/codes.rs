@@ -54,13 +54,13 @@ impl Dots {
         }
     }
 
-    fn set(&mut self, x: i64, y: i64, level: u8) {
+    pub fn set(&mut self, x: i64, y: i64, level: u8) {
         if x >= 0 && y >= 0 && x < i64::from(self.width) && y < i64::from(self.height) {
             self.pixels[(y as u32 * self.width + x as u32) as usize] = level;
         }
     }
 
-    fn fill(&mut self, left: i64, top: i64, right: i64, bottom: i64, level: u8) {
+    pub fn fill(&mut self, left: i64, top: i64, right: i64, bottom: i64, level: u8) {
         for y in top..bottom {
             for x in left..right {
                 self.set(x, y, level);

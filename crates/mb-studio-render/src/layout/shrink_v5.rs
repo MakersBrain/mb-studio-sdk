@@ -87,6 +87,7 @@ fn shrink(
                 resources: &[],
             },
             scale: None,
+            dpi: None,
         },
     )
     .expect("the frame lays out")

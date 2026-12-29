@@ -17,6 +17,7 @@
 #![allow(dead_code)]
 
 pub mod codes;
+pub mod text;
 
 use std::fs;
 use std::path::{Path, PathBuf};
