@@ -199,3 +199,59 @@ impl PathSink for Sink {
         self.commands.push(PathCommand::Close);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::GlyphOutlines;
+
+    fn dejavu() -> Vec<u8> {
+        std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/fixtures/layout/fonts/dejavu-sans-400.ttf"
+        ))
+        .unwrap()
+    }
+
+    /// `sfnt` with its `head` table's box from `x_min` to `x_max`.
+    fn with_box(sfnt: &[u8], x_min: i16, x_max: i16) -> Vec<u8> {
+        let tables = usize::from(u16::from_be_bytes([sfnt[4], sfnt[5]]));
+        let record = (0..tables)
+            .map(|table| 12 + 16 * table)
+            .find(|&record| &sfnt[record..record + 4] == b"head")
+            .unwrap();
+        let at = usize::try_from(u32::from_be_bytes(
+            sfnt[record + 8..record + 12].try_into().unwrap(),
+        ))
+        .unwrap();
+        let mut patched = sfnt.to_vec();
+        patched[at + 36..at + 38].copy_from_slice(&x_min.to_be_bytes());
+        patched[at + 40..at + 42].copy_from_slice(&x_max.to_be_bytes());
+        patched
+    }
+
+    /// A face reaches as far right as its `head` box: DejaVu Sans 3673
+    /// units of its 2048 to the em; one whose box is empty, 1 em.
+    #[test]
+    fn a_face_reaches_as_far_right_as_its_box() {
+        let sfnt = dejavu();
+        assert_eq!(
+            GlyphOutlines::new(&sfnt).unwrap().right(),
+            3_673.0 / 2_048.0
+        );
+        assert_eq!(
+            GlyphOutlines::new(&with_box(&sfnt, -2_090, 1_024))
+                .unwrap()
+                .right(),
+            0.5
+        );
+        for (x_min, x_max) in [(0, 0), (512, 512), (1_024, 512)] {
+            assert_eq!(
+                GlyphOutlines::new(&with_box(&sfnt, x_min, x_max))
+                    .unwrap()
+                    .right(),
+                1.0,
+                "{x_min}..{x_max}"
+            );
+        }
+    }
+}

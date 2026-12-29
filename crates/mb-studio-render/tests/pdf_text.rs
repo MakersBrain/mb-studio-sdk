@@ -17,7 +17,10 @@
 //!   clips it to the box krilla gives its text object: text at half opacity
 //!   in a frame of auto height and in one of fixed height, its last glyphs
 //!   italic, text in a group at half opacity, and text clipped by a union of
-//!   two rectangles, which is a soft mask.
+//!   two rectangles, which is a soft mask. The first and third end in a
+//!   run of two U+0416, whose glyph reaches past 1 em right of its origin,
+//!   so that the second reaches past the box krilla would give the run
+//!   were the face's reach 1 em.
 //! - Each PDF of text lists one embedded subset font with its `ToUnicode`
 //!   map for each face (`pdffonts`), and its text (`pdftotext -raw`) is the
 //!   text its glyph runs carry, word for word, or, on a page with text that
@@ -504,12 +507,12 @@ fn translucent_document(hashes: &[String]) -> Value {
         ]}],
         "stories": [
             {"id": "s-auto", "defaults": {"font": "f400", "size": 8000},
-             "text": "Translucent WWW"},
+             "text": "Translucent WW \u{416}\u{416}"},
             {"id": "s-fixed", "defaults": {"font": "f700", "size": 8000},
              "text": "Fixed WWWW",
              "runs": [{"text": "Fixed WW"}, {"text": "WW", "italic": true}]},
             {"id": "s-grouped", "defaults": {"font": "f400", "size": 8000},
-             "text": "Grouped WWW"},
+             "text": "Grouped WW \u{416}\u{416}"},
             {"id": "s-masked", "defaults": {"font": "f400", "size": 8000},
              "text": "Masked WWW"},
         ],
