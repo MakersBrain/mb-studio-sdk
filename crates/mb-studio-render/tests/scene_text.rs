@@ -352,10 +352,10 @@ fn without_bitmap_runs(mut value: Value, font: &str) -> Value {
 ///
 /// The `embedded` frame is all in `font-demo`. The stories `runs` and
 /// `runs-shared-face` of `text`, and `shared-face` of `resources`, mix the
-/// outline face with runs in the bitmap face, which story E4-11 lays out
-/// (its task 4 sets such runs in the outline layout): until then they are
-/// pending, `layout.bitmap_pending`, and are checked here with their bitmap
-/// runs set in the outline face.
+/// outline face with runs in the bitmap face, which story E4-51 lays out
+/// (decision 19 of the E4 stories): until then they are pending,
+/// `layout.bitmap_pending`, and are checked here with their bitmap runs set
+/// in the outline face.
 #[test]
 fn the_text_and_resources_goldens_build_glyph_runs_whose_text_is_the_story_s() {
     let text = golden("text");
@@ -550,6 +550,122 @@ fn italic_runs_slant_in_upright_faces_and_underlines_come_from_the_post_table() 
     };
     assert!(thickness * 5000.0 < 25_400.0 / 72.0);
     assert!((rule.bounds.height - 25_400.0 / 72.0).abs() < 0.001);
+}
+
+/// The rule of each underlined run of `group`, with the run it underlines.
+fn underlined(group: &Group) -> Vec<(&Shape, &GlyphRun)> {
+    group
+        .items
+        .windows(2)
+        .filter_map(|pair| match pair {
+            [Item::Shape(rule), Item::GlyphRun(run)] => Some((rule, run)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A face without a `post` table, the corpus's demo face, underlines a
+/// tenth of the em below the baseline, a twentieth of the em thick; one
+/// whose `post` table gives a thickness of 0 or less keeps its position and
+/// is a twentieth of the em thick, as v5 draws them (`v5/render.rs`,
+/// `draw_embedded_line`).
+#[test]
+fn an_underline_falls_back_without_a_post_table_or_its_thickness() {
+    // The `text` golden's `embedded` frame, all in the demo face at 5 mm,
+    // underlined, at the thermal profile's 203 dpi, where a dot is 125 µm.
+    let mut text = golden("text");
+    let story = text["stories"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|story| story["id"] == "embedded")
+        .unwrap();
+    story["defaults"]["underline"] = json!(true);
+    let (group, story, pending) = golden_frame(&text, "embedded");
+    assert!(
+        pending
+            .iter()
+            .all(|(element, _)| group.element != Some(*element))
+    );
+    let [(rule, run)] = underlined(&group)[..] else {
+        panic!("one underlined run: {:?}", group.items);
+    };
+    assert_eq!(run.text, story);
+    assert!((rule.bounds.y - (run.glyphs[0].y + 500.0)).abs() < 0.002);
+    assert!((rule.bounds.height - 250.0).abs() < 0.002);
+
+    // DejaVu Sans Book with a `post` thickness of 0, then -1.
+    let book = face(FACES[0]);
+    let (position, _) = post_underline(&book);
+    let post = {
+        let tables = usize::from(u16::from_be_bytes([book[4], book[5]]));
+        let record = (0..tables)
+            .map(|index| 12 + 16 * index)
+            .find(|record| &book[*record..record + 4] == b"post")
+            .unwrap();
+        u32::from_be_bytes(book[record + 8..record + 12].try_into().unwrap()) as usize
+    };
+    for thickness in [0i16, -1] {
+        let mut patched = book.clone();
+        patched[post + 10..post + 12].copy_from_slice(&thickness.to_be_bytes());
+        let (mut store, mut hashes) = dejavu();
+        hashes[0] = sha256_hex(&patched);
+        store.put(&hashes[0], "font/ttf", patched).unwrap();
+        let stories = json!([{
+            "id": "s", "defaults": {"font": "f400", "size": 5000, "underline": true},
+            "text": "under",
+        }]);
+        let elements = json!([frame("one", "s", "no-wrap", [5000, 5000, 110000, 10000])]);
+        let scene = scene(&document(&hashes, stories, elements), &store);
+        let [(rule, run)] = underlined(groups(&scene)[0])[..] else {
+            panic!("one underlined run");
+        };
+        assert!((rule.bounds.y - (run.glyphs[0].y - position * 5000.0)).abs() < 0.002);
+        assert!((rule.bounds.height - 250.0).abs() < 0.002, "{thickness}");
+    }
+}
+
+/// An underline stops at its line's width: the spaces a line ends with
+/// where it wraps are not underlined, as the canvas leaves them, but the
+/// spaces that end a paragraph are, as they are in its last line's width.
+#[test]
+fn an_underline_stops_at_the_line_s_width() {
+    let (store, hashes) = dejavu();
+    let stories = json!([{
+        "id": "s", "defaults": {"font": "f400", "size": 5000, "underline": true},
+        "text": "under line   ends here  ",
+    }]);
+    let elements = json!([frame("one", "s", "word-wrap", [5000, 5000, 30000, 30000])]);
+    let scene = scene(&document(&hashes, stories, elements), &store);
+    let lines = underlined(groups(&scene)[0]);
+    let [(first, wrapped), (last, ending)] = lines[..] else {
+        panic!("two underlined lines: {lines:?}");
+    };
+    // The x of each space a run ends with.
+    let trailing = |run: &GlyphRun| -> Vec<f64> {
+        let spaces = run
+            .glyphs
+            .iter()
+            .rev()
+            .take_while(|glyph| run.text[glyph.cluster as usize..].starts_with(' '));
+        let mut xs: Vec<f64> = spaces.map(|glyph| glyph.x).collect();
+        xs.reverse();
+        xs
+    };
+    // "under line   " wraps after its three spaces, which hang past the
+    // line's width: the rule stops where the first of them starts.
+    assert_eq!(wrapped.text, "under line   ");
+    let spaces = trailing(wrapped);
+    assert_eq!(spaces.len(), 3);
+    assert_eq!(first.bounds.x, wrapped.glyphs[0].x);
+    assert!((first.bounds.x + first.bounds.width - spaces[0]).abs() < 0.002);
+    // "ends here  " ends the paragraph: the rule runs on under both spaces,
+    // to the end of the last.
+    assert_eq!(ending.text, "ends here  ");
+    let spaces = trailing(ending);
+    let advance = spaces[1] - spaces[0];
+    assert!(advance > 1000.0);
+    assert!((last.bounds.x + last.bounds.width - (spaces[1] + advance)).abs() < 0.005);
 }
 
 /// Every overflow but `auto-height` clips its frame to its box. An
