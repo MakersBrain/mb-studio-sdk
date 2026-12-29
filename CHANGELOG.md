@@ -1223,10 +1223,10 @@ These changes make the first release, 0.1.0.
   larger of its box and its story plus both insets, as v5 measures it.
   `TextEngine::lay_out` refuses the face as before, and
   `layout.bitmap_pending` now means a story that mixes it with an outline
-  face. Each of the 32 frames in the face whose cells the goldens' scenes
-  draw (all but a hidden one, the two below the page of `groups`, and one
-  set on a path, which story E4-13 draws) lays out the cells its scene
-  draws (`tests/layout_bitmap.rs`).
+  face. Each of the 33 frames in the face whose cells the goldens' scenes
+  draw (all but a hidden one and the two below the page of `groups`, the
+  one set on a path included, which story E4-13 sets straight in its
+  frame) lays out the cells its scene draws (`tests/layout_bitmap.rs`).
 
   `measureText` (story E4-14) lays a story in the face alone out at its
   request's `dpi`, with its pieces and the editor's table: of the
@@ -1248,6 +1248,72 @@ These changes make the first release, 0.1.0.
   PDF module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
   build` from git archives of main at 315bf39 and of this change, with the
   build stamp `unknown`).
+- The scene sets a text frame with a `path` along the path element it
+  names (story E4-13), as mb-studio's canvas sets it, an SVG `textPath`
+  whose `startOffset` is the frame's offset. With `text-layout`,
+  `layout::layout_on_path` lays the story out on one line, its line feeds,
+  carriage returns, tabs and line and paragraph separators laid out as a
+  space each, as Chromium lays them out in SVG text, and its alignment and
+  paragraph settings ignored, as the canvas gives the `textPath` no
+  `text-anchor`; it places each character, a cluster or a ligature's, its
+  letter spacing included, from the offset, in permille of the path's
+  length, so that the middle of its advance lies on the path, and the scene
+  turns each glyph to the path's tangent there, in whole millidegrees: the
+  new `scene::Glyph::rotation`, which the JSON form leaves out at 0 and
+  `GlyphOutlines` turns each glyph's outline by. The path is measured along
+  its curves, each subpath in turn, a move adding nothing and a close the
+  line back to its start, by an adaptive five-point Gauss-Legendre rule
+  (`scene/walk.rs`), each curve cut first where it turns along either
+  axis, so that a cusp, or a turn back along its own line, ends a piece;
+  it uses only operations IEEE 754 rounds exactly, and libm's arctangent,
+  so that a native and a WebAssembly scene agree; `scene::path_length`
+  gives a path element's length. A character whose middle lies past the
+  path's end, on an open or a closed path, is not drawn, nor is its text or
+  the text after it in its run, and `PathLayout::overflows` is set: text
+  does not wrap round a closed path, as Chromium does not wrap it, and on a
+  path without length nothing is drawn. One that a negative letter spacing
+  moves before the path's start is not drawn either, but its text stays.
+  The path's rotation turns the text about the centre of the
+  path's box, and the path is drawn from the frame's origin when both lie
+  in the same zone, so that a zone's clone of the frame follows the clone
+  of the path; the frame's own rotation, box, inset, overflow and vertical
+  alignment play no part, and its group is not clipped, as on the canvas.
+  Runs keep their face, size, colour, letter spacing, italic and underline,
+  and spaces are kept, as mb-studio's SVG export draws them; an underlined
+  run is preceded by one `Shape` path of one quadrilateral per character,
+  as Chromium draws a `textPath`'s underline. A story with a run in the
+  bitmap face is set straight in its frame, as v5 prints it (E1 decision
+  T8): one all in the face by story E4-11, in whole dots, and one that
+  mixes it with an outline face clipped to its box and
+  `layout.bitmap_pending` until story E4-51. A path that names nothing, or
+  no path element, is
+  `scene.reference`. `SceneErrorCode::TextPathPending`
+  (`scene.text_path_pending`) is removed; in a build without
+  `text-layout`, such a frame is `scene.text_pending`, as any text frame.
+  `docs/engine-api.md` says that `measureText` still lays a frame on a
+  path out in its box. `fixtures/scene/text-path/` holds nine frames along
+  nine paths and where Chromium 156's `textPath` places each of their
+  characters, measured in micrometre user units by its `chromium.html` and
+  written by `scripts/generate_text_path_fixture.sh`;
+  `tests/scene_text_path.rs` holds each glyph within 1 µm and 0.01 degrees
+  of Chromium's start and rotation (at most 0.19 µm and 0.0008 degrees on
+  these frames' 167 characters) and of the test's own walk of the path.
+  The corpus's one frame along a path, in the `text`
+  golden, is all in the bitmap face, so its scene no longer reports
+  `scene.text_path_pending`: E4-11 draws it straight, a group without a
+  clip of its own holding one `BitmapText` clipped to the frame's box on
+  dots (decision 22), and `tests/layout_bitmap.rs` checks its cells with
+  the other 32 frames in the face. No other scene fixture, output, record
+  or golden changes, and the projection prints text along a path straight
+  until story E4-17. The PDF module is byte for byte
+  that of main at 3fc2967, 3,496,554 bytes raw and 1,329,039 brotli. The
+  Studio module, which carries the text layout since story E4-14 but
+  reaches neither `layout_on_path` nor the scene, keeps its 4,831,036 bytes
+  raw and differs from main's in one byte, the line of a panic location in
+  `layout/mod.rs`, whose module documentation this change lengthens:
+  1,395,573 bytes brotli against 1,394,647 (`npm run build` from git
+  archives of 3fc2967 and of this change, with the build stamp
+  `unknown`).
 - `measureText` returns `{ metrics, clusters }` (decision 23 of the E4
   stories, after story E4-14's review): `metrics` is the JSON of
   `TextMetrics` it returned before, except that with `table: true` its
@@ -1330,3 +1396,12 @@ These changes make the first release, 0.1.0.
   carries the header check, goes from 3,453,402 bytes raw and 976,313
   brotli to 3,455,257 and 976,885 (`npm run build` with the build stamp
   `unknown`, before and after); the PDF module keeps its bytes.
+- A path's box, which its gradients and patterns are laid out in (story
+  E4-06), now reaches the extreme of a quadratic curve drawn as a cubic,
+  as an editor that knows only cubics draws one. A cubic's turns along an
+  axis were found as `(-b +- sqrt(b^2 - 4ac)) / 2a`, which loses the root
+  where `a` is zero but for rounding, as it is for such a curve: the box of
+  one fell 2.7 mm short of its extreme. They are now found as `q / a` and
+  `c / q`, with `q` taking the square root at `b`'s sign, which subtracts
+  no two near numbers; the walk along a path for story E4-13 finds a
+  curve's turns the same way. No fixture, record or golden changes.

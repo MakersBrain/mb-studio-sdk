@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Where Chromium's SVG textPath places each character of the text frames of
+  document.json, which scripts/generate_text_path_fixture.sh writes to
+  chromium.json (story E4-13). Each frame becomes a <text> holding a
+  <textPath> along its path element, whose startOffset is the frame's
+  offset in percent, as mb-studio's canvas sets it, with a <tspan> per run
+  in its run's font, size and letter spacing and white-space: pre, as
+  mb-studio's SVG export sets it, its text as the story holds it, line
+  feeds, carriage returns, tabs and separators included. The SVG's user unit
+  is the micrometre, one pixel each, so that Chromium lays the text out at
+  its own size in pixels, thousands of them, where its advances are the
+  face's: at a few pixels it rounds them.
+-->
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "Fixture Book"; src: url("../../layout/fonts/dejavu-sans-400.ttf"); }
+@font-face { font-family: "Fixture Bold"; src: url("../../layout/fonts/dejavu-sans-700.ttf"); }
+body { margin: 0; }
+</style></head>
+<body>
+<pre id="result">running</pre>
+<div id="host"></div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const FAMILIES = { f400: "Fixture Book", f700: "Fixture Bold" };
+
+function pathData(element) {
+  const { x, y, width, height } = element.transform;
+  const at = (fx, fy) => `${x + fx * width} ${y + fy * height}`;
+  return element.commands.map((command) => {
+    const v = command.values ?? [];
+    switch (command.kind) {
+      case 'M': return `M${at(v[0], v[1])}`;
+      case 'L': return `L${at(v[0], v[1])}`;
+      case 'Q': return `Q${at(v[0], v[1])} ${at(v[2], v[3])}`;
+      case 'C': return `C${at(v[0], v[1])} ${at(v[2], v[3])} ${at(v[4], v[5])}`;
+      default: return 'Z';
+    }
+  }).join(' ');
+}
+
+function styled(node, style, defaults) {
+  const font = style.font ?? defaults.font;
+  node.setAttribute('font-family', FAMILIES[font]);
+  node.setAttribute('font-size', String(style.size ?? defaults.size));
+  node.setAttribute('letter-spacing', String(style.letterSpacing ?? defaults.letterSpacing ?? 0));
+}
+
+function measure(document_, svg, text, index) {
+  const page = document_.pages[0];
+  const path = page.elements.find((element) => element.id === text.path.element);
+  const story = document_.stories.find((candidate) => candidate.id === text.story);
+  const id = `path-${index}`;
+  const node = document.createElementNS(NS, 'path');
+  node.setAttribute('id', id);
+  node.setAttribute('d', pathData(path));
+  node.setAttribute('fill', 'none');
+  const { x, y, width, height, rotation } = path.transform;
+  if (rotation) {
+    node.setAttribute('transform', `rotate(${rotation / 1000} ${x + width / 2} ${y + height / 2})`);
+  }
+  svg.appendChild(node);
+  const element = document.createElementNS(NS, 'text');
+  element.setAttribute('style', 'white-space: pre');
+  styled(element, {}, story.defaults);
+  const along = document.createElementNS(NS, 'textPath');
+  along.setAttribute('href', `#${id}`);
+  along.setAttribute('startOffset', `${(text.path.offset ?? 0) / 10}%`);
+  const runs = story.runs?.length ? story.runs : [{ text: story.text }];
+  for (const run of runs) {
+    const span = document.createElementNS(NS, 'tspan');
+    styled(span, run, story.defaults);
+    span.textContent = run.text;
+    along.appendChild(span);
+  }
+  element.appendChild(along);
+  svg.appendChild(element);
+  const characters = [];
+  const round = (value) => Math.round(value * 10000) / 10000;
+  for (let i = 0; i < element.getNumberOfChars(); i++) {
+    const start = element.getStartPositionOfChar(i);
+    const end = element.getEndPositionOfChar(i);
+    const hidden = start.x === 0 && start.y === 0 && end.x === 0 && end.y === 0;
+    characters.push(hidden ? null : {
+      start: [round(start.x), round(start.y)],
+      end: [round(end.x), round(end.y)],
+      rotation: round(element.getRotationOfChar(i)),
+    });
+  }
+  return { element: text.id, length: round(node.getTotalLength()), characters };
+}
+
+async function main() {
+  const document_ = await (await fetch('document.json')).json();
+  await Promise.all(Object.values(FAMILIES).map((family) => document.fonts.load(`16px "${family}"`)));
+  const page = document_.pages[0];
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', String(page.size.width));
+  svg.setAttribute('height', String(page.size.height));
+  svg.setAttribute('viewBox', `0 0 ${page.size.width} ${page.size.height}`);
+  document.getElementById('host').appendChild(svg);
+  const frames = page.elements
+    .filter((element) => element.type === 'text' && element.path)
+    .map((text, index) => measure(document_, svg, text, index));
+  document.getElementById('result').textContent = JSON.stringify({
+    browser: navigator.userAgent.match(/(?:Headless)?Chrome\/[\d.]+/)?.[0] ?? 'unknown',
+    frames,
+  });
+}
+main().catch((error) => { document.getElementById('result').textContent = `error: ${error}`; });
+</script>
+</body></html>

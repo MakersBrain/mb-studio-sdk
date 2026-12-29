@@ -903,7 +903,10 @@ The request holds:
   no named styles and no font fallback (an italic is a synthetic slant), so
   the fonts the story names are all that its layout reads. Threaded frames
   are refused in v6.0; flow mode will need the thread's frames. A frame on
-  a path is laid out in its box until story E4-13 sets it along the path.
+  a path is laid out in its box: the scene sets it along the path (story
+  E4-13, `layout::layout_on_path`), but `measureText` does not yet. A
+  frame in the bitmap face stays in its box when it does, as the scene
+  sets it straight (E1 decision T8) and `layout_on_path` refuses it.
 - `dpi`, an integer from 72 to 2400 as a profile holds it, required when a
   font in `fonts` is `builtin`: `bitmap-8x8` lays out in whole dots, so its
   line breaks depend on the dpi. The canvas passes the dpi it shows the
