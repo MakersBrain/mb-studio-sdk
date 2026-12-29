@@ -1506,16 +1506,28 @@ fn lines_with_baseline_inside(height: i32, baseline: i32, pitch: i32) -> usize {
 /// WOFF and WOFF2 are containers around an sfnt font; shaping and rasterising read the sfnt itself,
 /// so a web face is unwrapped here rather than rejected as unparseable.
 fn sfnt_bytes(bytes: Vec<u8>, limits: &ProcessingLimits) -> Result<Vec<u8>, RenderError> {
-    let unwrapped = match bytes.first_chunk::<4>() {
-        Some(b"wOFF") => wuff::decompress_woff1(&bytes)
-            .map_err(|_| RenderError::Font("cannot decode WOFF face".into()))?,
-        Some(b"wOF2") => wuff::decompress_woff2(&bytes)
-            .map_err(|_| RenderError::Font("cannot decode WOFF2 face".into()))?,
+    let cannot_decode = match bytes.first_chunk::<4>() {
+        Some(b"wOFF") => "cannot decode WOFF face",
+        Some(b"wOF2") => "cannot decode WOFF2 face",
         _ => return Ok(bytes),
     };
+    let unreadable = || RenderError::Font(cannot_decode.into());
+    let too_large = || RenderError::Font("decoded face is too large".into());
+    // wuff sizes its buffers by the file's own headers, so a small file that claims gigabytes is
+    // refused by those headers before it is decompressed.
+    let declared = crate::woff::declared_sfnt_size(&bytes).ok_or_else(unreadable)?;
+    if declared > limits.max_decoded_resource_bytes as u64 {
+        return Err(too_large());
+    }
+    let unwrapped = if bytes.starts_with(b"wOFF") {
+        wuff::decompress_woff1(&bytes)
+    } else {
+        wuff::decompress_woff2(&bytes)
+    }
+    .map_err(|_| unreadable())?;
     // A compressed face must not expand past the budget a decoded resource is allowed.
     if unwrapped.len() > limits.max_decoded_resource_bytes {
-        return Err(RenderError::Font("decoded face is too large".into()));
+        return Err(too_large());
     }
     Ok(unwrapped)
 }

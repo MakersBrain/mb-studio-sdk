@@ -7,7 +7,7 @@
 //! npm package's matrix, in a scene without a dpi a code fills its box, and
 //! each code's group carries its kind and data. `tests/scene_corpus.rs` does
 //! the same for the converted goldens of the corpus.
-#![cfg(feature = "model")]
+#![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
 

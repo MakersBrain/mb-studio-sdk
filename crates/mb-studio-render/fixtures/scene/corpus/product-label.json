@@ -51,6 +51,22 @@
                   "height": 7250.0
                 },
                 "resource": "0da451048a8d5ee12eafb8626983049bcaa26fefb35b08ea1f51f57da704bf5c",
+                "pixels": {
+                  "width": 4376,
+                  "height": 2494
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 4376.0,
+                  "height": 2494.0
+                },
+                "target": {
+                  "x": 2043.535,
+                  "y": 835.0,
+                  "width": 12720.93,
+                  "height": 7250.0
+                },
                 "fit": "contain",
                 "alpha": 1000
               }

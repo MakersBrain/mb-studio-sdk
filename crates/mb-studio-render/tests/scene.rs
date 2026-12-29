@@ -4,7 +4,7 @@
 //! `fixtures/scene/valid/` holds, and each rule of the module documentation
 //! holds on a small document. `tests/scene_corpus.rs` does the same for the
 //! converted goldens of the corpus.
-#![cfg(feature = "model")]
+#![cfg(all(feature = "model", feature = "v5"))]
 
 mod scene_support;
 
@@ -12,10 +12,10 @@ use std::path::Path;
 
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
-    Cap, Clip, Colour, Crop, Dither, FillRule, Fit, Geometry, Group, Item, Join, MAX_COORDINATE,
-    MAX_PLACEMENTS, PageScene, Paint, PathCommand, Point, RasterHint, Rect, SceneError,
-    SceneErrorCode, SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke, Transform, Trim,
-    build_page, build_page_by_id, build_page_partial, build_page_partial_by_id,
+    Cap, Clip, Colour, DEFAULT_MITER_LIMIT, Dither, FillRule, Fit, Geometry, Group, Item, Join,
+    MAX_COORDINATE, MAX_PLACEMENTS, PageScene, Paint, PathCommand, PixelSize, Point, RasterHint,
+    Rect, SceneError, SceneErrorCode, SceneOptions, Shape, Size, Spot, SpotRole, Stop, Stroke,
+    Transform, Trim, build_page, build_page_by_id, build_page_partial, build_page_partial_by_id,
 };
 use mb_studio_render::template::{Options, materialize_zone_batch};
 use serde_json::{Value, json};
@@ -137,6 +137,7 @@ fn the_json_form_is_stable() {
                 }),
                 clip: Some(Clip::Rect(bounds)),
                 code: None,
+                opacity: None,
                 items: vec![Item::Shape(Shape {
                     bounds,
                     geometry: Geometry::Path {
@@ -152,8 +153,10 @@ fn the_json_form_is_stable() {
                         paint: Paint::Solid { colour: red },
                         width: 300.0,
                         dash: vec![3000.0, 2000.0],
+                        dash_offset: 0.0,
                         cap: Cap::Round,
                         join: Join::Bevel,
+                        miter_limit: DEFAULT_MITER_LIMIT,
                     }),
                     alpha: 240,
                 })],
@@ -164,16 +167,27 @@ fn the_json_form_is_stable() {
                 transform: None,
                 clip: None,
                 code: None,
+                opacity: None,
                 items: vec![Item::Image(mb_studio_render::scene::Image {
                     bounds,
                     resource: "ab".into(),
+                    pixels: PixelSize {
+                        width: 40,
+                        height: 30,
+                    },
+                    source: Rect {
+                        x: 10.0,
+                        y: 7.5,
+                        width: 20.0,
+                        height: 15.0,
+                    },
+                    target: Rect {
+                        x: -166.667,
+                        y: 2000.0,
+                        width: 5333.333,
+                        height: 4000.0,
+                    },
                     fit: Fit::Cover,
-                    crop: Some(Crop {
-                        x: 250,
-                        y: 250,
-                        width: 500,
-                        height: 500,
-                    }),
                     hint: Some(RasterHint {
                         dither: Some(Dither::FloydSteinberg),
                         threshold: None,
@@ -183,6 +197,8 @@ fn the_json_form_is_stable() {
                 })],
             }),
         ],
+        embedded: Vec::new(),
+        left_out: Vec::new(),
     };
     let expected = json!({
         "size": {"width": 50000.0, "height": 30000.0},
@@ -240,8 +256,10 @@ fn the_json_form_is_stable() {
                     "type": "image",
                     "bounds": {"x": 1000.0, "y": 2000.0, "width": 3000.0, "height": 4000.0},
                     "resource": "ab",
+                    "pixels": {"width": 40, "height": 30},
+                    "source": {"x": 10.0, "y": 7.5, "width": 20.0, "height": 15.0},
+                    "target": {"x": -166.667, "y": 2000.0, "width": 5333.333, "height": 4000.0},
                     "fit": "cover",
-                    "crop": {"x": 250, "y": 250, "width": 500, "height": 500},
                     "hint": {"dither": "floyd-steinberg", "invert": true},
                     "alpha": 1000
                 }]
@@ -390,15 +408,12 @@ fn what_the_scene_does_not_draw_yet_is_an_error_of_its_own() {
         .retain(|element| element["type"] != "triangle");
     let document = validated(value);
     let error = build_page_by_id(&document, "front", "o-front-pdf", &SceneOptions::default());
-    assert_eq!(error.unwrap_err().code, SceneErrorCode::SvgPending);
+    assert_eq!(error.unwrap_err().code, SceneErrorCode::ShapePending);
     let (_, pending) =
         build_page_partial_by_id(&document, "front", "o-front-pdf", &SceneOptions::default())
             .unwrap();
     let codes: Vec<_> = pending.iter().map(|error| error.code).collect();
-    assert_eq!(
-        codes,
-        [SceneErrorCode::SvgPending, SceneErrorCode::ShapePending]
-    );
+    assert_eq!(codes, [SceneErrorCode::ShapePending]);
     let mut value = read_value("sticker-print-and-cut.json");
     value["pages"][0]["elements"][1]["path"] = json!({"element": "flourish"});
     let document = validated(value);
@@ -701,8 +716,10 @@ fn the_builder_walks_groups_zones_rotation_and_paths_as_the_module_says() {
                 },
                 width: 400.0,
                 dash: vec![600.0, 1400.0],
+                dash_offset: 0.0,
                 cap: Cap::Round,
                 join: Join::Miter,
+                miter_limit: DEFAULT_MITER_LIMIT,
             }),
             alpha: 1000,
         })]
@@ -1056,7 +1073,7 @@ fn a_cycle_of_groups_ends_in_an_unvalidated_document() {
 }
 
 #[test]
-fn an_image_keeps_its_resource_fit_crop_and_hint() {
+fn an_image_keeps_its_resource_exact_crop_fit_and_hint() {
     let document = validated(read_value("label-thermal.json"));
     let (scene, _) =
         build_page_partial_by_id(&document, "p1", "o-m110", &SceneOptions::default()).unwrap();
@@ -1071,13 +1088,25 @@ fn an_image_keeps_its_resource_fit_crop_and_hint() {
                 height: 5000.0
             },
             resource: "e9d97f0607ac9c11dc93eedaca183e7a4ec1fe76668b551cb3f709f2ac008dec".into(),
+            // An 8 by 8 pixel image, its crop from 125 to 875 permille: one
+            // pixel in from every edge.
+            pixels: PixelSize {
+                width: 8,
+                height: 8
+            },
+            source: Rect {
+                x: 1.0,
+                y: 1.0,
+                width: 6.0,
+                height: 6.0
+            },
+            target: Rect {
+                x: 3000.0,
+                y: 3000.0,
+                width: 5000.0,
+                height: 5000.0
+            },
             fit: Fit::Contain,
-            crop: Some(Crop {
-                x: 125,
-                y: 125,
-                width: 750,
-                height: 750
-            }),
             hint: Some(RasterHint {
                 dither: Some(Dither::FloydSteinberg),
                 threshold: None,

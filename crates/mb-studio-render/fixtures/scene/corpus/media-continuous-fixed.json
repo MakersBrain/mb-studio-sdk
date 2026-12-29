@@ -39,6 +39,22 @@
                   "height": 20000.0
                 },
                 "resource": "63252ba867f626b9304c060672bd563a7005efc3d4cd90f07805cb970cf744b0",
+                "pixels": {
+                  "width": 8,
+                  "height": 8
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 8.0,
+                  "height": 8.0
+                },
+                "target": {
+                  "x": 2000.0,
+                  "y": 10000.0,
+                  "width": 20000.0,
+                  "height": 20000.0
+                },
                 "fit": "contain",
                 "hint": {
                   "dither": "bayer",
