@@ -868,7 +868,11 @@ These changes make the first release, 0.1.0.
   `export.unsupported`, with a case of `renderPage` on justified text;
   E4-14 adds E4-09's `layout.*` codes after it. When mb-studio re-pins past
   this change, it adds `render.unsupported` to `STUDIO_ERROR_CODES`, at
-  index 51, and its previews show the message.
+  index 51, and its previews show the message. The Studio module goes from
+  3,455,766 bytes raw and 976,411 brotli on main to 3,456,157 and 977,135;
+  the PDF module, which shares the error codes, from 3,496,034 and
+  1,328,364 to 3,496,167 and 1,328,350 (`npm run build` from git archives
+  of main at 58d8af2 and of this change, with the build stamp `unknown`).
 
 ### Fixed
 
