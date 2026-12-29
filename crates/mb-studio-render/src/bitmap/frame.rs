@@ -515,7 +515,12 @@ fn pitch(glyph: i64, line_height: Option<i64>) -> i64 {
 /// times the scale; and down as decision 16 has it, from the first line's
 /// cell top to the last line's baseline no taller than the box, and no line
 /// after the first with its baseline below it, so that none is dropped.
-fn paragraphs_fit(paragraphs: &[PlainParagraph<'_>], scale: i64, widest: i64, settings: Settings) -> bool {
+fn paragraphs_fit(
+    paragraphs: &[PlainParagraph<'_>],
+    scale: i64,
+    widest: i64,
+    settings: Settings,
+) -> bool {
     let glyph = super::GLYPH.saturating_mul(scale);
     if widest.saturating_mul(glyph) > settings.width {
         return false;
