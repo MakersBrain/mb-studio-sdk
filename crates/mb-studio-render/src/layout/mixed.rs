@@ -32,9 +32,11 @@
 //!   a line's start, has its left edge rounded to the nearest dot of the
 //!   content box, and each cell then follows the one before by its advance
 //!   in whole dots, so that the boxes of a line that touch keep their cells
-//!   touching. Outline glyphs keep parley's positions. The word joiners
-//!   draw nothing and are left out of the clusters, and every offset is the
-//!   paragraph's text's.
+//!   touching. Outline glyphs keep parley's positions; the outline cluster
+//!   before a box ends where the box's first cell starts, and the one after
+//!   it starts where its last cell ends, so that a line's clusters still
+//!   tile it. The word joiners draw nothing and are left out of the
+//!   clusters, and every offset is the paragraph's text's.
 
 use std::ops::Range;
 
