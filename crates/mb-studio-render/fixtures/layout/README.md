@@ -167,11 +167,17 @@ scale; and v5's size over E4-10's. The test checks what follows and
 v5 measures with rustybuzz advances rounded to dots and E4-10 with
 parley's in `f32`; on these frames that moves no frame across a dot.
 
+Each of these frames is one paragraph without runs. v5 draws a text
+without runs on one line in every mode that does not wrap, its line feeds
+included (`text_embedded`), where E4-10 lays out one line per paragraph,
+as the canvas does and v5 does a text with runs; no corpus frame has such
+a text, and the difference belongs on story E4-22's re-baseline list.
+
 ### Timing
 
 `five_thousand_words_shrink_into_an_a6_frame` shrinks 5,000 words into an
 A6 frame (105 x 148 mm, justified, 4 mm DejaVu Sans) and prints the times
-of five runs from an empty engine; a release build checks that the median
-of the 50-paragraph story is under 50 ms. The same words as one paragraph
+of five runs from an empty engine; only a release build checks that the
+median of the 50-paragraph story is under 50 ms. The same words as one paragraph
 are one line of 33,000 characters, which shrinks to 1 permille in 11
 layouts that each shape the whole line again, and are only printed.

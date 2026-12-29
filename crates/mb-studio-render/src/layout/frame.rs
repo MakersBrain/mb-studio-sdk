@@ -11,10 +11,12 @@
 //!   width; x counts from its left edge, y from its top.
 //! - **Wrapping.** `word-wrap` and `auto-height` wrap lines in the content
 //!   box's width; `no-wrap`, `clip` and `shrink-to-fit` lay out one line
-//!   per paragraph, as v5 (`v5/render.rs`, `text_embedded`;
-//!   `v5/render/runs.rs`, `lay_out`) and the canvas (mb-studio's
-//!   `ui/canvas/text-fit.ts`, `textStyle`) do, so that a label set to shrink
-//!   keeps its one line.
+//!   per paragraph, as the canvas does (mb-studio's `ui/canvas/text-fit.ts`,
+//!   `textStyle`) and as v5 does a text with runs (`v5/render/runs.rs`,
+//!   `lay_out`), so that a label set to shrink keeps its one line. v5 draws
+//!   a text without runs (`v5/render.rs`, `text_embedded`) on one line, its
+//!   line feeds included; no corpus frame has one, and the difference
+//!   belongs on story E4-22's re-baseline list.
 //! - **Kept lines.** Every frame but an `auto-height` one keeps the lines
 //!   whose baseline lies inside the content box, and always the first, and
 //!   is drawn clipped to its box, as v5 keeps and clips them
