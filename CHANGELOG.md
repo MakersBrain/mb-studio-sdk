@@ -1445,20 +1445,25 @@ These changes make the first release, 0.1.0.
   3.8 % on the corpus with poppler 26.06). It holds the `groups` golden's
   overlap composited once, a placed SVG adding no image but those it
   embeds, an image drawn on ten pages embedded once, a JPEG's bytes and a
-  PNG's pixels and alpha (`pdfimages`), the crop, a page of the clips,
-  transforms and paints no golden draws, the determinism and the errors.
-  `tests/scene_bitmap.rs` renders `label-thermal` and E4-11's sampler
-  through a `pdf` profile without a dpi, at 203 dpi without
-  anti-aliasing, to exactly v5's dots, and `tests/scene_text.rs` writes
-  its red run's PDF with the backend. E4-02's writer in
+  PNG's pixels and alpha (`pdfimages`), the crop, on every side and on
+  one, a page of the clips, transforms and paints no golden draws, each
+  gradient and union also compared in its own box and the radial
+  gradients' later periods at 20 pixels a millimetre, the determinism and
+  the errors. `tests/scene_bitmap.rs` renders `label-thermal` and E4-11's
+  sampler through a `pdf` profile without a dpi, at 203 dpi without
+  anti-aliasing, to exactly v5's dots, and text 236 mm along a 300 mm
+  label at 600 dpi to exactly its dots; unit tests hold the outline of
+  bitmap text, rasterised with anti-aliasing, to its dots, inset and
+  without a seam, and `tests/scene_text.rs` writes its red run's PDF with
+  the backend. E4-02's writer in
   `tests/separations.rs` stays until story E4-26 writes separations. No
   fixture, scene record, thermal record or golden changes, and no PDF is
-  committed. The PDF module is byte for byte main's at 946573c, 3,496,554
+  committed. The PDF module is byte for byte main's at 50989da, 3,496,554
   bytes raw and 1,329,039 brotli. The Studio module, which builds
-  `mb-studio-render` with `pdf` but reaches no backend, goes from 4,833,099
-  to 4,833,451 bytes raw and from 1,395,767 to 1,396,117 brotli, two
+  `mb-studio-render` with `pdf` but reaches no backend, goes from 4,836,111
+  to 4,836,463 bytes raw and from 1,397,060 to 1,398,936 brotli, two
   functions more and none of the backend's code or error texts (`npm run
-  build` from git archives of main at 946573c and of this change, with the
+  build` from git archives of main at 50989da and of this change, with the
   build stamp `unknown`).
 
 ### Fixed
