@@ -484,9 +484,13 @@ fn a_frame_keeps_the_lines_whose_baseline_is_inside_and_places_them() {
     }
 }
 
-/// Is `story` as narrow as `width` and as short as `height` at `permille`?
-/// Laid out at that scale by the fixed-scale fallback, which the search's
-/// own layouts agree with.
+/// Does `story` fit a content box `width` by `height` at `permille`, by
+/// decision 16 of the E4 stories? Every line is as narrow as the box, no
+/// line after the first has its baseline below it, and the text, from the
+/// top of the first line's text to the lowest bottom of a line's text, is as
+/// short as it, a line's text being its largest size tall and centred in its
+/// line box. Laid out at that scale by the fixed-scale fallback, which the
+/// search's own layouts agree with, and read from the lines it reads back.
 fn fits_at(
     fonts: &Fonts,
     engine: &mut TextEngine,
@@ -501,10 +505,26 @@ fn fits_at(
         story,
         Some(permille),
     );
-    laid.story
-        .lines()
-        .all(|(_, line)| line.natural_width <= width as f32)
-        && laid.story.height <= height as f32
+    let (width, height) = (width as f32, height as f32);
+    let mut text_top = None;
+    let mut text_bottom = 0.0f32;
+    for (index, (paragraph, line)) in laid.story.lines().enumerate() {
+        let layout = &paragraph.layout;
+        let size = if line.clusters.is_empty() {
+            layout.spans[0].size
+        } else {
+            layout.clusters[line.clusters.start as usize..line.clusters.end as usize]
+                .iter()
+                .map(|cluster| layout.spans[cluster.span as usize].size)
+                .fold(0.0, f32::max)
+        };
+        if line.natural_width > width || (index > 0 && paragraph.top + line.baseline > height) {
+            return false;
+        }
+        text_top.get_or_insert(paragraph.top + (line.height - size) / 2.0);
+        text_bottom = text_bottom.max(paragraph.top + (line.top + (line.height + size) / 2.0));
+    }
+    text_bottom - text_top.unwrap_or(0.0) <= height
 }
 
 /// The shrink-to-fit stories the search is checked on: one line, three
@@ -575,9 +595,9 @@ fn shrink_cases() -> Vec<(String, Story, u64, u64)> {
 }
 
 /// Story E4-10 task 3: shrink-to-fit finds the largest permille, at most
-/// 1000, at which every line is as narrow as the box and the story as short
-/// as it, in at most 11 layouts, and reports it; the story is shrunk only
-/// when it does not fit at 1000.
+/// 1000, at which the story fits the box (`fits_at`), in at most 11
+/// layouts, and reports it; the story is shrunk only when it does not fit
+/// at 1000.
 #[test]
 fn shrink_to_fit_finds_the_largest_scale_that_fits_in_at_most_11_layouts() {
     let fonts = Fonts::dejavu();
@@ -704,6 +724,32 @@ fn shrink_to_fit_fits_the_content_box_and_a_story_exactly_its_size() {
         assert!(!laid.overflows, "{text:?}");
     }
 
+    // As tall as the box by its text (decision 16): two lines of 4 mm at a
+    // line height of 1200 are 9.6 mm of line boxes, but their text runs
+    // from the first line's text, 0.4 mm down, to the second's bottom, 9.2
+    // mm down: 8.8 mm, which fits 8,800 µm at 1000 and not 8,799.
+    let two = story(json!({ "lineHeight": 1200 }), "a\nb", Value::Null);
+    let exact = fonts.frame(
+        &mut engine,
+        &frame(100_000, 8_800, 0, Overflow::ShrinkToFit),
+        &two,
+        None,
+    );
+    assert_eq!(exact.story.height, 9_600.0);
+    assert_eq!((exact.scale, exact.layouts), (Some(1000), 1));
+    assert!(!exact.overflows);
+    assert_eq!(exact.dropped(), 0);
+    let short = fonts.frame(
+        &mut engine,
+        &frame(100_000, 8_799, 0, Overflow::ShrinkToFit),
+        &two,
+        None,
+    );
+    assert_eq!(short.scale, Some(999));
+    assert!(short.overflows);
+    assert!(fits_at(&fonts, &mut engine, &two, 100_000, 8_800, 1000));
+    assert!(!fits_at(&fonts, &mut engine, &two, 100_000, 8_799, 1000));
+
     // As wide as the box: an empty story, 0 wide, in a content box that
     // its inset leaves 0 wide.
     let laid = fonts.frame(
@@ -715,6 +761,107 @@ fn shrink_to_fit_fits_the_content_box_and_a_story_exactly_its_size() {
     assert_eq!(laid.content.width, 0.0);
     assert_eq!(laid.scale, Some(1000));
     assert!(!laid.overflows);
+}
+
+/// Decision 16: a one-line frame bound by its height keeps the size v5
+/// prints a text without runs at and the canvas shows every text at, its
+/// size as tall as the box, whatever the line height and the vertical
+/// alignment, with runs or without; below a line height of 1000 the size
+/// still fits the box.
+#[test]
+fn a_frame_bound_by_its_height_keeps_the_size_v5_and_the_canvas_give_it() {
+    let fonts = Fonts::dejavu();
+    let mut engine = TextEngine::new();
+    let alignments = [
+        VerticalAlign::Top,
+        VerticalAlign::Middle,
+        VerticalAlign::Bottom,
+    ];
+    for line_height in [Some(1200), Some(1100), None] {
+        let defaults = match line_height {
+            Some(permille) => json!({ "lineHeight": permille }),
+            None => json!({}),
+        };
+        for runs in [Value::Null, json!([{ "text": "Mug", "font": "f700" }])] {
+            let mug = story(defaults.clone(), "Mug", runs.clone());
+            for vertical_align in alignments {
+                let laid = fonts.frame(
+                    &mut engine,
+                    &TextFrame {
+                        vertical_align,
+                        ..frame(30_000, 4_000, 0, Overflow::ShrinkToFit)
+                    },
+                    &mug,
+                    None,
+                );
+                let case = format!("{line_height:?}, runs {runs}, {vertical_align:?}");
+                assert_eq!(laid.scale, Some(1000), "{case}");
+                assert!(!laid.overflows, "{case}");
+                assert_eq!(laid.dropped(), 0, "{case}");
+                let size = laid.story.paragraphs[0].layout.spans[0].size;
+                assert_eq!(size, 4_000.0, "{case}");
+            }
+        }
+    }
+
+    // A 5 mm size at a line height of 600 is 5 mm of text in a 3 mm line
+    // box: in a 4 mm box it shrinks to 4 mm, at 800.
+    let tight = story(
+        json!({ "size": 5000, "lineHeight": 600 }),
+        "Mug",
+        Value::Null,
+    );
+    let laid = fonts.frame(
+        &mut engine,
+        &frame(30_000, 4_000, 0, Overflow::ShrinkToFit),
+        &tight,
+        None,
+    );
+    assert_eq!(laid.scale, Some(800));
+    assert!(laid.overflows);
+    assert_eq!(laid.dropped(), 0);
+    assert_eq!(laid.story.paragraphs[0].layout.spans[0].size, 4_000.0);
+}
+
+/// Decision 16: at the scale a search finds, no line is dropped, at line
+/// heights from 500 to 2000 permille, in boxes that bind on height: a line
+/// whose baseline would fall below the box makes the scale too large. At
+/// 500, three lines' boxes as tall as the box would leave the last line's
+/// baseline about a tenth of the size below it, and the line dropped.
+#[test]
+fn a_shrink_to_fit_frame_drops_no_line_at_the_scale_it_finds() {
+    let fonts = Fonts::dejavu();
+    let mut engine = TextEngine::new();
+    for line_height in [500, 1000, 1200, 1500, 2000] {
+        for (text, width, height) in [(LINES, 200_000, 5_000), ("Mug", 30_000, 3_000)] {
+            let tall = story(json!({ "lineHeight": line_height }), text, Value::Null);
+            let laid = fonts.frame(
+                &mut engine,
+                &frame(width, height, 0, Overflow::ShrinkToFit),
+                &tall,
+                None,
+            );
+            let case = format!("{text:?} at {line_height}");
+            let permille = laid.scale.expect("a scale");
+            assert!(permille < 1000, "{case}");
+            assert_eq!(laid.dropped(), 0, "{case} at {permille}");
+            // Bound by its height: every line is narrower than the box.
+            assert!(
+                laid.story
+                    .lines()
+                    .all(|(_, line)| line.natural_width < width as f32),
+                "{case}"
+            );
+            assert!(
+                fits_at(&fonts, &mut engine, &tall, width, height, permille),
+                "{case}"
+            );
+            assert!(
+                !fits_at(&fonts, &mut engine, &tall, width, height, permille + 1),
+                "{case}"
+            );
+        }
+    }
 }
 
 /// Story E4-10 task 6: the editor's fallback lays a shrink-to-fit frame out

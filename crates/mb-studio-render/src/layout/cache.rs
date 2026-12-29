@@ -262,6 +262,10 @@ mod tests {
         let fit = Fit {
             widest: 1.0,
             height: 2.0,
+            lead: 0.0,
+            text_bottom: 2.0,
+            baseline: 2.0,
+            later_baseline: 0.0,
         };
         cache.insert_fit(key("measured"), fit);
         assert!(cache.get(&key("measured")).is_none());
@@ -278,6 +282,10 @@ mod tests {
         let fit = Fit {
             widest: 1.0,
             height: 2.0,
+            lead: 0.0,
+            text_bottom: 2.0,
+            baseline: 2.0,
+            later_baseline: 0.0,
         };
         for index in 0..=MAX_CACHED_FITS {
             fits.insert_fit(key(&index.to_string()), fit);

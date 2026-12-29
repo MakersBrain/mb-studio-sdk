@@ -5,9 +5,9 @@
 //! A layout is two steps: [`build`] shapes the paragraph and breaks it into
 //! lines, and [`read`] reads the lines, clusters and glyphs back. Between
 //! them, [`measure`] gives what a shrink-to-fit search compares to the frame
-//! (story E4-10), the widest line and the height, without reading the rest
-//! back: the same values, bit for bit, as the paragraph's [`Fit::of`] once
-//! read.
+//! (story E4-10), the widest line, the height, where the lines' text lies
+//! and their baselines, without reading the rest back: the same values, bit
+//! for bit, as the paragraph's [`Fit::of`] once read.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -76,27 +76,72 @@ impl Utf16 {
     }
 }
 
-/// What a shrink-to-fit search reads of a paragraph's layout: its widest
-/// line and its height, in micrometres.
+/// What a shrink-to-fit search reads of a paragraph's layout, in
+/// micrometres from the paragraph's top (decision 16 of the E4 stories). A
+/// line's text is its largest size tall, centred in its line box: the line
+/// box itself without a line height.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Fit {
     /// The largest [`Line::natural_width`] of its lines.
     pub(super) widest: f32,
     /// [`ParagraphLayout::height`].
     pub(super) height: f32,
+    /// The top of its first line's text: half its line box less its largest
+    /// size, 0 without a line height, negative below 1000 permille.
+    pub(super) lead: f32,
+    /// The lowest bottom of a line's text: its top plus half of its line
+    /// box and its largest size.
+    pub(super) text_bottom: f32,
+    /// The lowest [`Line::baseline`] of its lines.
+    pub(super) baseline: f32,
+    /// The lowest [`Line::baseline`] of its lines after the first, 0 with
+    /// one line.
+    pub(super) later_baseline: f32,
 }
 
 impl Fit {
     /// The fit of a paragraph that is read back.
     pub(super) fn of(layout: &ParagraphLayout) -> Self {
-        Self {
-            widest: layout
-                .lines
-                .iter()
-                .map(|line| line.natural_width)
-                .fold(0.0, f32::max),
-            height: layout.height,
+        let mut fit = Self::empty(layout.height);
+        for (index, line) in layout.lines.iter().enumerate() {
+            let size = if line.clusters.is_empty() {
+                largest_size(&layout.spans, [0].into_iter())
+            } else {
+                largest_size(
+                    &layout.spans,
+                    layout.clusters[line.clusters.start as usize..line.clusters.end as usize]
+                        .iter()
+                        .map(|cluster| cluster.span),
+                )
+            };
+            fit.add_line(index, line.top, line.height, size, line.baseline);
+            fit.widest = fit.widest.max(line.natural_width);
         }
+        fit
+    }
+
+    fn empty(height: f32) -> Self {
+        Self {
+            widest: 0.0,
+            height,
+            lead: 0.0,
+            text_bottom: 0.0,
+            baseline: 0.0,
+            later_baseline: 0.0,
+        }
+    }
+
+    /// Takes in the line `index` of the paragraph, whose box is `height`
+    /// tall at `top`, whose largest size is `size`, and whose baseline is
+    /// `baseline`, all from the paragraph's top.
+    fn add_line(&mut self, index: usize, top: f32, height: f32, size: f32, baseline: f32) {
+        if index == 0 {
+            self.lead = (height - size) / 2.0;
+        } else {
+            self.later_baseline = self.later_baseline.max(baseline);
+        }
+        self.text_bottom = self.text_bottom.max(top + (height + size) / 2.0);
+        self.baseline = self.baseline.max(baseline);
     }
 }
 
@@ -254,33 +299,38 @@ pub(super) fn build(
     }
 }
 
-/// The widest line of `built` and its height, as [`read`] would give them
-/// ([`Fit::of`]), without reading its clusters and glyphs back.
+/// The fit of `built` as [`read`] would give it ([`Fit::of`]), without
+/// reading its clusters and glyphs back.
 pub(super) fn measure(built: &Built, paragraph: &Paragraph<'_>) -> Fit {
-    let mut widest = 0.0f32;
-    let mut height = 0.0f32;
+    let mut fit = Fit::empty(0.0);
+    let mut top = 0.0f32;
     let mut lines = 0usize;
     // The spans of each line's clusters, as `read` takes them.
     let mut used: Vec<u32> = Vec::new();
     for line in built.layout.lines() {
         let metrics = line.metrics();
-        widest = widest.max(metrics.advance - metrics.hanging_advance);
+        fit.widest = fit.widest.max(metrics.advance - metrics.hanging_advance);
         used.clear();
         for run in line.runs() {
             used.extend(run.visual_clusters().map(|cluster| cluster.style().brush));
         }
-        let (line_height, _) = if used.is_empty() {
+        let (height, baseline, size) = if used.is_empty() {
             vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height)
         } else {
             vertical_metrics(&built.spans, used.iter().copied(), paragraph.line_height)
         };
-        height += line_height;
+        fit.add_line(lines, top, height, size, top + baseline);
+        top += height;
         lines += 1;
     }
     if lines == 0 {
-        height = vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height).0;
+        let (height, baseline, size) =
+            vertical_metrics(&built.spans, [0].into_iter(), paragraph.line_height);
+        fit.add_line(0, 0.0, height, size, baseline);
+        top = height;
     }
-    Fit { widest, height }
+    fit.height = top;
+    fit
 }
 
 /// Reads `built`, the layout of `paragraph` in `frame`, back into its lines,
@@ -404,7 +454,7 @@ pub(super) fn read(
                     .unwrap_or(LineEnd::Wrap)
             }
         };
-        let (height, baseline) = if out.clusters.len() as u32 == cluster_start {
+        let (height, baseline, _) = if out.clusters.len() as u32 == cluster_start {
             vertical_metrics(&spans, [0].into_iter(), paragraph.line_height)
         } else {
             vertical_metrics(
@@ -436,7 +486,8 @@ pub(super) fn read(
     if out.lines.is_empty() {
         // An empty paragraph, if parley gives it no line: one line for the
         // caret, in the root span's face (the span of the line feed).
-        let (height, baseline) = vertical_metrics(&spans, [0].into_iter(), paragraph.line_height);
+        let (height, baseline, _) =
+            vertical_metrics(&spans, [0].into_iter(), paragraph.line_height);
         let x = match paragraph.align {
             Align::Left | Align::Justify => 0.0,
             Align::Center => frame.width / 2.0,
@@ -493,29 +544,36 @@ fn soft_hyphen_end(
     Some(LineEnd::SoftHyphen(hyphen))
 }
 
-/// The height of a line whose clusters are of `used` spans, and its
-/// baseline below its top, as v5 lays out a line (`v5/render/runs.rs`):
-/// with a line height, the largest size times it, with the tallest ascent
-/// plus descent centred in it as CSS centres them (half-leading); without,
-/// the v4 layout, the largest size, with the baseline at its bottom.
+/// The height of a line whose clusters are of `used` spans, its baseline
+/// below its top, and its largest size, as v5 lays out a line
+/// (`v5/render/runs.rs`): with a line height, the largest size times it,
+/// with the tallest ascent plus descent centred in it as CSS centres them
+/// (half-leading); without, the v4 layout, the largest size, with the
+/// baseline at its bottom.
 fn vertical_metrics(
     spans: &[Span],
-    used: impl Iterator<Item = u32>,
+    used: impl Iterator<Item = u32> + Clone,
     line_height: Option<i64>,
-) -> (f32, f32) {
-    let (mut size, mut ascent, mut descent) = (0.0f32, 0.0f32, 0.0f32);
+) -> (f32, f32, f32) {
+    let size = largest_size(spans, used.clone());
+    let (mut ascent, mut descent) = (0.0f32, 0.0f32);
     for span in used.filter_map(|span| spans.get(span as usize)) {
-        size = size.max(span.size);
         ascent = ascent.max(span.ascent);
         descent = descent.max(span.descent);
     }
     match line_height {
         Some(permille) => {
             let height = size * (permille as f32 / 1000.0);
-            (height, (height - ascent - descent) / 2.0 + ascent)
+            (height, (height - ascent - descent) / 2.0 + ascent, size)
         }
-        None => (size, size),
+        None => (size, size, size),
     }
+}
+
+/// The largest size of the `used` spans.
+fn largest_size(spans: &[Span], used: impl Iterator<Item = u32>) -> f32 {
+    used.filter_map(|span| spans.get(span as usize))
+        .fold(0.0f32, |size, span| size.max(span.size))
 }
 
 #[cfg(test)]
@@ -611,7 +669,7 @@ mod tests {
         .expect("JSON");
         assert_eq!(frames.len(), 200);
         let mut engine = TextEngine::new();
-        let (mut paragraphs, mut hanging) = (0, 0);
+        let (mut paragraphs, mut hanging, mut leading, mut several) = (0, 0, 0, 0);
         for frame in &frames {
             let story = s2_story(frame);
             let width = frame["width"].as_f64().expect("width") as f32;
@@ -648,12 +706,25 @@ mod tests {
                         let measured = measure(&built, &paragraph);
                         let read_back = Fit::of(&read(built, &paragraph, &engine.faces, frame_of));
                         let name = frame["name"].as_str().expect("a name");
+                        let bits = |fit: Fit| {
+                            [
+                                fit.widest,
+                                fit.height,
+                                fit.lead,
+                                fit.text_bottom,
+                                fit.baseline,
+                                fit.later_baseline,
+                            ]
+                            .map(f32::to_bits)
+                        };
                         assert_eq!(
-                            (measured.widest.to_bits(), measured.height.to_bits()),
-                            (read_back.widest.to_bits(), read_back.height.to_bits()),
+                            bits(measured),
+                            bits(read_back),
                             "{name}, wrap {wrap}, scale {scale}: {measured:?} against {read_back:?}"
                         );
                         paragraphs += 1;
+                        leading += usize::from(measured.lead != 0.0);
+                        several += usize::from(measured.later_baseline > 0.0);
                     }
                 }
             }
@@ -662,5 +733,9 @@ mod tests {
         // neither counts in the line's width, are among them.
         assert!(hanging > 100, "{hanging} paragraphs with a hanging line");
         assert!(paragraphs >= 800, "{paragraphs} paragraphs");
+        // Paragraphs with a line height, whose text lies inside its line box,
+        // and paragraphs of several lines are among them too.
+        assert!(leading > 100, "{leading} paragraphs with a line height");
+        assert!(several > 100, "{several} paragraphs of several lines");
     }
 }

@@ -27,19 +27,32 @@
 //! - **Vertical alignment** places the kept lines in the content box: their
 //!   top at its top, their middle at its middle, or their bottom at its
 //!   bottom, above its top when they are taller than it, as v5 places them.
-//! - **Shrink-to-fit** finds the largest scale, in permille, at most 1000,
-//!   at which every line is as narrow as the content box and the story as
-//!   short as it, by bisection on one scale of every run's size, in at most
+//! - **Shrink-to-fit** never wraps (decision 14 of the E4 stories). It
+//!   finds the largest scale, in permille, at most 1000, at which the story
+//!   fits, by bisection on one scale of every run's size, in at most
 //!   [`MAX_SHRINK_LAYOUTS`] layouts; letter spacing does not scale, as in v5.
-//!   The scale's layouts are measured, not read back, and only the scale
-//!   found is read back; a failing layout stops at its first paragraph that
-//!   does not fit, and the engine keeps what each layout measured, in a
-//!   cache of its own beside the paragraph cache, so laying the frame out
-//!   again lays out nothing. When the story does
-//!   not fit at 1 permille it is laid out there, and drops its lines as
-//!   above. [`FrameContext::scale`] lays a shrink-to-fit frame out at a
-//!   scale the caller gives instead, in one layout: the editor's fallback
-//!   while the user types (mb-studio's E4-40 record).
+//!   The story fits (decision 16) when every line is as narrow as the
+//!   content box, no line after the first has its baseline below it (so
+//!   none is dropped), and its text height is as short as it: from the top
+//!   of its first line's text to the lowest bottom of any line's text, a
+//!   line's text being its largest size tall and centred in its line box.
+//!   Without a line height that is the story's height; with one, the
+//!   story's height less the half-leading above its first line and below
+//!   its last. One line fits when its largest size is as short as the box,
+//!   as v5 fits a text without runs (`v5/render.rs`, `text_embedded`) and
+//!   the canvas fits every text (`text-fit.ts`, `fittedFontSize` and
+//!   `runsFit`); v5's text with runs fits whole line boxes (`runs.rs`), so
+//!   such a frame bound by its height takes the canvas's size, larger than
+//!   v5 printed it. The scale's layouts are measured, not read back, and
+//!   only the scale found is read back; a failing layout stops at its first
+//!   paragraph that does not fit, and the engine keeps what each layout
+//!   measured, in a cache of its own beside the paragraph cache, so laying
+//!   the frame out again lays out nothing. When the story does not fit at 1
+//!   permille it is laid out there, and drops its lines as above.
+//!   [`FrameContext::scale`] lays a shrink-to-fit frame out at a scale the
+//!   caller gives instead, in one layout: the editor's fallback for a frame
+//!   whose search misses the keystroke budget, such as a story of many
+//!   paragraphs (mb-studio's E4-40 record).
 //! - **Overflow.** [`FrameLayout::overflows`] is true when a line is
 //!   dropped, when the story is shrunk, or when a frame that clips keeps a
 //!   line wider than its content box, which the clip cuts.
@@ -175,10 +188,12 @@ pub struct FrameContext<'a> {
     pub sources: FontSources<'a>,
     /// Lays a `shrink-to-fit` frame out at this scale, in permille from 1 to
     /// 1000, in one layout, without searching (story E4-10 task 6): the
-    /// editor's fallback, which lays a frame out at its current scale while
-    /// the user types and searches when typing pauses (mb-studio's E4-40
-    /// record). The frame's lines are kept, placed and reported as at a
-    /// scale the search found. A frame of another overflow ignores it.
+    /// editor's fallback for a frame whose search misses the keystroke
+    /// budget, such as a story of many paragraphs, which lays the frame out
+    /// at its current scale while the user types and searches when typing
+    /// pauses (mb-studio's E4-40 record). The frame's lines are kept, placed
+    /// and reported as at a scale the search found. A frame of another
+    /// overflow ignores it.
     pub scale: Option<u16>,
 }
 
@@ -227,7 +242,9 @@ pub struct FrameLayout {
     pub frame_height: f32,
     /// The height the story needs at the content box's width, plus both
     /// insets (`TextMetrics.height`): what an `auto-height` frame's height
-    /// is (E4-38).
+    /// is (E4-38). For a shrink-to-fit frame at the scale it found, it can
+    /// exceed the frame by the half-leading above the first line and below
+    /// the last, which the fit leaves out, while `overflows` stays false.
     pub height: f32,
     /// A shrink-to-fit frame's scale, in permille from 1 to 1000
     /// (`TextMetrics.scale`); `None` for another overflow.
@@ -428,14 +445,22 @@ enum Part {
 }
 
 /// The story laid out at one scale of a shrink-to-fit search, paragraph by
-/// paragraph until one does not fit, or to its end.
+/// paragraph until one does not fit, or to its end. Lengths are from the
+/// story's top.
 struct Probe {
     permille: u16,
     parts: Vec<Part>,
     /// The height of its paragraphs.
     height: f32,
-    /// Whether every paragraph so far is as narrow as the content box and
-    /// all of them as short as it.
+    /// The top of the story's first line's text.
+    text_top: f32,
+    /// The lowest bottom of a line's text so far.
+    text_bottom: f32,
+    /// The lowest baseline so far of a line after the story's first.
+    baseline: f32,
+    /// Whether the story so far fits the content box (decision 16): every
+    /// line as narrow as it, no line after the first with its baseline
+    /// below it, and the text as short as it.
     fits: bool,
 }
 
@@ -461,10 +486,10 @@ impl Search<'_> {
 
 impl TextEngine {
     /// Story E4-10 task 3: the largest scale in permille, at most 1000, at
-    /// which `request`'s story, unwrapped, has every line as narrow as the
-    /// request's width and is as short as `height`, found by bisection;
-    /// the story laid out at that scale, or at 1 permille when nothing
-    /// fits, and how many layouts the search made.
+    /// which `request`'s story, unwrapped, fits a content box of the
+    /// request's width and of `height` (see the module documentation),
+    /// found by bisection; the story laid out at that scale, or at 1
+    /// permille when nothing fits, and how many layouts the search made.
     fn shrink(
         &mut self,
         request: &LayoutRequest<'_>,
@@ -529,6 +554,9 @@ impl TextEngine {
             permille,
             parts: Vec::with_capacity(search.paragraphs.len()),
             height: 0.0,
+            text_top: 0.0,
+            text_bottom: 0.0,
+            baseline: 0.0,
             fits: true,
         };
         self.extend(search, &mut probe, true);
@@ -573,8 +601,29 @@ impl TextEngine {
                     (Part::Built(Box::new(built), key), fit)
                 }
             };
+            // The comparisons and sums of the kept-line rule in
+            // `layout_frame`, so that a scale that fits drops no line. Each
+            // value only grows with the paragraphs, so stopping at the first
+            // that does not fit is exact.
+            let top = probe.height;
+            let first = probe.parts.is_empty();
+            if first {
+                probe.text_top = fit.lead;
+            }
+            probe.text_bottom = probe.text_bottom.max(top + fit.text_bottom);
+            // The story's first line is always kept; a later paragraph's
+            // first line is a line after the first.
+            let lowest = if first {
+                fit.later_baseline
+            } else {
+                fit.baseline
+            };
+            probe.baseline = probe.baseline.max(top + lowest);
             probe.height += fit.height;
-            if fit.widest > search.width || probe.height > search.height {
+            if fit.widest > search.width
+                || probe.text_bottom - probe.text_top > search.height
+                || probe.baseline > search.height
+            {
                 probe.fits = false;
             }
             probe.parts.push(part);
