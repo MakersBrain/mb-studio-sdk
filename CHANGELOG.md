@@ -940,6 +940,28 @@ These changes make the first release, 0.1.0.
   PDF module keeps its 3,496,034 bytes raw (`npm run build` from git
   archives of main at 58d8af2 and of this change, each stamped with its own
   commit, which alone moves the brotli size by a few hundred bytes).
+- A valid v6 document that the v5 code cannot draw yet is refused with the
+  new code `render.unsupported` (story E3-21), "This design is valid, but
+  part of it cannot be previewed or printed until a later update draws
+  it.", where it was `document.invalid`, "The label document is invalid.",
+  which reads as if the file were broken: a stroke or a page background
+  that is not a solid paint, a text frame with an inset, justified text, or
+  a paragraph whose alignment or line height differs from its story's
+  defaults. `details.field` is the element, such as `/pages/0/elements/3`,
+  or the page's background, `/pages/0/background`. `renderPage`, `measure`,
+  `exportDocument`, `renderMonoPageV6` and `projectForPrint` give it alike
+  (`tests/engine_v6.rs`, one case of each kind). A reference to nothing
+  stays `document.invalid`, and the projection's own code
+  (`project.unsupported`) does not change. `fixtures/engine-errors.json`
+  lists 52 codes, `render.unsupported` at index 51 after
+  `export.unsupported`, with a case of `renderPage` on justified text;
+  E4-14 adds E4-09's `layout.*` codes after it. When mb-studio re-pins past
+  this change, it adds `render.unsupported` to `STUDIO_ERROR_CODES`, at
+  index 51, and its previews show the message. The Studio module goes from
+  3,455,766 bytes raw and 976,411 brotli on main to 3,456,157 and 977,135;
+  the PDF module, which shares the error codes, from 3,496,034 and
+  1,328,364 to 3,496,167 and 1,328,350 (`npm run build` from git archives
+  of main at 58d8af2 and of this change, with the build stamp `unknown`).
 - The scene draws text frames in outline faces (story E4-12). With the
   `text-layout` feature, a text frame is its story laid out in the frame by
   E4-10's `layout_frame`, from the document's fonts in the resource store or
