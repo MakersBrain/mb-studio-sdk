@@ -56,9 +56,9 @@
       },
       "page": "page-1",
       "raster": {
-        "black": 64170,
+        "black": 65290,
         "height": 384,
-        "sha256": "28b5aa2ba3d4b0c9d86b49f9b42de8dfd3e138a887311daebcf0f2245fe48d8d",
+        "sha256": "dde1a4c5b0e780d0fe3b9dc19c1fe507f699829009b7cea004048a992481e947",
         "width": 719
       }
     },
