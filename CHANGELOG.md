@@ -1407,6 +1407,72 @@ These changes make the first release, 0.1.0.
   keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run build` from
   git archives of main at 946573c and of this change, with the build stamp
   `unknown`).
+- `mb-studio-render` lays out a story that mixes the built-in bitmap face
+  with an outline face (story E4-51), which was `layout.bitmap_pending`.
+  `layout_frame` lays it out with parley at the frame's dpi
+  (`layout.bitmap_no_dpi` without one) as it lays out outline text: one
+  paragraph per line feed, line breaking, alignment, line height,
+  overflow, vertical alignment and shrink-to-fit, a bitmap run's size
+  scaled with the others. Each run in the face is cut at the line break
+  opportunities of its paragraph's text, as `parley_engine`, which the
+  parley fork already brings and the workspace now patches by name too,
+  analyses them, into inline boxes of whole cells by E4-11's rules; where
+  the text has no opportunity between a box and the outline text beside
+  it, a word joiner and the fork's line break override keep them
+  together (`src/layout/mixed.rs`). A box counts as a span whose ascent is
+  its cell's height and whose descent is 0. Each box's left edge and the
+  baseline under it are rounded to the nearest dot of the content box;
+  outline glyphs keep parley's positions, and the outline cluster before
+  and after a box gives or takes the difference, so a line's clusters
+  still tile it. Each character in the face is a cluster of its own at
+  its cell, in a span of the face, and `FrameLayout::bitmap` holds the
+  cells of the runs in the face (`BitmapCells::runs` is now
+  `Vec<Option<BitmapRun>>`, `None` for an outline run), so its pieces
+  carry `bitmap` and the outline pieces do not. The scene draws such a
+  frame with glyph runs for its outline runs and `BitmapText` for its
+  runs in the face, in the order of each line, cells, slant and underline
+  in dots, at the scene's dpi or decision 20's, clipped as a text frame is
+  and to the frame's box on dots; each character draws v5's cell for its
+  run at 203 and 300 dpi, and a bitmap run longer than the frame between
+  two outline runs breaks only at its spaces. The `text` golden's `runs`
+  and `runs-shared-face` and the `resources` golden's `shared-face` build
+  without a pending entry, and their scene fixtures change in those three
+  frames alone; `measureText`'s pieces of the three light the dots of
+  their scenes' cells, as do mixed frames 300 mm wide at 2400 and 2364
+  dpi, with underlined and slanted runs at scales 3 and 2, and with an
+  inset. A bottom-aligned `x` 300 mm down at 2400 dpi, alone and mixed,
+  holds a piece's `baseline` to its whole dots where the micrometres
+  divided by the dot round to the next one (X04 of #49's review).
+  `layout.bitmap_pending` goes: `LayoutErrorCode::BitmapPending`,
+  the Studio module's `layout.bitmap_pending` (index 55, which no code
+  takes), its TypeScript code and its case in
+  `fixtures/engine-errors.json`. `TextEngine::lay_out` and
+  `layout_on_path`, which have no dpi, refuse a run in the face with
+  `layout.bitmap_no_dpi`. Limits: a piece's trailing spaces count in its
+  box's width, a word in the face wider than the frame is not broken
+  inside, a justified line does not stretch the spaces in the face, and a
+  line separator or form feed in a run in the face is a cell. No thermal
+  record or golden changes. The Studio module goes from 4,836,111 to
+  4,853,855 bytes raw and from 1,397,060 to 1,403,286 brotli; the PDF
+  module, whose error codes lose `layout.bitmap_pending`, goes from
+  3,496,554 to 3,496,449 bytes raw and from 1,329,039 to 1,327,908 brotli
+  (`npm run build` from git archives of main at 50989da and of this change,
+  with the build stamp `unknown`).
+- A line feed starts a paragraph in a story without runs in the bitmap
+  face (decision 21 of the E4 stories, story E4-51), as it does in every
+  other story; v5 keeps it on its line. Each paragraph is laid out by v5's
+  rules for a text without runs, wrapped alone or, in a frame that does
+  not wrap, cut to the first characters that whole cells hold; an empty
+  paragraph is one empty line; shrink-to-fit steps the scale down until
+  the widest paragraph fits across and the lines fit down as decision 16
+  has it. A story without a line feed is laid out dot for dot as before:
+  every frame in the face without one, in the corpus, E4-11's sampler and
+  `label-thermal`, prints v5's dots in every overflow mode. The line feed
+  is no longer a cluster of the editor's table. E4-11's sampler frames
+  that held a line feed and no runs hold a carriage return instead, and
+  `fixtures/engine-text.json` changes in the editor's table of a story in
+  the face, whose frame is six cells wide so that its second paragraph
+  still wraps. No corpus document or record has the case.
 
 ### Fixed
 
