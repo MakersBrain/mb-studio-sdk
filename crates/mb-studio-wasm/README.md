@@ -194,18 +194,22 @@ const job = JSON.parse(projectForPrint(bytes, "thermal", JSON.stringify({ record
 ```
 
 The outputs of a v6 document (story E3-05): `exportDocument(document,
-requestJson)` returns the bytes of a PDF or a PNG of the pages of each
-record (`ExportRequest`, `{"format": "pdf", "profile": "sheet", "records":
+requestJson)` returns a PDF or a PNG of the pages of each record
+(`ExportRequest`, `{"format": "pdf", "profile": "sheet", "records":
 {"indices": [0, 1]}}`), drawn through the output profile at its `dpi` or
-300, onto the sheets of a `label-sheet` profile's imposition; `svg` and
-`cut` throw `export.unsupported`. `planSheetV6(requestJson)` returns the
+300, onto the sheets of a `label-sheet` profile's imposition, as an
+`ExportedFile` (story E4-24): `bytes`, a `Uint8Array`, and `notices`, what
+the file could not keep as the document asks, each a `StudioNotice` in the
+shape of the wire error, such as `export.font_outlined` for a font whose
+licence forbids embedding it, whose `details.font` names the family; `svg`
+and `cut` throw `export.unsupported`. `planSheetV6(requestJson)` returns the
 sheet plan of an imposition (`SheetPlanRequest`), and
 `renderMonoPageV6(document, page, optionsJson)` the `MonoPage` of a page,
 as `renderMonoPage` returns it for a v5 document, for the printer module's
 `plan`. `docs/engine-api.md` describes them ("The v6 outputs").
 
 ```js
-const pdf = exportDocument(bytes, JSON.stringify({ format: "pdf", profile: "thermal", records: { indices: [0, 1] } }));
+const { bytes: pdf, notices } = exportDocument(bytes, JSON.stringify({ format: "pdf", profile: "thermal", records: { indices: [0, 1] } }));
 const mono = renderMonoPageV6(bytes, "page-1", JSON.stringify({ dpi: 203, profile: "thermal", record: 1 }));
 ```
 

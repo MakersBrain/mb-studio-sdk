@@ -40,6 +40,13 @@ licence strings; DejaVu Sans is under the Bitstream Vera Fonts licence and
 the Arev Fonts licence, with the DejaVu changes in the public domain
 (`fonts/DejaVu-LICENSE.txt`).
 
+`tests/pdf_text.rs` (story E4-24) reads `dejavu-sans-400.ttf` and
+`dejavu-sans-700.ttf`, whose OS/2 `fsType` is 0, and changes the `fsType` of
+copies in memory, with the table's checksum and the face's checksum
+adjustment, to 2, 4, 8, 0x0102 and 0x0200: no changed face is written here.
+The licence lets a changed font keep a name without "Bitstream" or "Vera",
+as DejaVu's is.
+
 ## S2's 200 frames
 
 - `s2/frames-200.json` is S2's `spikes/s2/data/frames-200.json`, and

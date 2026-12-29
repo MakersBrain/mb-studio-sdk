@@ -38,7 +38,12 @@ the crate archive leaves them out. The layout test's faces,
 faces, some wrapped as WOFF, WOFF2 or a font collection, under the same
 licences, with their text in `DejaVu-LICENSE.txt` beside them and how they
 were made in `fixtures/layout/README.md`; the crate archive leaves them out
-too.
+too. The PDF text test, `crates/mb-studio-render/tests/pdf_text.rs` (story
+E4-24), changes the embedding permissions (the OS/2 table's `fsType`, and its
+checksums) of copies of the Book and Bold subsets in memory while it runs, to
+hold the PDF backend to each permission; no changed font is committed or
+shipped, and the copies keep DejaVu's names, which hold neither "Bitstream"
+nor "Vera" as the Bitstream Vera licence asks of a changed font.
 
 Third-party components retain their own copyrights and licenses. The generated
 inventory is in `THIRD_PARTY_LICENSES.md`; release artifacts additionally include

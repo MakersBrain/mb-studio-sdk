@@ -69,7 +69,7 @@ fills with today's v5 code, which story E2-11 moved from `mb-printer-core` to
 | `Engine.validate` | worker | `validate(json: &[u8], options_json: &str) -> Result<String, JsValue>` (exists since story E2-40) | `model::validate(json, container, &DocumentLimits::default())`, `container` being `Container::Flat` or `Container::Package` (E1-05) as `options_json`, the JSON of `ValidateOptions`, names it; see "Validation" below |
 | `Engine.measure` | worker | `measure(document: &[u8], options_json: &str) -> Result<String, JsValue>` (story E3-04) | `project::project_page`, then `layout::measure` (`mb_studio_render::v5::render::measure_with_limits` until E4) |
 | `Engine.renderPage` | worker | `render_page(document: &[u8], page: &str, options_json: &str) -> Result<JsValue, JsValue>`, `js_name = renderPage`, which returns an `RgbaPage` (story E3-04) | `template::materialize` for a record, `project::project_page`, then `scene` and `backend::raster` (`mb_studio_render::v5::render::render_with_limits` until E4) |
-| `Engine.export` | worker | `export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue>`, `js_name = exportDocument` (story E3-05; see "The v6 outputs"); the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize` for records, `project::project_page`, `impose` for a label sheet, then `scene` and `backend::pdf`, `svg`, `raster` or `cut`; until E4 the v5 backends of the PDF and PNG exports (`export::pdf_pages_physical_with_limits` as `renderBatchPdf` writes it, `sheet::pdf` as `buildSheetPdf` does, `export::png_with_limits` as `renderPng` does), and `svg` and `cut` refused (`export.unsupported`) |
+| `Engine.export` | worker | `export_document(document: &[u8], request_json: &str) -> Result<JsValue, JsValue>`, `js_name = exportDocument`, `unchecked_return_type = "ExportedFile"` (story E3-05; since story E4-24 `{ bytes, notices }`, the file as a `Uint8Array` beside its wire notices, decision 23 of the E4 stories; see "The v6 outputs"); the worker maps `Engine.export` to it (wasm-bindgen renames any JavaScript keyword, `js_name` included, so `export` would become `_export`) | `template::materialize` for records, `project::project_page`, `impose` for a label sheet, then `scene` and `backend::pdf`, `svg`, `raster` or `cut`; until E4 the v5 backends of the PDF and PNG exports (`export::pdf_pages_physical_with_limits` as `renderBatchPdf` writes it, `sheet::pdf` as `buildSheetPdf` does, `export::png_with_limits` as `renderPng` does), and `svg` and `cut` refused (`export.unsupported`) |
 | `Engine.materialize` | worker | `materialize(document: &[u8], request_json: &str) -> Result<String, JsValue>` (story E3-04) | `template::materialize` (story E3-03), for each record |
 | `Engine.planZoneBatch` | worker | `plan_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = planZoneBatchV6` while the v5 `planZoneBatch` stays (story E3-04) | `template::plan_zone_batch` (story E3-04), the plan of `mb_studio_render::v5::materialize::plan_zone_batch` |
 | `Engine.materializeZoneBatch` | worker | `materialize_zone_batch_v6(document: &[u8], request_json: &str) -> Result<String, JsValue>`, `js_name = materializeZoneBatchV6` while the v5 `materializeZoneBatch` stays (story E3-04) | `template::materialize_zone_batch` (story E3-04), each copy filled by `template::materialize` |
@@ -368,6 +368,28 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
   - `svg` and `cut` are refused with `export.unsupported`, "This export
     format is not available yet.", before the document is read, until E4
     and E6b; the editor's SVG export stays `formats/svg-export.ts`.
+
+  It returns an `ExportedFile` (story E4-24): `bytes`, the file as a
+  `Uint8Array` the module copies it into once, and `notices`, an array of
+  what the file could not keep as the document asks, each once, in the
+  order the pages first meet it (decision 23 of the E4 stories: the bulk
+  bytes cross as a typed array beside small typed metadata). A notice has
+  the shape of the wire error, `{ version: 1, code, message, details }`
+  (`StudioNotice`, of the codes `StudioNoticeCode`), so that the editor's
+  `ExportResult.notices`, typed `EngineError[]`, holds it as it is. The one
+  code is `export.font_outlined`, "Text in {font} was turned into shapes,
+  because the font does not allow embedding.", whose `details.font` is the
+  family of the document's font whose text the file draws as outlines, as
+  the document names it, at most 128 characters, for the `{font}` of its
+  message. Unlike an error's details, a notice's may so hold a value from
+  the document: the maker chose the family and sees it in the editor.
+  `fixtures/engine-errors.json` lists the notice codes under `noticeCodes`,
+  apart from the error codes, and `fixtures/engine-outputs.json` the
+  notices of each export call. Today's export writes the pages v5 prints,
+  rasters that embed no font, so `notices` is empty; story E4-28 writes the
+  PDF from the page scenes with `backend::pdf`, which draws a font whose
+  OS/2 `fsType` forbids embedding as outlines and reports each such family
+  (`PdfNotice::FontOutlined`, mapped by `Notice::from_pdf`).
 
   The request is refused with `request.invalid_json` for a profile the
   document lacks, `dpi` on another format than `png`, `firstSlot` on
@@ -1353,7 +1375,7 @@ module. The codes:
 | La Poste | `laposte.unknown_format`, `laposte.not_a4` (`details.page`), `laposte.no_stamps` |
 | print form until C2 (E3-06) | `print.too_large` (`details.limit`, `"request"` or `"document"`, `details.bytes`, the size, and `details.limitBytes`, the limit, in bytes of JSON; `details.item`, the document, for the document limit; its message holds `{service}`, which the host replaces with the name of the service it sends the job to) |
 | resource store (E2-35) | `resource.missing` (`details.field`, the field that stands for the bytes: the empty `dataBase64` in the request, such as `/1/resources/0/dataBase64` in a batch, or the hash that names a font in a `measureText` request, `/fonts/<i>/source/resource`), `resource.hash_mismatch`, `resource.too_large` and `resource.store_full` (`putResource`; the last since story E2-47) |
-| export (E3-05) | `export.unsupported`: an `exportDocument` to `svg` or `cut`, until E4 and E6b |
+| export (E3-05) | `export.unsupported`: an `exportDocument` to `svg` or `cut`, until E4 and E6b; and the notice `export.font_outlined` (story E4-24), which an export returns beside its file and never throws ("The v6 outputs") |
 | text layout (E4-14) | `layout.font_unreadable` and `layout.font_too_large` (`details.field`, `/fonts/<i>/source/resource`), `layout.out_of_range` (`/scale`), `layout.bitmap_pending` (`/fonts/<i>/source/builtin`), from `measureText` ("Synchronous calls on the inline host") |
 
 The materialization, zone batch and sheet codes are those the five structured
