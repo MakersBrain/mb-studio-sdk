@@ -1197,7 +1197,11 @@ These changes make the first release, 0.1.0.
   boxes on each side (`tests/scene_bitmap.rs`, which the crate archive
   runs, and which checks each step of the dpi rule, a dpi given through a
   `pdf` profile, a glyph larger than the page and a story of 20,000
-  lines). The scenes of those 14 goldens and of `label-thermal` hold the
+  lines, and holds the page's bounds to v5's: the characters the scene
+  leaves out, replaced by spaces, leave v5's page unchanged at every edge,
+  upright and turned, the cells it keeps reach each edge, a glyph as large
+  as the page is drawn, and so is an underlined space larger than it).
+  The scenes of those 14 goldens and of `label-thermal` hold the
   cells where they held `layout.bitmap_pending`, their groups without
   story E4-12's clip, and change nowhere else, but that the two frames in
   the zones of `groups` below its page, `zone-inherits` and `zone-own`,
@@ -1221,13 +1225,28 @@ These changes make the first release, 0.1.0.
   face. Each of the 32 frames in the face whose cells the goldens' scenes
   draw (all but a hidden one, the two below the page of `groups`, and one
   set on a path, which story E4-13 draws) lays out the cells its scene
-  draws (`tests/layout_bitmap.rs`). No backend draws a scene yet, so no
+  draws (`tests/layout_bitmap.rs`).
+
+  `measureText` (story E4-14) lays a story in the face alone out at its
+  request's `dpi`, with its pieces and the editor's table: of the
+  converted goldens' 40 text frames, 37 give the lines `layout_frame` gives
+  them, and the 3 that mix the face with an outline face stay
+  `layout.bitmap_pending` until E4-51. In the table of such a story,
+  `layouts` and `cached` are 0, as the text engine does not lay it out,
+  and in one without runs every line reports paragraph 0 and a line feed is
+  a cluster on its line, flagged a space in a frame that wraps; decision 21
+  has E4-51 start a paragraph at each line feed (`docs/engine-api.md`).
+  `layout.bitmap_no_dpi`, which the request's checks refuse first, would
+  be `document.invalid` at `/dpi`, and the case of
+  `fixtures/engine-errors.json` that mixes the faces takes the layout's
+  new text. No backend draws a scene yet, so no
   output, record or golden changes, and `fixtures/rebaseline-e4.json`
   stays empty. The Studio module, whose v5 text now goes through the
-  shared rules, goes from 3,456,594 bytes raw and 978,135 brotli to
-  3,459,249 and 979,615; the PDF module keeps its bytes, 3,496,167 raw and
-  1,328,736 brotli (`npm run build` from git archives of main at 816e8a3
-  and of this change, with the build stamp `unknown`).
+  shared rules and whose text layout now lays the face out, goes from
+  4,808,215 bytes raw and 1,386,892 brotli to 4,831,036 and 1,394,647; the
+  PDF module keeps its bytes, 3,496,554 raw and 1,329,039 brotli (`npm run
+  build` from git archives of main at 315bf39 and of this change, with the
+  build stamp `unknown`).
 
 ### Fixed
 
