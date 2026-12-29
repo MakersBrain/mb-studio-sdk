@@ -1058,7 +1058,10 @@ pub struct Glyph {
     /// The y of its baseline.
     pub y: f64,
     /// The byte offset in [`GlyphRun::text`] of the first character of the
-    /// glyph's cluster.
+    /// glyph's cluster. Clusters rise from glyph to glyph in a left-to-right
+    /// run and fall in a right-to-left one: for `ToUnicode`, a glyph's text
+    /// runs from its cluster to the next greater cluster of the run, else to
+    /// the end of the run's text.
     pub cluster: u32,
 }
 

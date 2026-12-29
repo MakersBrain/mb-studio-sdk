@@ -1014,9 +1014,11 @@ These changes make the first release, 0.1.0.
   italic in a document font whose `style` is `normal` is slanted by 213
   permille, as v5 slants it; a run in a document italic face is drawn as the
   face is. An underlined run is preceded by its rule, a rectangle `Shape` in
-  its colour from the face's `post` table (a tenth and a twentieth of the em
-  without one), across its clusters, at least one dot thick in a scene with
-  a dpi, as v5 draws it. A tab or another control character keeps its text
+  its colour from the face's `post` table (a twentieth of the em thick where
+  its thickness is 0 or less, and a tenth and a twentieth of the em without
+  one), across its clusters up to its line's width, so not under the spaces
+  a line ends with where it wraps, at least one dot thick in a scene with a
+  dpi, as v5 draws it. A tab or another control character keeps its text
   and draws no glyph, where its face would draw its `.notdef`. Every text
   frame but an `auto-height` one is clipped to its box, as v5 clips text, in
   builds with `text-layout` and without (before, only `clip` frames were),
@@ -1030,7 +1032,9 @@ These changes make the first release, 0.1.0.
   `SceneErrorCode::Layout` carries the layout's error, with its font and
   run: its code is the layout's (`resource.missing`,
   `layout.font_unreadable`, ...), and `layout.bitmap_pending`, a story with a
-  run in the bitmap face, is pending until story E4-11. `scene.text_pending`
+  run in the bitmap face, is pending until story E4-11 for a story all in
+  the bitmap face, and story E4-51 for one that mixes it with an outline
+  face (decision 19 of the E4 stories). `scene.text_pending`
   is left to builds without `text-layout`, such as the crate archive's. A
   story that names no story is `scene.reference`. `scene::GlyphOutlines`
   draws a glyph run's outlines, placed and slanted, from the face's bytes as
@@ -1039,7 +1043,12 @@ These changes make the first release, 0.1.0.
   direct dependency under `text-layout`, so that every backend draws the
   same curves; no crate joins the tree. The layout registers a face without
   a `name` table, which fontique passes over, by giving it an empty one: the
-  corpus's demo face, of the `text` and `resources` goldens, has none.
+  corpus's demo face, of the `text` and `resources` goldens, has none. Its
+  tables stay where they are, one record further on, and the new table goes
+  last, so the face grows by at most 32 bytes however its records share
+  their tables; a face of 4,095 tables or more, too many for its header to
+  count one more, or whose tables do not lie past their directory, is left
+  as it is and refused as before (`layout.font_unreadable`).
   `fixtures/scene/frames/` holds the scene of E4-10's frames page, whose
   lines are the kept lines of its `layouts.json` (`tests/scene_text.rs`);
   the scenes of the corpus and of `label-thermal`, `leaflet-a5`,

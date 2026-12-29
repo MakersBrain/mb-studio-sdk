@@ -76,8 +76,9 @@ pub enum SceneErrorCode {
     /// Its code is the layout's ([`LayoutErrorCode::as_str`]), such as
     /// `resource.missing` for a font whose bytes are not available or
     /// `layout.font_unreadable`. `layout.bitmap_pending`, a story with a run
-    /// in the bitmap face, which story E4-11 lays out, is one of what the
-    /// scene does not draw yet ([`is_pending`](Self::is_pending)).
+    /// in the bitmap face, which story E4-11 lays out when the story is all
+    /// in it and story E4-51 when it mixes it with an outline face, is one
+    /// of what the scene does not draw yet ([`is_pending`](Self::is_pending)).
     #[cfg(all(feature = "text-layout", mb_studio_forks))]
     Layout(LayoutError),
 }

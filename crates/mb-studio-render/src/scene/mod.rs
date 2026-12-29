@@ -164,9 +164,10 @@
 //! lands: text along a path
 //! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13); a text
 //! frame with a run in the bitmap face, the layout's `layout.bitmap_pending`
-//! ([`SceneErrorCode::Layout`], E4-11); and in a build without the
-//! `text-layout` feature, the crate archive's while the parley fork is
-//! patched in, every text frame
+//! ([`SceneErrorCode::Layout`]; E4-11 for a story all in the bitmap face,
+//! E4-51 for one that mixes it with an outline face); and in a build
+//! without the `text-layout` feature, the crate archive's while the parley
+//! fork is patched in, every text frame
 //! ([`TextPending`](SceneErrorCode::TextPending)). [`build_page_partial`]
 //! builds the scene anyway, with each such element's group in its place and
 //! empty, a text frame's clip kept, and lists them: the scene fixtures are
@@ -198,11 +199,13 @@
 //!   italic face.
 //! - **Underline.** An underlined run is preceded by its rule, a
 //!   [`Shape`] rectangle in its colour, as CSS paints an underline under its
-//!   text: across its clusters on the line, its hanging spaces left out, its
-//!   top the face's `post` `underlinePosition` below the baseline and its
-//!   height the `underlineThickness`, as v5 draws it, or a tenth and a
-//!   twentieth of the em in a face without a `post` table; in a scene with a
-//!   dpi, at least one dot thick.
+//!   text: across its clusters on the line up to the line's width, so not
+//!   under the spaces a line ends with where it wraps, but under those that
+//!   end a paragraph; its top the face's `post` `underlinePosition` below the
+//!   baseline and its height the `underlineThickness`, as v5 draws it, a
+//!   twentieth of the em where that is 0 or less, or a tenth and a twentieth
+//!   of the em in a face without a `post` table; in a scene with a dpi, at
+//!   least one dot thick.
 //! - **Clip.** Every frame but an `auto-height` one is clipped to its box,
 //!   as v5 clips text (`v5/render.rs`, `draw_embedded_line`) and the canvas
 //!   does: a line it keeps that is wider than the box, and the descenders of

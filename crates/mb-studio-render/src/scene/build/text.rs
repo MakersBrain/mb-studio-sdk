@@ -135,7 +135,8 @@ impl Builder<'_> {
     /// A story that names no story of the document is
     /// [`SceneErrorCode::Reference`]; one that cannot be laid out, the
     /// layout's error ([`SceneErrorCode::Layout`]), which is pending for a
-    /// run in the bitmap face (story E4-11).
+    /// run in the bitmap face (story E4-11 for a story all in it, E4-51 for
+    /// one that mixes it with an outline face).
     pub(super) fn text_frame(
         &mut self,
         index: usize,
@@ -256,8 +257,9 @@ impl Builder<'_> {
                 continue;
             }
             if style.underline {
-                // The run's clusters, from the line's left edge to its right,
-                // its hanging spaces left out.
+                // The run's clusters on the line, cut at the line's width:
+                // the spaces a line ends with where it wraps hang past it
+                // and are left out, those that end a paragraph are in it.
                 let (left, right) = clusters
                     .iter()
                     .filter(|cluster| (from..to).contains(&cluster.text.start.byte))
