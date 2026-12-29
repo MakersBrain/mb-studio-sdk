@@ -138,6 +138,7 @@ fn decode_svg(bytes: &[u8], max_pixels: u64) -> Result<GrayRaster, ResourceError
         pixels,
     })
 }
+
 /// Whether an SVG's text refers to a resource outside itself, on the web or
 /// in a file, which v5 refuses to draw; the scene refuses such an SVG too
 /// (story E4-07).

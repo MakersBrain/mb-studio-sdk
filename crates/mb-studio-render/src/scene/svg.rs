@@ -39,7 +39,8 @@
 //! pattern paints, and embedded GIF and WebP images (story E5-11).
 //!
 //! An SVG that refers to anything outside itself is refused, as v5 refuses
-//! it (`v5/resources.rs`); an `<image>` whose reference is not a data URL is
+//! it (`v5/resources.rs`), and the scene parses an SVG with v5's options
+//! (`svg_options.rs`): an `<image>` whose reference is not a data URL is
 //! never read, from a file or anywhere else.
 
 use std::sync::Arc;
@@ -105,30 +106,29 @@ fn has_text(document: &roxmltree::Document<'_>) -> bool {
     })
 }
 
-/// usvg's options, but that an `<image>` is read only from a data URL,
-/// never from a file as usvg's default reads it, and that an SVG embedded
-/// that way with text sets `nested_text`.
+/// The options v5 parses a placed SVG with
+/// (`svg_options::safe_svg_options`), which read an `<image>` only from a
+/// data URL, never from a file, but that an SVG embedded that way with text
+/// sets `nested_text`.
 fn options(nested_text: Arc<AtomicBool>) -> usvg::Options<'static> {
-    let data = usvg::ImageHrefResolver::default_data_resolver();
-    usvg::Options {
-        resources_dir: None,
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(move |mime, bytes, options| {
-                let kind = data(mime, Arc::clone(&bytes), options)?;
-                if matches!(kind, usvg::ImageKind::SVG(_))
-                    && std::str::from_utf8(&bytes)
-                        .ok()
-                        .and_then(xml)
-                        .is_some_and(|document| has_text(&document))
-                {
-                    nested_text.store(true, Ordering::Relaxed);
-                }
-                Some(kind)
-            }),
-            resolve_string: Box::new(|_, _| None),
-        },
-        ..usvg::Options::default()
-    }
+    let mut parsing = crate::svg_options::safe_svg_options();
+    let data = std::mem::replace(
+        &mut parsing.image_href_resolver.resolve_data,
+        Box::new(|_, _, _| None),
+    );
+    parsing.image_href_resolver.resolve_data = Box::new(move |mime, bytes, options| {
+        let kind = data(mime, Arc::clone(&bytes), options)?;
+        if matches!(kind, usvg::ImageKind::SVG(_))
+            && std::str::from_utf8(&bytes)
+                .ok()
+                .and_then(xml)
+                .is_some_and(|document| has_text(&document))
+        {
+            nested_text.store(true, Ordering::Relaxed);
+        }
+        Some(kind)
+    });
+    parsing
 }
 
 /// The items of a placed SVG, contained in `bounds`, and the rectangle they

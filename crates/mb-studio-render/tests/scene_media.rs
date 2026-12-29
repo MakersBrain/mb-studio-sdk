@@ -863,8 +863,9 @@ fn relative_path(from: &Path, to: &Path) -> PathBuf {
 
 /// usvg's own resolver reads an `<image>` whose reference is a path from the
 /// file system, absolute or from the working folder, if the file is an
-/// image. The scene's reads none: a real PNG on disk, named both ways, by
-/// `href` and by `xlink:href`, adds no image and no embedded bytes.
+/// image. The scene's, v5's `svg_options::safe_svg_options`, reads none: a
+/// real PNG on disk, named both ways, by `href` and by `xlink:href`, adds no
+/// image and no embedded bytes.
 #[test]
 fn an_image_a_placed_svg_names_by_a_path_is_never_read() {
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scene-media");
