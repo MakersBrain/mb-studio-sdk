@@ -9,8 +9,9 @@ use crate::layout::{LayoutError, LayoutErrorCode};
 /// Why [`build_page`](super::build_page) refused a page.
 ///
 /// The codes whose names end in `Pending` are what the scene does not draw
-/// yet. Each goes when the story that draws it lands, and none is left after
-/// story E4-13.
+/// yet: [`TextPending`](Self::TextPending), in a build that cannot lay text
+/// out, and the layout's `layout.bitmap_pending`
+/// ([`Layout`](Self::Layout)), until stories E4-11 and E4-51.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum SceneErrorCode {
@@ -24,8 +25,9 @@ pub enum SceneErrorCode {
     /// profile outputs. Checked for every page the scene draws, so also for
     /// a page of a zone batch, whose document is not validated again.
     PrintableBounds,
-    /// A swatch, resource or zone reference names nothing, which
-    /// [`validate`](crate::model::validate) refuses.
+    /// A swatch, resource or zone reference names nothing, or a text frame's
+    /// story or path does, or its path is not a path element of the page,
+    /// which [`validate`](crate::model::validate) refuses.
     Reference,
     /// A length or a coordinate of the scene would be further from 0 than
     /// [`MAX_COORDINATE`](super::MAX_COORDINATE), 10^12 µm, or another value
@@ -69,12 +71,12 @@ pub enum SceneErrorCode {
     /// A text frame, in a build without the `text-layout` feature, which
     /// lays text out: the crate archive, while the parley fork is patched
     /// in (decision 8 of the E4 stories). With it, the scene draws text
-    /// frames (story E4-12) and never gives this code. A frame all in the
-    /// bitmap face is drawn in every build (story E4-11); one that mixes it
-    /// with an outline face is pending in every build until story E4-51.
+    /// frames (story E4-12), set along a path too (story E4-13), and never
+    /// gives this code. A frame all in the bitmap face is drawn in every
+    /// build (story E4-11), along a path or not, as it is set straight; one
+    /// that mixes it with an outline face is pending in every build until
+    /// story E4-51.
     TextPending,
-    /// A text frame set along a path, which story E4-13 draws.
-    TextPathPending,
     /// A text frame whose story could not be laid out (story E4-12): the
     /// layout's own error, with the index of the font or the run it is on.
     /// Its code is the layout's ([`LayoutErrorCode::as_str`]), such as
@@ -106,7 +108,6 @@ impl SceneErrorCode {
             Self::Qr => "scene.qr",
             Self::QrTooSmall => "scene.qr_too_small",
             Self::TextPending => "scene.text_pending",
-            Self::TextPathPending => "scene.text_path_pending",
             #[cfg(all(feature = "text-layout", mb_studio_forks))]
             Self::Layout(error) => error.code.as_str(),
         }
@@ -145,7 +146,6 @@ impl SceneErrorCode {
                 "This QR code needs at least {dots} printer dots. Enlarge it or shorten its data."
             }
             Self::TextPending => "The scene does not draw text yet.",
-            Self::TextPathPending => "The scene does not draw text along a path yet.",
             #[cfg(all(feature = "text-layout", mb_studio_forks))]
             Self::Layout(error) => error.code.message(),
         }
@@ -157,7 +157,7 @@ impl SceneErrorCode {
     #[must_use]
     pub const fn is_pending(self) -> bool {
         match self {
-            Self::TextPending | Self::TextPathPending => true,
+            Self::TextPending => true,
             #[cfg(all(feature = "text-layout", mb_studio_forks))]
             Self::Layout(error) => matches!(error.code, LayoutErrorCode::BitmapPending),
             _ => false,

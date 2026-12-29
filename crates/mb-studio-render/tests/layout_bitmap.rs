@@ -443,8 +443,10 @@ fn the_corpus_s_frames_lay_out_the_cells_their_scenes_draw() {
     }
     // Every frame in the face that the goldens' scenes draw, through each
     // golden's first profile with a dpi, in 14 goldens (see
-    // `tests/scene_corpus.rs`): all of them but a hidden one in `groups`,
+    // `tests/scene_corpus.rs`): all of them but a hidden one in `groups` and
     // the two in the zones of `groups` below its page, whose cells cannot
-    // show on it, and one set on a path in `text`, which story E4-13 draws.
-    assert_eq!(checked, 32);
+    // show on it. The one set on a path in `text` is among them: story E4-13
+    // sets a story in the face straight in its frame (E1 decision T8), so it
+    // falls through to the face's own arm.
+    assert_eq!(checked, 33);
 }

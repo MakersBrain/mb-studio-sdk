@@ -73,8 +73,9 @@ impl Layout {
 
 /// The sine and cosine of an angle in millidegrees, clockwise on the page,
 /// exact at each quarter turn, with libm's sines and cosines otherwise, so
-/// that a native build and the WebAssembly engine lay a gradient out alike.
-fn sin_cos(millidegrees: i64) -> (f64, f64) {
+/// that a native build and the WebAssembly engine lay a gradient out, and
+/// turn a glyph along a path (story E4-13), alike.
+pub(super) fn sin_cos(millidegrees: i64) -> (f64, f64) {
     match millidegrees.rem_euclid(360_000) {
         0 => (0.0, 1.0),
         90_000 => (1.0, 0.0),
@@ -337,7 +338,7 @@ impl Span {
 }
 
 /// Where between its ends, strictly, a quadratic curve along one axis turns.
-fn quadratic_extreme(from: f64, control: f64, to: f64) -> Option<f64> {
+pub(super) fn quadratic_extreme(from: f64, control: f64, to: f64) -> Option<f64> {
     let denominator = from - 2.0 * control + to;
     let t = (from - control) / denominator;
     (denominator != 0.0 && t > 0.0 && t < 1.0).then_some(t)
@@ -353,23 +354,24 @@ fn quadratic_at(from: Point, control: Point, to: Point, t: f64) -> Point {
 
 /// Where between its ends, strictly, a cubic curve along one axis turns: the
 /// roots of its derivative, `a t^2 + b t + c`, inside (0, 1).
-fn cubic_extremes(p0: f64, p1: f64, p2: f64, p3: f64) -> [Option<f64>; 2] {
+///
+/// They are found as `q / a` and `c / q`, where `q` is
+/// `-(b + sqrt(b^2 - 4ac)) / 2` with the square root given `b`'s sign, which
+/// takes no difference of two near numbers, as `(-b +- sqrt(b^2 - 4ac)) / 2a`
+/// does when `a` is small. For a quadratic curve drawn as a cubic, `a` is
+/// zero but for rounding: `c / q` is then the quadratic's turn, `-c / b`, and
+/// `q / a` lies far outside, or is not a number where `a` is zero.
+pub(super) fn cubic_extremes(p0: f64, p1: f64, p2: f64, p3: f64) -> [Option<f64>; 2] {
     let a = -p0 + 3.0 * p1 - 3.0 * p2 + p3;
     let b = 2.0 * (p0 - 2.0 * p1 + p2);
     let c = p1 - p0;
     let inside = |t: f64| (t > 0.0 && t < 1.0).then_some(t);
-    if a == 0.0 {
-        return [(b != 0.0).then(|| -c / b).and_then(inside), None];
-    }
     let discriminant = b * b - 4.0 * a * c;
     if discriminant < 0.0 {
         return [None, None];
     }
-    let root = discriminant.sqrt();
-    [
-        inside((-b + root) / (2.0 * a)),
-        inside((-b - root) / (2.0 * a)),
-    ]
+    let q = -0.5 * (b + discriminant.sqrt().copysign(b));
+    [inside(q / a), inside(c / q)]
 }
 
 fn cubic_at(p0: Point, p1: Point, p2: Point, p3: Point, t: f64) -> Point {
@@ -563,5 +565,38 @@ mod tests {
         ];
         assert_eq!(path_box(&commands, bounds), bounds);
         assert_eq!(path_box(&[], bounds), bounds);
+    }
+
+    /// A quadratic curve drawn as a cubic, as an editor that knows only
+    /// cubics draws it, turns where the quadratic does: its derivative's
+    /// square term is zero but for rounding, which a root found as
+    /// `(-b +- sqrt(b^2 - 4ac)) / 2a` loses.
+    #[test]
+    fn a_quadratic_drawn_as_a_cubic_turns_where_the_quadratic_does() {
+        let bounds = rect(0.0, 0.0, 1.0, 1.0);
+        for (start, control, end) in [
+            (0.0, 30_000.0, 7_500.0),
+            (1_234.567, 98_765.432_1, 4_321.987),
+            (-12_345.678, 33_333.333, -11_111.111),
+        ] {
+            // Along the line through the origin at 3 across to 4 up.
+            let along = |u: f64| at(0.6 * u, 0.8 * u);
+            let commands = [
+                PathCommand::MoveTo(along(start)),
+                PathCommand::CubicTo(
+                    along(start + 2.0 * (control - start) / 3.0),
+                    along(end + 2.0 * (control - end) / 3.0),
+                    along(end),
+                ),
+            ];
+            let turn = (start - control) / (start - 2.0 * control + end);
+            let farthest =
+                start + 2.0 * turn * (1.0 - turn) * (control - start) + turn * turn * (end - start);
+            let span = path_box(&commands, bounds);
+            assert!(
+                (span.height - 0.8 * (farthest - start.min(end))).abs() < 1e-6,
+                "{span:?}: the curve reaches {farthest} along its line"
+            );
+        }
     }
 }
