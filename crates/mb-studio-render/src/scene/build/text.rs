@@ -168,10 +168,10 @@ impl Builder<'_> {
                     engine,
                     sources,
                     scale: None,
-                    // The bitmap face's dpi, as the builder lays a story all
-                    // in it out (decision 20 of the E4 stories); outline
-                    // faces do not read it.
-                    dpi: Some(self.dpi.unwrap_or(self.bitmap_dpi)),
+                    // The scene's dpi. Only a story all in the bitmap face
+                    // reads it, and the builder's own arm draws such a story
+                    // (story E4-11), so none comes here.
+                    dpi: self.dpi,
                 },
             )?;
             let mut underlines = HashMap::new();

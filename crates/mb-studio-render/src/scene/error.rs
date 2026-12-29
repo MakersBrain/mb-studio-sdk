@@ -68,7 +68,8 @@ pub enum SceneErrorCode {
     /// lays text out: the crate archive, while the parley fork is patched
     /// in (decision 8 of the E4 stories). With it, the scene draws text
     /// frames (story E4-12) and never gives this code. A frame all in the
-    /// bitmap face is drawn in every build (story E4-11).
+    /// bitmap face is drawn in every build (story E4-11); one that mixes it
+    /// with an outline face is pending in every build until story E4-51.
     TextPending,
     /// A text frame set along a path, which story E4-13 draws.
     TextPathPending,
