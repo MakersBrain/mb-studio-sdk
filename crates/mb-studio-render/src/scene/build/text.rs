@@ -123,7 +123,8 @@ struct Style {
 struct Frame<'a> {
     story: &'a Story,
     /// The story's text as it is laid out: its own, or, along a path, with
-    /// its line feeds spaces.
+    /// its line feeds, carriage returns, tabs and line and paragraph
+    /// separators spaces.
     text: &'a str,
     /// The x of the content box's left edge on the page.
     left: f64,

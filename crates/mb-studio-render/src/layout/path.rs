@@ -6,17 +6,20 @@
 //! (`ui/canvas/ElementLayer.svelte`, a `<textPath>` whose `startOffset` is
 //! the offset in percent, without `text-anchor` or `white-space`).
 //!
-//! - **One line.** The story's line feeds are laid out as spaces, as
-//!   Chromium lays out a line feed in SVG text in every `white-space` mode,
-//!   and its paragraphs as one, left aligned and unwrapped: SVG sets a
-//!   `textPath` from its start offset whatever the story's alignment, since
-//!   the canvas gives it no `text-anchor`. The frame's box, inset, overflow
-//!   and vertical alignment play no part, and a story is never shrunk: the
-//!   canvas draws it at its own size. A line separator (U+2028), which
-//!   breaks even an unwrapped line, starts its next line where the line
-//!   before it ends, along the path. Spaces are kept as the story holds
-//!   them, as the frames keep them and mb-studio's SVG export does
-//!   (`white-space: pre`).
+//! - **One line.** The story's line feeds, carriage returns, tabs and line
+//!   and paragraph separators (U+2028, U+2029) are laid out as spaces, one
+//!   each, as Chromium 156 lays them out in SVG text in every `white-space`
+//!   mode, and its paragraphs as one, left aligned and unwrapped: SVG sets
+//!   a `textPath` from its start offset whatever the story's alignment,
+//!   since the canvas gives it no `text-anchor`. The frame's box, inset,
+//!   overflow and vertical alignment play no part, and a story is never
+//!   shrunk: the canvas draws it at its own size. Spaces are kept as the
+//!   story holds them, as the frames keep them and mb-studio's SVG export
+//!   does (`white-space: pre`), so a carriage return and a line feed are two
+//!   spaces. The other control characters keep the advance the text engine
+//!   gives them, and the scene draws them as nothing, where Chromium draws
+//!   the face's missing glyph for U+0001 and U+000B, leaves out U+000C and
+//!   gives U+0085 no advance.
 //! - **Characters** are the line's clusters in visual order, left to right,
 //!   so a right-to-left run is set as Chromium sets it in a left-to-right
 //!   `<text>`, its last character first (decision 11: right-to-left text is
@@ -63,13 +66,16 @@ pub struct AlongPath {
 /// A story laid out along a path ([`layout_on_path`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PathLayout {
-    /// The story's text as it is laid out: its line feeds spaces. Every
-    /// offset of the layout is an offset of both texts, a space being as
-    /// long as a line feed.
+    /// The story's text as it is laid out: its line feeds, carriage
+    /// returns, tabs and line and paragraph separators spaces, in which the
+    /// layout's offsets count. Its UTF-16 offsets are the story's, a space
+    /// being one code unit as each of them is; its UTF-8 offsets are the
+    /// story's up to the first separator, three bytes, and two fewer after
+    /// each.
     pub text: String,
     /// The story laid out on one line: one paragraph, left aligned and
-    /// unwrapped, of one line but after a line separator. Its x count from
-    /// the left of each line, its y from the paragraph's top.
+    /// unwrapped. Its x count from the left of each line, its y from the
+    /// paragraph's top.
     pub story: StoryLayout,
     /// [`AlongPath::length`].
     pub length: f64,
@@ -158,24 +164,30 @@ pub fn layout_on_path(
     })
 }
 
-/// `story` as it is laid out along a path: its line feeds spaces, in its
-/// text and its runs', with no paragraph settings and no alignment.
+/// The characters laid out along a path as spaces, as Chromium lays them
+/// out in SVG text: a line feed, a carriage return, a tab, and a line and a
+/// paragraph separator.
+const SPACES: [char; 5] = ['\n', '\r', '\t', '\u{2028}', '\u{2029}'];
+
+/// `story` as it is laid out along a path: its [`SPACES`] spaces, in its text
+/// and its runs', with no paragraph settings and no alignment.
 fn one_line(story: &Story) -> Cow<'_, Story> {
     let aligned = story.defaults.align.is_some() || !story.paragraphs.is_empty();
-    if !story.text.contains('\n') && !aligned {
+    let spaced = story.text.contains(SPACES);
+    if !spaced && !aligned {
         return Cow::Borrowed(story);
     }
     let mut line = story.clone();
     line.defaults.align = None;
     line.paragraphs.clear();
-    if story.text.contains('\n') {
-        // A space for a line feed: as long in UTF-8 and UTF-16, so no offset
-        // moves, and the text keeps its length and runs their characters.
-        if let Ok(text) = StoryText::try_from(story.text.replace('\n', " ").as_str()) {
+    if spaced {
+        // A space for each, one code unit in UTF-16 as each is, so the text
+        // keeps its UTF-16 length and the runs their characters.
+        if let Ok(text) = StoryText::try_from(story.text.replace(SPACES, " ").as_str()) {
             line.text = text;
         }
         for run in &mut line.runs {
-            if let Ok(text) = RunText::try_from(run.text.replace('\n', " ").as_str()) {
+            if let Ok(text) = RunText::try_from(run.text.replace(SPACES, " ").as_str()) {
                 run.text = text;
             }
         }
