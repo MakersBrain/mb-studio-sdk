@@ -1287,3 +1287,108 @@ fn a_document_the_schema_refuses_is_refused_at_once() {
         assert!(took.as_secs() < 2, "{path}: {took:?}");
     }
 }
+
+/// Story E3-21: a valid document that the v5 code cannot draw yet is `render.unsupported`, at the
+/// element or the page's background, in every v6 function that draws a page, and never
+/// `document.invalid`, whose message says the file is broken: a stroke or a page background that
+/// is not a solid paint, a text frame with an inset, justified text, and a paragraph whose
+/// alignment or line height differs from its story's defaults.
+#[test]
+fn what_v5_cannot_draw_yet_is_render_unsupported() {
+    const LABEL: &str = "fixtures/v6/valid/label-thermal.json";
+    let gradient = json!({"type": "linear", "stops": [
+        {"offset": 0, "color": "#000000"},
+        {"offset": 1000, "color": "#ffffff"},
+    ]});
+    // The values set in the document, and the field the error names.
+    type Case<'a> = (&'a str, &'a [(&'a str, Value)], &'a str);
+    let cases: [Case; 6] = [
+        (
+            "a stroke that is not a solid paint",
+            &[("/pages/0/elements/0/stroke/paint", gradient.clone())],
+            "/pages/0/elements/0",
+        ),
+        (
+            "a page background that is not a solid paint",
+            &[("/pages/0/background", gradient.clone())],
+            "/pages/0/background",
+        ),
+        (
+            "a text frame with an inset",
+            &[("/pages/0/elements/2/inset", json!(500))],
+            "/pages/0/elements/2",
+        ),
+        (
+            "justified text",
+            &[("/stories/0/defaults/align", json!("justify"))],
+            "/pages/0/elements/2",
+        ),
+        (
+            "a paragraph aligned apart from its story",
+            &[("/stories/0/paragraphs", json!([{"align": "left"}]))],
+            "/pages/0/elements/2",
+        ),
+        (
+            "a paragraph with a line height of its own",
+            &[("/stories/0/paragraphs", json!([{}, {"lineHeight": 1500}]))],
+            "/pages/0/elements/2",
+        ),
+    ];
+    let options = json!({"dpi": 203, "profile": "o-m110"}).to_string();
+    for (name, values, field) in cases {
+        let mut document = json_file(LABEL);
+        for (pointer, value) in values {
+            let (parent, key) = pointer.rsplit_once('/').unwrap();
+            document
+                .pointer_mut(parent)
+                .unwrap_or_else(|| panic!("{name}: no {parent}"))
+                .as_object_mut()
+                .unwrap()
+                .insert(key.to_owned(), value.clone());
+        }
+        let bytes = serde_json::to_vec(&document).unwrap();
+        if let Err(errors) = validate(&bytes, Container::Flat, &DocumentLimits::default()) {
+            panic!("{name}: the document is not valid: {errors:?}");
+        }
+        let refusals = [
+            (
+                "renderPage",
+                render(&bytes, "p1", &json!({"dpi": 203, "profile": "o-m110"})).err(),
+            ),
+            (
+                "renderMonoPageV6",
+                mb_studio_wasm::render_mono_page_v6(&bytes, "p1", &options).err(),
+            ),
+            (
+                "measure",
+                mb_studio_wasm::measure_json(&bytes, r#"{"profile": "o-m110"}"#).err(),
+            ),
+            (
+                "exportDocument",
+                mb_studio_wasm::export_document(
+                    &bytes,
+                    r#"{"format": "png", "profile": "o-m110"}"#,
+                )
+                .err(),
+            ),
+            (
+                "projectForPrint",
+                mb_studio_wasm::project_for_print_json(&bytes, "o-m110", "{}").err(),
+            ),
+        ];
+        for (call, error) in refusals {
+            let error = error.unwrap_or_else(|| panic!("{name}: {call} draws it"));
+            assert_eq!(error.code(), ErrorCode::RenderUnsupported, "{name}: {call}");
+            assert_eq!(
+                error.details().field.as_deref(),
+                Some(field),
+                "{name}: {call}"
+            );
+            assert_eq!(
+                error.message(),
+                "This design is valid, but part of it cannot be previewed or printed until a \
+                 later update draws it."
+            );
+        }
+    }
+}

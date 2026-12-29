@@ -71,8 +71,9 @@ pub struct PageScene {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dpi: Option<u16>,
     /// The page's background, under every item, drawn over the whole
-    /// [`bleed_box`](Self::bleed_box), which is also the box a gradient or a
-    /// pattern background is laid out in. `None`: nothing is drawn.
+    /// [`bleed_box`](Self::bleed_box), which is also the box the builder
+    /// laid a gradient or a pattern background out in, as the canvas lays
+    /// out a shape's (story E4-06). `None`: nothing is drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Paint>,
     /// The items, bottom first. Each element the page draws is one
@@ -377,8 +378,10 @@ pub enum Clip {
 #[serde(rename_all = "camelCase")]
 pub struct Shape {
     /// The element's box: where a rectangle, an ellipse or a triangle is
-    /// drawn, the box a gradient or a pattern is laid out in, and the box the
-    /// dots backend places a v5 kind by (story E4-17).
+    /// drawn, and the box the dots backend places a v5 kind by (story
+    /// E4-17). Every kind but a path has its gradients and patterns laid out
+    /// in it (story E4-06); a path has them laid out in the box its geometry
+    /// spans.
     pub bounds: Rect,
     /// The shape's kind and outline.
     pub geometry: Geometry,
@@ -575,8 +578,16 @@ pub enum Join {
 }
 
 /// What an area is painted with: the schema's paints, with colours
-/// resolved. A gradient or a pattern is laid out in the box of the item it
-/// paints ([`Shape::bounds`], or the page's bleed box for the background).
+/// resolved, and each gradient and pattern laid out on the page, in the
+/// coordinates of the item it paints, as the canvas lays it out (story
+/// E4-06): the builder laid it out in the box of that item ([`Shape::bounds`],
+/// the box a path's geometry spans, or the page's bleed box for the
+/// background), so no backend needs the box.
+///
+/// Between two stops, a gradient's colours are mixed with straight alpha, as
+/// SVG and PDF mix them, each channel along the gradient on its own. The
+/// canvas's CSS gradients mix premultiplied colours, which only differs
+/// between two stops whose alphas and colours both differ.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 #[non_exhaustive]
@@ -586,46 +597,54 @@ pub enum Paint {
         /// The colour.
         colour: Colour,
     },
-    /// A linear gradient.
-    Linear {
-        /// Its direction, in millidegrees, as the document writes it. The
-        /// canvas reads it in one of two ways, which story E4-06 draws: a
-        /// path's gradient runs left to right at 0 and turns clockwise about
-        /// the centre of the box's unit square (`ElementLayer.svelte`), and
-        /// every other shape's is a CSS `linear-gradient`, which points up at
-        /// 0 and turns clockwise in the box itself (`element-style.ts`,
-        /// `fillPaint`).
-        angle: i64,
-        /// Its stops, in the document's order.
-        stops: Vec<Stop>,
-    },
-    /// A radial gradient, from the box's centre.
-    Radial {
-        /// Its stops, in the document's order.
-        stops: Vec<Stop>,
-    },
-    /// A linear gradient between two points of the page: a placed SVG's
-    /// `linearGradient` (story E4-07), with every transform applied. Offset 0
-    /// lies on the line through `start` square to the axis, 1000 on the line
-    /// through `end`, so it is laid out in no box.
+    /// A linear gradient between two points of the page: the document's
+    /// `linear` paint as the canvas lays it out (story E4-06), or a placed
+    /// SVG's `linearGradient` with every transform applied (story E4-07).
+    /// Offset 0 lies on the line through `start` square to the axis, 1000 on
+    /// the line through `end`. Where the two coincide, the area takes the
+    /// last stop's colour, as SVG paints it.
+    ///
+    /// The document's angle, in millidegrees, is read as the canvas reads it:
+    /// for every shape but a path and for the background, as a CSS
+    /// `linear-gradient` of its box, pointing up at 0 and turning clockwise,
+    /// from the perpendicular through one corner of the box to the one
+    /// through the opposite corner (`element-style.ts`, `fillPaint`); for a
+    /// path, as an SVG `linearGradient` of `objectBoundingBox` units, from
+    /// the left edge to the right one of the unit square of the box its
+    /// geometry spans, turned clockwise about the square's centre and then
+    /// stretched with the square to the box (`ElementLayer.svelte`):
+    /// `start` and `end` are where that stretched gradient's offsets 0 and
+    /// 1000 lie on the page, where its offsets change square to the line
+    /// between them. Either way it carries on past its ends with its end
+    /// colours ([`Spread::Pad`]).
     Axial {
         /// Where offset 0 lies.
         start: Point,
         /// Where offset 1000 lies.
         end: Point,
-        /// Its stops, in the SVG's order.
+        /// Its stops, in the document's or the SVG's order.
         stops: Vec<Stop>,
         /// How it carries on past its ends.
         spread: Spread,
     },
-    /// A radial gradient on the page: a placed SVG's `radialGradient` (story
-    /// E4-07), with every transform applied, so laid out in no box. Offset
-    /// 1000 lies on the ellipse `centre + radius_x cos t + radius_y sin t`,
-    /// a circle when the two radii are square to each other and as long, and
-    /// offset 0 at `focus`, as SVG's `fx` and `fy` give it: the gradient is
-    /// the circle of radius 1 about the origin, with its focal point, mapped
-    /// to the page by `x' = radius_x.x x + radius_y.x y + centre.x` and
+    /// A radial gradient on the page: the document's `radial` paint as the
+    /// canvas lays it out (story E4-06), or a placed SVG's `radialGradient`
+    /// with every transform applied (story E4-07). Offset 1000 lies on the
+    /// ellipse `centre + radius_x cos t + radius_y sin t`, a circle when the
+    /// two radii are square to each other and as long, and offset 0 at
+    /// `focus`, as SVG's `fx` and `fy` give it: the gradient is the circle
+    /// of radius 1 about the origin, with its focal point, mapped to the page
+    /// by `x' = radius_x.x x + radius_y.x y + centre.x` and
     /// `y' = radius_x.y x + radius_y.y y + centre.y`.
+    ///
+    /// The document's radial gradient runs from the centre of its box, which
+    /// is its focus: for every shape but a path and for the background, to
+    /// the box's farthest corner, a circle, as CSS's
+    /// `radial-gradient(circle)` that the canvas paints; for a path, to the
+    /// ellipse inscribed in the box its geometry spans, SVG's default
+    /// `radialGradient`, as the projection's drawings print it (the canvas
+    /// draws a path's radial gradient as a linear one). It carries on past
+    /// its outer circle with its last colour ([`Spread::Pad`]).
     #[serde(rename_all = "camelCase")]
     Elliptical {
         /// The centre of the outer circle.
@@ -636,22 +655,56 @@ pub enum Paint {
         radius_y: Point,
         /// Where offset 0 lies.
         focus: Point,
-        /// Its stops, in the SVG's order.
+        /// Its stops, in the document's or the SVG's order.
         stops: Vec<Stop>,
         /// How it carries on past its outer circle.
         spread: Spread,
     },
-    /// A repeated tile.
+    /// The document's `pattern` paint: a tile repeated across and down, as
+    /// the canvas lays it out in the box (story E4-06).
     Pattern {
-        /// The tile.
+        /// The tile's kind, as the document names it.
         pattern: Pattern,
         /// The colour of the tile's marks.
         foreground: Colour,
         /// The colour under them.
         background: Colour,
-        /// The tile's size in permille of the default size.
-        scale: u64,
+        /// The tile, laid out on the page.
+        tile: Tile,
     },
+}
+
+/// One tile of a [`Paint::Pattern`], laid out on the page: the area the paint
+/// covers is tiled with it, across and down, every [`size`](Self::size)
+/// from [`origin`](Self::origin) in every direction. The background colour
+/// fills the whole area, and the foreground fills the [`marks`](Self::marks)
+/// of every tile over it, each tile clipped to itself, as an SVG `pattern`
+/// or a PDF tiling pattern clips its cell.
+///
+/// The marks are one tile of the canvas's CSS background (story E4-06).
+/// With `s` the document's `scale` in micrometres, from 500 to 20,000 as the
+/// canvas clamps it, and the box the paint was laid out in:
+///
+/// - **dots**: a tile `s` wide from the top-left corner of the box, with a
+///   dot at its centre, at least a CSS pixel (1/96 inch) and otherwise
+///   0.125 `s` in radius, which runs past a tile smaller than 0.53 mm and
+///   is clipped to it, as on the canvas;
+/// - **diagonal**: a tile 0.6 √2 `s` wide from the bottom-left corner of the
+///   box, with stripes from top left to bottom right, 0.2 `s` wide every 0.6
+///   `s` across: one along the tile's diagonal, below it, and one across its
+///   top-right corner;
+/// - **grid**: a tile `s` wide from the bottom-left corner of the box, with
+///   lines 0.1 `s` wide along its top and down its right side.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tile {
+    /// Where the top-left corner of one tile lies.
+    pub origin: Point,
+    /// The side of the square tile.
+    pub size: f64,
+    /// What the foreground fills in one tile, nonzero, as closed subpaths in
+    /// micrometres from the tile's top-left corner. They do not overlap, and
+    /// they may run past the tile, which clips them.
+    pub marks: Vec<PathCommand>,
 }
 
 /// How a gradient carries on past its ends: SVG's `spreadMethod`.
@@ -669,7 +722,10 @@ pub enum Spread {
 /// A gradient stop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Stop {
-    /// Where it lies along the gradient, in permille.
+    /// Where it lies along the gradient, in permille: never less than the
+    /// offset of a stop before it, as CSS and SVG move a stop that lies
+    /// before an earlier one onto it. Two stops at one offset make a hard
+    /// edge, the earlier colour before it and the later one after.
     pub offset: u16,
     /// Its colour; transparency comes from the colour's alpha.
     pub colour: Colour,

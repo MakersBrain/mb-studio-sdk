@@ -1,8 +1,8 @@
 {
   "format": "makersbrain.studio",
   "version": 6,
-  "id": "fixture-shape-sampler-solid",
-  "title": "Shape sampler, solid paints",
+  "id": "fixture-shape-sampler-canvas",
+  "title": "Shape sampler: every kind, paint and outline",
   "createdAt": "2026-12-28T12:00:00Z",
   "modifiedAt": "2026-12-28T12:00:00Z",
   "pages": [
@@ -1000,6 +1000,1890 @@
             "y": 155000,
             "width": 20000,
             "height": 15000
+          }
+        }
+      ]
+    },
+    {
+      "id": "paints",
+      "name": "Gradients, patterns and dashes",
+      "size": {
+        "width": 205000,
+        "height": 205000
+      },
+      "elements": [
+        {
+          "id": "linear-up",
+          "type": "rectangle",
+          "name": "Linear gradient at 0: from the bottom up",
+          "transform": {
+            "x": 5000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-right",
+          "type": "rectangle",
+          "name": "Linear gradient at 90: left to right",
+          "transform": {
+            "x": 30000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-45-wide",
+          "type": "rectangle",
+          "name": "Linear gradient at 45 in a wide box: corner to corner",
+          "transform": {
+            "x": 55000,
+            "y": 5000,
+            "width": 20000,
+            "height": 10000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 45000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-210-three-stops",
+          "type": "rectangle",
+          "name": "Linear gradient at 210, three stops",
+          "transform": {
+            "x": 80000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 210000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 500,
+                "color": "#F4E9DF"
+              },
+              {
+                "offset": 1000,
+                "color": "#2E5E4E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-hard-stop",
+          "type": "rectangle",
+          "name": "Linear gradient with a hard stop at its middle",
+          "transform": {
+            "x": 105000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#000000"
+              },
+              {
+                "offset": 500,
+                "color": "#000000"
+              },
+              {
+                "offset": 500,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#B87333"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-transparent",
+          "type": "rectangle",
+          "name": "Linear gradient to a transparent stop",
+          "transform": {
+            "x": 130000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#2E5E4E00"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-rotated",
+          "type": "rectangle",
+          "name": "Linear gradient at 90 in a box turned 30 degrees",
+          "transform": {
+            "x": 155000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000,
+            "rotation": 30000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-rounded-outline",
+          "type": "rectangle",
+          "name": "Linear gradient in a rounded rectangle with an outline",
+          "transform": {
+            "x": 180000,
+            "y": 5000,
+            "width": 20000,
+            "height": 15000
+          },
+          "cornerRadius": 3000,
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#F4E9DF"
+              }
+            ]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "radial-rectangle",
+          "type": "rectangle",
+          "name": "Radial gradient: a circle to the farthest corner",
+          "transform": {
+            "x": 5000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "radial",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "radial-ellipse",
+          "type": "ellipse",
+          "name": "Radial gradient in an ellipse with an outline",
+          "transform": {
+            "x": 30000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "radial",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#F4E9DF"
+              }
+            ]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 600
+          }
+        },
+        {
+          "id": "radial-transparent",
+          "type": "ellipse",
+          "name": "Radial gradient to a transparent stop",
+          "transform": {
+            "x": 55000,
+            "y": 30000,
+            "width": 15000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "radial",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#B8733300"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-triangle",
+          "type": "triangle",
+          "name": "Triangle, linear gradient at 90",
+          "transform": {
+            "x": 80000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "radial-polygon",
+          "type": "polygon",
+          "name": "Hexagon, radial gradient",
+          "transform": {
+            "x": 105000,
+            "y": 30000,
+            "width": 15000,
+            "height": 15000
+          },
+          "sides": 6,
+          "fill": {
+            "type": "radial",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 500,
+                "color": "#F4E9DF"
+              },
+              {
+                "offset": 1000,
+                "color": "#2E5E4E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-star",
+          "type": "star",
+          "name": "Star, linear gradient at 45",
+          "transform": {
+            "x": 130000,
+            "y": 30000,
+            "width": 15000,
+            "height": 15000
+          },
+          "points": 5,
+          "fill": {
+            "type": "linear",
+            "angle": 45000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#F4E9DF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "radial-wide",
+          "type": "rectangle",
+          "name": "Radial gradient in a wide box",
+          "transform": {
+            "x": 155000,
+            "y": 30000,
+            "width": 20000,
+            "height": 8000
+          },
+          "fill": {
+            "type": "radial",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 500,
+                "color": "#F4E9DF"
+              },
+              {
+                "offset": 1000,
+                "color": "#2E5E4E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "linear-ellipse",
+          "type": "ellipse",
+          "name": "Ellipse, linear gradient at 135",
+          "transform": {
+            "x": 180000,
+            "y": 30000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 135000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-linear-0",
+          "type": "path",
+          "name": "Path, linear gradient at 0: left to right",
+          "transform": {
+            "x": 5000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.25,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0.2
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.1,
+                0.9
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "linear",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-linear-45-wide",
+          "type": "path",
+          "name": "Path in a wide box, linear gradient at 45, turned in its unit square",
+          "transform": {
+            "x": 30000,
+            "y": 55000,
+            "width": 20000,
+            "height": 10000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "linear",
+            "angle": 45000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-linear-90",
+          "type": "path",
+          "name": "Path, linear gradient at 90: top to bottom",
+          "transform": {
+            "x": 55000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.25,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0.2
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.1,
+                0.9
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#F4E9DF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-radial",
+          "type": "path",
+          "name": "Path, radial gradient: the ellipse inscribed in its box",
+          "transform": {
+            "x": 80000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "radial",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 500,
+                "color": "#F4E9DF"
+              },
+              {
+                "offset": 1000,
+                "color": "#2E5E4E"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-inset",
+          "type": "path",
+          "name": "Path spanning the middle of its box: its gradient spans the path",
+          "transform": {
+            "x": 105000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0.25,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.75,
+                0.25
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.75,
+                0.75
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.25,
+                0.75
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "linear",
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#2E5E4E"
+              },
+              {
+                "offset": 1000,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-curve",
+          "type": "path",
+          "name": "Curve whose control points lie past it: its gradient spans the curve",
+          "transform": {
+            "x": 130000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0,
+                0,
+                1,
+                0,
+                1,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                1,
+                1,
+                0,
+                1,
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#F4E9DF"
+              }
+            ]
+          }
+        },
+        {
+          "id": "path-gradient-outline",
+          "type": "path",
+          "name": "Open path, linear gradient outline",
+          "transform": {
+            "x": 155000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.8
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.25,
+                0,
+                0.5,
+                0,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.5,
+                1,
+                0.75,
+                1,
+                1,
+                0.2
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#2E5E4E"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B87333"
+                }
+              ]
+            },
+            "width": 1500,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "path-pattern",
+          "type": "path",
+          "name": "Path, diagonal pattern",
+          "transform": {
+            "x": 180000,
+            "y": 55000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.5
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.25,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0.2
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.8,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.1,
+                0.9
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "fill": {
+            "type": "pattern",
+            "pattern": "diagonal",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "outline-linear-rectangle",
+          "type": "rectangle",
+          "name": "Rectangle, linear gradient outline 2 mm wide",
+          "transform": {
+            "x": 5000,
+            "y": 80000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "angle": 90000,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#2E5E4E"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B87333"
+                }
+              ]
+            },
+            "width": 2000
+          }
+        },
+        {
+          "id": "outline-radial-ellipse",
+          "type": "ellipse",
+          "name": "Ellipse, radial gradient outline over a fill",
+          "transform": {
+            "x": 30000,
+            "y": 80000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "radial",
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#B87333"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#2E5E4E"
+                }
+              ]
+            },
+            "width": 2000
+          }
+        },
+        {
+          "id": "outline-linear-triangle",
+          "type": "triangle",
+          "name": "Triangle, linear gradient outline, round joins",
+          "transform": {
+            "x": 55000,
+            "y": 80000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#2E5E4E"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B87333"
+                }
+              ]
+            },
+            "width": 1500,
+            "join": "round"
+          }
+        },
+        {
+          "id": "outline-linear-star",
+          "type": "star",
+          "name": "Star, linear gradient outline",
+          "transform": {
+            "x": 80000,
+            "y": 80000,
+            "width": 15000,
+            "height": 15000
+          },
+          "points": 5,
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "angle": 90000,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#2E5E4E"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B87333"
+                }
+              ]
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "outline-linear-line",
+          "type": "line",
+          "name": "Line, linear gradient at 90 along it, round caps",
+          "transform": {
+            "x": 105000,
+            "y": 87499,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "angle": 90000,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#2E5E4E"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B87333"
+                }
+              ]
+            },
+            "width": 2000,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "outline-linear-dashed",
+          "type": "rectangle",
+          "name": "Rectangle, dashed linear gradient outline",
+          "transform": {
+            "x": 130000,
+            "y": 80000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "angle": 90000,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#2E5E4E"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B87333"
+                }
+              ]
+            },
+            "width": 1500,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "outline-pattern",
+          "type": "rectangle",
+          "name": "Rectangle, grid pattern outline 3 mm wide",
+          "transform": {
+            "x": 155000,
+            "y": 80000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "pattern",
+              "pattern": "grid",
+              "foreground": "#000000",
+              "background": "#F4E9DF",
+              "scale": 1000
+            },
+            "width": 3000
+          }
+        },
+        {
+          "id": "outline-transparent",
+          "type": "ellipse",
+          "name": "Ellipse, gradient outline to a transparent stop",
+          "transform": {
+            "x": 180000,
+            "y": 80000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "linear",
+              "angle": 90000,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#B87333"
+                },
+                {
+                  "offset": 1000,
+                  "color": "#B8733300"
+                }
+              ]
+            },
+            "width": 2000
+          }
+        },
+        {
+          "id": "dots-1mm",
+          "type": "rectangle",
+          "name": "Dots, 1 mm: each dot a CSS pixel in radius",
+          "transform": {
+            "x": 5000,
+            "y": 105000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF"
+          }
+        },
+        {
+          "id": "dots-2mm",
+          "type": "rectangle",
+          "name": "Dots, 2 mm, the editor's default",
+          "transform": {
+            "x": 30000,
+            "y": 105000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "dots-5mm",
+          "type": "rectangle",
+          "name": "Dots, 5 mm: each dot 0.125 of the tile in radius",
+          "transform": {
+            "x": 55000,
+            "y": 105000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#B87333",
+            "background": "#F4E9DF",
+            "scale": 5000
+          }
+        },
+        {
+          "id": "diagonal-1mm",
+          "type": "rectangle",
+          "name": "Diagonal, 1 mm",
+          "transform": {
+            "x": 80000,
+            "y": 105000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "diagonal",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 1000
+          }
+        },
+        {
+          "id": "diagonal-3mm-wide",
+          "type": "rectangle",
+          "name": "Diagonal, 3 mm, from the bottom-left corner of a wide box",
+          "transform": {
+            "x": 105000,
+            "y": 105000,
+            "width": 20000,
+            "height": 10000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "diagonal",
+            "foreground": "#B87333",
+            "background": "#F4E9DF",
+            "scale": 3000
+          }
+        },
+        {
+          "id": "grid-2mm",
+          "type": "rectangle",
+          "name": "Grid, 2 mm",
+          "transform": {
+            "x": 130000,
+            "y": 105000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "grid",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "grid-3mm-from-bottom",
+          "type": "rectangle",
+          "name": "Grid, 3 mm, counted from the bottom edge of a 14 mm box",
+          "transform": {
+            "x": 155000,
+            "y": 105000,
+            "width": 20000,
+            "height": 14000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "grid",
+            "foreground": "#B87333",
+            "background": "#F4E9DF",
+            "scale": 3000
+          }
+        },
+        {
+          "id": "dots-past-tile",
+          "type": "rectangle",
+          "name": "Dots at 0.2 mm, drawn at 0.5 mm, each dot past its tile",
+          "transform": {
+            "x": 180000,
+            "y": 105000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 200
+          }
+        },
+        {
+          "id": "dots-ellipse",
+          "type": "ellipse",
+          "name": "Ellipse, dots 1.5 mm, with an outline",
+          "transform": {
+            "x": 5000,
+            "y": 130000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 1500
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 600
+          }
+        },
+        {
+          "id": "diagonal-triangle",
+          "type": "triangle",
+          "name": "Triangle, diagonal 2 mm",
+          "transform": {
+            "x": 30000,
+            "y": 130000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "diagonal",
+            "foreground": "#B87333",
+            "background": "#F4E9DF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "grid-polygon",
+          "type": "polygon",
+          "name": "Hexagon, grid 2 mm",
+          "transform": {
+            "x": 55000,
+            "y": 130000,
+            "width": 15000,
+            "height": 15000
+          },
+          "sides": 6,
+          "fill": {
+            "type": "pattern",
+            "pattern": "grid",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "dots-star",
+          "type": "star",
+          "name": "Star, dots 2 mm",
+          "transform": {
+            "x": 80000,
+            "y": 130000,
+            "width": 15000,
+            "height": 15000
+          },
+          "points": 5,
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#B87333",
+            "background": "#F4E9DF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "diagonal-rotated",
+          "type": "rectangle",
+          "name": "Diagonal 2 mm in a box turned 30 degrees",
+          "transform": {
+            "x": 105000,
+            "y": 130000,
+            "width": 20000,
+            "height": 15000,
+            "rotation": 30000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "diagonal",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "grid-translucent",
+          "type": "rectangle",
+          "name": "Grid 2 mm, translucent lines on a transparent background",
+          "transform": {
+            "x": 130000,
+            "y": 130000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "grid",
+            "foreground": "#2E5E4E80",
+            "background": "#FFFFFF00",
+            "scale": 2000
+          }
+        },
+        {
+          "id": "grid-past-20mm",
+          "type": "rectangle",
+          "name": "Grid at 30 mm, drawn at 20 mm",
+          "transform": {
+            "x": 155000,
+            "y": 130000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "grid",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 30000
+          }
+        },
+        {
+          "id": "dots-rounded",
+          "type": "rectangle",
+          "name": "Rounded rectangle, dots 3 mm, with an outline",
+          "transform": {
+            "x": 180000,
+            "y": 130000,
+            "width": 20000,
+            "height": 15000
+          },
+          "cornerRadius": 4000,
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#B87333",
+            "background": "#F4E9DF",
+            "scale": 3000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000
+          }
+        },
+        {
+          "id": "dashed-rectangle",
+          "type": "rectangle",
+          "name": "Rectangle, dashed outline",
+          "transform": {
+            "x": 5000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dotted-rectangle-round",
+          "type": "rectangle",
+          "name": "Rectangle, dotted outline with round caps",
+          "transform": {
+            "x": 30000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dotted",
+            "cap": "round"
+          }
+        },
+        {
+          "id": "dashed-ellipse",
+          "type": "ellipse",
+          "name": "Ellipse, dashed outline from its rightmost point",
+          "transform": {
+            "x": 55000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "solid",
+            "color": "#F4E9DF"
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dotted-ellipse",
+          "type": "ellipse",
+          "name": "Ellipse, dotted outline",
+          "transform": {
+            "x": 80000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800,
+            "dash": "dotted"
+          }
+        },
+        {
+          "id": "dashed-triangle-round",
+          "type": "triangle",
+          "name": "Triangle, dashed outline, round caps and joins",
+          "transform": {
+            "x": 105000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed",
+            "cap": "round",
+            "join": "round"
+          }
+        },
+        {
+          "id": "dotted-star-round",
+          "type": "star",
+          "name": "Star, dotted outline with round caps",
+          "transform": {
+            "x": 130000,
+            "y": 155000,
+            "width": 15000,
+            "height": 15000
+          },
+          "points": 5,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 600,
+            "dash": "dotted",
+            "cap": "round"
+          }
+        },
+        {
+          "id": "dashed-path",
+          "type": "path",
+          "name": "Open path, dashed outline",
+          "transform": {
+            "x": 155000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0.8
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.25,
+                0,
+                0.5,
+                0,
+                0.5,
+                0.5
+              ]
+            },
+            {
+              "kind": "C",
+              "values": [
+                0.5,
+                1,
+                0.75,
+                1,
+                1,
+                0.2
+              ]
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dashed-wide",
+          "type": "rectangle",
+          "name": "Outline 2.5 mm wide: its dashes still 3 mm on and 2 mm off",
+          "transform": {
+            "x": 180000,
+            "y": 155000,
+            "width": 20000,
+            "height": 15000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#2E5E4E"
+            },
+            "width": 2500,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dashed-line",
+          "type": "line",
+          "name": "Line, dashed",
+          "transform": {
+            "x": 5000,
+            "y": 187499,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dotted-line-round",
+          "type": "line",
+          "name": "Line, dotted with round caps: round dots",
+          "transform": {
+            "x": 30000,
+            "y": 187499,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dotted",
+            "cap": "round"
+          }
+        },
+        {
+          "id": "dashed-line-square",
+          "type": "line",
+          "name": "Line, dashed with square caps",
+          "transform": {
+            "x": 55000,
+            "y": 187499,
+            "width": 20000,
+            "height": 2
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed",
+            "cap": "square"
+          }
+        },
+        {
+          "id": "dotted-polygon",
+          "type": "polygon",
+          "name": "Hexagon, dotted outline",
+          "transform": {
+            "x": 80000,
+            "y": 180000,
+            "width": 15000,
+            "height": 15000
+          },
+          "sides": 6,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dotted"
+          }
+        },
+        {
+          "id": "dotted-path-two-squares",
+          "type": "path",
+          "name": "Path of two squares, dotted: each starts its dots again",
+          "transform": {
+            "x": 105000,
+            "y": 180000,
+            "width": 20000,
+            "height": 15000
+          },
+          "commands": [
+            {
+              "kind": "M",
+              "values": [
+                0,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.45,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.45,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0,
+                1
+              ]
+            },
+            {
+              "kind": "Z"
+            },
+            {
+              "kind": "M",
+              "values": [
+                0.55,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                0
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                1,
+                1
+              ]
+            },
+            {
+              "kind": "L",
+              "values": [
+                0.55,
+                1
+              ]
+            },
+            {
+              "kind": "Z"
+            }
+          ],
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 800,
+            "dash": "dotted"
+          }
+        },
+        {
+          "id": "dashed-rounded",
+          "type": "rectangle",
+          "name": "Rounded rectangle, dashed from the end of its top-left corner",
+          "transform": {
+            "x": 130000,
+            "y": 180000,
+            "width": 20000,
+            "height": 15000
+          },
+          "cornerRadius": 3000,
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dashed-gradient-fill",
+          "type": "rectangle",
+          "name": "Linear gradient fill under a dashed outline",
+          "transform": {
+            "x": 155000,
+            "y": 180000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "linear",
+            "angle": 90000,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#B87333"
+              },
+              {
+                "offset": 1000,
+                "color": "#F4E9DF"
+              }
+            ]
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dashed"
+          }
+        },
+        {
+          "id": "dotted-pattern-fill",
+          "type": "ellipse",
+          "name": "Dots fill under a dotted outline",
+          "transform": {
+            "x": 180000,
+            "y": 180000,
+            "width": 20000,
+            "height": 15000
+          },
+          "fill": {
+            "type": "pattern",
+            "pattern": "dots",
+            "foreground": "#2E5E4E",
+            "background": "#FFFFFF",
+            "scale": 2000
+          },
+          "stroke": {
+            "paint": {
+              "type": "solid",
+              "color": "#000000"
+            },
+            "width": 1000,
+            "dash": "dotted",
+            "cap": "round"
           }
         }
       ]
