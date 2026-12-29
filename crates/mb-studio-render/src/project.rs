@@ -161,7 +161,8 @@ pub enum ProjectErrorCode {
     /// The profile has no `dpi`, and [`ProjectOptions::dpi`] gives none.
     NoDpi,
     /// v5 cannot draw the element, or the page's background, yet (see the
-    /// module documentation).
+    /// module documentation): the engine's `render.unsupported` (story
+    /// E3-21).
     Unsupported,
     /// A swatch, story, font or resource reference names nothing, which
     /// [`validate`](crate::model::validate) refuses.

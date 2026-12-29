@@ -798,3 +798,21 @@ These changes make the first release, 0.1.0.
   is 3,453,274 bytes raw and 975,781 brotli, from 3,452,719 and 975,544 on
   main (`npm run build` with the build stamp `unknown`, before and after).
   The PDF module keeps its bytes.
+- A valid v6 document that the v5 code cannot draw yet is refused with the
+  new code `render.unsupported` (story E3-21), "This design is valid, but
+  part of it cannot be previewed or printed until a later update draws
+  it.", where it was `document.invalid`, "The label document is invalid.",
+  which reads as if the file were broken: a stroke or a page background
+  that is not a solid paint, a text frame with an inset, justified text, or
+  a paragraph whose alignment or line height differs from its story's
+  defaults. `details.field` is the element, such as `/pages/0/elements/3`,
+  or the page's background, `/pages/0/background`. `renderPage`, `measure`,
+  `exportDocument`, `renderMonoPageV6` and `projectForPrint` give it alike
+  (`tests/engine_v6.rs`, one case of each kind). A reference to nothing
+  stays `document.invalid`, and the projection's own code
+  (`project.unsupported`) does not change. `fixtures/engine-errors.json`
+  lists 52 codes, `render.unsupported` at index 51 after
+  `export.unsupported`, with a case of `renderPage` on justified text;
+  E4-14 adds E4-09's `layout.*` codes after it. When mb-studio re-pins past
+  this change, it adds `render.unsupported` to `STUDIO_ERROR_CODES`, at
+  index 51, and its previews show the message.
