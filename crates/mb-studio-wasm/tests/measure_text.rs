@@ -23,7 +23,8 @@
 //!   cache. Its clusters come beside the JSON as six numbers each (decision
 //!   23 of the E4 stories), equal to the objects of
 //!   `fixtures/engine-text.json`, its lengths read as `f32`.
-//! - `retainResources` drops a face with its resource.
+//! - `retainResources` drops a face with its resource, from the engine and
+//!   from its font collection.
 //! - A record fills the story as `materialize` fills it, derived columns
 //!   included, and the result holds the story laid out.
 //! - The request's checks: the errors of `fixtures/engine-errors.json` are
@@ -43,7 +44,9 @@ use mb_studio_render::layout::{FontSources, FrameContext, TextEngine, TextFrame,
 use mb_studio_render::model::{Container, DocumentLimits, Element, StudioDocument, validate};
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use mb_studio_render::template::{self, Options};
-use mb_studio_wasm::{ErrorCode, StudioError, TABLE_CLUSTER_STRIDE, measure_text};
+use mb_studio_wasm::{
+    ErrorCode, StudioError, TABLE_CLUSTER_STRIDE, measure_text, text_engine_faces,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -877,9 +880,10 @@ fn a_null_member_is_refused() {
     }
 }
 
-/// `retainResources` drops the engine's face with its resource: the frame
-/// is then `resource.missing`, and lays out as before once the face is put
-/// back; a face kept stays.
+/// `retainResources` drops the engine's face with its resource, and makes
+/// the engine's font collection anew without it: the frame is then
+/// `resource.missing`, and lays out as before once the face is put back; a
+/// face kept stays.
 #[test]
 fn a_face_goes_with_its_resource() {
     let book = put_face("f400", "dejavu-sans-400.ttf");
@@ -897,14 +901,25 @@ fn a_face_goes_with_its_resource() {
     };
     let first = measure(&request(&book));
     let bold_first = measure(&request(&bold));
+    // (faces, the font collection's families)
+    assert_eq!(text_engine_faces(), (2, 2));
     let keep = json!([bold["source"]["resource"]]).to_string();
     mb_studio_wasm::retain_resources(&keep).unwrap();
+    assert_eq!(text_engine_faces(), (1, 1));
     let error = refusal(&request(&book));
     assert_eq!(error.code(), ErrorCode::ResourceMissing);
     assert_eq!(field(&error), Some("/fonts/0/source/resource"));
     assert_eq!(measure(&request(&bold)), bold_first);
+    assert_eq!(text_engine_faces(), (1, 1));
     put_face("f400", "dejavu-sans-400.ttf");
     assert_eq!(measure(&request(&book)), first);
+    assert_eq!(text_engine_faces(), (2, 2));
+    // Keeping both drops nothing.
+    let keep = json!([book["source"]["resource"], bold["source"]["resource"]]).to_string();
+    mb_studio_wasm::retain_resources(&keep).unwrap();
+    assert_eq!(text_engine_faces(), (2, 2));
+    mb_studio_wasm::retain_resources("[]").unwrap();
+    assert_eq!(text_engine_faces(), (0, 0));
 }
 
 /// Checks the editor's table of `metrics`, the result for a story of

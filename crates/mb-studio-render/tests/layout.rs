@@ -1607,9 +1607,9 @@ fn errors_name_their_code_font_and_run() {
 }
 
 /// `retain_faces` drops the faces of the resources it does not keep, and
-/// what the engine refused of them; the faces it keeps lay out as before in
-/// the new font collection, and a dropped face is read again, laying out as
-/// it did.
+/// what the engine refused of them, and makes the font collection anew with
+/// the faces it keeps alone; those lay out as before in the new collection,
+/// and a dropped face is read again, laying out as it did.
 #[test]
 fn a_face_dropped_from_the_engine_is_read_again() {
     let fonts = Fonts::dejavu();
@@ -1629,13 +1629,16 @@ fn a_face_dropped_from_the_engine_is_read_again() {
     let book_first = lay_out(&mut engine, &fonts.request(&book, 30_000.0));
     let bold_first = lay_out(&mut engine, &fonts.request(&bold, 30_000.0));
     assert_eq!(engine.faces(), 2);
+    assert_eq!(engine.registered_families(), 2);
     let FontSource::Resource(kept) = &fonts.fonts[1].source else {
         panic!("a resource");
     };
     let kept = kept.as_str().to_owned();
     assert_eq!(engine.retain_faces(|sha256| sha256 == kept), 1);
     assert_eq!(engine.faces(), 1);
+    assert_eq!(engine.registered_families(), 1);
     assert_eq!(engine.retain_faces(|sha256| sha256 == kept), 0);
+    assert_eq!(engine.registered_families(), 1);
     engine.clear_cache();
     let paragraphs = |layout: &StoryLayout| -> Vec<ParagraphLayout> {
         layout
@@ -1649,6 +1652,8 @@ fn a_face_dropped_from_the_engine_is_read_again() {
     let book_again = lay_out(&mut engine, &fonts.request(&book, 30_000.0));
     assert_eq!(paragraphs(&book_again), paragraphs(&book_first));
     assert_eq!(engine.faces(), 2);
+    assert_eq!(engine.registered_families(), 2);
     assert_eq!(engine.retain_faces(|_| false), 2);
     assert_eq!(engine.faces(), 0);
+    assert_eq!(engine.registered_families(), 0);
 }

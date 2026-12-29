@@ -533,6 +533,18 @@ pub(crate) fn retain_faces() {
     });
 }
 
+/// How many faces the module's text engine holds, and how many families its
+/// font collection registers, one a face: what `retainResources` drops with
+/// the resources (story E4-14). For tests.
+#[doc(hidden)]
+#[must_use]
+pub fn text_engine_faces() -> (usize, usize) {
+    ENGINE.with(|engine| {
+        let mut engine = engine.borrow_mut();
+        (engine.faces(), engine.registered_families())
+    })
+}
+
 /// A part of the request read with the model types, which a part that
 /// passed its schema definition always is.
 fn typed<T: serde::de::DeserializeOwned>(value: Option<Value>) -> Result<T, StudioError> {

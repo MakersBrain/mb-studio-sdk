@@ -76,7 +76,7 @@ pub use imports::{DEFAULT_LAPOSTE_DPI, import_laposte, import_pdf};
 #[cfg(feature = "studio")]
 mod text;
 #[cfg(feature = "studio")]
-pub use text::{MeasuredText, TABLE_CLUSTER_STRIDE, measure_text};
+pub use text::{MeasuredText, TABLE_CLUSTER_STRIDE, measure_text, text_engine_faces};
 mod v6;
 pub use outputs::{DEFAULT_EXPORT_DPI, export_document, plan_sheet_v6_json, render_mono_page_v6};
 pub use v6::{
