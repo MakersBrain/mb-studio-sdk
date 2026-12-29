@@ -8,11 +8,18 @@
 //! - Each text frame of the converted goldens
 //!   (`tools/convert-v5/fixtures/expected`) gives what `layout_frame` gives
 //!   the frame of the document natively, the story filled with the
-//!   document's preview record, or `layout.bitmap_pending` for a story in
-//!   the bitmap face until story E4-11.
+//!   document's preview record: of their 40 text frames, the one in the
+//!   corpus's stand-in face, which the layout reads since story E4-12, gives
+//!   its lines, and the 39 in the bitmap face give `layout.bitmap_pending`
+//!   until story E4-11.
 //! - A character that the run's face lacks is a `missing` piece of its
-//!   own; a line that wraps at a soft hyphen gives the hyphen of its face on
-//!   the piece that ends there; a justified line gives its word spacing.
+//!   own, and a control character a `control` piece; a ligature across two
+//!   runs is one piece; a line that wraps at a soft hyphen gives the hyphen
+//!   of its face on the piece that ends there, its last; a justified line
+//!   gives its word spacing.
+//! - The editor's table (`table: true`) gives each kept line and its
+//!   clusters, and the paragraphs laid out and taken from the cache.
+//! - `retainResources` drops a face with its resource.
 //! - A record fills the story as `materialize` fills it, derived columns
 //!   included, and the result holds the story laid out.
 //! - The request's checks: the errors of `fixtures/engine-errors.json` are
@@ -263,8 +270,10 @@ fn golden(path: &str) -> (StudioDocument, Value) {
 
 /// Acceptance: each text frame of the converted goldens gives through the
 /// request what `layout_frame` gives the frame in its document, filled with
-/// the document's preview record, or `layout.bitmap_pending` at the bitmap
-/// face's source for a story in it, until story E4-11.
+/// the document's preview record: its lines, as the frame in the corpus's
+/// stand-in face does since story E4-12, or the same refusal at the same
+/// font's source, as `layout.bitmap_pending` for the frames in the bitmap
+/// face until story E4-11.
 #[test]
 fn every_golden_text_frame_gives_the_native_lines() {
     let mut frames = 0;
@@ -400,6 +409,7 @@ fn every_golden_text_frame_gives_the_native_lines() {
     }
     eprintln!("{frames} text frames: {outline} laid out, {refused_by:?} refused");
     assert!(frames > 30, "{frames} text frames");
+    assert!(outline > 0, "no golden text frame is laid out");
 }
 
 fn frame_value(overflow: &str, width: u64, height: u64) -> Value {
@@ -678,6 +688,290 @@ fn a_fixed_scale_shrinks_only_a_shrink_to_fit_frame() {
     assert!(plain.get("scale").is_none());
 }
 
+/// The `(start, end)` UTF-16 ranges of the pieces of line `line`, with
+/// whether each is `missing` and whether it is `control`.
+fn piece_kinds(metrics: &Value, line: usize) -> Vec<(u64, u64, bool, bool)> {
+    metrics["lines"][line]["pieces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|piece| {
+            (
+                piece["start"].as_u64().unwrap(),
+                piece["end"].as_u64().unwrap(),
+                piece.get("missing") == Some(&json!(true)),
+                piece.get("control") == Some(&json!(true)),
+            )
+        })
+        .collect()
+}
+
+/// A control character, such as a tab, which the scene draws as nothing
+/// (story E4-12), is a piece of its own marked `control`, never `missing`,
+/// so that the canvas draws nothing there either.
+#[test]
+fn a_control_character_is_a_piece_that_draws_nothing() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    for (text, control) in [("a\tb", "\t"), ("a\u{7}b", "\u{7}")] {
+        let request = json!({
+            "frame": frame_value("no-wrap", 80_000, 10_000),
+            "story": story_value(text, json!({}), Value::Null),
+            "fonts": [font],
+        });
+        let metrics = measure(&request);
+        check_pieces(text, &metrics);
+        assert_eq!(
+            piece_kinds(&metrics, 0),
+            [
+                (0, 1, false, false),
+                (1, 2, false, true),
+                (2, 3, false, false)
+            ],
+            "{control:?}"
+        );
+        let mut table = request.clone();
+        table["table"] = json!(true);
+        let clusters = measure(&table)["table"]["clusters"].clone();
+        // CONTROL (64), and not MISSING (32).
+        assert_eq!(
+            clusters[1]["flags"].as_u64().unwrap() & 96,
+            64,
+            "{control:?}"
+        );
+    }
+}
+
+/// A ligature whose clusters are of two runs is one piece, of the run of
+/// its first cluster, which holds its glyph: DejaVu Sans's "fi", its `i` in
+/// a run of another colour.
+#[test]
+fn a_ligature_across_two_runs_is_one_piece() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    let runs = json!([{ "text": "f" }, { "text": "i", "color": "#ff0000" }]);
+    let request = json!({
+        "frame": frame_value("no-wrap", 80_000, 10_000),
+        "story": story_value("fi", json!({}), runs),
+        "fonts": [font],
+        "table": true,
+    });
+    let metrics = measure(&request);
+    check_pieces("fi", &metrics);
+    let clusters = metrics["table"]["clusters"].as_array().unwrap();
+    assert_eq!(clusters.len(), 2, "{metrics}");
+    // LIGATURE_CONTINUATION (16): the face joins "fi" across the runs.
+    assert_eq!(clusters[1]["flags"].as_u64().unwrap() & 16, 16, "{metrics}");
+    let pieces = metrics["lines"][0]["pieces"].as_array().unwrap();
+    assert_eq!(pieces.len(), 1, "{metrics}");
+    assert_eq!(
+        (&pieces[0]["start"], &pieces[0]["end"], &pieces[0]["run"]),
+        (&json!(0), &json!(2), &json!(0))
+    );
+}
+
+/// A line that wraps at a soft hyphen and holds pieces of two runs carries
+/// the hyphen on its last piece only.
+#[test]
+fn the_hyphen_is_on_the_last_piece_of_its_line() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    let text = "pottery wheel\u{ad}thrown mugs";
+    let runs = json!([
+        { "text": "pottery " },
+        { "text": "wheel\u{ad}thrown mugs", "color": "#336699" },
+    ]);
+    let request = json!({
+        "frame": frame_value("word-wrap", 32_000, 30_000),
+        "story": story_value(text, json!({}), runs),
+        "fonts": [font],
+    });
+    let metrics = measure(&request);
+    check_pieces("two runs", &metrics);
+    let pieces = metrics["lines"][0]["pieces"].as_array().unwrap();
+    let found: Vec<(u64, u64, u64, Option<&str>)> = pieces
+        .iter()
+        .map(|piece| {
+            (
+                piece["start"].as_u64().unwrap(),
+                piece["end"].as_u64().unwrap(),
+                piece["run"].as_u64().unwrap(),
+                piece.get("hyphen").and_then(Value::as_str),
+            )
+        })
+        .collect();
+    assert_eq!(found, [(0, 8, 0, None), (8, 14, 1, Some("\u{2010}"))]);
+}
+
+/// A `null` record, locale, date, scale or table is refused as a request
+/// that is not `TextFrameRequest`, as `null` for a part is refused by its
+/// schema definition.
+#[test]
+fn a_null_member_is_refused() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    let base = json!({
+        "frame": frame_value("word-wrap", 40_000, 20_000),
+        "story": story_value("Mug", json!({}), Value::Null),
+        "fonts": [font],
+    });
+    for member in ["record", "locale", "currentDate", "scale", "table"] {
+        let mut request = base.clone();
+        request[member] = Value::Null;
+        assert_eq!(
+            refusal(&request).code(),
+            ErrorCode::RequestInvalidJson,
+            "{member}"
+        );
+    }
+    for member in ["derived", "path", "dpi"] {
+        let mut request = base.clone();
+        request[member] = Value::Null;
+        let error = refusal(&request);
+        assert_eq!(error.code(), ErrorCode::DocumentInvalid, "{member}");
+        assert_eq!(field(&error), Some(format!("/{member}").as_str()));
+    }
+}
+
+/// `retainResources` drops the engine's face with its resource: the frame
+/// is then `resource.missing`, and lays out as before once the face is put
+/// back; a face kept stays.
+#[test]
+fn a_face_goes_with_its_resource() {
+    let book = put_face("f400", "dejavu-sans-400.ttf");
+    let bold = put_face("f700", "dejavu-sans-700.ttf");
+    let request = |font: &Value| {
+        json!({
+            "frame": frame_value("word-wrap", 40_000, 20_000),
+            "story": story_value(
+                "Speckled stoneware mug",
+                json!({ "font": font["id"] }),
+                Value::Null,
+            ),
+            "fonts": [font],
+        })
+    };
+    let first = measure(&request(&book));
+    let bold_first = measure(&request(&bold));
+    let keep = json!([bold["source"]["resource"]]).to_string();
+    mb_studio_wasm::retain_resources(&keep).unwrap();
+    let error = refusal(&request(&book));
+    assert_eq!(error.code(), ErrorCode::ResourceMissing);
+    assert_eq!(field(&error), Some("/fonts/0/source/resource"));
+    assert_eq!(measure(&request(&bold)), bold_first);
+    put_face("f400", "dejavu-sans-400.ttf");
+    assert_eq!(measure(&request(&book)), first);
+}
+
+/// The editor's table (task 6): each kept line with its box, baseline, x,
+/// width and paragraph, as `lines` gives the same line; its clusters, left
+/// to right, tiling its text from its x; the flags of a space, a word's
+/// start, a soft wrap and a soft hyphen's hyphen; and the paragraphs laid
+/// out and taken from the cache.
+#[test]
+fn the_table_gives_each_kept_line_and_its_clusters() {
+    let font = put_face("f400", "dejavu-sans-400.ttf");
+    let text = "Speckled stoneware mug, wheel\u{ad}thrown and fired.\nMatte white glaze inside";
+    let mut request = json!({
+        "frame": frame_value("word-wrap", 30_000, 60_000),
+        "story": story_value(text, json!({ "align": "justify" }), Value::Null),
+        "fonts": [font],
+    });
+    let plain = measure(&request);
+    assert!(plain.get("table").is_none());
+    request["story"]["text"] = json!(text.replace("Matte", "Satin"));
+    request["table"] = json!(true);
+    let metrics = measure(&request);
+    let lines = metrics["lines"].as_array().unwrap();
+    let table = &metrics["table"];
+    let table_lines = table["lines"].as_array().unwrap();
+    assert_eq!(table_lines.len(), lines.len());
+    assert!(lines.len() > 3, "{metrics}");
+    let mut paragraphs = Vec::new();
+    for (index, (line, row)) in lines.iter().zip(table_lines).enumerate() {
+        for key in ["start", "end", "baseline", "width"] {
+            assert_eq!(line[key], row[key], "line {index} {key}");
+        }
+        let (top, height, baseline) = (
+            length(&row["top"]),
+            length(&row["height"]),
+            length(&row["baseline"]),
+        );
+        assert!(top < baseline && baseline <= top + height, "line {index}");
+        assert_eq!(
+            length(&row["x"]),
+            length(&line["pieces"][0]["x"]),
+            "line {index}"
+        );
+        paragraphs.push(row["paragraph"].as_u64().unwrap());
+        let clusters: Vec<&Value> = table["clusters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|cluster| cluster["line"] == index)
+            .collect();
+        let mut start = row["start"].as_u64().unwrap();
+        let mut x = length(&row["x"]);
+        for cluster in &clusters {
+            assert_eq!(cluster["start"].as_u64(), Some(start), "line {index}");
+            start = cluster["end"].as_u64().unwrap();
+            assert!((length(&cluster["x"]) - x).abs() < 0.01, "line {index}");
+            x = length(&cluster["x"]) + length(&cluster["advance"]);
+        }
+        assert_eq!(row["end"].as_u64(), Some(start), "line {index}");
+        let flags = |cluster: &Value| cluster["flags"].as_u64().unwrap();
+        let last = clusters.last().unwrap();
+        let wraps =
+            index + 1 < lines.len() && table_lines[index + 1]["paragraph"] == row["paragraph"];
+        // SOFT_WRAP (8) on a wrapped line's last cluster only.
+        assert_eq!(flags(last) & 8 == 8, wraps, "line {index}");
+        assert!(
+            clusters[..clusters.len() - 1]
+                .iter()
+                .all(|c| flags(c) & 8 == 0)
+        );
+        // A word starts (4) at a paragraph's first cluster.
+        if index == 0 || table_lines[index - 1]["paragraph"] != row["paragraph"] {
+            assert_eq!(flags(clusters[0]) & 4, 4, "line {index}");
+        }
+        for cluster in &clusters {
+            let character =
+                &text.encode_utf16().collect::<Vec<u16>>()[cluster["start"].as_u64().unwrap()
+                    as usize
+                    ..cluster["end"].as_u64().unwrap() as usize];
+            // SPACE (2) on a space, and on nothing else.
+            assert_eq!(flags(cluster) & 2 == 2, character == [32], "line {index}");
+        }
+    }
+    assert_eq!(paragraphs.first(), Some(&0));
+    assert_eq!(paragraphs.last(), Some(&1));
+    assert!(paragraphs.is_sorted());
+    // The soft hyphen a line wraps at holds the hyphen's width.
+    let shy = table["clusters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|cluster| cluster["start"] == 29)
+        .unwrap();
+    assert_eq!(shy["end"], 30);
+    assert_eq!(shy["flags"].as_u64().unwrap() & 8, 8, "{metrics}");
+    assert!(length(&shy["advance"]) > 500.0, "{metrics}");
+    // The first paragraph came from the cache, the changed one was laid out.
+    assert_eq!(
+        (&table["layouts"], &table["cached"]),
+        (&json!(1), &json!(1))
+    );
+    let again = measure(&request);
+    assert_eq!(
+        (&again["table"]["layouts"], &again["table"]["cached"]),
+        (&json!(0), &json!(2))
+    );
+    // A frame that drops lines gives only the lines it keeps.
+    request["frame"]["transform"]["height"] = json!(9_000);
+    let clipped = measure(&request);
+    assert_eq!(
+        clipped["table"]["lines"].as_array().unwrap().len(),
+        clipped["lines"].as_array().unwrap().len()
+    );
+    assert!(clipped["lines"].as_array().unwrap().len() < lines.len());
+}
+
 /// The faces of `fixtures/engine-text.json`, by the id its requests give
 /// each, with their files.
 const FACES: [(&str, &str); 4] = [
@@ -697,8 +991,12 @@ measureText returns for it natively, parsed: the 20 text frames of \
 crates/mb-studio-render/fixtures/layout/frames/document.json under their ids, whose lines are \
 the metrics of layouts.json there, then a character the face lacks, a soft hyphen in faces with \
 U+2010, with U+002D alone and with neither, a justified paragraph, a story filled with a record \
-and its derived columns, and a shrink-to-fit frame at a fixed scale. A result's lengths are the \
-layout's f32 micrometres, each written as the shortest decimal that reads back as it. \
+and its derived columns, a shrink-to-fit frame at a fixed scale, a tab, which is a control piece, a \
+ligature across two runs, and the editor's table (table: true) of a justified story of two \
+paragraphs, twice: its table's layouts and cached count the paragraphs the call laid out and \
+took from the engine's cache, so the first call lays both out and the second takes both from \
+the cache. A result's lengths are the layout's f32 micrometres, each written as the shortest \
+decimal that reads back as it. \
 crates/mb-studio-wasm/tests/measure_text.rs writes this file with UPDATE_ENGINE_TEXT=1.";
 
 /// The calls of `fixtures/engine-text.json`: a name and a request.
@@ -782,6 +1080,38 @@ fn text_calls(fonts: &BTreeMap<&str, Value>) -> Vec<(String, Value)> {
             "scale": 600,
         }),
     ));
+    calls.push((
+        "a tab".to_owned(),
+        json!({
+            "frame": frame_value("no-wrap", 80_000, 10_000),
+            "story": story_value("mug\tcup", json!({}), Value::Null),
+            "fonts": [face("f400")],
+        }),
+    ));
+    calls.push((
+        "a ligature across two runs".to_owned(),
+        json!({
+            "frame": frame_value("no-wrap", 80_000, 10_000),
+            "story": story_value(
+                "fine",
+                json!({}),
+                json!([{ "text": "f" }, { "text": "ine", "color": "#ff0000" }]),
+            ),
+            "fonts": [face("f400")],
+        }),
+    ));
+    let table = json!({
+        "frame": frame_value("word-wrap", 30_000, 60_000),
+        "story": story_value(
+            "Glazed porcelain bowl, wheel\u{ad}thrown and fired.\nFine celadon glaze inside",
+            json!({ "align": "justify" }),
+            Value::Null,
+        ),
+        "fonts": [face("f400")],
+        "table": true,
+    });
+    calls.push(("the editor's table".to_owned(), table.clone()));
+    calls.push(("the editor's table again, from the cache".to_owned(), table));
     calls
 }
 

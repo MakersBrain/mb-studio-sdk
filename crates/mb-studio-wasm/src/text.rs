@@ -16,11 +16,11 @@
 //! (`putResource`), never from the request.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use mb_studio_render::layout::{
-    self, FontSources, FrameContext, Hyphen, LayoutError, LayoutErrorCode, TextEngine, TextFrame,
-    TextLine, TextMetrics, TextPiece, TextRange,
+    self, FontSources, FrameContext, FrameLayout, Hyphen, LayoutError, LayoutErrorCode,
+    TableCluster, TableLine, TextEngine, TextFrame, TextLine, TextPiece, TextRange,
 };
 use mb_studio_render::model::{self, Element, Font, ModelError, Story};
 use mb_studio_render::template::{self as templates, DerivedColumn, MaterializeError};
@@ -41,8 +41,9 @@ thread_local! {
 }
 
 /// The members of a request: `TextFrameRequest`, with the fixed `scale` of
-/// the editor's fallback for a shrink-to-fit frame (story E4-10).
-const MEMBERS: [&str; 10] = [
+/// the editor's fallback for a shrink-to-fit frame (story E4-10) and the
+/// `table` option of the editor's table (task 6).
+const MEMBERS: [&str; 11] = [
     "frame",
     "story",
     "fonts",
@@ -53,6 +54,7 @@ const MEMBERS: [&str; 10] = [
     "locale",
     "currentDate",
     "scale",
+    "table",
 ];
 
 /// The members a request must have.
@@ -156,10 +158,13 @@ struct Filling {
     current_date: String,
     #[serde(default)]
     scale: Option<i64>,
+    #[serde(default)]
+    table: bool,
 }
 
-/// The result: mb-studio's `TextMetrics`, each line with its pieces, and
-/// the story laid out when the request has a record.
+/// The result: mb-studio's `TextMetrics`, each line with its pieces, the
+/// story laid out when the request has a record, and the editor's table
+/// when the request asks for it.
 #[derive(Serialize)]
 struct MetricsWire<'a> {
     lines: Vec<LineWire>,
@@ -169,6 +174,70 @@ struct MetricsWire<'a> {
     scale: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     story: Option<&'a Story>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    table: Option<TableWire>,
+}
+
+/// The editor's table (story E4-14 task 6): the kept lines, their clusters,
+/// and how many paragraphs the call laid out and took from the cache.
+#[derive(Serialize)]
+struct TableWire {
+    lines: Vec<TableLineWire>,
+    clusters: Vec<TableClusterWire>,
+    layouts: u64,
+    cached: u64,
+}
+
+#[derive(Serialize)]
+struct TableLineWire {
+    start: u32,
+    end: u32,
+    top: f32,
+    height: f32,
+    baseline: f32,
+    x: f32,
+    width: f32,
+    paragraph: usize,
+}
+
+#[derive(Serialize)]
+struct TableClusterWire {
+    start: u32,
+    end: u32,
+    line: usize,
+    x: f32,
+    advance: f32,
+    flags: u8,
+}
+
+impl TableLineWire {
+    fn of(line: &TableLine) -> Self {
+        let (start, end) = utf16(line.text);
+        Self {
+            start,
+            end,
+            top: line.top,
+            height: line.height,
+            baseline: line.baseline,
+            x: line.x,
+            width: line.width,
+            paragraph: line.paragraph,
+        }
+    }
+}
+
+impl TableClusterWire {
+    fn of(cluster: &TableCluster) -> Self {
+        let (start, end) = utf16(cluster.text);
+        Self {
+            start,
+            end,
+            line: cluster.line,
+            x: cluster.x,
+            advance: cluster.advance,
+            flags: cluster.flags.bits(),
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -194,6 +263,8 @@ struct PieceWire {
     hyphen: Option<&'static str>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     missing: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    control: bool,
 }
 
 impl LineWire {
@@ -225,6 +296,7 @@ impl PieceWire {
                 Hyphen::None => "",
             }),
             missing: piece.missing,
+            control: piece.control,
         }
     }
 }
@@ -353,31 +425,44 @@ pub fn measure_text_json(request_json: &str) -> Result<String, StudioError> {
     // A scale outside 1 to 1000, or outside what `u16` holds, is out of
     // range for a shrink-to-fit frame; any other frame ignores it.
     let scale = filling.scale.map(|scale| u16::try_from(scale).unwrap_or(0));
-    let metrics = lay_out(&frame_box, laid_out, &fonts, scale)
+    let (frame_layout, counters) = lay_out(&frame_box, laid_out, &fonts, scale)
         .map_err(|error| layout_failure(&error, laid_out, &fonts))?;
+    let metrics = frame_layout.metrics();
+    let table = filling.table.then(|| {
+        let table = frame_layout.table();
+        TableWire {
+            lines: table.lines.iter().map(TableLineWire::of).collect(),
+            clusters: table.clusters.iter().map(TableClusterWire::of).collect(),
+            layouts: counters.layouts,
+            cached: counters.hits,
+        }
+    });
     let wire = MetricsWire {
         lines: metrics.lines.iter().map(LineWire::of).collect(),
         height: metrics.height,
         overflows: metrics.overflows,
         scale: metrics.scale,
         story: filled.as_ref(),
+        table,
     };
     // The result's types always serialise: strings, numbers and booleans.
     serde_json::to_string(&wire).map_err(invalid_json)
 }
 
 /// `frame` laid out with `story` and `fonts` by the module's engine, the
-/// fonts' bytes read from the module's store.
+/// fonts' bytes read from the module's store, with how many paragraphs the
+/// layout laid out and took from the engine's cache.
 fn lay_out(
     frame: &TextFrame,
     story: &Story,
     fonts: &[Font],
     scale: Option<u16>,
-) -> Result<TextMetrics, LayoutError> {
+) -> Result<(FrameLayout, layout::LayoutCounters), LayoutError> {
     STORE.with(|store| {
         let store = store.borrow();
         ENGINE.with(|engine| {
             let mut engine = engine.borrow_mut();
+            let before = engine.counters();
             let mut context = FrameContext {
                 engine: &mut engine,
                 sources: FontSources {
@@ -386,9 +471,31 @@ fn lay_out(
                 },
                 scale,
             };
-            layout::layout_frame(frame, story, fonts, &mut context).map(|laid| laid.metrics())
+            let laid = layout::layout_frame(frame, story, fonts, &mut context)?;
+            let after = engine.counters();
+            Ok((
+                laid,
+                layout::LayoutCounters {
+                    layouts: after.layouts - before.layouts,
+                    hits: after.hits - before.hits,
+                },
+            ))
         })
     })
+}
+
+/// Drops from the module's engine each face whose resource the module's
+/// store no longer holds (`retainResources`, story E2-47): the engine's
+/// faces are copies of the store's bytes, outside its ceiling.
+pub(crate) fn retain_faces() {
+    STORE.with(|store| {
+        let store = store.borrow();
+        ENGINE.with(|engine| {
+            engine
+                .borrow_mut()
+                .retain_faces(|sha256| store.contains(sha256));
+        });
+    });
 }
 
 /// A part of the request read with the model types, which a part that
@@ -425,15 +532,16 @@ fn check_references(
             "/frame/story",
         ));
     }
+    let mut known = HashSet::with_capacity(fonts.len());
     for (index, font) in fonts.iter().enumerate() {
-        if fonts[..index].iter().any(|other| other.id == font.id) {
+        if !known.insert(font.id.as_str()) {
             return Err(document_invalid(
                 "a font is given twice",
                 format!("/fonts/{index}/id"),
             ));
         }
     }
-    let known = |id: &str| fonts.iter().any(|font| font.id.as_str() == id);
+    let known = |id: &str| known.contains(id);
     if !known(story.defaults.font.as_str()) {
         return Err(document_invalid(
             "the story names a font the request does not give",
