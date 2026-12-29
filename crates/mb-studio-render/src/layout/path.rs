@@ -31,10 +31,11 @@
 //!   [`overflows`](PathLayout::overflows); one whose middle lies at the end
 //!   is drawn. Chromium does not wrap text round a closed path, which SVG 2
 //!   allows, and neither does the layout. On a path without length, nothing
-//!   is drawn.
+//!   is drawn. The schema keeps the offset from 0 to 1000 permille, but a
+//!   negative letter spacing can move a character's middle before the
+//!   path's start: such a character is not drawn, as SVG hides it, the
+//!   characters after it are, and the layout does not overflow for it.
 //!
-//! The schema keeps the offset from 0 to 1000 permille, so no character
-//! starts before the path; SVG would hide one whose middle lay before it.
 //! Where on the page each character lands, and how it turns, is the
 //! scene's (`scene::build`).
 

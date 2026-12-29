@@ -236,17 +236,20 @@
 //! an SVG `textPath` whose `startOffset` is the frame's offset
 //! (`ui/canvas/ElementLayer.svelte`), and as SVG places the characters of a
 //! `textPath`: its story laid out on one line by
-//! [`layout_on_path`](crate::layout::layout_on_path), its line feeds as
-//! spaces and its alignment ignored, and each character, a cluster or a
-//! ligature's, placed from the offset, in permille of the path's length, so
-//! that the middle of its advance lies on the path and its baseline runs
-//! along the path's tangent there. Each glyph keeps its place in its
-//! character, along that baseline and square to it, and turns with it
-//! ([`Glyph::rotation`], whole millidegrees), so a run's glyphs each have an
-//! angle of their own. A character whose middle lies past the path's end
-//! is not drawn, nor is its text or the text after it in its run's
-//! [`text`](GlyphRun::text); the layout
-//! [`overflows`](crate::layout::PathLayout::overflows).
+//! [`layout_on_path`](crate::layout::layout_on_path), its line feeds,
+//! carriage returns, tabs and line and paragraph separators as spaces, as
+//! the glyph runs' [`text`](GlyphRun::text) holds them, and its alignment
+//! ignored, and each character, a cluster or a ligature's, placed from the
+//! offset, in permille of the path's length, so that the middle of its
+//! advance lies on the path and its baseline runs along the path's tangent
+//! there. Each glyph keeps its place in its character, along that baseline
+//! and square to it, and turns with it ([`Glyph::rotation`], whole
+//! millidegrees), so a run's glyphs each have an angle of their own. A
+//! character whose middle lies past the path's end is not drawn, nor is its
+//! text or the text after it in its run's [`text`](GlyphRun::text); the
+//! layout [`overflows`](crate::layout::PathLayout::overflows). One that a
+//! negative letter spacing moves before the path's start is not drawn
+//! either, but its text stays, and the characters after it are drawn.
 //!
 //! - **The path** is measured along its curves, every subpath one after the
 //!   other, a move adding nothing and a close the line back to its start,

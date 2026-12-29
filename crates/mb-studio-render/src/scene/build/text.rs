@@ -616,11 +616,13 @@ impl<'d> Builder<'d> {
         let slice = |from: u32, to: u32| text.get(start + from as usize..start + to as usize);
         let first = line.clusters.start;
         // Where each of the line's clusters lands, by its index from the
-        // line's first; `None` for a character past the path's end.
+        // line's first; `None` for a character it does not draw.
         let mut landed: Vec<Option<Landed>> = vec![None; (line.clusters.end - first) as usize];
-        // The text from the first character left out on: it draws nothing,
-        // and neither does the text after it, which comes after it along
-        // the path.
+        // The text from the first character past the path's end on: it
+        // draws nothing, and neither does the text after it, which comes
+        // after it along the path. A character before the path's start,
+        // which a negative letter spacing can move there, is not drawn
+        // either, but the characters after it are, and its text stays.
         let mut cut = line.text.end.byte;
         let mut drawn = Vec::new();
         for character in characters {
@@ -630,10 +632,12 @@ impl<'d> Builder<'d> {
                 path.at(character.middle())
             };
             let Some((point, angle)) = placed else {
-                for cluster in &layout.clusters
-                    [character.clusters.start as usize..character.clusters.end as usize]
-                {
-                    cut = cut.min(cluster.text.start.byte);
+                if character.past_end {
+                    for cluster in &layout.clusters
+                        [character.clusters.start as usize..character.clusters.end as usize]
+                    {
+                        cut = cut.min(cluster.text.start.byte);
+                    }
                 }
                 continue;
             };
