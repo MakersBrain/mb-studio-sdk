@@ -1065,6 +1065,60 @@ These changes make the first release, 0.1.0.
   3,496,167 bytes raw and 1,328,736 brotli (`npm run build` from git
   archives of main at 32fe1ef and of this change, with the build stamp
   `unknown`).
+- The scene sets a text frame with a `path` along the path element it
+  names (story E4-13), as mb-studio's canvas sets it, an SVG `textPath`
+  whose `startOffset` is the frame's offset. With `text-layout`,
+  `layout::layout_on_path` lays the story out on one line, its line feeds
+  laid out as spaces, as Chromium lays them out, and its alignment and
+  paragraph settings ignored, as the canvas gives the `textPath` no
+  `text-anchor`; it places each character, a cluster or a ligature's, its
+  letter spacing included, from the offset, in permille of the path's
+  length, so that the middle of its advance lies on the path, and the scene
+  turns each glyph to the path's tangent there, in whole millidegrees: the
+  new `scene::Glyph::rotation`, which the JSON form leaves out at 0 and
+  `GlyphOutlines` turns each glyph's outline by. The path is measured along
+  its curves, each subpath in turn, a move adding nothing and a close the
+  line back to its start, by an adaptive five-point Gauss-Legendre rule
+  (`scene/walk.rs`) that uses only operations IEEE 754 rounds exactly, and
+  libm's arctangent, so that a native and a WebAssembly scene agree;
+  `scene::path_length` gives a path element's length. A character whose
+  middle lies past the path's end, on an open or a closed path, is not
+  drawn, nor is its text or the text after it in its run, and
+  `PathLayout::overflows` is set: text does not wrap round a closed path,
+  as Chromium does not wrap it, and on a path without length nothing is
+  drawn. The path's rotation turns the text about the centre of the
+  path's box, and the path is drawn from the frame's origin when both lie
+  in the same zone, so that a zone's clone of the frame follows the clone
+  of the path; the frame's own rotation, box, inset, overflow and vertical
+  alignment play no part, and its group is not clipped, as on the canvas.
+  Runs keep their face, size, colour, letter spacing, italic and underline,
+  and spaces are kept, as mb-studio's SVG export draws them; an underlined
+  run is preceded by one `Shape` path of one quadrilateral per character,
+  as Chromium draws a `textPath`'s underline. A story with a run in the
+  bitmap face is set straight in its frame and clipped to its box, as v5
+  prints it (E1 decision T8): `layout.bitmap_pending` until stories E4-11
+  and E4-51. A path that names nothing, or no path element, is
+  `scene.reference`. `SceneErrorCode::TextPathPending`
+  (`scene.text_path_pending`) is removed; in a build without
+  `text-layout`, such a frame is `scene.text_pending`, as any text frame.
+  `fixtures/scene/text-path/` holds nine frames along nine paths and where
+  Chromium 156's `textPath` places each of their characters, measured in
+  micrometre user units by its `chromium.html` and written by
+  `scripts/generate_text_path_fixture.sh`; `tests/scene_text_path.rs` holds
+  each glyph within 1 µm and 0.01 degrees of Chromium's start and rotation
+  (at most 0.19 µm and 0.0008 degrees on these frames) and of the test's
+  own walk of the path. The corpus's one frame along a path, in the `text`
+  golden, is in the bitmap face, so its scene now reports
+  `layout.bitmap_pending` and is clipped to its box; no other scene
+  fixture, output, record or golden changes, and the projection prints
+  such text straight until story E4-17. Neither WebAssembly module
+  changes: both are byte for byte those of main at 816e8a3, the Studio
+  module, which does not call the scene, 3,456,594 bytes raw and 978,135
+  brotli, and the PDF module 3,496,167 bytes raw and 1,328,736 brotli
+  (`npm run build` from git archives of 816e8a3 and of this change, with
+  the build stamp `unknown`); main at 5019442, whose schema descriptions
+  grew, builds them at 3,459,042 and 978,636, and 3,496,167 and
+  1,328,333.
 
 ### Fixed
 
