@@ -267,7 +267,7 @@ enum Output {
 /// and validation for each page, with the `item` of its record where the
 /// request has records, and those of the v5 batch PDF, sheet PDF or PNG;
 /// for `svg`, those of the page's scene and of writing it instead
-/// ([`scene_error`], [`svg_error`]).
+/// (`scene_error`, `svg_error`).
 ///
 /// Each record is filled and its pages projected in turn, each label of a
 /// sheet is borrowed once for all its copies, and every page shares the
