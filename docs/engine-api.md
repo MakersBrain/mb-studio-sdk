@@ -407,9 +407,14 @@ editor's sheet panel moves to v6 (mb-studio's E3-21).
   v5 prints, rasters that embed no font, and the SVG export draws its text
   as outlines until story E4-30, which gives it its own notices, so
   `notices` is empty; story E4-28 writes the PDF from the page scenes with
-  `backend::pdf`, which draws a font whose OS/2 `fsType` forbids embedding
-  as outlines and reports each such family (`PdfNotice::FontOutlined`,
-  mapped by `Notice::from_pdf`).
+  `backend::pdf`, which draws a font whose OS/2 `fsType` forbids embedding,
+  or a face krilla cannot read or subset, as outlines and reports each such
+  family (`PdfNotice::FontOutlined`, mapped by `Notice::from_pdf`). In that
+  PDF a reader can select, search and copy the text of the stories in
+  outline faces, in the order the pages draw it; text in the built-in
+  bitmap face, a barcode's human-readable line included, is drawn as
+  rectangles of dots and gives no text until story E4-52 (decision 24 of
+  the E4 stories), and text drawn as outlines gives none.
 
   The request is refused with `request.invalid_json` for a profile or a
   page the document lacks, `dpi` on another format than `png`, `firstSlot`

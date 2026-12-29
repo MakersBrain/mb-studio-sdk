@@ -39,11 +39,18 @@ faces, some wrapped as WOFF, WOFF2 or a font collection, under the same
 licences, with their text in `DejaVu-LICENSE.txt` beside them and how they
 were made in `fixtures/layout/README.md`; the crate archive leaves them out
 too. The PDF text test, `crates/mb-studio-render/tests/pdf_text.rs` (story
-E4-24), changes the embedding permissions (the OS/2 table's `fsType`, and its
-checksums) of copies of the Book and Bold subsets in memory while it runs, to
-hold the PDF backend to each permission; no changed font is committed or
-shipped, and the copies keep DejaVu's names, which hold neither "Bitstream"
-nor "Vera" as the Bitstream Vera licence asks of a changed font.
+E4-24), changes copies of the Book and Bold subsets in memory while it runs:
+their embedding permissions (the OS/2 table's `fsType`), to hold the PDF
+backend to each permission, and the version of the Book subset's `post`
+table, or a `post` table it adds in place of it, to hold the backend to a
+face it cannot subset, each with its checksums. No changed font is
+committed or shipped. DejaVu's licence, whose whole text is in
+`DejaVu-LICENSE.txt`, is the Bitstream Vera Fonts licence, the Arev Fonts
+licence and the DejaVu changes in the public domain; both licences let a
+font be changed, and ask that a changed font be renamed: the copies keep
+DejaVu's names, which hold neither "Bitstream" nor "Vera", as the Bitstream
+Vera licence asks, nor "Tavmjong Bah" nor "Arev", as the Arev Fonts licence
+asks.
 
 Third-party components retain their own copyrights and licenses. The generated
 inventory is in `THIRD_PARTY_LICENSES.md`; release artifacts additionally include

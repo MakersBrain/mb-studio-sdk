@@ -1549,66 +1549,91 @@ These changes make the first release, 0.1.0.
   that krilla from the MakersBrain fork subsets and embeds once for the
   document, however many runs and pages draw it, with the `ToUnicode` map
   of the run's clusters (E4-12), so that a reader selects, searches and
-  copies the text: a glyph carries its cluster's text, a ligature's every
-  character, and krilla writes `/ActualText` where glyphs share or reorder
-  it. The run's glyphs that turn alike and lie on one baseline are one text
-  object, each glyph placed by its offset from the object's origin, so no
-  rounding adds up along a line; a run set italic in an upright face is
-  skewed about its baseline by the transform of its text object, as a
-  skewed text matrix is; text along a path is positioned glyphs, a text
-  object for each turn; colour is the run's fill and an underline stays the
-  scene's shape. `font_embedding::FontEmbedding`, in every build with
-  `model` or `v5`, reads a face's OS/2 `fsType` (X5): a face whose usage
-  permissions are the restricted licence (`fsType & 0x000F == 2`) or that
-  sets bit 8 (`0x0100`, no subsetting) or bit 9 (`0x0200`, bitmaps only) is
-  drawn as the outlines of its glyphs, as E4-23 drew every run, and fonts
-  of 0, 4 (preview and print) and 8 (editable) are embedded (spike S4's
-  rule, `embeds_in_pdf`). `PdfWriter::finish` and `write_pdf` return a
-  `PdfFile`, the bytes with its `PdfNotice`s: `FontOutlined` with the
-  family of each document font so drawn, once, in the order the pages
-  first draw it. A face krilla cannot read is drawn as outlines without a
-  notice. `tests/pdf_pages.rs` now also holds every corpus PDF's fonts
+  copies the text of the document's stories in outline faces, in the order
+  the pages draw it. A glyph carries its cluster's text, a ligature's every
+  character, less what it ends with that draws nothing: white space and
+  control characters, such as a tab, and soft hyphens where no line breaks.
+  A soft hyphen where a line breaks carries U+00AD, or "-" where it draws
+  the face's U+002D, which the text's own hyphens draw too. krilla maps a
+  glyph to the first text the document shows it with and writes
+  `/ActualText` for the glyph shown later with other text, and for glyphs
+  that share a cluster; a `.notdef` glyph carries no text the first time,
+  as krilla writes no `ToUnicode` entry for glyph 0. Text in the built-in
+  bitmap face, a barcode's human-readable line included, stays rectangles
+  of dots (decision 19) and gives no text until story E4-52 lays invisible
+  text over it (decision 24). The run's glyphs that turn alike and lie on
+  one baseline are one text object, each glyph placed by its offset from
+  the object's origin, the glyph furthest back, so no rounding adds up
+  along a line; its last glyph moves the pen past the glyph furthest along
+  by the farthest the face's glyphs reach (the `head` box), so that the box
+  krilla gives the object, to which a translucent element's transparency
+  group or a soft mask clips it, holds every glyph whole. A run set italic
+  in an upright face is skewed about its baseline by the transform of its
+  text object, as a skewed text matrix is; text along a path is positioned
+  glyphs, a text object for each turn; colour is the run's fill and an
+  underline stays the scene's shape.
+- `font_embedding::FontEmbedding`, in every build with `model` or `v5`,
+  reads a face's OS/2 `fsType` (X5): a face whose usage permissions are the
+  restricted licence (`fsType & 0x000E == 2`; bit 0 is reserved, so 0x0003
+  is restricted too) or that sets bit 8 (`0x0100`, no subsetting) or bit 9
+  (`0x0200`, bitmaps only) is drawn in the PDF as the outlines of its
+  glyphs, as E4-23 drew every run, and fonts of 0, 4 (preview and print)
+  and 8 (editable) are embedded (spike S4's rule, `embeds_in_pdf`). So is a
+  face krilla cannot read or subset: before the page that first draws a
+  face is drawn, krilla writes the glyphs that page draws in it to a PDF
+  that is dropped, and a face whose `post` table the read-fonts under
+  krilla would panic on, version 2 without a glyph count, is not given to
+  krilla. A glyph only a later page draws is not tried, and should krilla
+  fail to subset the face with it, `finish` fails with `Write`.
+  `PdfWriter::finish` and `write_pdf` return a `PdfFile`, the bytes with
+  its `PdfNotice`s: `FontOutlined` with the family of each document font
+  whose face is drawn as outlines, once, in the order the pages first draw
+  it.
+- `tests/pdf_pages.rs` now also holds every corpus PDF's fonts
   (`pdffonts`: each embedded, a subset, with `ToUnicode`, one for each face
-  the glyph runs draw) and each page's text (`pdftotext -raw`, white space
-  aside) to the text its glyph runs carry, in order (`support/drawn_text.rs`):
-  the `text` golden's `embedded` story and the DejaVu Sans text of
-  `leaflet-a5`, `price-tags-batch` and `sticker-print-and-cut`; text in the
-  built-in bitmap face stays dots (decision 19) and gives no text. The
-  render comparison of every corpus page passes with text. The new
-  `tests/pdf_text.rs` writes E4-13's nine frames along paths and a page of
-  red, synthetic italic, underlined, turned, tabbed and wrapped runs as
-  text and as outlines, from copies of DejaVu Sans whose `fsType` it
-  changes in memory, and holds poppler's renders of the two alike at 300
-  and 600 dpi, where the page moved by 0.1 mm or its italic run upright is
-  not; and holds `fsType` 0, 4 and 8 embedded, and 2, 0x0102 and 0x0200
-  outlines with the notice, also all six in one document of two pages,
-  which lists three fonts and the three families' notices in first-use
-  order. No fixture, scene record or golden changes, and no PDF or font is
-  committed. The PDF module is byte for byte main's at a577589, 3,496,554
-  bytes raw and 1,329,039 brotli; the Studio module, which reaches no
-  backend yet, goes from 4,836,463 to 4,837,301 bytes raw and from
-  1,398,936 to 1,397,119 brotli, with the notice and the export's new
-  result (`npm run build` from git archives of main at a577589 and of this
-  change, with the build stamp `unknown`).
+  the glyph runs draw) and each page's text (`pdftotext -raw`, word for
+  word, white space aside) to the text its glyph runs carry, in order
+  (`support/drawn_text.rs`): the `text` golden's `embedded` story and the
+  DejaVu Sans text of `leaflet-a5`, `price-tags-batch` and
+  `sticker-print-and-cut`. The render comparison of every corpus page
+  passes with text. The new `tests/pdf_text.rs` writes E4-13's nine frames
+  along paths, text along a straight path that rises by 30 degrees with
+  italic words, and two pages of red, synthetic italic, underlined, turned,
+  tabbed and wrapped runs as text and as outlines, from copies of DejaVu
+  Sans whose `fsType` it changes in memory, and holds poppler's renders of
+  the two alike at 300 and 600 dpi, where the first page moved by 0.1 mm or
+  its italic run upright is not; holds the same of text at half opacity in
+  frames of auto and of fixed height, in a group at half opacity and in a
+  soft mask; reads the `ToUnicode` maps (`qpdf --qdf`) of text with a tab
+  and with soft hyphens at breaks, in faces with and without U+2010, and
+  finds no `/ActualText`; holds `fsType` 0, 4 and 8 embedded, and 2,
+  0x0102 and 0x0200 outlines with the notice, all six in one document of
+  two pages, which lists three fonts and the three families' notices in
+  first-use order, and two families of one restricted face; and holds two
+  faces krilla cannot read or subset, whose `post` tables are of version 2
+  without a glyph count and without names, drawn as outlines with the
+  notice. No fixture, scene record or golden changes, and no PDF or font is
+  committed. SIZES
 - `exportDocument` returns an `ExportedFile`, `{ bytes, notices }`, where it
   returned the bytes (story E4-24, decision 23): `bytes` the file as a
   `Uint8Array`, and `notices` what the file could not keep as the document
   asks, each a `StudioNotice` in the shape of the wire error, `{ version:
   1, code, message, details }`. The one code, `export.font_outlined`, "Text
   in {font} was turned into shapes, because the font does not allow
-  embedding.", has the family in `details.font` (at most 128 characters),
+  embedding.", has the family in `details.font` (at most 128 code points),
   a value from the document, which an error's details never hold. In
   Rust, `export_document` returns `ExportedFile`, and `Notice`,
   `NoticeCode` and `NoticeDetails` are new, with `Notice::from_pdf` for the
   PDF backend's notices. Today's export writes the pages v5 prints, which
   embed no font, so its notices are empty until story E4-28 exports PDFs
-  from the page scenes. `fixtures/engine-errors.json` lists the notice
-  codes under the new `noticeCodes`, apart from `codes`, and
-  `fixtures/engine-outputs.json` records each export call's `notices`,
-  which the Node and Chromium runs hold the module to; the package types
-  add `ExportedFile`, `StudioNotice`, `StudioNoticeCode` and
-  `StudioNoticeDetails`. mb-studio's `Engine.export` must read `bytes`
-  from the result at its next pin of this SDK.
+  from the page scenes, and the SVG of a page has none until story E4-30.
+  `fixtures/engine-errors.json` lists the notice codes under the new
+  `noticeCodes`, apart from `codes`, and `fixtures/engine-outputs.json`
+  records each export call's `notices`, which the Node and Chromium runs
+  hold the module to; the package types add `ExportedFile`,
+  `StudioNotice`, `StudioNoticeCode` and `StudioNoticeDetails`.
+  mb-studio's `Engine.export` must read `bytes` from the result at its next
+  pin of this SDK.
 
 ### Fixed
 
