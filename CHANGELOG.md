@@ -1684,10 +1684,11 @@ These changes make the first release, 0.1.0.
   (`pdffonts`: each embedded, a subset, with `ToUnicode`, one for each face
   the glyph runs draw) and each page's text (`pdftotext -raw`, word for
   word, white space aside) to the text its glyph runs carry, in order
-  (`support/drawn_text.rs`): the `text` golden's `embedded` story and the
+  (`support/drawn_text.rs`): the `text` golden's `embedded` story, the
   DejaVu Sans text of `leaflet-a5`, `price-tags-batch` and
-  `sticker-print-and-cut`. The render comparison of every corpus page
-  passes with text. The new `tests/pdf_text.rs` writes E4-13's nine frames
+  `sticker-print-and-cut`, and the outline runs of the mixed frames of the
+  `text` and `resources` goldens (story E4-51), whose bitmap runs read as
+  gaps. The render comparison of every corpus page passes with text. The new `tests/pdf_text.rs` writes E4-13's nine frames
   along paths, text along a straight path that rises by 30 degrees with
   italic words, and two pages of red, synthetic italic, underlined, turned,
   tabbed and wrapped runs as text and as outlines, from copies of DejaVu
@@ -1703,8 +1704,15 @@ These changes make the first release, 0.1.0.
   first-use order, and two families of one restricted face; and holds two
   faces krilla cannot read or subset, whose `post` tables are of version 2
   without a glyph count and without names, drawn as outlines with the
-  notice. No fixture, scene record or golden changes, and no PDF or font is
-  committed. SIZES
+  notice; and holds a frame that mixes the bitmap face with an outline face
+  to one subset font whose `ToUnicode` map holds the outline text alone. No
+  fixture, scene record or golden changes, and no PDF or font is committed.
+  The PDF module keeps its bytes, 3,496,449 raw and 1,327,908 brotli; the
+  Studio module, which reaches no PDF backend yet, goes from 5,063,651 to
+  5,064,660 bytes raw and from 1,473,381 to 1,475,028 brotli, with the
+  notice and the export's new result (`npm run build` from git archives of
+  E4-51 at b6a462c and of this change, with the build stamp `unknown`; CI's
+  sizes for this change are its pull request's).
 - `exportDocument` returns an `ExportedFile`, `{ bytes, notices }`, where it
   returned the bytes (story E4-24, decision 23): `bytes` the file as a
   `Uint8Array`, and `notices` what the file could not keep as the document
