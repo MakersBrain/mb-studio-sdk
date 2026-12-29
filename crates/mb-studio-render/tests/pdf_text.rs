@@ -40,18 +40,26 @@
 //!   draws its outline runs as text in the subset font, whose `ToUnicode`
 //!   map holds their characters alone, and its runs in the bitmap face as
 //!   dots, which give no text (decision 24).
-//! - A face whose licence lets a PDF embed it but which krilla cannot
-//!   subset, here one whose `post` table says it is of version 2 and is too
-//!   short for one, is drawn as outlines with the notice, and the PDF is
-//!   written.
+//! - A face whose licence lets a PDF embed it but which krilla cannot read
+//!   as the layout does, or cannot subset, is drawn as outlines with the
+//!   notice `export.font_unembeddable`, and the PDF is written: faces whose
+//!   `post` table is of version 2 and too short for one, holds no glyph
+//!   names, or names every glyph the page draws but one, and faces with
+//!   malformed `head` values. Units per em at either end of OpenType's
+//!   range are text.
+//! - The face that names all glyphs but one, its named glyphs drawn on a
+//!   first page and its unnamed glyph on a second, which the trial of the
+//!   first page does not see, is drawn as outlines with the notice:
+//!   `write_pdf` writes the document again. A `PdfWriter` given the pages
+//!   one at a time refuses that document with `pdf.write`.
 //!
 //! The test fonts are DejaVu Sans Book and Bold from `fixtures/layout/fonts/`,
 //! and the Book face with only the space, `a` to `z`, U+002D and U+00AD
-//! (`dejavu-sans-no-u2010.ttf`), with the `fsType` of their OS/2 table or
-//! the version of their `post` table changed, or another `post` table added
-//! in its place, in memory, and the table's checksum and the font's
-//! checksum adjustment written again ([`patched`], [`with_table`]); no
-//! changed font is committed. DejaVu's licence, which `NOTICE.md` gives,
+//! (`dejavu-sans-no-u2010.ttf`), with the `fsType` of their OS/2 table, the
+//! units per em of their `head` table or the version of their `post` table
+//! changed, or another `post` table added in its place, in memory, and the
+//! table's checksum and the font's checksum adjustment written again
+//! ([`patched`], [`with_table`]); no changed font is committed. DejaVu's licence, which `NOTICE.md` gives,
 //! lets the fonts be changed under names without "Bitstream", "Vera",
 //! "Tavmjong Bah" or "Arev"; the copies keep DejaVu's names.
 //!
@@ -73,11 +81,13 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use mb_studio_render::backend::pdf::{PdfFile, PdfNotice, PdfOptions, PdfSources, write_pdf};
+use mb_studio_render::backend::pdf::{
+    PdfErrorCode, PdfFile, PdfNotice, PdfOptions, PdfSources, PdfWriter, write_pdf,
+};
 use mb_studio_render::font_embedding::FontEmbedding;
 use mb_studio_render::model::{Container, DocumentLimits, StudioDocument, validate_value};
 use mb_studio_render::scene::{
-    Clip, GlyphRun, Group, Item, PageScene, Rect, SceneOptions, build_page_by_id,
+    Clip, GlyphOutlines, GlyphRun, Group, Item, PageScene, Rect, SceneOptions, build_page_by_id,
 };
 use mb_studio_render::store::{ResourceStore, sha256_hex};
 use serde_json::{Value, json};
@@ -1168,10 +1178,120 @@ fn a_mixed_frame_s_outline_runs_are_text_and_its_bitmap_runs_dots() {
     assert_eq!(actual, 0);
 }
 
+/// The notice of text in `family` drawn as outlines because the PDF cannot
+/// embed its face.
+fn unembeddable(family: &str) -> PdfNotice {
+    PdfNotice::FontUnembeddable {
+        font: family.to_owned(),
+    }
+}
+
+/// `sfnt` with a `post` table of version 2 in place of its own, with a
+/// glyph count of `names` and as many names, each glyph's the Macintosh
+/// name of `.notdef`: the subset of a glyph past them fails.
+fn with_names(sfnt: &[u8], names: u16) -> Vec<u8> {
+    let mut post = 0x0002_0000_u32.to_be_bytes().to_vec();
+    post.extend_from_slice(&table(sfnt, b"post")[4..32]);
+    post.extend_from_slice(&names.to_be_bytes());
+    post.resize(post.len() + 2 * usize::from(names), 0);
+    with_table(sfnt, b"post", &post)
+}
+
+/// `sfnt` with its `head` table's units per em set to `units`.
+fn with_em(sfnt: &[u8], units: u16) -> Vec<u8> {
+    patched(sfnt, b"head", 18, &units.to_be_bytes())
+}
+
+/// The scenes of a document of one page for each text of `pages`: a frame
+/// of the text at half opacity in the font of family `family`, whose face
+/// is `sfnt`, below a frame in DejaVu Sans Bold. With the document and the
+/// store of its faces.
+fn pages_of(
+    family: &str,
+    sfnt: &[u8],
+    pages: &[&str],
+) -> (Vec<PageScene>, StudioDocument, ResourceStore) {
+    let bold = face(FACES[1]);
+    let (store, hashes) = store_of(&[bold.clone(), sfnt.to_vec()]);
+    let page_values: Vec<Value> = (0..pages.len())
+        .map(|index| {
+            json!({"id": format!("p{index}"), "size": {"width": 120000, "height": 30000},
+            "elements": [
+                {"id": format!("b{index}"), "type": "text", "story": format!("b{index}"),
+                 "overflow": "no-wrap",
+                 "transform": {"x": 5000, "y": 5000, "width": 110000, "height": 8000}},
+                {"id": format!("t{index}"), "type": "text", "story": format!("t{index}"),
+                 "overflow": "no-wrap", "opacity": 500,
+                 "transform": {"x": 5000, "y": 15000, "width": 110000, "height": 8000}},
+            ]})
+        })
+        .collect();
+    let mut stories = Vec::new();
+    for (index, text) in pages.iter().enumerate() {
+        stories.push(json!({"id": format!("b{index}"),
+            "defaults": {"font": "bold", "size": 4000}, "text": "Subset bold"}));
+        stories.push(json!({"id": format!("t{index}"),
+            "defaults": {"font": "face", "size": 4000}, "text": text}));
+    }
+    let document = package(json!({
+        "format": "makersbrain.studio",
+        "version": 6,
+        "id": "pdf-text-pages",
+        "title": "A face over pages (story E4-24)",
+        "createdAt": "2026-12-29T10:00:00Z",
+        "modifiedAt": "2026-12-29T10:00:00Z",
+        "display": {"unit": "mm"},
+        "pages": page_values,
+        "stories": stories,
+        "fonts": [
+            {"id": "bold", "family": "DejaVu Sans", "weight": 700, "style": "normal",
+             "source": {"resource": hashes[0]}},
+            {"id": "face", "family": family, "weight": 400, "style": "normal",
+             "source": {"resource": hashes[1]}},
+        ],
+        "resources": [
+            {"sha256": hashes[0], "name": FACES[1], "mediaType": "font/ttf",
+             "byteLength": bold.len()},
+            {"sha256": hashes[1], "name": "face.ttf", "mediaType": "font/ttf",
+             "byteLength": sfnt.len()},
+        ],
+        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
+    }));
+    let scenes = scenes(&document, &store, "o");
+    (scenes, document, store)
+}
+
+/// The text of DejaVu Sans Book that draws the letter of the highest glyph
+/// of `a` to `z` last, after letters with lower glyphs, and that glyph.
+fn last_glyph_text(book: &[u8]) -> (String, u32) {
+    let outlines = GlyphOutlines::new(book).unwrap();
+    let glyph = |letter: char| outlines.glyph_for(letter).unwrap();
+    let last = ('a'..='z').max_by_key(|&letter| glyph(letter)).unwrap();
+    let before: Vec<char> = ['a', 'b', 'c', 'd']
+        .into_iter()
+        .filter(|&letter| letter != last)
+        .collect();
+    assert!(
+        before
+            .iter()
+            .chain(&[' '])
+            .all(|&letter| glyph(letter) < glyph(last))
+    );
+    let text = before
+        .iter()
+        .map(char::to_string)
+        .collect::<Vec<_>>()
+        .join(" ");
+    (format!("{text} {last}"), glyph(last))
+}
+
 /// A face whose licence lets a PDF embed it but which krilla cannot read
-/// or subset is drawn as outlines with the notice, and the PDF is written:
-/// krilla would otherwise refuse the whole export when it writes the
-/// document, or panic.
+/// as the layout does, or cannot subset, is drawn as outlines with the
+/// notice that the PDF cannot embed it, and the PDF is written: krilla
+/// would otherwise refuse the whole export when it writes the document, or
+/// panic. A `post` table of version 2 too short for its glyph count, one
+/// without glyph names, one that names every glyph the page draws but its
+/// last, and malformed `head` values, each in a face of its own.
 #[test]
 fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let test = "a_face_krilla_cannot_subset_is_outlines_with_a_notice";
@@ -1181,66 +1301,74 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let folder = pdf_support::scratch(test);
     // DejaVu's `post` table is of version 3, 32 bytes, without glyph names.
     // One of version 2 must hold a glyph count after those 32 bytes, then a
-    // name for each glyph: krilla reads one without its count with a panic
-    // (`breaks_krilla`), and one with no names, but cannot subset it.
+    // name for each glyph: krilla's reader fails on one without its count
+    // (`krilla_reads`), and krilla reads one with fewer names, but cannot
+    // subset a glyph past them.
     let book = face(FACES[0]);
-    let version_2 = 0x0002_0000_u32.to_be_bytes();
-    let short = patched(&book, b"post", 0, &version_2);
-    let mut nameless_post = version_2.to_vec();
-    nameless_post.extend_from_slice(&table(&book, b"post")[4..32]);
-    nameless_post.extend_from_slice(&0_u16.to_be_bytes());
-    let nameless = with_table(&book, b"post", &nameless_post);
-    for broken in [&short, &nameless] {
-        assert!(FontEmbedding::of(broken).embeds_in_pdf());
+    let short = patched(&book, b"post", 0, &0x0002_0000_u32.to_be_bytes());
+    let nameless = with_names(&book, 0);
+    let (last_text, last) = last_glyph_text(&book);
+    let few = with_names(&book, u16::try_from(last).unwrap());
+    let (small, large) = (with_em(&book, 15), with_em(&book, 16_385));
+    let broken: [(&str, &[u8], &str); 5] = [
+        ("Short Post", &short, "Short post"),
+        ("Nameless Post", &nameless, "No names"),
+        ("Few Names", &few, &last_text),
+        ("Small Em", &small, "Small em"),
+        ("Large Em", &large, "Large em"),
+    ];
+    for (family, sfnt, text) in broken {
+        assert!(FontEmbedding::of(sfnt).embeds_in_pdf(), "{family}");
+        let (scenes, document, store) = pages_of(family, sfnt, &[text]);
+        let file = pdf(&scenes, &document, &store);
+        assert_eq!(file.notices, [unembeddable(family)]);
+        let path = write(&folder, &format!("{family}.pdf"), &file.bytes);
+        let fonts = tools.fonts(&path);
+        assert_eq!(fonts.len(), 1, "{family}: {fonts:?}");
+        assert!(fonts[0].name.ends_with("+DejaVuSans-Bold"), "{fonts:?}");
+        assert_eq!(words(&tools.text(&path, 1)), "Subset bold", "{family}");
     }
-    let (store, hashes) = store_of(&[face(FACES[1]), short.clone(), nameless.clone()]);
-    let document = package(json!({
-        "format": "makersbrain.studio",
-        "version": 6,
-        "id": "pdf-text-unsubsettable",
-        "title": "A face krilla cannot subset (story E4-24)",
-        "createdAt": "2026-12-29T10:00:00Z",
-        "modifiedAt": "2026-12-29T10:00:00Z",
-        "display": {"unit": "mm"},
-        "pages": [{"id": "p", "size": {"width": 120000, "height": 40000}, "elements": [
-            {"id": "a", "type": "text", "story": "s-a", "overflow": "no-wrap",
-             "transform": {"x": 5000, "y": 5000, "width": 110000, "height": 8000}},
-            {"id": "b", "type": "text", "story": "s-b", "overflow": "no-wrap",
-             "transform": {"x": 5000, "y": 15000, "width": 110000, "height": 8000}},
-            {"id": "c", "type": "text", "story": "s-c", "overflow": "no-wrap",
-             "transform": {"x": 5000, "y": 25000, "width": 110000, "height": 8000}},
-        ]}],
-        "stories": [
-            {"id": "s-a", "defaults": {"font": "good", "size": 4000}, "text": "Subset bold"},
-            {"id": "s-b", "defaults": {"font": "short", "size": 4000}, "text": "Short post"},
-            {"id": "s-c", "defaults": {"font": "nameless", "size": 4000}, "text": "No names"},
-        ],
-        "fonts": [
-            {"id": "good", "family": "DejaVu Sans", "weight": 700, "style": "normal",
-             "source": {"resource": hashes[0]}},
-            {"id": "short", "family": "Short Post", "weight": 400, "style": "normal",
-             "source": {"resource": hashes[1]}},
-            {"id": "nameless", "family": "Nameless Post", "weight": 400, "style": "normal",
-             "source": {"resource": hashes[2]}},
-        ],
-        "resources": [
-            {"sha256": hashes[0], "name": FACES[1], "mediaType": "font/ttf",
-             "byteLength": face(FACES[1]).len()},
-            {"sha256": hashes[1], "name": "short-post.ttf", "mediaType": "font/ttf",
-             "byteLength": short.len()},
-            {"sha256": hashes[2], "name": "nameless-post.ttf", "mediaType": "font/ttf",
-             "byteLength": nameless.len()},
-        ],
-        "outputs": [{"id": "o", "name": "PDF", "kind": "pdf", "colour": {"space": "srgb"}}],
-    }));
-    let file = pdf(&scenes(&document, &store, "o"), &document, &store);
-    assert_eq!(
-        file.notices,
-        [outlined("Short Post"), outlined("Nameless Post")]
-    );
-    let path = write(&folder, "unsubsettable.pdf", &file.bytes);
-    let fonts = tools.fonts(&path);
-    assert_eq!(fonts.len(), 1, "{fonts:?}");
-    assert!(fonts[0].name.ends_with("+DejaVuSans-Bold"), "{fonts:?}");
-    assert_eq!(words(&tools.text(&path, 1)), "Subset bold");
+    // The face that names all but one of the glyphs the page draws is text
+    // where it draws only those.
+    let (scenes, document, store) = pages_of("Few Names", &few, &["a b c"]);
+    assert_eq!(pdf(&scenes, &document, &store).notices, []);
+}
+
+/// Units per em at either end of OpenType's range are drawn as text.
+#[test]
+fn a_face_s_em_at_either_end_of_its_range_is_text() {
+    let book = face(FACES[0]);
+    for units in [16, 16_384] {
+        let (scenes, document, store) = pages_of("Em", &with_em(&book, units), &["Em"]);
+        assert_eq!(pdf(&scenes, &document, &store).notices, [], "{units}");
+    }
+}
+
+/// A face krilla cannot subset with a glyph only a later page draws, which
+/// the trial of the page that first draws it does not see, is drawn as
+/// outlines with the notice by [`write_pdf`], which writes the document
+/// again; a [`PdfWriter`] refuses the document with
+/// [`PdfErrorCode::Write`].
+#[test]
+fn a_face_krilla_cannot_subset_on_a_later_page_is_outlines_with_a_notice() {
+    let book = face(FACES[0]);
+    let (last_text, last) = last_glyph_text(&book);
+    let few = with_names(&book, u16::try_from(last).unwrap());
+    let (before, after) = last_text.rsplit_once(' ').unwrap();
+    let (scenes, document, store) = pages_of("Few Names", &few, &[before, after]);
+    let file = pdf(&scenes, &document, &store);
+    assert_eq!(file.notices, [unembeddable("Few Names")]);
+    let mut sources = PdfSources::new(&document);
+    sources.store = Some(&store);
+    let mut writer = PdfWriter::new(&PdfOptions::default());
+    for scene in &scenes {
+        writer.add_page(scene, &sources).unwrap();
+    }
+    assert_eq!(writer.finish().unwrap_err().code, PdfErrorCode::Write);
+    // Each page alone is text.
+    for page in [before, after] {
+        let (scenes, document, store) = pages_of("Few Names", &few, &[page]);
+        let notices = pdf(&scenes, &document, &store).notices;
+        assert_eq!(notices.is_empty(), page == before, "{page}");
+    }
 }

@@ -586,7 +586,7 @@ mod text {
     use crate::scene::{Glyph, GlyphRun, sin_cos};
 
     use super::super::paint::{Layer, solid};
-    use super::super::resources::TextFace;
+    use super::super::resources::{TextFace, shown_glyph};
 
     /// How far, in micrometres, a glyph may lie off the baseline of the
     /// first glyph of its group and still be drawn in its text object: a
@@ -764,12 +764,15 @@ mod text {
     /// moves the pen past the glyph furthest along by `right`, how far right
     /// of its origin any glyph of the face reaches, in ems: the box then
     /// holds every glyph whole, however far it reaches past its advance.
+    /// A glyph at or past `count`, the face's glyphs, is shown as glyph 0
+    /// ([`shown_glyph`]).
     #[allow(clippy::cast_possible_truncation)]
     fn placed(
         run: &GlyphRun,
         group: &Group,
         texts: &[Range<usize>],
         right: f64,
+        count: u32,
     ) -> ((f64, f64), Vec<Shown>) {
         let turn = sin_cos(group.rotation);
         let along: Vec<f64> = run.glyphs[group.range.clone()]
@@ -787,7 +790,7 @@ mod text {
             .zip(&along)
             .enumerate()
             .map(|(place, (index, &at))| Shown {
-                id: GlyphId::new(run.glyphs[index].id),
+                id: GlyphId::new(shown_glyph(run.glyphs[index].id, count)),
                 text: texts[index].clone(),
                 x: ((at - back) / run.size) as f32,
                 advance: if place == last {
@@ -840,7 +843,7 @@ mod text {
         }));
         surface.set_stroke(None);
         for group in groups(run) {
-            let (origin, shown) = placed(run, &group, &texts, face.right);
+            let (origin, shown) = placed(run, &group, &texts, face.right, face.glyphs);
             surface.push_transform(&transform(origin, group.rotation, slant));
             surface.draw_glyphs(
                 PdfPoint::from_xy(0.0, 0.0),
@@ -863,7 +866,7 @@ mod text {
         use krilla::text::Glyph as _;
 
         use super::{draw, groups, placed, texts, transform};
-        use crate::backend::pdf::resources::TextFace;
+        use crate::backend::pdf::resources::{TextFace, glyph_count};
         use crate::scene::{Colour, Glyph, GlyphOutlines, GlyphRun};
 
         fn run(text: &str, glyphs: &[(u32, f64, f64, u32, i64)]) -> GlyphRun {
@@ -1062,7 +1065,7 @@ mod text {
             let turned = run("abcd", &glyphs);
             let found = groups(&turned);
             assert_eq!(found.len(), 1);
-            let (origin, shown) = placed(&turned, &found[0], &ranges(&turned), 1.25);
+            let (origin, shown) = placed(&turned, &found[0], &ranges(&turned), 1.25, 5);
             let (x, y) = at(0.0);
             assert!(
                 (origin.0 - x).abs() < 1e-9 && (origin.1 - y).abs() < 1e-9,
@@ -1097,6 +1100,12 @@ mod text {
                 (shown[3].y_offset(20.0), shown[3].y_advance(20.0)),
                 (0.0, 0.0)
             );
+            // In a face of four glyphs, the fifth shows as glyph 0.
+            let (_, shown) = placed(&turned, &found[0], &ranges(&turned), 1.25, 4);
+            assert_eq!(
+                shown.iter().map(|shown| shown.id).collect::<Vec<_>>(),
+                [1, 2, 3, 0].map(GlyphId::new)
+            );
         }
 
         /// A text object's transform puts its origin where the group's is,
@@ -1128,10 +1137,8 @@ mod text {
             );
         }
 
-        /// A run whose size is not a positive number shows no glyph; one
-        /// that is shows its glyphs.
-        #[test]
-        fn a_run_of_no_size_shows_nothing() {
+        /// DejaVu Sans as a face drawn as text, and its outlines.
+        fn dejavu() -> (TextFace, GlyphOutlines) {
             let bytes = std::fs::read(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/fixtures/layout/fonts/dejavu-sans-400.ttf"
@@ -1139,10 +1146,58 @@ mod text {
             .unwrap();
             let outlines = GlyphOutlines::new(&bytes).unwrap();
             let face = TextFace {
-                font: krilla::text::Font::new(krilla::Data::from(bytes), 0).unwrap(),
                 right: outlines.right(),
                 hyphen: outlines.glyph_for('-'),
+                glyphs: glyph_count(&bytes),
+                font: krilla::text::Font::new(krilla::Data::from(bytes), 0).unwrap(),
             };
+            (face, outlines)
+        }
+
+        /// A glyph past the face's glyphs, which a malformed `cmap` can
+        /// give, is shown as glyph 0, `.notdef`: the PDF is written, and
+        /// its font has no more glyphs than with glyph 0 alone.
+        #[test]
+        fn a_glyph_past_the_face_s_glyphs_shows_as_notdef() {
+            let (face, outlines) = dejavu();
+            assert_eq!(face.glyphs, 410);
+            let a = outlines.glyph_for('a').unwrap();
+            let pdf = |glyphs: &[u32]| {
+                let mut document = krilla::Document::new_with(krilla::SerializeSettings {
+                    compress_content_streams: false,
+                    ..krilla::SerializeSettings::default()
+                });
+                let mut page = document.start_page_with(krilla::page::PageSettings::new(
+                    krilla::geom::Size::from_wh(100.0, 100.0).unwrap(),
+                ));
+                let mut surface = page.surface();
+                let placed: Vec<(u32, f64, f64, u32, i64)> = glyphs
+                    .iter()
+                    .zip(0..)
+                    .map(|(&id, at)| (id, 10.0 + 10.0 * f64::from(at), 50.0, at, 0))
+                    .collect();
+                draw(&mut surface, &run("ab", &placed), &face);
+                surface.finish();
+                page.finish();
+                document.finish().unwrap()
+            };
+            let widths = |pdf: &[u8]| {
+                // The font's glyph widths, `/W[...]`, one entry for each.
+                let text = String::from_utf8_lossy(pdf);
+                let at = text.find("/W[").unwrap();
+                text[at..at + text[at..].find(']').unwrap()].to_owned()
+            };
+            let notdef = widths(&pdf(&[a, 0]));
+            assert_eq!(widths(&pdf(&[a, 410])), notdef);
+            assert_eq!(widths(&pdf(&[a, 70_000])), notdef);
+            assert_ne!(widths(&pdf(&[a, 1])), notdef);
+        }
+
+        /// A run whose size is not a positive number shows no glyph; one
+        /// that is shows its glyphs.
+        #[test]
+        fn a_run_of_no_size_shows_nothing() {
+            let (face, outlines) = dejavu();
             let shows = |size: f64| {
                 let mut document = krilla::Document::new_with(krilla::SerializeSettings {
                     compress_content_streams: false,

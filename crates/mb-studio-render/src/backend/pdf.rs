@@ -126,15 +126,19 @@
 //!   is drawn as the outlines of its glyphs
 //!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), the curves every
 //!   backend draws, filled in the run's colour, and the PDF holds no font
-//!   of it. So is a face krilla cannot read as a font, or cannot subset:
-//!   krilla subsets a face only when it writes the whole document, so a
-//!   face is tried, before the page that first draws it is drawn, in a PDF
-//!   of the glyphs that page draws in it, written and dropped. A glyph only
-//!   a later page draws is not tried: should krilla fail to subset a face
-//!   with it, [`PdfWriter::finish`] returns
-//!   [`PdfErrorCode::Write`]. Each family of the document's fonts whose
-//!   face is drawn as outlines is reported once, in the order the pages
-//!   first draw it, as [`PdfNotice::FontOutlined`], which
+//!   of it. So is a face krilla cannot read as the layout reads it, such as
+//!   one with malformed `head` values, or cannot subset: krilla subsets a
+//!   face only when it writes the whole document, so a face is tried,
+//!   before the page that first draws it is drawn, in a PDF of the glyphs
+//!   that page draws in it, written and dropped. A glyph only a later page
+//!   draws is not tried: should krilla refuse the face with it,
+//!   [`write_pdf`] writes the document again with the face as outlines,
+//!   and [`PdfWriter::finish`] returns [`PdfErrorCode::Write`]. A glyph
+//!   past the face's glyphs, which a malformed `cmap` can give, is shown as
+//!   glyph 0, `.notdef`. Each family of the document's fonts whose face is
+//!   drawn as outlines is reported once, in the order the pages first draw
+//!   it, as [`PdfNotice::FontOutlined`] where its licence forbids embedding
+//!   it and as [`PdfNotice::FontUnembeddable`] otherwise, which
 //!   [`PdfWriter::finish`] returns beside the bytes. Outlines carry no
 //!   text. A build without the `text-layout` feature draws no glyph run.
 //! - **Spot colours** are drawn in their colour, their swatch's, as process
@@ -155,6 +159,7 @@ mod draw;
 mod paint;
 mod resources;
 
+use std::collections::HashSet;
 use std::fmt;
 use std::num::NonZeroU64;
 
@@ -477,31 +482,60 @@ impl PdfWriter {
     /// when an image's pixels do not decode ([`PdfErrorCode::Resource`]);
     /// [`PdfErrorCode::Write`] when krilla refuses the document otherwise,
     /// such as a face it cannot subset with a glyph that only a page after
-    /// the first to draw the face draws.
+    /// the first to draw the face draws, which [`write_pdf`] writes again
+    /// as outlines.
     pub fn finish(self) -> Result<PdfFile, PdfError> {
+        self.write().map_err(|(error, _)| error)
+    }
+
+    /// [`finish`](Self::finish), and with its error the SHA-256 of the
+    /// resource of the face drawn as text that krilla refused, if it was
+    /// one.
+    fn write(self) -> Result<PdfFile, (PdfError, Option<String>)> {
         if self.pages == 0 {
-            return Err(PdfError {
-                code: PdfErrorCode::NoPages,
-                page: None,
-            });
+            return Err((
+                PdfError {
+                    code: PdfErrorCode::NoPages,
+                    page: None,
+                },
+                None,
+            ));
         }
-        let notices = self.resources.into_notices();
-        let bytes = self.pdf.finish().map_err(|error| match error {
-            krilla::error::KrillaError::Image(_, location, _) => PdfError {
-                code: PdfErrorCode::Resource,
-                page: location.and_then(|location| usize::try_from(location.get() - 1).ok()),
-            },
-            _ => PdfError {
-                code: PdfErrorCode::Write,
-                page: None,
-            },
-        })?;
-        Ok(PdfFile { bytes, notices })
+        let Self { pdf, resources, .. } = self;
+        match pdf.finish() {
+            Ok(bytes) => Ok(PdfFile {
+                bytes,
+                notices: resources.into_notices(),
+            }),
+            Err(krilla::error::KrillaError::Image(_, location, _)) => Err((
+                PdfError {
+                    code: PdfErrorCode::Resource,
+                    page: location.and_then(|location| usize::try_from(location.get() - 1).ok()),
+                },
+                None,
+            )),
+            Err(error) => {
+                let face = match &error {
+                    krilla::error::KrillaError::Font(font, _) => resources.face_of(font),
+                    _ => None,
+                };
+                Err((
+                    PdfError {
+                        code: PdfErrorCode::Write,
+                        page: None,
+                    },
+                    face,
+                ))
+            }
+        }
     }
 }
 
 /// The PDF of `scenes`, a page each, in their order, every one's resources
-/// from `sources`, with its notices.
+/// from `sources`, with its notices. Should krilla refuse a face drawn as
+/// text when it writes the document, such as one it cannot subset with a
+/// glyph that only a page after the first to draw the face draws, the
+/// document is written again with that face as outlines, and its notice.
 ///
 /// # Errors
 ///
@@ -512,9 +546,17 @@ pub fn write_pdf(
     sources: &PdfSources<'_>,
     options: &PdfOptions,
 ) -> Result<PdfFile, PdfError> {
-    let mut writer = PdfWriter::new(options);
-    for scene in scenes {
-        writer.add_page(scene, sources)?;
+    let mut unembeddable = HashSet::new();
+    loop {
+        let mut writer = PdfWriter::new(options);
+        writer.resources = Resources::drawing_as_outlines(unembeddable.clone());
+        for scene in scenes {
+            writer.add_page(scene, sources)?;
+        }
+        // Each face once: a face refused again is drawn as outlines.
+        match writer.write() {
+            Err((_, Some(face))) if unembeddable.insert(face.clone()) => {}
+            result => return result.map_err(|(error, _)| error),
+        }
     }
-    writer.finish()
 }

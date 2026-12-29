@@ -2,7 +2,9 @@
 //! The images and faces a PDF's pages draw, each read once per resource hash
 //! for the whole document, before the page that first draws it is begun.
 
-use std::collections::HashMap;
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+use std::collections::BTreeSet;
+use std::collections::{HashMap, HashSet};
 
 use base64::Engine as _;
 use krilla::Data;
@@ -44,6 +46,17 @@ pub(super) struct TextFace {
     /// The face's glyph for U+002D HYPHEN-MINUS, which a soft hyphen at a
     /// break draws in a face without U+2010 (story E4-09).
     pub(super) hyphen: Option<u32>,
+    /// How many glyphs the face has (its `maxp` table): a glyph a run gives
+    /// past them is shown as glyph 0 ([`shown_glyph`]).
+    pub(super) glyphs: u32,
+}
+
+/// The glyph krilla is given for the glyph `glyph` of a face of `count`
+/// glyphs: `glyph`, or glyph 0, `.notdef`, for one past the face's glyphs,
+/// which a malformed `cmap` can map a character to and krilla cannot take.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+pub(super) fn shown_glyph(glyph: u32, count: u32) -> u32 {
+    if glyph < count { glyph } else { 0 }
 }
 
 /// What the document's pages have read so far.
@@ -58,9 +71,39 @@ pub(super) struct Resources {
     /// What the document could not keep as asked, in the order the pages
     /// first met it: each family whose text is drawn as outlines, once.
     notices: Vec<PdfNotice>,
+    /// The faces, by the SHA-256 of their resources, that krilla refused
+    /// when it wrote the document before ([`super::write_pdf`]): each is
+    /// drawn as outlines.
+    #[cfg_attr(not(all(feature = "text-layout", mb_studio_forks)), allow(dead_code))]
+    unembeddable: HashSet<String>,
 }
 
 impl Resources {
+    /// The resources of a document in which each face of `unembeddable`,
+    /// by the SHA-256 of its resource, is drawn as outlines.
+    pub(super) fn drawing_as_outlines(unembeddable: HashSet<String>) -> Self {
+        Self {
+            unembeddable,
+            ..Self::default()
+        }
+    }
+
+    /// The SHA-256 of the resource of the face drawn as text in `font`.
+    #[cfg(all(feature = "text-layout", mb_studio_forks))]
+    pub(super) fn face_of(&self, font: &krilla::text::Font) -> Option<String> {
+        self.faces.iter().find_map(|(hash, face)| match face {
+            Face::Text(text) if text.font == *font => Some(hash.clone()),
+            _ => None,
+        })
+    }
+
+    /// A build without the text layout draws no face as text.
+    #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
+    #[allow(clippy::unused_self)]
+    pub(super) fn face_of(&self, _font: &krilla::text::Font) -> Option<String> {
+        None
+    }
+
     /// Reads every image and face `scene` draws that no page before it has.
     pub(super) fn read(
         &mut self,
@@ -103,11 +146,13 @@ impl Resources {
     /// Reads the face of the resource `hash`, which `scene` draws first:
     /// from the text engine that laid the scene out, else from the
     /// document's resource. A face whose licence lets a PDF embed it, that
-    /// krilla reads, and whose subset of the glyphs `scene` draws in it
-    /// krilla writes, is drawn as text. Any other is drawn as outlines, and
-    /// each family of the document's fonts that names it gets a notice: one
-    /// whose licence forbids embedding it, and one the PDF cannot embed,
-    /// which a reader would see the same way.
+    /// krilla reads as the layout does, whose subset of the glyphs `scene`
+    /// draws in it krilla writes, and that krilla did not refuse before
+    /// ([`Resources::drawing_as_outlines`]), is drawn as text. Any other is
+    /// drawn as outlines, and each family of the document's fonts that
+    /// names it gets a notice: [`PdfNotice::FontOutlined`] where its
+    /// licence forbids embedding it, [`PdfNotice::FontUnembeddable`] where
+    /// the PDF cannot embed it.
     #[cfg(all(feature = "text-layout", mb_studio_forks))]
     fn read_face(
         &mut self,
@@ -132,28 +177,45 @@ impl Resources {
             }
         };
         let outlines = GlyphOutlines::new(&sfnt).ok_or(PdfErrorCode::Resource)?;
-        let font = (FontEmbedding::of(&sfnt).embeds_in_pdf() && !breaks_krilla(&sfnt))
-            .then(|| krilla::text::Font::new(Data::from(sfnt), 0))
-            .flatten()
-            .filter(|font| subsets(font, &glyphs_of(scene, hash)));
-        let face = match font {
-            Some(font) => Face::Text(TextFace {
-                font,
-                right: outlines.right(),
-                hyphen: outlines.glyph_for('-'),
-            }),
-            None => {
-                for family in families(hash, sources) {
-                    let notice = PdfNotice::FontOutlined { font: family };
-                    if !self.notices.contains(&notice) {
-                        self.notices.push(notice);
-                    }
-                }
+        let face = if FontEmbedding::of(&sfnt).embeds_in_pdf() {
+            let count = glyph_count(&sfnt);
+            let tried: BTreeSet<u32> = glyphs_of(scene, hash)
+                .into_iter()
+                .map(|glyph| shown_glyph(glyph, count))
+                .collect();
+            let font = (krilla_reads(&sfnt) && !self.unembeddable.contains(hash))
+                .then(|| krilla::text::Font::new(Data::from(sfnt), 0))
+                .flatten()
+                .filter(|font| subsets(font, &tried));
+            if let Some(font) = font {
+                Face::Text(TextFace {
+                    font,
+                    right: outlines.right(),
+                    hyphen: outlines.glyph_for('-'),
+                    glyphs: count,
+                })
+            } else {
+                self.report(hash, sources, |font| PdfNotice::FontUnembeddable { font });
                 Face::Outlines(outlines)
             }
+        } else {
+            self.report(hash, sources, |font| PdfNotice::FontOutlined { font });
+            Face::Outlines(outlines)
         };
         self.faces.insert(hash.to_owned(), face);
         Ok(())
+    }
+
+    /// Reports `notice` for each family of the document's fonts whose face
+    /// is the resource `hash` and is drawn as outlines, each once.
+    #[cfg(all(feature = "text-layout", mb_studio_forks))]
+    fn report(&mut self, hash: &str, sources: &PdfSources<'_>, notice: fn(String) -> PdfNotice) {
+        for family in families(hash, sources) {
+            let notice = notice(family);
+            if !self.notices.contains(&notice) {
+                self.notices.push(notice);
+            }
+        }
     }
 
     /// A build without the text layout cannot draw a glyph run.
@@ -186,25 +248,50 @@ fn families(hash: &str, sources: &PdfSources<'_>) -> Vec<String> {
     families
 }
 
-/// Whether krilla would panic reading `sfnt`: the read-fonts 0.39 under
-/// krilla's skrifa unwraps the glyph count of a `post` table of version 2
-/// too short to hold one, which read-fonts 0.47 reads as none. Such a face
-/// is drawn as outlines, as one krilla cannot read.
+/// Whether krilla reads and subsets `sfnt` as the layout reads it.
+/// krilla's font reader, the read-fonts 0.39 under its skrifa, reads some
+/// malformed tables otherwise than the layout's read-fonts 0.47, or fails
+/// on them: a `post` table of version 2 too short to hold its glyph count,
+/// and malformed `head` values, which the layout reads as their defaults.
+/// subsetter 0.2.6, which krilla subsets with, reads malformed `name`
+/// records and a malformed `hhea` table with overflows that a debug build
+/// traps. A face with any of them is drawn as outlines, as one krilla
+/// cannot read, and as the layout drew it.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
-fn breaks_krilla(sfnt: &[u8]) -> bool {
+fn krilla_reads(sfnt: &[u8]) -> bool {
+    use read_fonts::TableProvider as _;
+    let Ok(font) = read_fonts::FontRef::from_index(sfnt, 0) else {
+        return false;
+    };
+    let post = font.post().is_ok_and(|post| {
+        post.version() == read_fonts::types::Version16Dot16::VERSION_2_0
+            && post.num_glyphs().is_none()
+    });
+    let head = font
+        .head()
+        .is_ok_and(|head| (16..=16_384).contains(&head.units_per_em()));
+    let name = font.name().is_ok_and(|name| {
+        name.name_record()
+            .iter()
+            .any(|record| record.string_offset().to_u32() + u32::from(record.length()) > 0xFFFF)
+    });
+    head && font.hhea().is_ok() && !post && !name
+}
+
+/// How many glyphs the face `sfnt` has, as its `maxp` table gives them; 0
+/// without one.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+pub(super) fn glyph_count(sfnt: &[u8]) -> u32 {
     use read_fonts::TableProvider as _;
     read_fonts::FontRef::from_index(sfnt, 0)
-        .and_then(|font| font.post())
-        .is_ok_and(|post| {
-            post.version() == read_fonts::types::Version16Dot16::VERSION_2_0
-                && post.num_glyphs().is_none()
-        })
+        .and_then(|font| font.maxp())
+        .map_or(0, |maxp| u32::from(maxp.num_glyphs()))
 }
 
 /// The glyphs `scene` draws in the face of the resource `hash`, each once.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
-fn glyphs_of(scene: &PageScene, hash: &str) -> Vec<u32> {
-    let mut glyphs = std::collections::BTreeSet::new();
+fn glyphs_of(scene: &PageScene, hash: &str) -> BTreeSet<u32> {
+    let mut glyphs = BTreeSet::new();
     let mut stack: Vec<&Item> = scene.items.iter().collect();
     while let Some(item) = stack.pop() {
         match item {
@@ -215,7 +302,7 @@ fn glyphs_of(scene: &PageScene, hash: &str) -> Vec<u32> {
             _ => {}
         }
     }
-    glyphs.into_iter().collect()
+    glyphs
 }
 
 /// A glyph of a probe's text.
@@ -256,11 +343,13 @@ impl krilla::text::Glyph for Probe {
 /// Whether krilla writes `font` as a subset of `glyphs`: a document of one
 /// page that shows them, written and dropped. krilla subsets a face only
 /// when it writes the whole document, where a face it cannot subset, such
-/// as one without a `post` table, would refuse the export; a face is so
+/// as one with a malformed table, would refuse the export; a face is so
 /// tried with the glyphs of the page that first draws it, before that page
-/// is drawn. A glyph only a later page draws is not tried.
+/// is drawn. A glyph only a later page draws is not tried: should krilla
+/// refuse the face with it, [`super::write_pdf`] writes the document again
+/// with the face as outlines.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
-fn subsets(font: &krilla::text::Font, glyphs: &[u32]) -> bool {
+fn subsets(font: &krilla::text::Font, glyphs: &BTreeSet<u32>) -> bool {
     let Some(size) = krilla::geom::Size::from_wh(1.0, 1.0) else {
         return false;
     };
