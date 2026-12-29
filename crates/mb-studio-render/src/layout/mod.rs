@@ -27,8 +27,11 @@
 //! resources ([`FontSources`]), each registered once in a font collection
 //! that discovers no system font. A character its run's face lacks draws
 //! that face's `.notdef` and is marked [`ClusterFlags::MISSING`]: there is
-//! no fallback across fonts (decision 10). The bitmap face is story
-//! E4-11's. Latin, Greek and Cyrillic are the scripts 1.0 supports;
+//! no fallback across fonts (decision 10). The built-in bitmap face is laid
+//! out by [`layout_frame`] alone, in whole dots (story E4-11), in a story
+//! whose every run is in it: [`TextEngine::lay_out`] refuses it
+//! ([`LayoutErrorCode::BitmapPending`]), as it refuses a story that mixes it
+//! with an outline face. Latin, Greek and Cyrillic are the scripts 1.0 supports;
 //! parley's `complex-scripts` breaking stays off, and right-to-left text is
 //! laid out but not tested (decision 11).
 //!
@@ -40,8 +43,10 @@
 //! frame's box less its inset, wrapped or not as its `overflow` says,
 //! shrunk to fit or grown to its story's height, with the lines it keeps
 //! placed by its `verticalAlign` ([`FrameLayout`], and [`TextMetrics`] for
-//! the editor).
+//! the editor); a story in the bitmap face, in whole dots at the frame's
+//! dpi, as v5 lays it out (story E4-11).
 
+mod bitmap;
 mod cache;
 mod error;
 mod fonts;

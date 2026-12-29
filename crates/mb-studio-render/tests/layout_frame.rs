@@ -96,6 +96,7 @@ impl Fonts {
                 engine,
                 sources: self.sources(),
                 scale,
+                dpi: None,
             },
         )
     }
@@ -239,6 +240,7 @@ fn every_overflow_mode_and_vertical_alignment_keeps_its_frame_layout() {
                 engine: &mut engine,
                 sources: fonts.sources(),
                 scale: None,
+                dpi: None,
             },
         )
         .expect("the frame lays out");
@@ -1274,7 +1276,9 @@ fn a_text_frame_is_read_from_its_element() {
     assert_eq!(TextFrame::of(&shape), None);
 }
 
-/// The layout's errors come through `layout_frame`, with their font and run.
+/// The layout's errors come through `layout_frame`, with their font and run:
+/// a run in the bitmap face beside an outline face, which story E4-11 does
+/// not lay out (a story all in the bitmap face is `tests/layout_bitmap.rs`'s).
 #[test]
 fn layout_errors_come_through_the_frame() {
     let mut fonts = Fonts::dejavu();
@@ -1286,7 +1290,11 @@ fn layout_errors_come_through_the_frame() {
         .expect("a font"),
     );
     let mut engine = TextEngine::new();
-    let story = story(json!({ "font": "bitmap" }), "Mug", Value::Null);
+    let story = story(
+        json!({}),
+        "Mug, cup",
+        json!([{ "text": "Mug, " }, { "text": "cup", "font": "bitmap" }]),
+    );
     for overflow in [Overflow::WordWrap, Overflow::ShrinkToFit] {
         let error = fonts
             .try_frame(
@@ -1297,6 +1305,6 @@ fn layout_errors_come_through_the_frame() {
             )
             .expect_err("the bitmap face");
         assert_eq!(error.code, LayoutErrorCode::BitmapPending);
-        assert_eq!(error.font, Some(2));
+        assert_eq!((error.font, error.run), (Some(2), Some(1)));
     }
 }

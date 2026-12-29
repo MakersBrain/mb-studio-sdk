@@ -76,6 +76,8 @@ pub enum Align {
 #[derive(Debug, Clone, PartialEq)]
 pub struct StoryLayout {
     /// The paragraphs, in the story's order: the text between line feeds.
+    /// A story without runs in the bitmap face is one paragraph, whose lines
+    /// v5 breaks across its line feeds (story E4-11).
     pub paragraphs: Vec<PlacedParagraph>,
     /// The height of all the lines, in micrometres: the sum of the
     /// paragraphs' heights.
@@ -200,7 +202,9 @@ impl ParagraphLayout {
 pub struct Span {
     /// The span's part of the paragraph's text.
     pub text: TextRange,
-    /// The SHA-256 of the face's resource.
+    /// The SHA-256 of the face's resource, or `bitmap-8x8` for the built-in
+    /// bitmap face, whose size is the em its cells are drawn at, its ascent
+    /// that and its descent 0 (story E4-11).
     pub face: Arc<str>,
     /// The size, the em, in micrometres: the run's size times the layout's
     /// scale.

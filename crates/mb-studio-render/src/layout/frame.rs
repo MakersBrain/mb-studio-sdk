@@ -56,21 +56,31 @@
 //! - **Overflow.** [`FrameLayout::overflows`] is true when a line is
 //!   dropped, when the story is shrunk, or when a frame that clips keeps a
 //!   line wider than its content box, which the clip cuts.
+//! - **The bitmap face.** A story whose every run is in the built-in
+//!   `bitmap-8x8` face is laid out in whole dots at [`FrameContext::dpi`],
+//!   as v5 lays it out and the scene draws it (story E4-11): v5's breakers,
+//!   its kept lines and placement, and its shrink-to-fit one dot at a time,
+//!   whose rules for a story without runs and for one with runs decision 16
+//!   keeps. The module documentation of `layout/bitmap.rs` says how its
+//!   lines become a [`FrameLayout`].
 //!
 //! Lengths are micrometres in `f32`, as the paragraphs' (E4-09), never
-//! rounded to dots: the frame's own lengths, whole micrometres, are
+//! rounded to dots but a story's in the bitmap face, which are whole dots
+//! at the frame's dpi: the frame's own lengths, whole micrometres, are
 //! converted as the layout converts sizes, and a scene that draws the frame
 //! rounds what it emits with its own conversions (`scene::build`,
 //! `coordinate` and `point`).
 
 use std::sync::Arc;
 
+use super::bitmap;
 use super::cache::{Cached, Key};
 use super::error::{LayoutError, LayoutErrorCode};
 use super::paragraph::{self, Built, Fit, Frame};
 use super::story::{self, Paragraph, ResolvedRun};
 use super::types::{Line, ParagraphLayout, PlacedParagraph, StoryLayout, TextRange};
 use super::{FontSources, LayoutRequest, TextEngine, key, place};
+use crate::bitmap::frame::{StoryFaces, story_faces};
 use crate::model::generated::{ElementOverflow, ElementVerticalAlign};
 use crate::model::{Element, Font, Story};
 
@@ -193,8 +203,14 @@ pub struct FrameContext<'a> {
     /// at its current scale while the user types and searches when typing
     /// pauses (mb-studio's E4-40 record). The frame's lines are kept, placed
     /// and reported as at a scale the search found. A frame of another
-    /// overflow ignores it.
+    /// overflow ignores it, and so does a story in the bitmap face, whose
+    /// steps lay no paragraph out.
     pub scale: Option<u16>,
+    /// The resolution, in dots per inch, that a story in the built-in bitmap
+    /// face is laid out at, in whole dots (story E4-11): the request's
+    /// `dpi`, which a story in the face needs (E2-41). A story in outline
+    /// faces does not read it.
+    pub dpi: Option<u16>,
 }
 
 /// A frame's content box: its box less its inset on each side, in
@@ -238,7 +254,9 @@ pub struct FrameLayout {
     /// `auto-height`.
     pub clipped: bool,
     /// The frame's height as it is drawn: its box's, or for an
-    /// `auto-height` frame its [`height`](FrameLayout::height).
+    /// `auto-height` frame its [`height`](FrameLayout::height); for a story
+    /// in the bitmap face, the larger of its box's height and its height, as
+    /// v5 measures it (story E4-11).
     pub frame_height: f32,
     /// The height the story needs at the content box's width, plus both
     /// insets (`TextMetrics.height`): what an `auto-height` frame's height
@@ -329,10 +347,12 @@ pub struct TextLine {
 ///
 /// # Errors
 ///
-/// What [`TextEngine::lay_out`] refuses: a run in the bitmap face, a font
-/// whose bytes are missing or unreadable, and on a story that validation
-/// refuses first, runs that do not join to the text or a font not among
-/// `fonts`. A [`FrameContext::scale`] that is not from 1 to 1000 is
+/// What [`TextEngine::lay_out`] refuses: a run in the bitmap face beside one
+/// in an outline face, a font whose bytes are missing or unreadable, and on
+/// a story that validation refuses first, runs that do not join to the text
+/// or a font not among `fonts`. A story in the bitmap face without a
+/// [`FrameContext::dpi`] is [`LayoutErrorCode::BitmapNoDpi`]. A
+/// [`FrameContext::scale`] that is not from 1 to 1000 is
 /// [`LayoutErrorCode::OutOfRange`]; a frame's own lengths never are.
 pub fn layout_frame(
     frame: &TextFrame,
@@ -340,6 +360,12 @@ pub fn layout_frame(
     fonts: &[Font],
     context: &mut FrameContext<'_>,
 ) -> Result<FrameLayout, LayoutError> {
+    // A story whose every run is in the bitmap face is laid out in whole
+    // dots (story E4-11); one that mixes faces comes to the engine, which
+    // refuses its bitmap runs.
+    if story_faces(story, fonts) == Ok(StoryFaces::Bitmap) {
+        return bitmap::layout_frame(frame, story, context);
+    }
     let inset = i128::from(frame.inset);
     let inside = |length: u64| (i128::from(length) - 2 * inset).max(0) as f32;
     let width = inside(frame.width);

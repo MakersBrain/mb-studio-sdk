@@ -30,9 +30,16 @@ pub enum LayoutErrorCode {
     /// The story's defaults or one of its runs names a font that is not
     /// among the fonts the layout was given.
     UnknownFont,
-    /// A run is in the built-in `bitmap-8x8` face, which story E4-11 lays
-    /// out in whole dots.
+    /// A run is in the built-in `bitmap-8x8` face, which only
+    /// [`layout_frame`](super::layout_frame) lays out, in whole dots (story
+    /// E4-11), and only in a story whose every run is in it: a story that
+    /// mixes it with an outline face is not laid out yet.
     BitmapPending,
+    /// A story in the bitmap face is laid out in a frame without a dpi
+    /// ([`FrameContext::dpi`](super::FrameContext::dpi)): the face is laid
+    /// out in whole dots (story E4-11), as the engine's `measureText` needs
+    /// a dpi for it (E2-41).
+    BitmapNoDpi,
     /// The story's runs do not join to exactly its text (rule 4 of
     /// `schema/studio-v6.md`).
     StoryRuns,
@@ -52,6 +59,7 @@ impl LayoutErrorCode {
             Self::FontTooLarge => "layout.font_too_large",
             Self::UnknownFont => "layout.unknown_font",
             Self::BitmapPending => "layout.bitmap_pending",
+            Self::BitmapNoDpi => "layout.bitmap_no_dpi",
             Self::StoryRuns => "layout.story_runs",
             Self::OutOfRange => "layout.out_of_range",
         }
@@ -67,7 +75,13 @@ impl LayoutErrorCode {
             Self::FontUnreadable => "The font is not a TrueType, OpenType, WOFF or WOFF2 face.",
             Self::FontTooLarge => "The font unwraps to more bytes than the engine accepts.",
             Self::UnknownFont => "The story names a font the layout was not given.",
-            Self::BitmapPending => "The layout does not lay out the bitmap face yet.",
+            Self::BitmapPending => {
+                "The layout lays out the bitmap face only in a text frame, and not yet beside an \
+                 outline face."
+            }
+            Self::BitmapNoDpi => {
+                "Text in the bitmap face needs a dpi: it is laid out in whole dots."
+            }
             Self::StoryRuns => "The story's runs do not join to its text.",
             Self::OutOfRange => "The layout's width or scale is out of range.",
         }
