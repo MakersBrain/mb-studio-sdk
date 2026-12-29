@@ -303,6 +303,85 @@ fn shrink_without_runs_fits_every_paragraph() {
     assert_eq!(shrink(10_000, 3000, size, "abc\n").scale, Some(250));
 }
 
+/// Decision 21 of the E4 stories (story E4-51), the review of story E4-51:
+/// without runs, each paragraph takes its own alignment and line height,
+/// the frame's vertical alignment moves the lines it keeps, and the frame
+/// overflows when a paragraph is cut, or shrinks; shrink-to-fit fits a
+/// paragraph exactly as wide as the box, and stops at a scale of 1, the
+/// widest paragraph cut there.
+#[test]
+fn paragraphs_without_runs_take_their_own_settings() {
+    let mut own = serde_json::to_value(story(json!({}), "ab\nabcd", Value::Null)).expect("JSON");
+    own["paragraphs"] = json!([{ "align": "right", "lineHeight": 2000 }, { "align": "center" }]);
+    let own: Story = serde_json::from_value(own).expect("a story");
+    let placed = |vertical: VerticalAlign| -> Vec<(f32, f32)> {
+        let laid = at254(&frame(8000, 4000, Overflow::WordWrap, vertical), &own);
+        laid.lines()
+            .map(|(paragraph, line)| (line.x, laid.baseline(paragraph, line)))
+            .collect()
+    };
+    // Across 80 dots: `ab`, 16 dots, set right at 64; `abcd`, 32 dots,
+    // centred at 24. Down: the first line 16 dots high, its cell centred,
+    // its baseline at 12; the second 8 high, its baseline at 24; 24 dots in
+    // all, moved 16 dots down at the bottom of the box, 40 dots high, and 8
+    // in its middle.
+    assert_eq!(
+        placed(VerticalAlign::Top),
+        [(6400.0, 1200.0), (2400.0, 2400.0)]
+    );
+    assert_eq!(
+        placed(VerticalAlign::Bottom),
+        [(6400.0, 2800.0), (2400.0, 4000.0)]
+    );
+    assert_eq!(
+        placed(VerticalAlign::Middle),
+        [(6400.0, 2000.0), (2400.0, 3200.0)]
+    );
+
+    // A frame that does not wrap cuts `abcdef` to the 4 cells it holds, and
+    // overflows, whichever paragraph it is.
+    for text in ["abcdef\nab", "ab\nabcdef"] {
+        let laid = at254(
+            &frame(3200, 4000, Overflow::NoWrap, VerticalAlign::Top),
+            &story(json!({}), text, Value::Null),
+        );
+        assert!(laid.overflows, "{text}");
+        assert!(
+            line_texts(&laid, text).contains(&"abcd".to_owned()),
+            "{text}"
+        );
+    }
+    let fits = at254(
+        &frame(3200, 4000, Overflow::NoWrap, VerticalAlign::Top),
+        &story(json!({}), "abcd\nab", Value::Null),
+    );
+    assert!(!fits.overflows);
+
+    let shrink = |width: u64, size: u64, text: &str| {
+        at254(
+            &frame(width, 10_000, Overflow::ShrinkToFit, VerticalAlign::Top),
+            &story(json!({ "size": size }), text, Value::Null),
+        )
+    };
+    // At a scale of 3, `abcd` is 96 dots wide; at 2, 64, as wide as the
+    // box: it fits, and the frame, shrunk, overflows.
+    let laid = shrink(6400, 2400, "abcd\nab");
+    assert_eq!(laid.scale, Some(666));
+    assert!(laid.overflows);
+    assert_eq!(laid.lines().next().unwrap().1.width, 6400.0);
+    // Unshrunk, it does not overflow.
+    let laid = shrink(6400, 1600, "abcd\nab");
+    assert_eq!(laid.scale, Some(1000));
+    assert!(!laid.overflows);
+    // Never fitting 40 dots across, it stops at a scale of 1, `abcdefghij`
+    // cut to the 5 cells it holds, on one line.
+    let text = "abcdefghij\nab";
+    let laid = shrink(4000, 1600, text);
+    assert_eq!(laid.scale, Some(500));
+    assert!(laid.overflows);
+    assert_eq!(line_texts(&laid, text), ["abcde", "ab"]);
+}
+
 /// With runs, shrink-to-fit steps the largest size down one dot at a time,
 /// every run's size scaled alike, until the lines fit the box's width and
 /// their line boxes its height.

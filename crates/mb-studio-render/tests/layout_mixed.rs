@@ -16,7 +16,7 @@ use mb_studio_render::layout::{
     ClusterFlags, FontSources, FrameContext, FrameLayout, TextEngine, TextFrame, layout_frame,
 };
 use mb_studio_render::model::{Container, DocumentLimits, Element, StudioDocument, validate_value};
-use mb_studio_render::scene::{BitmapText, Item, SceneOptions, build_page_by_id};
+use mb_studio_render::scene::{BitmapText, Item, SceneErrorCode, SceneOptions, build_page_by_id};
 use mb_studio_render::store::sha256_hex;
 use serde_json::{Value, json};
 
@@ -72,7 +72,30 @@ fn aligned(
     text: &str,
     runs: Value,
 ) -> StudioDocument {
+    framed(
+        (100_000, 80_000),
+        (10_000, 10_000, width),
+        vertical,
+        overflow,
+        defaults,
+        text,
+        runs,
+    )
+}
+
+/// [`aligned`], on a page of `page` micrometres, the frame at `x` and `y`,
+/// `width` wide, of `at`.
+fn framed(
+    page: (i64, i64),
+    at: (i64, i64, i64),
+    vertical: &str,
+    overflow: &str,
+    defaults: Value,
+    text: &str,
+    runs: Value,
+) -> StudioDocument {
     let (fonts, resources) = faces();
+    let (x, y, width) = at;
     let mut merged = json!({ "font": "dv", "size": 3000 });
     for (key, value) in defaults.as_object().expect("defaults") {
         merged[key] = value.clone();
@@ -86,11 +109,11 @@ fn aligned(
         "createdAt": "2026-12-29T10:00:00Z", "modifiedAt": "2026-12-29T10:00:00Z",
         "display": { "unit": "mm" },
         "pages": [{
-            "id": "p1", "size": { "width": 100000, "height": 80000 },
+            "id": "p1", "size": { "width": page.0, "height": page.1 },
             "elements": [{
                 "id": "t0", "type": "text", "story": "s0", "overflow": overflow,
                 "verticalAlign": vertical,
-                "transform": { "x": 10000, "y": 10000, "width": width, "height": 40000 },
+                "transform": { "x": x, "y": y, "width": width, "height": 40000 },
             }],
         }],
         "stories": [story], "fonts": fonts, "resources": resources,
@@ -591,4 +614,78 @@ fn a_frame_laid_out_again_from_the_cache_gives_the_same_layout() {
     }
     engine.clear_cache();
     assert_eq!(laid_in(&mut engine, &top), first);
+}
+
+/// The review of story E4-51: the scene draws the cells of a frame that
+/// mixes the bitmap face with an outline face that show on the page, a cell
+/// that lies on its dots, even in part, and no other; it refuses a cell with
+/// more dots than the page, which a cell as large as the page has not, and
+/// a run of blank cells larger than the page is drawn. At 203 dpi a size of
+/// 3 mm is cells of 24 dots, on a page of 100 by 80 mm, 800 by 640 dots; a
+/// frame 40 mm wide at `x` has its left edge on the dot of the centre of
+/// its 320 dots, less 160.
+#[test]
+fn a_mixed_frame_draws_the_cells_on_the_page_and_refuses_one_larger_than_it() {
+    let runs = |style: Value| {
+        let mut bitmap = json!({ "text": "BB", "font": "bm" });
+        for (key, value) in style.as_object().expect("a style") {
+            bitmap[key] = value.clone();
+        }
+        json!([bitmap, { "text": " ab" }])
+    };
+    let cells = |x: i64, y: i64, style: Value| -> Vec<i64> {
+        let document = framed(
+            (100_000, 80_000),
+            (x, y, 40_000),
+            "top",
+            "word-wrap",
+            json!({}),
+            "BB ab",
+            runs(style),
+        );
+        drawn(&document)
+            .1
+            .iter()
+            .flat_map(|text| text.cells.iter().map(|cell| cell.x))
+            .collect()
+    };
+    // The page's last dot is 799: a cell there shows, one at 800 does not.
+    assert_eq!(cells(99_974, 10_000, json!({})), [799]);
+    assert_eq!(cells(100_099, 10_000, json!({})), Vec::<i64>::new());
+    // A cell from -24 to 0 does not show; one from -23 does. Set italic, it
+    // reaches 24 x 213 / 1000, 5 dots, farther right: from -24, it shows.
+    assert_eq!(cells(-6006, 10_000, json!({})), Vec::<i64>::new());
+    assert_eq!(cells(-5881, 10_000, json!({})), [-23]);
+    assert_eq!(cells(-6006, 10_000, json!({ "italic": true })), [-24]);
+    // Below the page, or above it, nothing.
+    assert_eq!(cells(10_000, 81_000, json!({})), Vec::<i64>::new());
+    assert_eq!(cells(10_000, -45_000, json!({})), Vec::<i64>::new());
+    assert_eq!(cells(10_000, 10_000, json!({})).len(), 2);
+
+    // On a page of 5 by 5 mm, 40 by 40 dots, a cell of 80 dots is refused,
+    // and one of 40 dots, at 5.005 mm, is not; a run of blank cells of 80
+    // dots, spaces, is drawn.
+    let small = |size: u64, text: &str| {
+        framed(
+            (5005, 5005),
+            (0, 0, 40_000),
+            "top",
+            "word-wrap",
+            json!({}),
+            &format!("ab{text}"),
+            json!([{ "text": "ab" }, { "text": text, "font": "bm", "size": size }]),
+        )
+    };
+    let error = build_page_by_id(
+        &small(10_000, "M"),
+        "p1",
+        "o-thermal",
+        &SceneOptions::default(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, SceneErrorCode::Limit);
+    for document in [small(5005, "M"), small(10_000, "   ")] {
+        build_page_by_id(&document, "p1", "o-thermal", &SceneOptions::default())
+            .expect("the page builds");
+    }
 }
