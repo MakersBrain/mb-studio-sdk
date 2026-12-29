@@ -51,11 +51,12 @@
 //! outside the layout module so that v5 builds without it.
 //! The feature takes parley from the MakersBrain fork that the mb-studio-sdk
 //! workspace patches in (story E4-01). The `pdf` feature adds krilla, from the
-//! MakersBrain fork with its overprint switch (story E4-02), for the PDF
-//! backend that later stories build. The crate archive, which `cargo package`
-//! writes without the workspace's `[patch]` and without the layout module,
-//! cannot build either: there, and in any other workspace, each feature is a
-//! compile error that names its fork (`build.rs`).
+//! MakersBrain fork with its overprint switch (story E4-02), and with `model`
+//! and `v5` the `backend::pdf` module, which writes page scenes as vector PDF
+//! pages at their physical size (story E4-23). The crate archive, which
+//! `cargo package` writes without the workspace's `[patch]` and without the
+//! layout module, cannot build either: there, and in any other workspace,
+//! each feature is a compile error that names its fork (`build.rs`).
 //!
 //! This crate depends on no crate of mb-printer-sdk (plan 3.2), which is how it
 //! moved to the `mb-studio-sdk` repository unchanged. It builds for native Rust
@@ -109,6 +110,11 @@ pub mod model;
 extern crate self as regress;
 #[cfg(feature = "model")]
 use model::pattern::Regex;
+// The backends that draw the scene: the PDF backend, with `pdf` (story
+// E4-23). Without the fork, the compile error above is the build's only
+// error.
+#[cfg(all(feature = "model", feature = "v5", feature = "pdf", mb_studio_forks))]
+pub mod backend;
 // The bitmap face's whole-dot rules and v5's text breakers, which v5's
 // renderer, the text layout and the scene share (story E4-11).
 #[cfg(any(feature = "v5", all(feature = "text-layout", mb_studio_forks)))]
