@@ -124,11 +124,7 @@ mod svg_options;
 pub mod template;
 #[cfg(feature = "v5")]
 pub mod v5;
-// The WOFF headers' sizes, which the text layout checks before wuff
-// decompresses a face (story E4-09), and v5 can check too.
+// The WOFF headers' sizes, which the text layout (story E4-09) and v5's
+// renderer check before wuff decompresses a face.
 #[cfg(any(feature = "v5", all(feature = "text-layout", mb_studio_forks)))]
-#[cfg_attr(
-    not(all(feature = "text-layout", mb_studio_forks)),
-    allow(dead_code, reason = "only the text layout calls it yet")
-)]
 mod woff;

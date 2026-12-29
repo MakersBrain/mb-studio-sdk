@@ -869,3 +869,27 @@ These changes make the first release, 0.1.0.
   bytes, and `fixtures/rebaseline-e4.json` stays empty. The Studio module
   goes from 3,452,750 bytes raw and 975,737 brotli to 3,452,878 and
   976,489; the PDF module keeps its bytes.
+- A font whose WOFF or WOFF2 headers claim more than the limit is now
+  refused before it is decompressed, so a small crafted font can no
+  longer exhaust memory or stop the module. v5 handed a web font to wuff
+  before any size check, and wuff sizes its buffers by the file's own
+  headers: a 76-byte WOFF file that claims a 3.75 GiB table made it
+  reserve that much, and a small file whose table really inflates past
+  the limit was decompressed in full before the check after it refused
+  the face. That reached the editor's thermal preview and print in
+  WebAssembly, whose memory never shrinks, and mb-printer-cli natively.
+  v5 now reads the headers first with the crate-private
+  `declared_sfnt_size` that the text layout uses (story E4-09), and
+  refuses a face that claims more than
+  `ProcessingLimits::max_decoded_resource_bytes` (8 MiB by default) as
+  too large, and one whose headers are cut short as unreadable, with the
+  errors it already gave; the check after wuff stays.
+  `tests/v5_woff.rs` checks that four such files, the E4-09 review's
+  among them, are refused without a large allocation, and
+  `tests/v5_render.rs` that the fixtures' WOFF and WOFF2 faces still
+  render as their TrueType face does. No output changes: every thermal
+  record, golden and fixture keeps its bytes, and
+  `fixtures/rebaseline-e4.json` stays empty. The Studio module, which now
+  carries the header check, goes from 3,453,402 bytes raw and 976,313
+  brotli to 3,455,257 and 976,885 (`npm run build` with the build stamp
+  `unknown`, before and after); the PDF module keeps its bytes.
