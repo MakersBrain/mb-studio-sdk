@@ -105,19 +105,7 @@ fn flatten_on_white(image: image::DynamicImage) -> image::GrayImage {
 /// otherwise byte-bounded SVG remains a documented residual risk.
 fn decode_svg(bytes: &[u8], max_pixels: u64) -> Result<GrayRaster, ResourceError> {
     let text = std::str::from_utf8(bytes).map_err(|e| ResourceError::Svg(e.to_string()))?;
-    if [
-        "href=\"http://",
-        "href=\"https://",
-        "href='http://",
-        "href='https://",
-        "url(http://",
-        "url(https://",
-        "href=\"file:",
-        "href='file:",
-    ]
-    .iter()
-    .any(|needle| text.contains(needle))
-    {
+    if refers_outside(text) {
         return Err(ResourceError::Svg(
             "external resources are forbidden".into(),
         ));
@@ -149,4 +137,22 @@ fn decode_svg(bytes: &[u8], max_pixels: u64) -> Result<GrayRaster, ResourceError
         height: size.height(),
         pixels,
     })
+}
+
+/// Whether an SVG's text refers to a resource outside itself, on the web or
+/// in a file, which v5 refuses to draw; the scene refuses such an SVG too
+/// (story E4-07).
+pub(crate) fn refers_outside(text: &str) -> bool {
+    [
+        "href=\"http://",
+        "href=\"https://",
+        "href='http://",
+        "href='https://",
+        "url(http://",
+        "url(https://",
+        "href=\"file:",
+        "href='file:",
+    ]
+    .iter()
+    .any(|needle| text.contains(needle))
 }

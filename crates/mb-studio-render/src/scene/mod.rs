@@ -86,21 +86,51 @@
 //! that fill and no outline, and then the whole path is one shape with the
 //! outline and no fill. Story E4-05 gives every kind the geometry the
 //! canvas draws (the radius at most half the shorter side, where an outline
-//! runs, an older line whose box has a height, decision 4), and story E4-07
-//! decodes, crops and fits images.
+//! runs, an older line whose box has a height, decision 4).
 //!
 //! Barcodes and QR codes are drawn as story E4-08 says, in "Codes", below.
 //!
 //! What it does not draw yet refuses the page with a code of its own, never
 //! the projection's `project.unsupported`, until the story that draws it
 //! lands: polygons and stars ([`SceneErrorCode::ShapePending`], story
-//! E4-05), placed SVGs ([`SvgPending`](SceneErrorCode::SvgPending), E4-07),
-//! text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and E4-12) and
-//! text along a path ([`TextPathPending`](SceneErrorCode::TextPathPending),
-//! E4-13).
+//! E4-05), text ([`TextPending`](SceneErrorCode::TextPending), E4-11 and
+//! E4-12) and text along a path
+//! ([`TextPathPending`](SceneErrorCode::TextPathPending), E4-13).
 //! [`build_page_partial`] builds the scene anyway, with each such element's
 //! group in its place and empty, and lists them: the scene fixtures are
 //! built that way until story E4-13, which leaves none.
+//!
+//! # Images and placed SVGs
+//!
+//! Story E4-07 places them, reading each resource's bytes from the resource
+//! store ([`SceneOptions::store`]) or the document's `dataBase64`, as the
+//! projection reads them.
+//!
+//! - **An image** is an [`Image`] of its resource, a PNG or a JPEG of at
+//!   most [`MAX_IMAGE_PIXELS`] pixels as its header gives them, which the
+//!   scene reads once per hash and does not decode. Its
+//!   [`source`](Image::source) is the document's crop in the image's pixels,
+//!   exactly: each edge at its permille of the image, a whole number of
+//!   thousandths of a pixel, where the projection rounds it to a whole pixel
+//!   (`project.rs`, `crop_axis`). Its [`target`](Image::target) is where the
+//!   fit as written places the source in the element's box, as the canvas's
+//!   `object-fit` places it: `contain`, `cover` (which the projection draws
+//!   as a stretch) or `stretch`. Its alpha and its raster hint (dither,
+//!   threshold, invert) travel with it, for the dots backend (story E4-17).
+//!   A backend decodes its pixels, straight alpha kept, once per hash with
+//!   an [`ImageCache`].
+//! - **A placed SVG** becomes the items of its usvg tree, never a raster:
+//!   its paths as [`Shape`]s, its gradients as [`Paint::Axial`] and
+//!   [`Paint::Elliptical`], its clip paths as [`Clip`]s, its opacities as
+//!   nested [`Group`]s and its embedded PNG and JPEG images as [`Image`]s
+//!   whose bytes the scene holds ([`PageScene::embedded`]). It is contained
+//!   in its element's box and clipped to where it lands there. What the
+//!   scene does not draw as vectors in every backend, text, filters, masks,
+//!   blend modes, patterns and embedded GIF and WebP images, it leaves out
+//!   and reports ([`PageScene::left_out`]). An SVG that refers to anything
+//!   outside itself is refused, as v5 refuses it; a page's placed SVGs draw
+//!   at most [`MAX_SVG_COMMANDS`] path commands and images, and nest at
+//!   most [`MAX_SVG_NESTING`] deep.
 //!
 //! # Codes
 //!
@@ -167,24 +197,36 @@
 //! # Types
 //!
 //! Lengths and coordinates are micrometres as `f64`, from the page's top-left
-//! corner, x to the right and y down. Angles are millidegrees and ratios (an
-//! alpha, a gradient stop's offset, a crop, a pattern's scale) permille, as
-//! integers, in the document's own units. Colours are 8-bit sRGB with
-//! straight alpha (decision W4).
+//! corner, x to the right and y down, but for an image's
+//! [`source`](Image::source), in its pixels. Angles are millidegrees and
+//! ratios (an alpha, a gradient stop's offset, a pattern's scale, a placed
+//! SVG's opacity) permille, as integers, in the document's own units.
+//! Colours are 8-bit sRGB with straight alpha (decision W4).
 //!
 //! Every length and coordinate of a scene is a whole number of nanometres
 //! (thousandths of a micrometre), none further from 0 than
 //! [`MAX_COORDINATE`], 10^12 µm, a thousand kilometres. Those the builder
 //! copies from the document, such as a box, a page's size and bleed, a
 //! radius or an outline's width, are whole micrometres; those it computes,
-//! such as a path's points, a rotation's centre or a line's ends, are
-//! rounded to whole nanometres. So each is written in at most fifteen
-//! significant digits and three decimals, and [`PageScene::from_json`] reads
-//! back exactly the scene [`PageScene::to_json`] wrote, whatever the
-//! document, validated or not. A page with a value past the bound is refused
-//! with [`SceneErrorCode::OutOfRange`]. In a valid document only a path can
-//! reach it: the schema bounds every length to 10^8 µm, but not a path's
+//! such as a path's points, a rotation's centre, a line's ends, an image's
+//! target or anything of a placed SVG, are rounded to whole nanometres; an
+//! image's source is a whole number of thousandths of a pixel, and the
+//! ratios of a [`Transform::Matrix`] are rounded to 10^-9. So each is
+//! written in at most fifteen significant digits and three decimals, and
+//! [`PageScene::from_json`] reads back exactly the scene
+//! [`PageScene::to_json`] wrote, whatever the document, validated or not. A
+//! page with a value past the bound is refused with
+//! [`SceneErrorCode::OutOfRange`]. In a valid document only a path can reach
+//! it: the schema bounds every length to 10^8 µm, but not a path's
 //! coordinates, fractions of its box that may lie any distance outside it.
+//!
+//! A scene is the same on every platform but in one place: a placed SVG's
+//! points, which usvg computes in `f32`. usvg orients an SVG's markers with
+//! `atan2`, `sin` and `cos` (and turns its arcs and rotations with the same
+//! functions), which each platform's maths library computes, and wasm32's
+//! and a native build's may differ in the last bit: such a point may lie
+//! 1 nm apart in a wasm32 and a native scene of the same page. The
+//! fixtures are built natively.
 //!
 //! The JSON form is what serde derives from these types, in field order,
 //! with field names in camel case, each tagged enum tagged by `type`, `kind`
@@ -194,13 +236,18 @@
 mod build;
 mod code;
 mod error;
+mod image;
+mod media;
+mod svg;
 mod types;
 
 pub use error::{SceneError, SceneErrorCode};
+pub use image::{DecodedImage, ImageCache, decode_image};
 pub use types::{
-    BitmapCell, BitmapText, Cap, Clip, Code, Colour, Crop, Dither, ErrorCorrection, FillRule, Fit,
-    Geometry, Glyph, GlyphRun, Group, Image, Item, Join, PageScene, Paint, PathCommand, Pattern,
-    Point, RasterHint, Rect, Shape, Size, Spot, SpotRole, Stop, Stroke, Symbology, Transform, Trim,
+    BitmapCell, BitmapText, Cap, Clip, Code, Colour, DEFAULT_MITER_LIMIT, Dither, EmbeddedImage,
+    ErrorCorrection, FillRule, Fit, Geometry, Glyph, GlyphRun, Group, Image, Item, Join, LeftOut,
+    PageScene, Paint, PathCommand, Pattern, PixelSize, Point, RasterHint, Rect, Shape, Size, Spot,
+    SpotRole, Spread, Stop, Stroke, SvgPart, Symbology, Transform, Trim,
 };
 
 use crate::model::{OutputProfile, StudioDocument};
@@ -222,6 +269,31 @@ pub const MAX_PLACEMENTS: usize = 10_000;
 /// Past it the page is refused with [`SceneErrorCode::OutOfRange`].
 pub const MAX_COORDINATE: f64 = 1e12;
 
+/// The most pixels an image may have, placed or embedded in a placed SVG:
+/// 25 megapixels, as v5 bounds the images it decodes (its default
+/// `ProcessingLimits::max_resource_pixels`). Past it the page is refused with
+/// [`SceneErrorCode::ImageTooLarge`].
+pub const MAX_IMAGE_PIXELS: u64 = 25_000_000;
+
+/// The most path commands a page's placed SVGs may draw, every placement of
+/// every SVG counted, its clip paths and the outlines it draws as filled
+/// shapes included, each embedded image counted as one: 1,000,000, so that
+/// the scene a small SVG with many uses makes stays bounded. Past it the
+/// page is refused with [`SceneErrorCode::Limit`].
+///
+/// It bounds the scene, not the work before it: usvg expands every `<use>`
+/// and entity of an SVG into its tree before the scene reads the tree, so a
+/// small SVG can still make usvg's tree, and the time and memory it takes,
+/// large, as it can for v5's resvg today.
+pub const MAX_SVG_COMMANDS: usize = 1_000_000;
+
+/// How deep a placed SVG's items may nest inside its element's group: 32
+/// groups (its opacities and clip paths) and unions or intersections of
+/// clips, one inside another on the deepest way down, so that its JSON form
+/// stays within the 128 levels that serde_json reads back. Past it the page
+/// is refused with [`SceneErrorCode::Limit`].
+pub const MAX_SVG_NESTING: usize = 32;
+
 /// How [`build_page`] builds a scene.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SceneOptions<'a> {
@@ -229,8 +301,9 @@ pub struct SceneOptions<'a> {
     /// scene's [`dpi`](PageScene::dpi). A profile's own `dpi` wins.
     pub dpi: Option<u16>,
     /// The resource store that holds the bytes a document leaves out, as a
-    /// package's `document.json` does. The scene reads no resource bytes yet:
-    /// stories E4-07 (image sizes, placed SVGs) and E4-09 (fonts) read it.
+    /// package's `document.json` does. The scene reads an image's header and
+    /// a placed SVG from it first, then from the document's `dataBase64`
+    /// (story E4-07); story E4-09 reads fonts from it.
     pub store: Option<&'a ResourceStore>,
 }
 
@@ -243,8 +316,12 @@ pub struct SceneOptions<'a> {
 /// printable bounds are not inside the page, a reference names nothing, a
 /// length or a coordinate of the scene would be further from 0 than
 /// [`MAX_COORDINATE`] or another value is outside what a valid document
-/// holds, the page has more than [`MAX_PLACEMENTS`] placements, or an
-/// element is one the scene does not draw yet (the codes of
+/// holds, the page has more than [`MAX_PLACEMENTS`] placements, an image or
+/// a placed SVG cannot be read ([`SceneErrorCode::ResourceMissing`],
+/// [`SceneErrorCode::Resource`], [`SceneErrorCode::ImageTooLarge`]), a code
+/// cannot be encoded or does not fit its dots ([`SceneErrorCode::Barcode`],
+/// [`SceneErrorCode::Qr`], [`SceneErrorCode::QrTooSmall`]), or an element is
+/// one the scene does not draw yet (the codes of
 /// [`SceneErrorCode::is_pending`]).
 pub fn build_page(
     document: &StudioDocument,

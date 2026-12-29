@@ -29,13 +29,23 @@
                   "height": 12000.0
                 },
                 "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
-                "fit": "contain",
-                "crop": {
-                  "x": 250,
-                  "y": 250,
-                  "width": 500,
-                  "height": 500
+                "pixels": {
+                  "width": 40,
+                  "height": 30
                 },
+                "source": {
+                  "x": 10.0,
+                  "y": 7.5,
+                  "width": 20.0,
+                  "height": 15.0
+                },
+                "target": {
+                  "x": 3000.0,
+                  "y": 2000.0,
+                  "width": 16000.0,
+                  "height": 12000.0
+                },
+                "fit": "contain",
                 "hint": {
                   "dither": "auto",
                   "threshold": 128

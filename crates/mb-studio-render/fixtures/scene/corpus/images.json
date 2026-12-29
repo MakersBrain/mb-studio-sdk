@@ -29,6 +29,22 @@
                   "height": 12000.0
                 },
                 "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+                "pixels": {
+                  "width": 40,
+                  "height": 30
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 40.0,
+                  "height": 30.0
+                },
+                "target": {
+                  "x": 3000.0,
+                  "y": 2000.0,
+                  "width": 16000.0,
+                  "height": 12000.0
+                },
                 "fit": "contain",
                 "hint": {
                   "dither": "floyd-steinberg",
@@ -51,6 +67,22 @@
                   "height": 12000.0
                 },
                 "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+                "pixels": {
+                  "width": 40,
+                  "height": 30
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 40.0,
+                  "height": 30.0
+                },
+                "target": {
+                  "x": 22000.0,
+                  "y": 1250.0,
+                  "width": 18000.0,
+                  "height": 13500.0
+                },
                 "fit": "cover",
                 "hint": {
                   "dither": "floyd-steinberg",
@@ -73,6 +105,22 @@
                   "height": 12000.0
                 },
                 "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+                "pixels": {
+                  "width": 40,
+                  "height": 30
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 40.0,
+                  "height": 30.0
+                },
+                "target": {
+                  "x": 42000.0,
+                  "y": 2000.0,
+                  "width": 18000.0,
+                  "height": 12000.0
+                },
                 "fit": "stretch",
                 "alpha": 1000
               }
@@ -91,13 +139,23 @@
                   "height": 6000.0
                 },
                 "resource": "66e8bff40c42dd4b9611a4f9ff36f10dadbde40ff9fa8431c9bdc4056130d100",
-                "fit": "stretch",
-                "crop": {
-                  "x": 200,
-                  "y": 0,
-                  "width": 500,
-                  "height": 1000
+                "pixels": {
+                  "width": 1000,
+                  "height": 8
                 },
+                "source": {
+                  "x": 200.0,
+                  "y": 0.0,
+                  "width": 500.0,
+                  "height": 8.0
+                },
+                "target": {
+                  "x": 2000.0,
+                  "y": 16000.0,
+                  "width": 28000.0,
+                  "height": 6000.0
+                },
+                "fit": "stretch",
                 "alpha": 1000
               }
             ]
@@ -115,13 +173,23 @@
                   "height": 6000.0
                 },
                 "resource": "569bcc9a2ec2e7fb42da38ca1d9b91a72fe8b370f0733178d6316dd1691cef07",
-                "fit": "stretch",
-                "crop": {
-                  "x": 200,
-                  "y": 0,
-                  "width": 500,
-                  "height": 1000
+                "pixels": {
+                  "width": 1200,
+                  "height": 4
                 },
+                "source": {
+                  "x": 240.0,
+                  "y": 0.0,
+                  "width": 600.0,
+                  "height": 4.0
+                },
+                "target": {
+                  "x": 32000.0,
+                  "y": 16000.0,
+                  "width": 18000.0,
+                  "height": 6000.0
+                },
+                "fit": "stretch",
                 "alpha": 1000
               }
             ]
@@ -139,13 +207,23 @@
                   "height": 4000.0
                 },
                 "resource": "569bcc9a2ec2e7fb42da38ca1d9b91a72fe8b370f0733178d6316dd1691cef07",
-                "fit": "stretch",
-                "crop": {
-                  "x": 0,
-                  "y": 0,
-                  "width": 1000,
-                  "height": 1000
+                "pixels": {
+                  "width": 1200,
+                  "height": 4
                 },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 1200.0,
+                  "height": 4.0
+                },
+                "target": {
+                  "x": 2000.0,
+                  "y": 24000.0,
+                  "width": 28000.0,
+                  "height": 4000.0
+                },
+                "fit": "stretch",
                 "alpha": 1000
               }
             ]
@@ -163,6 +241,22 @@
                   "height": 12000.0
                 },
                 "resource": "1b9aa143cd010f6e15d01679fad598a6e26d4c055a83d99ce14aaf564e4e361f",
+                "pixels": {
+                  "width": 40,
+                  "height": 30
+                },
+                "source": {
+                  "x": 0.0,
+                  "y": 0.0,
+                  "width": 40.0,
+                  "height": 30.0
+                },
+                "target": {
+                  "x": 53000.0,
+                  "y": 16000.0,
+                  "width": 16000.0,
+                  "height": 12000.0
+                },
                 "fit": "contain",
                 "hint": {
                   "dither": "floyd-steinberg",
