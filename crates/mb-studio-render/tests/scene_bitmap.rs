@@ -25,7 +25,7 @@ use mb_studio_render::v5::limits::ProcessingLimits;
 use mb_studio_render::v5::render::{self, RenderError};
 use serde_json::{Value, json};
 
-use scene_support::text::against_v5::differences;
+use scene_support::text::against_v5::{differences, with_overflow};
 use scene_support::text::bitmap_texts;
 
 fn read_value(name: &str) -> Value {
@@ -310,6 +310,50 @@ fn bitmap_text_prints_v5_s_dots() {
             &dots[..dots.len().min(5)]
         );
     }
+}
+
+/// Decision 21's criterion for story E4-51: each frame of the sampler and
+/// of the label of `fixtures/v6/valid` whose text has no line feed gives
+/// the items story E4-11 gives it, the dots v5 prints, in every overflow
+/// mode. Their frames whose text has one have runs, laid out one paragraph
+/// per line feed by v5 too, and keep their own mode.
+#[test]
+fn text_without_a_line_feed_prints_v5_s_dots_in_every_overflow_mode() {
+    let sampler = validated(sampler());
+    let label = validated(read_value("label-thermal.json"));
+    // What the sampler draws in each mode.
+    let mut drawn = Vec::new();
+    for overflow in [
+        "no-wrap",
+        "word-wrap",
+        "clip",
+        "shrink-to-fit",
+        "auto-height",
+    ] {
+        for (name, document, page, profile) in [
+            ("sampler", &sampler, "p1", "o-thermal"),
+            ("label-thermal", &label, "p1", "o-m110"),
+        ] {
+            let document = with_overflow(document, overflow);
+            let (dots, scene, inked) = differences(&document, page, profile);
+            assert!(inked > 0, "{name} {overflow}");
+            assert!(!bitmap_texts(&scene).is_empty(), "{name} {overflow}");
+            assert!(
+                dots.is_empty(),
+                "{name} {overflow}: {} dots differ, first {:?}",
+                dots.len(),
+                &dots[..dots.len().min(5)]
+            );
+            if name == "sampler" {
+                drawn.push(serde_json::to_string(&bitmap_texts(&scene)).unwrap());
+            }
+        }
+    }
+    // `clip` draws as `no-wrap` does, every frame but an `auto-height` one
+    // clipped to its box, as v5 draws them; every other mode draws its own.
+    assert_eq!(drawn[0], drawn[2]);
+    let distinct: std::collections::BTreeSet<&String> = drawn.iter().collect();
+    assert_eq!(distinct.len(), 4);
 }
 
 /// The sampler's items: one per colour, scale and slant of each frame's
