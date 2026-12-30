@@ -90,20 +90,24 @@ impl Resources {
         }
     }
 
-    /// The SHA-256 of the resource of the face drawn as text in `font`.
+    /// The SHA-256 of the resource of each face drawn as text in `font`:
+    /// two faces whose files krilla cannot tell apart are one font to it.
     #[cfg(all(feature = "text-layout", mb_studio_forks))]
-    pub(super) fn face_of(&self, font: &krilla::text::Font) -> Option<String> {
-        self.faces.iter().find_map(|(hash, face)| match face {
-            Face::Text(text) if text.font == *font => Some(hash.clone()),
-            _ => None,
-        })
+    pub(super) fn faces_of(&self, font: &krilla::text::Font) -> Vec<String> {
+        self.faces
+            .iter()
+            .filter_map(|(hash, face)| match face {
+                Face::Text(text) if text.font == *font => Some(hash.clone()),
+                _ => None,
+            })
+            .collect()
     }
 
     /// A build without the text layout draws no face as text.
     #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
     #[allow(clippy::unused_self)]
-    pub(super) fn face_of(&self, _font: &krilla::text::Font) -> Option<String> {
-        None
+    pub(super) fn faces_of(&self, _font: &krilla::text::Font) -> Vec<String> {
+        Vec::new()
     }
 
     /// Reads every image and face `scene` draws that no page before it has.

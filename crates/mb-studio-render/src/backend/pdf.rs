@@ -489,16 +489,16 @@ impl PdfWriter {
     }
 
     /// [`finish`](Self::finish), and with its error the SHA-256 of the
-    /// resource of the face drawn as text that krilla refused, if it was
-    /// one.
-    fn write(self) -> Result<PdfFile, (PdfError, Option<String>)> {
+    /// resource of each face drawn as text in the font krilla refused, if
+    /// it refused one.
+    fn write(self) -> Result<PdfFile, (PdfError, Vec<String>)> {
         if self.pages == 0 {
             return Err((
                 PdfError {
                     code: PdfErrorCode::NoPages,
                     page: None,
                 },
-                None,
+                Vec::new(),
             ));
         }
         let Self { pdf, resources, .. } = self;
@@ -512,19 +512,19 @@ impl PdfWriter {
                     code: PdfErrorCode::Resource,
                     page: location.and_then(|location| usize::try_from(location.get() - 1).ok()),
                 },
-                None,
+                Vec::new(),
             )),
             Err(error) => {
-                let face = match &error {
-                    krilla::error::KrillaError::Font(font, _) => resources.face_of(font),
-                    _ => None,
+                let faces = match &error {
+                    krilla::error::KrillaError::Font(font, _) => resources.faces_of(font),
+                    _ => Vec::new(),
                 };
                 Err((
                     PdfError {
                         code: PdfErrorCode::Write,
                         page: None,
                     },
-                    face,
+                    faces,
                 ))
             }
         }
@@ -555,8 +555,14 @@ pub fn write_pdf(
         }
         // Each face once: a face refused again is drawn as outlines.
         match writer.write() {
-            Err((_, Some(face))) if unembeddable.insert(face.clone()) => {}
-            result => return result.map_err(|(error, _)| error),
+            Ok(file) => return Ok(file),
+            Err((error, faces)) => {
+                let refused = unembeddable.len();
+                unembeddable.extend(faces);
+                if unembeddable.len() == refused {
+                    return Err(error);
+                }
+            }
         }
     }
 }
