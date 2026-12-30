@@ -46,14 +46,16 @@ pub(super) struct TextFace {
     /// The face's glyph for U+002D HYPHEN-MINUS, which a soft hyphen at a
     /// break draws in a face without U+2010 (story E4-09).
     pub(super) hyphen: Option<u32>,
-    /// How many glyphs the face has (its `maxp` table): a glyph a run gives
-    /// past them is shown as glyph 0 ([`shown_glyph`]).
+    /// How many glyphs the face has (its `maxp` table): a glyph a run of a
+    /// later page gives past them is shown as glyph 0 ([`shown_glyph`]).
     pub(super) glyphs: u32,
 }
 
 /// The glyph krilla is given for the glyph `glyph` of a face of `count`
 /// glyphs: `glyph`, or glyph 0, `.notdef`, for one past the face's glyphs,
 /// which a malformed `cmap` can map a character to and krilla cannot take.
+/// Only a page after the first to draw a face gives krilla such a glyph: a
+/// face that the first page draws one in is drawn as outlines.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 pub(super) fn shown_glyph(glyph: u32, count: u32) -> u32 {
     if glyph < count { glyph } else { 0 }
@@ -146,8 +148,9 @@ impl Resources {
     /// Reads the face of the resource `hash`, which `scene` draws first:
     /// from the text engine that laid the scene out, else from the
     /// document's resource. A face whose licence lets a PDF embed it, that
-    /// krilla reads as the layout does, whose subset of the glyphs `scene`
-    /// draws in it krilla writes, and that krilla did not refuse before
+    /// krilla reads as the layout does, that has every glyph `scene` draws
+    /// in it, whose subset of those glyphs krilla writes, and that krilla
+    /// did not refuse before
     /// ([`Resources::drawing_as_outlines`]), is drawn as text. Any other is
     /// drawn as outlines, and each family of the document's fonts that
     /// names it gets a notice: [`PdfNotice::FontOutlined`] where its
@@ -179,14 +182,13 @@ impl Resources {
         let outlines = GlyphOutlines::new(&sfnt).ok_or(PdfErrorCode::Resource)?;
         let face = if FontEmbedding::of(&sfnt).embeds_in_pdf() {
             let count = glyph_count(&sfnt);
-            let tried: BTreeSet<u32> = glyphs_of(scene, hash)
-                .into_iter()
-                .map(|glyph| shown_glyph(glyph, count))
-                .collect();
-            let font = (krilla_reads(&sfnt) && !self.unembeddable.contains(hash))
-                .then(|| krilla::text::Font::new(Data::from(sfnt), 0))
-                .flatten()
-                .filter(|font| subsets(font, &tried));
+            let tried = glyphs_of(scene, hash);
+            let font = (krilla_reads(&sfnt)
+                && tried.iter().all(|&glyph| glyph < count)
+                && !self.unembeddable.contains(hash))
+            .then(|| krilla::text::Font::new(Data::from(sfnt), 0))
+            .flatten()
+            .filter(|font| subsets(font, &tried));
             if let Some(font) = font {
                 Face::Text(TextFace {
                     font,
