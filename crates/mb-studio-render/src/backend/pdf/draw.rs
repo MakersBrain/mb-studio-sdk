@@ -552,14 +552,19 @@ fn bitmap_outline(rectangles: &[DotRect], pitch: f64) -> Vec<[f64; 4]> {
     outline
 }
 
-/// A glyph run: its glyphs' outlines filled in its colour.
+/// A glyph run: text in its face, or its glyphs' outlines filled in its
+/// colour where the face is drawn as outlines.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 fn draw_glyphs(surface: &mut Surface<'_>, run: &crate::scene::GlyphRun, resources: &Resources) {
-    let Some(outlines) = resources.face(&run.font) else {
-        return;
-    };
-    if let Some(path) = path(&outlines.run(run)) {
-        fill_colour(surface, &path, &run.colour);
+    use super::resources::Face;
+    match resources.face(&run.font) {
+        Some(Face::Text(face)) => text::draw(surface, run, face),
+        Some(Face::Outlines(outlines)) => {
+            if let Some(path) = path(&outlines.run(run)) {
+                fill_colour(surface, &path, &run.colour);
+            }
+        }
+        None => {}
     }
 }
 
@@ -567,6 +572,660 @@ fn draw_glyphs(surface: &mut Surface<'_>, run: &crate::scene::GlyphRun, resource
 /// with a glyph run ([`Resources::read`]).
 #[cfg(not(all(feature = "text-layout", mb_studio_forks)))]
 fn draw_glyphs(_: &mut Surface<'_>, _: &crate::scene::GlyphRun, _: &Resources) {}
+
+/// Glyph runs as text in their fonts (story E4-24).
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+mod text {
+    use std::ops::Range;
+
+    use krilla::geom::{Point as PdfPoint, Transform as PdfTransform};
+    use krilla::paint::{Fill, FillRule as PdfFillRule};
+    use krilla::surface::Surface;
+    use krilla::text::GlyphId;
+
+    use crate::scene::{Glyph, GlyphRun, sin_cos};
+
+    use super::super::paint::{Layer, solid};
+    use super::super::resources::{TextFace, shown_glyph};
+
+    /// How far, in micrometres, a glyph may lie off the baseline of the
+    /// first glyph of its group and still be drawn in its text object: a
+    /// nanometre, the scene's rounding, so that only glyphs the layout put
+    /// on one baseline share one.
+    const SAME_BASELINE: f64 = 0.001;
+
+    /// The soft hyphen, which marks where a word may break (ISO 32000-1
+    /// 14.8.2.2.3 marks a hyphen a break adds with it).
+    const SOFT_HYPHEN: char = '\u{ad}';
+
+    /// One glyph as krilla shows it: its id, its text, its place along its
+    /// group's baseline, and how far it moves the pen, in ems of the run's
+    /// size.
+    #[derive(Debug, PartialEq)]
+    struct Shown {
+        id: GlyphId,
+        text: Range<usize>,
+        /// Its origin's distance from its group's origin along the
+        /// baseline, in ems.
+        x: f32,
+        /// How far it moves the pen, in ems: 0 but for a group's last glyph.
+        advance: f32,
+    }
+
+    impl krilla::text::Glyph for Shown {
+        fn glyph_id(&self) -> GlyphId {
+            self.id
+        }
+
+        fn text_range(&self) -> Range<usize> {
+            self.text.clone()
+        }
+
+        // Every glyph is placed by its offset from its group's origin, so
+        // none moves the pen: krilla positions each from the one before it
+        // by the difference of their offsets less the font's advance, and
+        // no error adds up along a line. Only a group's last glyph moves
+        // it, past the farthest the face's glyphs reach ([`placed`]),
+        // which shows nothing more, as krilla writes no move after the last
+        // glyph.
+        fn x_advance(&self, size: f32) -> f32 {
+            self.advance * size
+        }
+
+        fn x_offset(&self, size: f32) -> f32 {
+            self.x * size
+        }
+
+        fn y_offset(&self, _size: f32) -> f32 {
+            0.0
+        }
+
+        fn y_advance(&self, _size: f32) -> f32 {
+            0.0
+        }
+
+        fn location(&self) -> Option<krilla::surface::Location> {
+            None
+        }
+    }
+
+    /// The text krilla is given for `run`, and the range of it each glyph
+    /// carries, in the run's `ToUnicode` and `/ActualText`.
+    ///
+    /// A glyph's text runs from its cluster to the next greater cluster of
+    /// the run, else to the end of its text, as [`Glyph::cluster`] says,
+    /// less what it ends with that draws nothing: white space, control
+    /// characters such as a tab, which the scene draws no glyph for, and a
+    /// soft hyphen where no line breaks. Each glyph keeps its first
+    /// character. krilla maps a glyph in the font's `ToUnicode` to the first
+    /// text it meets the glyph with, and writes a later glyph with other
+    /// text as `/ActualText`, which not every reader reads: an "e" that
+    /// carried the tab after it would make every later "e" so.
+    ///
+    /// A soft hyphen where a line breaks draws a hyphen and carries its own
+    /// character, U+00AD, unless it draws `hyphen`, the face's glyph for
+    /// U+002D, which a face without U+2010 draws (story E4-09): that glyph
+    /// carries "-", so that the text's own hyphens, which draw it too, keep
+    /// theirs. The "-" is added after the run's text. A cluster that is not
+    /// the start of a character, which the scene never writes, has no text.
+    fn texts(run: &GlyphRun, hyphen: Option<u32>) -> (String, Vec<Range<usize>>) {
+        let mut clusters: Vec<usize> = run
+            .glyphs
+            .iter()
+            .filter_map(|glyph| usize::try_from(glyph.cluster).ok())
+            .collect();
+        clusters.sort_unstable();
+        clusters.dedup();
+        let mut text = run.text.clone();
+        let mut minus: Option<Range<usize>> = None;
+        let ranges = run
+            .glyphs
+            .iter()
+            .map(|glyph| {
+                let Ok(start) = usize::try_from(glyph.cluster) else {
+                    return 0..0;
+                };
+                let next = clusters.partition_point(|&cluster| cluster <= start);
+                let end = clusters.get(next).copied().unwrap_or(run.text.len());
+                let Some(carried) = run.text.get(start..end) else {
+                    return 0..0;
+                };
+                let mut characters = carried.chars();
+                let first = characters.next().map_or(0, char::len_utf8);
+                if first > 0 && characters.as_str().is_empty() && carried.starts_with(SOFT_HYPHEN) {
+                    if hyphen == Some(glyph.id) {
+                        return minus
+                            .get_or_insert_with(|| {
+                                let at = text.len();
+                                text.push('-');
+                                at..text.len()
+                            })
+                            .clone();
+                    }
+                    return start..end;
+                }
+                let kept = carried[first..].trim_end_matches(|character: char| {
+                    character.is_whitespace() || character.is_control() || character == SOFT_HYPHEN
+                });
+                start..start + first + kept.len()
+            })
+            .collect();
+        (text, ranges)
+    }
+
+    /// Glyphs drawn in one text object: consecutive glyphs of the run that
+    /// turn alike and lie on the baseline of the first.
+    struct Group {
+        /// The run's glyphs `range` holds.
+        range: Range<usize>,
+        /// The first glyph's origin.
+        origin: (f64, f64),
+        /// The turn, in millidegrees clockwise.
+        rotation: i64,
+    }
+
+    /// Where `glyph` lies in the frame of a group whose origin is `origin`
+    /// and whose baseline turns by the sine and cosine `turn`: along the
+    /// baseline and below it, in micrometres.
+    fn local(glyph: &Glyph, origin: (f64, f64), (sin, cos): (f64, f64)) -> (f64, f64) {
+        let (dx, dy) = (glyph.x - origin.0, glyph.y - origin.1);
+        (dx * cos + dy * sin, dy * cos - dx * sin)
+    }
+
+    /// The groups of `run`'s glyphs, in order.
+    fn groups(run: &GlyphRun) -> Vec<Group> {
+        let mut groups: Vec<Group> = Vec::new();
+        for (index, glyph) in run.glyphs.iter().enumerate() {
+            if let Some(group) = groups.last_mut() {
+                let (_, below) = local(glyph, group.origin, sin_cos(group.rotation));
+                if group.rotation == glyph.rotation && below.abs() <= SAME_BASELINE {
+                    group.range.end = index + 1;
+                    continue;
+                }
+            }
+            groups.push(Group {
+                range: index..index + 1,
+                origin: (glyph.x, glyph.y),
+                rotation: glyph.rotation,
+            });
+        }
+        groups
+    }
+
+    /// The origin of `group`'s text object and its glyphs as krilla shows
+    /// them, each with its text from `texts`. The origin is that of the
+    /// glyph furthest back along the baseline, so that every glyph lies at
+    /// or after it.
+    ///
+    /// krilla takes the box of a text object, to which a transparency group
+    /// or a soft mask clips what it draws, from the face's box at the
+    /// object's origin and the pen after each glyph (`get_glyphs_bbox`), as
+    /// though each glyph ended where the next begins. So the last glyph
+    /// moves the pen past the glyph furthest along by `right`, how far right
+    /// of its origin any glyph of the face reaches, in ems: the box then
+    /// holds every glyph whole, however far it reaches past its advance.
+    /// A glyph at or past `count`, the face's glyphs, is shown as glyph 0
+    /// ([`shown_glyph`]).
+    #[allow(clippy::cast_possible_truncation)]
+    fn placed(
+        run: &GlyphRun,
+        group: &Group,
+        texts: &[Range<usize>],
+        right: f64,
+        count: u32,
+    ) -> ((f64, f64), Vec<Shown>) {
+        let turn = sin_cos(group.rotation);
+        let along: Vec<f64> = run.glyphs[group.range.clone()]
+            .iter()
+            .map(|glyph| local(glyph, group.origin, turn).0)
+            .collect();
+        let back = along.iter().copied().fold(f64::INFINITY, f64::min);
+        let front = along.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let (sin, cos) = turn;
+        let origin = (group.origin.0 + back * cos, group.origin.1 + back * sin);
+        let last = along.len().saturating_sub(1);
+        let shown = group
+            .range
+            .clone()
+            .zip(&along)
+            .enumerate()
+            .map(|(place, (index, &at))| Shown {
+                id: GlyphId::new(shown_glyph(run.glyphs[index].id, count)),
+                text: texts[index].clone(),
+                x: ((at - back) / run.size) as f32,
+                advance: if place == last {
+                    ((front - at) / run.size + right) as f32
+                } else {
+                    0.0
+                },
+            })
+            .collect();
+        (origin, shown)
+    }
+
+    /// The transform of a text object whose origin is `origin` and whose
+    /// baseline turns by `rotation` millidegrees: its origin, its turn, then
+    /// the run's slant about its baseline, each point moved right by its
+    /// height above the baseline times the slant, as
+    /// [`GlyphOutlines::run`](crate::scene::GlyphOutlines::run) slants and
+    /// turns a glyph's outline.
+    #[allow(clippy::cast_possible_truncation)]
+    fn transform(origin: (f64, f64), rotation: i64, slant: f64) -> PdfTransform {
+        let (sin, cos) = sin_cos(rotation);
+        // Turned: x' = cos u - sin v, y' = sin u + cos v; slanted first:
+        // u' = u - slant v, the frame's y running down.
+        PdfTransform::from_row(
+            cos as f32,
+            sin as f32,
+            (-slant * cos - sin) as f32,
+            (cos - slant * sin) as f32,
+            origin.0 as f32,
+            origin.1 as f32,
+        )
+    }
+
+    /// Draws `run` as text in `face`, filled in its colour. A run whose size
+    /// is not a positive number places no glyph and draws nothing.
+    #[allow(clippy::cast_possible_truncation)]
+    pub(super) fn draw(surface: &mut Surface<'_>, run: &GlyphRun, face: &TextFace) {
+        let Some(Layer { paint, opacity }) = solid(&run.colour) else {
+            return;
+        };
+        if !(run.size > 0.0 && run.size.is_finite()) {
+            return;
+        }
+        let (text, texts) = texts(run, face.hyphen);
+        let slant = f64::from(run.slant) / 1000.0;
+        surface.set_fill(Some(Fill {
+            paint,
+            opacity,
+            rule: PdfFillRule::NonZero,
+        }));
+        surface.set_stroke(None);
+        for group in groups(run) {
+            let (origin, shown) = placed(run, &group, &texts, face.right, face.glyphs);
+            surface.push_transform(&transform(origin, group.rotation, slant));
+            surface.draw_glyphs(
+                PdfPoint::from_xy(0.0, 0.0),
+                &shown,
+                face.font.clone(),
+                &text,
+                run.size as f32,
+                false,
+            );
+            surface.pop();
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::ops::Range;
+
+        use krilla::text::GlyphId;
+
+        use krilla::text::Glyph as _;
+
+        use super::{draw, groups, placed, texts, transform};
+        use crate::backend::pdf::resources::{TextFace, glyph_count};
+        use crate::scene::{Colour, Glyph, GlyphOutlines, GlyphRun};
+
+        fn run(text: &str, glyphs: &[(u32, f64, f64, u32, i64)]) -> GlyphRun {
+            GlyphRun {
+                font: String::new(),
+                size: 1_000.0,
+                colour: Colour {
+                    rgba: [0, 0, 0, 255],
+                    spot: None,
+                },
+                slant: 0,
+                glyphs: glyphs
+                    .iter()
+                    .map(|&(id, x, y, cluster, rotation)| Glyph {
+                        id,
+                        x,
+                        y,
+                        cluster,
+                        rotation,
+                    })
+                    .collect(),
+                text: text.to_owned(),
+                alpha: 1000,
+            }
+        }
+
+        /// The ranges `texts` gives `run`, with no glyph for U+002D.
+        fn ranges(run: &GlyphRun) -> Vec<Range<usize>> {
+            let (text, ranges) = texts(run, None);
+            assert_eq!(text, run.text);
+            ranges
+        }
+
+        /// A glyph's text runs to the next greater cluster, else the end:
+        /// a ligature's glyph takes both characters, two glyphs of one
+        /// cluster share it, and a right-to-left run's clusters fall.
+        #[test]
+        fn each_glyph_s_text_runs_to_the_next_greater_cluster() {
+            let ligature = run(
+                "office",
+                &[
+                    (1, 0.0, 0.0, 0, 0),
+                    (2, 1.0, 0.0, 1, 0),
+                    (3, 2.0, 0.0, 4, 0),
+                    (4, 3.0, 0.0, 5, 0),
+                ],
+            );
+            assert_eq!(ranges(&ligature), [0..1, 1..4, 4..5, 5..6]);
+            let marks = run(
+                "e\u{301}x",
+                &[
+                    (1, 0.0, 0.0, 0, 0),
+                    (2, 0.0, 0.0, 0, 0),
+                    (3, 1.0, 0.0, 3, 0),
+                ],
+            );
+            assert_eq!(ranges(&marks), [0..3, 0..3, 3..4]);
+            let backwards = run(
+                "abc",
+                &[
+                    (3, 0.0, 0.0, 2, 0),
+                    (2, 1.0, 0.0, 1, 0),
+                    (1, 2.0, 0.0, 0, 0),
+                ],
+            );
+            assert_eq!(ranges(&backwards), [2..3, 1..2, 0..1]);
+            // A cluster inside a character has no text.
+            let inside = run("\u{e9}", &[(1, 0.0, 0.0, 1, 0)]);
+            assert_eq!(ranges(&inside), vec![Range { start: 0, end: 0 }]);
+        }
+
+        /// What a glyph's text ends with that draws nothing is not its:
+        /// a tab or another control character, which draws no glyph, white
+        /// space without a glyph, and a soft hyphen where no line breaks. A glyph keeps its first
+        /// character, a space's glyph its space.
+        #[test]
+        fn a_glyph_s_text_leaves_out_what_follows_it_and_draws_nothing() {
+            let tab = run("e\tn", &[(1, 0.0, 0.0, 0, 0), (2, 2.0, 0.0, 2, 0)]);
+            assert_eq!(ranges(&tab), [0..1, 2..3]);
+            // A control character that is no white space, an escape.
+            let escape = run("e\u{1b}n", &[(1, 0.0, 0.0, 0, 0), (2, 2.0, 0.0, 2, 0)]);
+            assert_eq!(ranges(&escape), [0..1, 2..3]);
+            let spaces = run(
+                "a \t\u{ad}b \u{ad}",
+                &[(1, 0.0, 0.0, 0, 0), (2, 2.0, 0.0, 5, 0)],
+            );
+            assert_eq!(ranges(&spaces), [0..1, 5..6]);
+            let space = run(" \tx", &[(3, 0.0, 0.0, 0, 0), (1, 1.0, 0.0, 2, 0)]);
+            assert_eq!(ranges(&space), [0..1, 2..3]);
+            let shy = run("extra\u{ad}", &[(1, 0.0, 0.0, 4, 0)]);
+            assert_eq!(texts(&shy, Some(9)).1, vec![Range { start: 4, end: 5 }]);
+            // "e" and its combining accent, then a zero-width joiner: the
+            // joiner draws nothing but is no white space, and stays.
+            let joiner = run("e\u{301}\u{200d}", &[(1, 0.0, 0.0, 0, 0)]);
+            assert_eq!(ranges(&joiner), vec![Range { start: 0, end: 6 }]);
+        }
+
+        /// A soft hyphen where a line breaks keeps its character, unless it
+        /// draws the face's U+002D: then it carries "-", added once after
+        /// the run's text.
+        #[test]
+        fn a_break_s_hyphen_carries_a_hyphen_minus_where_it_draws_one() {
+            let broken = run(
+                "ab\u{ad}",
+                &[
+                    (1, 0.0, 0.0, 0, 0),
+                    (2, 1.0, 0.0, 1, 0),
+                    (9, 2.0, 0.0, 2, 0),
+                ],
+            );
+            assert_eq!(
+                texts(&broken, None),
+                (broken.text.clone(), vec![0..1, 1..2, 2..4])
+            );
+            assert_eq!(texts(&broken, Some(8)).1, [0..1, 1..2, 2..4]);
+            let (text, ranges) = texts(&broken, Some(9));
+            assert_eq!(text, "ab\u{ad}-");
+            assert_eq!(ranges, [0..1, 1..2, 4..5]);
+            // Two breaks in one run share the "-"; a real hyphen keeps its.
+            let twice = run(
+                "a\u{ad}-\u{ad}",
+                &[
+                    (1, 0.0, 0.0, 0, 0),
+                    (9, 1.0, 0.0, 1, 0),
+                    (9, 2.0, 0.0, 3, 0),
+                    (9, 3.0, 0.0, 4, 0),
+                ],
+            );
+            let (text, ranges) = texts(&twice, Some(9));
+            assert_eq!(text, "a\u{ad}-\u{ad}-");
+            assert_eq!(ranges, [0..1, 6..7, 3..4, 6..7]);
+        }
+
+        /// A straight line is one group; a glyph off its baseline, or turned
+        /// otherwise, starts another.
+        #[test]
+        fn a_group_turns_alike_and_keeps_one_baseline() {
+            let line = run(
+                "abc",
+                &[
+                    (1, 0.0, 5.0, 0, 0),
+                    (2, 1.0, 5.0, 1, 0),
+                    (3, 2.0, 5.0, 2, 0),
+                ],
+            );
+            let found: Vec<_> = groups(&line).into_iter().map(|group| group.range).collect();
+            assert_eq!(found, vec![Range { start: 0, end: 3 }]);
+            let raised = run(
+                "abc",
+                &[
+                    (1, 0.0, 5.0, 0, 0),
+                    (2, 1.0, 4.0, 1, 0),
+                    (3, 2.0, 5.0, 2, 0),
+                ],
+            );
+            let found: Vec<_> = groups(&raised)
+                .into_iter()
+                .map(|group| group.range)
+                .collect();
+            assert_eq!(found, [0..1, 1..2, 2..3]);
+            // Two glyphs along a baseline turned a quarter turn, then one
+            // turned otherwise.
+            let turned = run(
+                "abc",
+                &[
+                    (1, 0.0, 0.0, 0, 90_000),
+                    (2, 0.0, 3.0, 1, 90_000),
+                    (3, 0.0, 6.0, 2, 45_000),
+                ],
+            );
+            let found: Vec<_> = groups(&turned)
+                .into_iter()
+                .map(|group| group.range)
+                .collect();
+            assert_eq!(found, [0..2, 2..3]);
+        }
+
+        /// A group's text object starts at the glyph furthest back along
+        /// its baseline, every glyph at its distance from there, and the
+        /// last glyph moves the pen past the glyph furthest along by the
+        /// face's reach: along a baseline turned by 30 degrees, a mark
+        /// placed back over the glyph before it.
+        #[test]
+        fn a_text_object_starts_at_its_first_glyph_and_its_box_reaches_past_its_last() {
+            let (sin, cos) = (0.5, 0.75_f64.sqrt());
+            let at = |along: f64| (100.0 + along * cos, 200.0 + along * sin);
+            let glyphs: Vec<(u32, f64, f64, u32, i64)> =
+                [(1, 500.0), (2, 0.0), (3, 1_500.0), (4, 1_200.0)]
+                    .iter()
+                    .enumerate()
+                    .map(|(cluster, &(id, along))| {
+                        let (x, y) = at(along);
+                        (id, x, y, u32::try_from(cluster).unwrap(), 30_000)
+                    })
+                    .collect();
+            let turned = run("abcd", &glyphs);
+            let found = groups(&turned);
+            assert_eq!(found.len(), 1);
+            let (origin, shown) = placed(&turned, &found[0], &ranges(&turned), 1.25, 5);
+            let (x, y) = at(0.0);
+            assert!(
+                (origin.0 - x).abs() < 1e-9 && (origin.1 - y).abs() < 1e-9,
+                "{origin:?}"
+            );
+            let expected = [
+                (1, 0.5, 0.0),
+                (2, 0.0, 0.0),
+                (3, 1.5, 0.0),
+                (4, 1.2, 0.3 + 1.25),
+            ];
+            for (shown, (id, x, advance)) in shown.iter().zip(expected) {
+                assert_eq!(shown.id, GlyphId::new(id));
+                assert!((f64::from(shown.x) - x).abs() < 1e-6, "{shown:?}");
+                assert!(
+                    (f64::from(shown.advance) - advance).abs() < 1e-6,
+                    "{shown:?}"
+                );
+            }
+            assert_eq!(
+                shown
+                    .iter()
+                    .map(|shown| shown.text.clone())
+                    .collect::<Vec<_>>(),
+                [0..1, 1..2, 2..3, 3..4]
+            );
+            // krilla takes them in points of the run's size.
+            assert!((shown[0].x_offset(20.0) - 10.0).abs() < 1e-4);
+            assert!((shown[3].x_advance(20.0) - 31.0).abs() < 1e-4);
+            assert_eq!(shown[0].x_advance(20.0), 0.0);
+            assert_eq!(
+                (shown[3].y_offset(20.0), shown[3].y_advance(20.0)),
+                (0.0, 0.0)
+            );
+            // In a face of four glyphs, the fifth shows as glyph 0.
+            let (_, shown) = placed(&turned, &found[0], &ranges(&turned), 1.25, 4);
+            assert_eq!(
+                shown.iter().map(|shown| shown.id).collect::<Vec<_>>(),
+                [1, 2, 3, 0].map(GlyphId::new)
+            );
+        }
+
+        /// A text object's transform puts its origin where the group's is,
+        /// its baseline along the group's turn, and a point a unit above
+        /// its baseline that far up and moved along the baseline by the
+        /// slant.
+        #[test]
+        fn a_text_object_turns_and_slants_about_its_origin() {
+            let (sin, cos) = (0.5, 0.75_f64.sqrt());
+            let matrix = transform((100.0, 200.0), 30_000, 0.25);
+            let map = |x: f64, y: f64| {
+                let (x, y) = (x as f32, y as f32);
+                (
+                    f64::from(matrix.sx() * x + matrix.kx() * y + matrix.tx()),
+                    f64::from(matrix.ky() * x + matrix.sy() * y + matrix.ty()),
+                )
+            };
+            let near = |(x, y): (f64, f64), (ex, ey): (f64, f64)| {
+                assert!((x - ex).abs() < 1e-4 && (y - ey).abs() < 1e-4, "{x} {y}");
+            };
+            near(map(0.0, 0.0), (100.0, 200.0));
+            // Along the baseline: down the page as it turns clockwise.
+            near(map(1.0, 0.0), (100.0 + cos, 200.0 + sin));
+            // A unit up, the frame's y running down: up from the baseline,
+            // then a quarter unit along it.
+            near(
+                map(0.0, -1.0),
+                (100.0 + sin + 0.25 * cos, 200.0 - cos + 0.25 * sin),
+            );
+        }
+
+        /// DejaVu Sans as a face drawn as text, and its outlines.
+        fn dejavu() -> (TextFace, GlyphOutlines) {
+            let bytes = std::fs::read(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/fixtures/layout/fonts/dejavu-sans-400.ttf"
+            ))
+            .unwrap();
+            let outlines = GlyphOutlines::new(&bytes).unwrap();
+            let face = TextFace {
+                right: outlines.right(),
+                hyphen: outlines.glyph_for('-'),
+                glyphs: glyph_count(&bytes),
+                font: krilla::text::Font::new(krilla::Data::from(bytes), 0).unwrap(),
+            };
+            (face, outlines)
+        }
+
+        /// A glyph past the face's glyphs, which a malformed `cmap` can
+        /// give, is shown as glyph 0, `.notdef`: the PDF is written, and
+        /// its font has no more glyphs than with glyph 0 alone.
+        #[test]
+        fn a_glyph_past_the_face_s_glyphs_shows_as_notdef() {
+            let (face, outlines) = dejavu();
+            assert_eq!(face.glyphs, 410);
+            let a = outlines.glyph_for('a').unwrap();
+            let pdf = |glyphs: &[u32]| {
+                let mut document = krilla::Document::new_with(krilla::SerializeSettings {
+                    compress_content_streams: false,
+                    ..krilla::SerializeSettings::default()
+                });
+                let mut page = document.start_page_with(krilla::page::PageSettings::new(
+                    krilla::geom::Size::from_wh(100.0, 100.0).unwrap(),
+                ));
+                let mut surface = page.surface();
+                let placed: Vec<(u32, f64, f64, u32, i64)> = glyphs
+                    .iter()
+                    .zip(0..)
+                    .map(|(&id, at)| (id, 10.0 + 10.0 * f64::from(at), 50.0, at, 0))
+                    .collect();
+                draw(&mut surface, &run("ab", &placed), &face);
+                surface.finish();
+                page.finish();
+                document.finish().unwrap()
+            };
+            let widths = |pdf: &[u8]| {
+                // The font's glyph widths, `/W[...]`, one entry for each.
+                let text = String::from_utf8_lossy(pdf);
+                let at = text.find("/W[").unwrap();
+                text[at..at + text[at..].find(']').unwrap()].to_owned()
+            };
+            let notdef = widths(&pdf(&[a, 0]));
+            assert_eq!(widths(&pdf(&[a, 410])), notdef);
+            assert_eq!(widths(&pdf(&[a, 70_000])), notdef);
+            assert_ne!(widths(&pdf(&[a, 1])), notdef);
+        }
+
+        /// A run whose size is not a positive number shows no glyph; one
+        /// that is shows its glyphs.
+        #[test]
+        fn a_run_of_no_size_shows_nothing() {
+            let (face, outlines) = dejavu();
+            let shows = |size: f64| {
+                let mut document = krilla::Document::new_with(krilla::SerializeSettings {
+                    compress_content_streams: false,
+                    ..krilla::SerializeSettings::default()
+                });
+                let mut page = document.start_page_with(krilla::page::PageSettings::new(
+                    krilla::geom::Size::from_wh(100.0, 100.0).unwrap(),
+                ));
+                let mut surface = page.surface();
+                let (a, b) = (
+                    outlines.glyph_for('a').unwrap(),
+                    outlines.glyph_for('b').unwrap(),
+                );
+                let mut drawn = run("ab", &[(a, 10.0, 50.0, 0, 0), (b, 30.0, 50.0, 1, 0)]);
+                drawn.size = size;
+                draw(&mut surface, &drawn, &face);
+                surface.finish();
+                page.finish();
+                let pdf = document.finish().unwrap();
+                pdf.windows(2).any(|pair| pair == b"Tj" || pair == b"TJ")
+            };
+            assert!(shows(20.0));
+            for size in [0.0, -20.0, f64::NAN, f64::INFINITY] {
+                assert!(!shows(size), "{size}");
+            }
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -5,7 +5,7 @@
 //! `wire.rs`). The PDF import is the PDF module's, in `pdf_bindings.rs`
 //! (story E2-38). The `#[wasm_bindgen]` items here are all exported
 //! functions: `tests/engine_api.rs` reads them.
-use crate::wire::{set, wire};
+use crate::wire::{set, wire, wire_notice};
 use wasm_bindgen::prelude::*;
 
 /// A page as `renderMonoPage` returns it and the printer module's `plan`
@@ -79,6 +79,23 @@ fn measured_text_value(measured: &super::MeasuredText) -> JsValue {
     if let Some(cells) = &measured.cells {
         set(&value, "cells", &js_sys::Uint8Array::from(cells.as_slice()));
     }
+    value.into()
+}
+/// An `ExportedFile` as `exportDocument` returns it (story E4-24, decision
+/// 23 of the E4 stories): `bytes`, a `Uint8Array` the file is copied into
+/// once, and `notices`, the wire notices in order.
+fn exported_file_value(file: &super::ExportedFile) -> JsValue {
+    let value = js_sys::Object::new();
+    set(
+        &value,
+        "bytes",
+        &js_sys::Uint8Array::from(file.bytes.as_slice()),
+    );
+    let notices = js_sys::Array::new();
+    for notice in &file.notices {
+        notices.push(&wire_notice(notice));
+    }
+    set(&value, "notices", &notices);
     value.into()
 }
 #[wasm_bindgen(js_name=validateDocument)]
@@ -305,11 +322,14 @@ pub fn project_for_print(
 /// `Engine.export` (story E3-05): the file that `requestJson`
 /// (`ExportRequest`) asks for of a v6 document given as the bytes of its
 /// JSON: a batch PDF, the PDF of a label sheet, a PNG, or the SVG of a page
-/// (story E4-29). Throws a `StudioError` when it fails, `export.unsupported`
-/// for `cut`.
-#[wasm_bindgen(js_name=exportDocument)]
-pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, JsValue> {
-    super::export_document(document, request_json).map_err(wire)
+/// (story E4-29), as an `ExportedFile` (story E4-24): `bytes`, a
+/// `Uint8Array` the file is copied into once, and `notices`, an array of
+/// wire notices, what the file could not keep as the document asks. Throws
+/// a `StudioError` when it fails, `export.unsupported` for `cut`.
+#[wasm_bindgen(js_name=exportDocument, unchecked_return_type = "ExportedFile")]
+pub fn export_document(document: &[u8], request_json: &str) -> Result<JsValue, JsValue> {
+    let file = super::export_document(document, request_json).map_err(wire)?;
+    Ok(exported_file_value(&file))
 }
 /// `Engine.planSheet` on a v6 imposition (story E3-05), under this name
 /// until the v5 `planSheet` goes: JSON `SheetPlan` of `requestJson`

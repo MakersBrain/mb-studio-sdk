@@ -75,11 +75,76 @@
 //!   the thermal print does (decision 19 of the E4 stories); a renderer
 //!   that fills every pixel a path touches lights a pixel more otherwise.
 //!   The inset is chosen for poppler, decision 19's renderer: MuPDF's
-//!   rasteriser without anti-aliasing, at the dpi, loses dots with it.
-//! - **Glyph runs** are filled as their glyphs' outlines
-//!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), from the face the
-//!   layout read, in the run's colour, until story E4-24 writes them as text
-//!   in their fonts. A build without the `text-layout` feature draws none.
+//!   rasteriser without anti-aliasing, at the dpi, loses dots with it. The
+//!   dots carry no text: a reader cannot select, search or copy text in the
+//!   built-in bitmap face, a barcode's human-readable line included, until
+//!   story E4-52 lays invisible text over them (decision 24 of the E4
+//!   stories).
+//! - **Glyph runs** are text in their fonts (story E4-24): each run's glyphs
+//!   are shown in its face, at its size, filled in its colour, each glyph
+//!   where the scene places it, with the `ToUnicode` of the run's clusters,
+//!   so that a reader can select, search and copy the run's text. The text
+//!   of the PDF is so the text of the document's stories in outline faces,
+//!   in the order the pages draw it; text in the built-in bitmap face is
+//!   dots (above). A glyph's text runs from its cluster to the next greater
+//!   cluster of the run, else to the end of the run's text
+//!   ([`Glyph::cluster`](crate::scene::Glyph::cluster)), less what it ends
+//!   with that draws nothing: white space and control characters, such as a
+//!   tab, whose text the scene gives the glyph before it, and soft hyphens
+//!   where no line breaks. A soft hyphen where a line breaks carries
+//!   U+00AD, or "-" where it draws the face's glyph for U+002D, which the
+//!   text's own hyphens draw too. krilla maps each glyph, in its font's
+//!   `ToUnicode` map, to the first text the document shows it with, and
+//!   writes the glyph shown later with other text as `/ActualText`, as it
+//!   writes glyphs of one cluster, such as a letter and its accent, which
+//!   carry its text once. A `.notdef` glyph, which stands for a character
+//!   the face lacks, carries no text the first time it is shown, nor later
+//!   with the same text: krilla writes no `ToUnicode` entry for glyph 0.
+//!   Each face is embedded once for the whole document, as a subset of the
+//!   glyphs the document draws (a CID font, `Identity-H`, with its
+//!   `ToUnicode` map), however many runs and pages draw it, from the face
+//!   the layout read. The glyphs of a run that turn alike and lie on one
+//!   baseline are one text object, each placed by its offset from the
+//!   object's origin, the glyph furthest back; its last glyph moves the pen
+//!   past the glyph furthest along by the farthest the face's glyphs reach
+//!   (the `head` table's box), as krilla takes the box of the object, to
+//!   which a translucent element's transparency group and a soft mask clip
+//!   it, from the pen. A run set italic in a face without an italic style
+//!   ([`GlyphRun::slant`](crate::scene::GlyphRun::slant)) is skewed about
+//!   its baseline, each point moved right by its height times the slant: a
+//!   skew in the transform its text object is drawn in, which turns its
+//!   text matrix as a skewed text matrix would. Text set along a path is
+//!   drawn as positioned glyphs, each character's glyphs in a text object
+//!   of their own, turned to the character's tangent
+//!   ([`Glyph::rotation`](crate::scene::Glyph::rotation)), where the path
+//!   turns. A run's underline is the scene's own rectangle or path before
+//!   it, drawn as a shape.
+//! - **Fonts drawn as outlines** (story E4-24, X5): a face whose licence
+//!   does not let a PDF embed it, its OS/2 `fsType` the restricted licence
+//!   or setting bit 8 (no subsetting) or bit 9 (bitmap embedding only)
+//!   ([`FontEmbedding::embeds_in_pdf`](crate::font_embedding::FontEmbedding::embeds_in_pdf)),
+//!   is drawn as the outlines of its glyphs
+//!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), the curves every
+//!   backend draws, filled in the run's colour, and the PDF holds no font
+//!   of it. So is a face krilla cannot read as the layout reads it, such as
+//!   one with some malformed `head`, `name` or `fvar` tables, or cannot
+//!   subset: krilla subsets a face only when it writes the whole document,
+//!   so a face is tried, before the page that first draws it is drawn, in
+//!   a PDF of the glyphs that page draws in it, written and dropped, and a
+//!   face that page draws a glyph past the face's glyphs in, which a
+//!   malformed `cmap` can give, is not tried. A glyph only a later page
+//!   draws is not tried: should krilla refuse the face with it,
+//!   [`write_pdf`] writes the document again with the face as outlines,
+//!   and [`PdfWriter::finish`] returns [`PdfErrorCode::Write`]; one past
+//!   the face's glyphs is shown as glyph 0, `.notdef`. Some malformed CFF
+//!   and colour bitmap tables still stop krilla or its subsetter as it
+//!   writes the document (story E4-28). Each family of the document's
+//!   fonts whose face is
+//!   drawn as outlines is reported once, in the order the pages first draw
+//!   it, as [`PdfNotice::FontOutlined`] where its licence forbids embedding
+//!   it and as [`PdfNotice::FontUnembeddable`] otherwise, which
+//!   [`PdfWriter::finish`] returns beside the bytes. Outlines carry no
+//!   text. A build without the `text-layout` feature draws no glyph run.
 //! - **Spot colours** are drawn in their colour, their swatch's, as process
 //!   colours, until story E4-26 keeps them on their own plates.
 //!
@@ -98,6 +163,7 @@ mod draw;
 mod paint;
 mod resources;
 
+use std::collections::HashSet;
 use std::fmt;
 use std::num::NonZeroU64;
 
@@ -258,9 +324,59 @@ impl fmt::Display for PdfError {
 
 impl std::error::Error for PdfError {}
 
+/// What a PDF could not keep as its scenes ask, which
+/// [`PdfWriter::finish`] returns beside the bytes (story E4-24). The engine
+/// returns each as a notice of its export (story E4-28); the enum is not
+/// `#[non_exhaustive]`, so that a new kind fails to compile where the engine
+/// maps them until it has a code.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum PdfNotice {
+    /// Text in the font family `font` is drawn as outlines, because the
+    /// font's licence does not let a PDF embed it
+    /// ([`FontEmbedding::embeds_in_pdf`](crate::font_embedding::FontEmbedding::embeds_in_pdf)):
+    /// `font` is the family of the document's font whose face it is, each
+    /// family once.
+    FontOutlined {
+        /// The font's family, as the document's font gives it.
+        font: String,
+    },
+    /// Text in the font family `font` is drawn as outlines, because the PDF
+    /// cannot embed the font, though its licence lets it: krilla cannot
+    /// read its face as the layout does, or cannot subset it, such as a
+    /// face with malformed tables. `font` is as for
+    /// [`FontOutlined`](Self::FontOutlined).
+    FontUnembeddable {
+        /// The font's family, as the document's font gives it.
+        font: String,
+    },
+}
+
+impl PdfNotice {
+    /// The notice's code, as the engine's export returns it:
+    /// `export.font_outlined` or `export.font_unembeddable`.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::FontOutlined { .. } => "export.font_outlined",
+            Self::FontUnembeddable { .. } => "export.font_unembeddable",
+        }
+    }
+}
+
+/// A written PDF: its bytes and what it could not keep as its scenes ask.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PdfFile {
+    /// The PDF's bytes.
+    pub bytes: Vec<u8>,
+    /// What the PDF could not keep, each once, in the order the pages first
+    /// met it: each family whose text is drawn as outlines.
+    pub notices: Vec<PdfNotice>,
+}
+
 /// A PDF written a page at a time: each page's scene can be dropped once it
-/// is added, while each image is kept, once, until [`finish`](Self::finish)
-/// writes the document (story E4-28 exports a PDF of any length so).
+/// is added, while each image and each face is kept, once, until
+/// [`finish`](Self::finish) writes the document (story E4-28 exports a PDF
+/// of any length so).
 pub struct PdfWriter {
     pdf: Document,
     resources: Resources,
@@ -360,36 +476,70 @@ impl PdfWriter {
         Ok(())
     }
 
-    /// The PDF's bytes.
+    /// The PDF's bytes, with its notices: each family whose text the pages
+    /// draw as outlines ([`PdfNotice`]).
     ///
     /// # Errors
     ///
     /// A [`PdfError`] without a page when no page was added
     /// ([`PdfErrorCode::NoPages`]); one with the page that first drew it
     /// when an image's pixels do not decode ([`PdfErrorCode::Resource`]);
-    /// [`PdfErrorCode::Write`] when krilla refuses the document otherwise.
-    pub fn finish(self) -> Result<Vec<u8>, PdfError> {
+    /// [`PdfErrorCode::Write`] when krilla refuses the document otherwise,
+    /// such as a face it cannot subset with a glyph that only a page after
+    /// the first to draw the face draws, which [`write_pdf`] writes again
+    /// as outlines.
+    pub fn finish(self) -> Result<PdfFile, PdfError> {
+        self.write().map_err(|(error, _)| error)
+    }
+
+    /// [`finish`](Self::finish), and with its error the SHA-256 of the
+    /// resource of each face drawn as text in the font krilla refused, if
+    /// it refused one.
+    fn write(self) -> Result<PdfFile, (PdfError, Vec<String>)> {
         if self.pages == 0 {
-            return Err(PdfError {
-                code: PdfErrorCode::NoPages,
-                page: None,
-            });
+            return Err((
+                PdfError {
+                    code: PdfErrorCode::NoPages,
+                    page: None,
+                },
+                Vec::new(),
+            ));
         }
-        self.pdf.finish().map_err(|error| match error {
-            krilla::error::KrillaError::Image(_, location, _) => PdfError {
-                code: PdfErrorCode::Resource,
-                page: location.and_then(|location| usize::try_from(location.get() - 1).ok()),
-            },
-            _ => PdfError {
-                code: PdfErrorCode::Write,
-                page: None,
-            },
-        })
+        let Self { pdf, resources, .. } = self;
+        match pdf.finish() {
+            Ok(bytes) => Ok(PdfFile {
+                bytes,
+                notices: resources.into_notices(),
+            }),
+            Err(krilla::error::KrillaError::Image(_, location, _)) => Err((
+                PdfError {
+                    code: PdfErrorCode::Resource,
+                    page: location.and_then(|location| usize::try_from(location.get() - 1).ok()),
+                },
+                Vec::new(),
+            )),
+            Err(error) => {
+                let faces = match &error {
+                    krilla::error::KrillaError::Font(font, _) => resources.faces_of(font),
+                    _ => Vec::new(),
+                };
+                Err((
+                    PdfError {
+                        code: PdfErrorCode::Write,
+                        page: None,
+                    },
+                    faces,
+                ))
+            }
+        }
     }
 }
 
 /// The PDF of `scenes`, a page each, in their order, every one's resources
-/// from `sources`.
+/// from `sources`, with its notices. Should krilla refuse a face drawn as
+/// text when it writes the document, such as one it cannot subset with a
+/// glyph that only a page after the first to draw the face draws, the
+/// document is written again with that face as outlines, and its notice.
 ///
 /// # Errors
 ///
@@ -399,10 +549,24 @@ pub fn write_pdf(
     scenes: &[PageScene],
     sources: &PdfSources<'_>,
     options: &PdfOptions,
-) -> Result<Vec<u8>, PdfError> {
-    let mut writer = PdfWriter::new(options);
-    for scene in scenes {
-        writer.add_page(scene, sources)?;
+) -> Result<PdfFile, PdfError> {
+    let mut unembeddable = HashSet::new();
+    loop {
+        let mut writer = PdfWriter::new(options);
+        writer.resources = Resources::drawing_as_outlines(unembeddable.clone());
+        for scene in scenes {
+            writer.add_page(scene, sources)?;
+        }
+        // Each face once: a face refused again is drawn as outlines.
+        match writer.write() {
+            Ok(file) => return Ok(file),
+            Err((error, faces)) => {
+                let refused = unembeddable.len();
+                unembeddable.extend(faces);
+                if unembeddable.len() == refused {
+                    return Err(error);
+                }
+            }
+        }
     }
-    writer.finish()
 }

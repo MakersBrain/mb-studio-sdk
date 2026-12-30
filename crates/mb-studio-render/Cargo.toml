@@ -60,8 +60,10 @@ exclude = [
     "/tests/layout_bitmap.rs",
     "/tests/layout_frame.rs",
     "/tests/layout_mixed.rs",
+    "/tests/pdf_font_fuzz.rs",
     "/tests/pdf_pages.rs",
     "/tests/pdf_pages/",
+    "/tests/pdf_text.rs",
     "/tests/scene_corpus.rs",
     "/tests/scene_text.rs",
     "/tests/scene_text_path.rs",
@@ -381,6 +383,19 @@ required-features = ["model", "v5", "text-layout"]
 # laid out; the archive leaves the test out.
 [[test]]
 name = "pdf_pages"
+required-features = ["model", "v5", "pdf", "text-layout"]
+
+# Glyph runs as text in subset fonts, or outlines where a font's licence
+# forbids embedding it (story E4-24), on both forks; the archive leaves the
+# test out.
+[[test]]
+name = "pdf_text"
+required-features = ["model", "v5", "pdf", "text-layout"]
+
+# No changed face panics the PDF export (story E4-24): faces changed at
+# random from a fixed seed, on both forks; the archive leaves the test out.
+[[test]]
+name = "pdf_font_fuzz"
 required-features = ["model", "v5", "pdf", "text-layout"]
 
 # The SVG backend's pages (story E4-29), held to the PDF backend's, on both

@@ -35,6 +35,10 @@
 //! vectors (story E4-07), and its text in the built-in bitmap face as the
 //! cells v5 prints (story E4-11).
 //!
+//! The `font_embedding` module, with either feature, reads what a font's
+//! licence lets a file do with it, the embedding permissions of its OS/2
+//! `fsType` (story E4-24).
+//!
 //! The `store` module, with either feature, holds the resource store by hash
 //! that the engine reads resources from (story E2-35), which keeps what a
 //! keep-list names, within a ceiling of 256 MiB (story E2-47). The
@@ -126,6 +130,10 @@ pub mod backend;
 mod bitmap;
 #[cfg(feature = "v5")]
 mod codes;
+// What a font's licence lets a file do with it, its OS/2 `fsType`, which
+// the PDF backend reads (story E4-24) and the SVG backend is to read.
+#[cfg(any(feature = "model", feature = "v5"))]
+pub mod font_embedding;
 #[cfg(any(feature = "model", feature = "v5"))]
 pub mod import;
 #[cfg(any(feature = "model", feature = "v5"))]

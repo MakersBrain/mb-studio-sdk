@@ -66,9 +66,15 @@
 //! `tests/validate.rs`, and no error holds the marker of the fixtures
 //! (`USERDATA-7f3a`) or of the requests.
 //!
-//! Run with `UPDATE_ENGINE_ERRORS=1` to rewrite the codes, the cases' texts
-//! and errors, and the validation results after a change that is meant to
-//! change them.
+//! `noticeCodes` (story E4-24) holds the codes of the notices an export
+//! returns beside its file, with their messages, apart from the error codes:
+//! `NoticeCode::ALL`, none of them an error or host code. No request rejects
+//! with a notice, so none has a case; `tests/engine_outputs.rs` records the
+//! notices of each export call.
+//!
+//! Run with `UPDATE_ENGINE_ERRORS=1` to rewrite the codes, the notice codes,
+//! the cases' texts and errors, and the validation results after a change
+//! that is meant to change them.
 //!
 //! The cases of `normalizePdf` and `extractLaPostePdf`, and of `importPdf`
 //! and `importLaPoste` (story E3-05), are the PDF module's (story E2-38),
@@ -78,7 +84,7 @@
 //! the PDF cases' recorded errors only; `cargo test --all-features` runs
 //! them all.
 use mb_studio_render::model::StudioDocument;
-use mb_studio_wasm::{ErrorCode, StudioError};
+use mb_studio_wasm::{ErrorCode, NoticeCode, StudioError};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -355,6 +361,7 @@ fn written(file: &Value) -> String {
         description: &'a Value,
         codes: Vec<Code<'a>>,
         host_codes: Vec<Code<'a>>,
+        notice_codes: Vec<Code<'a>>,
         cases: Vec<Case<'a>>,
         validation_cases: Vec<ValidationCase<'a>>,
     }
@@ -453,6 +460,15 @@ fn written(file: &Value) -> String {
                 message: &code["message"],
             })
             .collect(),
+        notice_codes: file["noticeCodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|code| Code {
+                code: &code["code"],
+                message: &code["message"],
+            })
+            .collect(),
         cases: file["cases"]
             .as_array()
             .unwrap()
@@ -502,13 +518,23 @@ fn engine_errors_match_the_exports() {
         .iter()
         .map(|code| json!({ "code": code.as_str(), "message": code.message() }))
         .collect();
+    let notice_codes: Vec<Value> = NoticeCode::ALL
+        .iter()
+        .map(|code| json!({ "code": code.as_str(), "message": code.message() }))
+        .collect();
     if update {
         file["codes"] = codes.clone().into();
+        file["noticeCodes"] = notice_codes.clone().into();
     }
     assert_eq!(
         file["codes"],
         Value::from(codes),
         "the codes and messages of ErrorCode"
+    );
+    assert_eq!(
+        file["noticeCodes"],
+        Value::from(notice_codes),
+        "the codes and messages of NoticeCode"
     );
     let messages: BTreeMap<String, String> = ErrorCode::ALL
         .iter()
@@ -869,6 +895,58 @@ fn host_codes_are_apart_from_the_exports() {
             &BTreeMap::from([(code.to_owned(), message.to_owned())]),
         );
     }
+}
+
+/// The notice codes (story E4-24) are wire codes with a message, none of
+/// them an error code or a host code, each once.
+#[test]
+fn notice_codes_are_apart_from_the_errors_and_the_hosts() {
+    let file: Value =
+        serde_json::from_str(&fs::read_to_string(workspace().join(FILE)).unwrap()).unwrap();
+    let host: BTreeSet<&str> = file["hostCodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["code"].as_str().unwrap())
+        .collect();
+    let mut seen = BTreeSet::new();
+    let notices = file["noticeCodes"].as_array().unwrap();
+    assert_eq!(notices.len(), NoticeCode::ALL.len());
+    for entry in notices {
+        let code = entry["code"].as_str().unwrap();
+        let message = entry["message"].as_str().unwrap();
+        assert!(seen.insert(code), "{code} listed twice");
+        assert!(
+            ErrorCode::ALL.iter().all(|known| known.as_str() != code) && !host.contains(code),
+            "{code} is an error code"
+        );
+        check_wire(
+            code,
+            &json!({ "version": 1, "code": code, "message": message }),
+            &BTreeMap::from([(code.to_owned(), message.to_owned())]),
+        );
+    }
+}
+
+/// The `StudioNoticeCode` union of the package's type declarations lists
+/// `NoticeCode::ALL`, in its order (story E4-24).
+#[test]
+fn the_typescript_union_lists_every_notice_code() {
+    let source =
+        fs::read_to_string(workspace().join("crates/mb-studio-wasm/src/wasm/export_types.rs"))
+            .unwrap();
+    let union = source
+        .split("export type StudioNoticeCode =")
+        .nth(1)
+        .and_then(|rest| rest.split(';').next())
+        .expect("the StudioNoticeCode union");
+    let listed: Vec<&str> = union
+        .split('|')
+        .map(|item| item.trim().trim_matches('"'))
+        .filter(|item| !item.is_empty())
+        .collect();
+    let codes: Vec<&str> = NoticeCode::ALL.iter().map(|code| code.as_str()).collect();
+    assert_eq!(listed, codes);
 }
 
 /// The `StudioErrorCode` union of the package's type declarations lists

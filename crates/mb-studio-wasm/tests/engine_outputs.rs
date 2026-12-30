@@ -21,8 +21,9 @@
 //!   included (story E4-51).
 //!
 //! `calls` of `fixtures/engine-outputs.json` record the SHA-256 of what each
-//! of a few calls returns natively, for the Node and Chromium runs to
-//! compare with the module's, and `documents` the documents they read: the
+//! of a few calls returns natively, and an export's notices (story E4-24),
+//! none today, for the Node and Chromium runs to compare with the module's,
+//! and `documents` the documents they read: the
 //! `template` golden with a third record, a `label-sheet` profile and a
 //! `pdf` profile without `dpi`, which this test holds to the golden. Run
 //! with `UPDATE_ENGINE_OUTPUTS=1` to rewrite the documents and the SHA-256s
@@ -119,9 +120,13 @@ fn template_bytes() -> Vec<u8> {
     serde_json::to_vec(&template_document()).unwrap()
 }
 
+/// The bytes of an export, which has no notice: today's export writes the
+/// pages v5 prints and embeds no font (story E4-24).
 fn export(document: &[u8], request: &Value) -> Vec<u8> {
-    mb_studio_wasm::export_document(document, &request.to_string())
-        .unwrap_or_else(|error| panic!("{request}: {}", error.text()))
+    let file = mb_studio_wasm::export_document(document, &request.to_string())
+        .unwrap_or_else(|error| panic!("{request}: {}", error.text()));
+    assert_eq!(file.notices, [], "{request}");
+    file.bytes
 }
 
 /// The arguments of a call: `{"$file": path}` the file's bytes,
@@ -144,9 +149,9 @@ fn argument(fixture: &Value, value: &Value) -> Arg {
     }
 }
 
-/// What a call of the fixture returns natively: the bytes of an export, the
-/// UTF-8 of a plan.
-fn call(fixture: &Value, case: &Value) -> Vec<u8> {
+/// What a call of the fixture returns natively: the bytes of an export with
+/// its wire notices (story E4-24), the UTF-8 of a plan without.
+fn call(fixture: &Value, case: &Value) -> (Vec<u8>, Option<Value>) {
     let args: Vec<Arg> = case["args"]
         .as_array()
         .unwrap()
@@ -163,8 +168,17 @@ fn call(fixture: &Value, case: &Value) -> Vec<u8> {
     };
     let name = text(&case["name"]);
     let result = match text(&case["export"]) {
-        "exportDocument" => mb_studio_wasm::export_document(bytes(0), string(1)),
-        "planSheetV6" => mb_studio_wasm::plan_sheet_v6_json(string(0)).map(String::into_bytes),
+        "exportDocument" => mb_studio_wasm::export_document(bytes(0), string(1)).map(|file| {
+            let notices = file
+                .notices
+                .iter()
+                .map(|notice| serde_json::from_str(&notice.wire_json()).unwrap())
+                .collect();
+            (file.bytes, Some(Value::Array(notices)))
+        }),
+        "planSheetV6" => {
+            mb_studio_wasm::plan_sheet_v6_json(string(0)).map(|plan| (plan.into_bytes(), None))
+        }
         other => panic!("{name}: no export {other}"),
     };
     result.unwrap_or_else(|error| panic!("{name}: {}", error.text()))
@@ -209,11 +223,23 @@ fn the_fixture_matches_the_golden_and_the_calls() {
     let calls = fixture["calls"].clone();
     let mut problems = Vec::new();
     for (index, case) in calls.as_array().unwrap().iter().enumerate() {
-        let digest = sha256_hex(&call(&fixture, case));
+        let (bytes, notices) = call(&fixture, case);
+        let digest = sha256_hex(&bytes);
         if update {
             fixture["calls"][index]["sha256"] = digest.into();
-        } else if case["sha256"] != digest.as_str() {
+            if let Some(notices) = notices {
+                fixture["calls"][index]["notices"] = notices;
+            }
+            continue;
+        }
+        if case["sha256"] != digest.as_str() {
             problems.push(format!("{}: {digest}", text(&case["name"])));
+        }
+        if case.get("notices") != notices.as_ref() {
+            problems.push(format!(
+                "{}: the notices are {notices:?}",
+                text(&case["name"])
+            ));
         }
     }
     if update {

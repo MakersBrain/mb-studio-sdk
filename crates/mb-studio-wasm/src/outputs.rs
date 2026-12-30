@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! The outputs of a v6 document (story E3-05): [`export_document`], which
-//! `Engine.export` calls, [`plan_sheet_v6_json`], `Engine.planSheet`, and
+//! `Engine.export` calls and which returns the file with its notices (story
+//! E4-24), [`plan_sheet_v6_json`], `Engine.planSheet`, and
 //! [`render_mono_page_v6`], the page that mb-studio's worker renders for
 //! `Engine.planPrint` and plans with the printer module, whose planning
 //! stays in the worker (E2-45a).
@@ -43,7 +44,7 @@ use mb_studio_render::v5::{Document, export, limits::WireLimits, render, sheet};
 
 use crate::v6::{self, RecordSelectionWire};
 use crate::{
-    ErrorCode, ErrorDetails, MonoPage, STORE, StudioError, batch_pdf, default_current_date,
+    ErrorCode, ErrorDetails, MonoPage, Notice, STORE, StudioError, batch_pdf, default_current_date,
     default_locale, enforce_json_wire, enforce_sheet_wire, export_error, invalid_json, mono_page,
     render_error, sheet_error,
 };
@@ -204,6 +205,21 @@ pub fn plan_sheet_v6_json(request_json: &str) -> Result<String, StudioError> {
         .map_err(|error| StudioError::new(ErrorCode::SheetLimitExceeded, error.to_string()))
 }
 
+/// A file [`export_document`] wrote (story E4-24): its bytes, and what it
+/// could not keep as the document asks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportedFile {
+    /// The file's bytes: a PDF or a PNG.
+    pub bytes: Vec<u8>,
+    /// What the file could not keep, each once, in the order the pages
+    /// first met it: `export.font_outlined` or `export.font_unembeddable`
+    /// for each family whose text is drawn as outlines. Empty today: the export writes the pages that v5
+    /// prints, rasters, and embeds no font. Story E4-28 writes a PDF from
+    /// the page scenes (`mb_studio_render::backend::pdf`), which returns its
+    /// notices for [`Notice::from_pdf`](crate::Notice::from_pdf).
+    pub notices: Vec<Notice>,
+}
+
 /// What an export writes.
 enum Output {
     /// One PNG.
@@ -274,7 +290,11 @@ enum Output {
 /// bytes of the document's resources, its inline ones too
 /// (`share_inline_resources`), so the memory an export takes does not
 /// grow with the copies of a large image.
-pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, StudioError> {
+///
+/// The file comes with its notices ([`ExportedFile`], story E4-24): none
+/// until story E4-28 writes PDFs from the page scenes, and none for `svg`
+/// until story E4-30 gives the SVG backend its own.
+pub fn export_document(document: &[u8], request_json: &str) -> Result<ExportedFile, StudioError> {
     enforce_json_wire(&[request_json])?;
     let request: ExportRequestWire = serde_json::from_str(request_json).map_err(invalid_json)?;
     match request.format {
@@ -418,7 +438,13 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, S
             locale: &request.locale,
             current_date: &request.current_date,
         };
-        return svg_page(&document, &pages[0], index, record.as_ref(), fill);
+        // The SVG backend's notices are story E4-30's.
+        return svg_page(&document, &pages[0], index, record.as_ref(), fill).map(|bytes| {
+            ExportedFile {
+                bytes,
+                notices: Vec::new(),
+            }
+        });
     }
     // The projection takes the profile's dpi over its own: without one, each
     // page is projected at `dpi`.
@@ -471,7 +497,7 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, S
         .chunks(pages.len())
         .flat_map(|record| (0..copies).flat_map(move |_| record.iter()))
         .collect();
-    match output {
+    let bytes = match output {
         // Written from the page's scene above.
         Output::Svg => Err(StudioError::new(
             ErrorCode::ExportUnsupported,
@@ -496,7 +522,11 @@ pub fn export_document(document: &[u8], request_json: &str) -> Result<Vec<u8>, S
             &limits,
         )
         .map_err(sheet_error),
-    }
+    }?;
+    Ok(ExportedFile {
+        bytes,
+        notices: Vec::new(),
+    })
 }
 
 /// The SVG of the page whose id is `page` of `document`, filled with

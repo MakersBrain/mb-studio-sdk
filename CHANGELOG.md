@@ -1614,11 +1614,12 @@ These changes make the first release, 0.1.0.
   a cell; in a paragraph with right-to-left text, a left-to-right mark of
   its own text has a break opportunity before it, and the white space that
   ends a line's last box does not hang. No thermal record or golden changes.
-  The Studio module goes from 5,028,169 to 5,063,651 bytes raw and from
-  1,461,728 to 1,473,381 brotli; the PDF module, whose error codes lose
-  `layout.bitmap_pending`, goes from 3,496,554 to 3,496,449 bytes raw and
-  from 1,329,039 to 1,327,908 brotli (`npm run build` from git archives of
-  main at b10eca5 and of this change, with the build stamp `unknown`).
+  The Studio module goes from 5,028,857 to 5,064,347 bytes raw (+35,490)
+  and from 1,460,898 to 1,472,918 brotli (+12,020); the PDF module, whose
+  error codes lose `layout.bitmap_pending`, goes from 3,497,039 to
+  3,496,935 bytes raw (-104) and from 1,328,623 to 1,329,026 brotli (+403)
+  (CI's `npm run build` of main at b10eca5 and of this change at b6a462c,
+  runs 52581431776 and 52591577189, each stamped with its commit).
 - A line feed starts a paragraph in a story without runs in the bitmap
   face (decision 21 of the E4 stories, story E4-51), as it does in every
   other story; v5 keeps it on its line. Each paragraph is laid out by v5's
@@ -1634,6 +1635,132 @@ These changes make the first release, 0.1.0.
   `fixtures/engine-text.json` changes in the editor's table of a story in
   the face, whose frame is six cells wide so that its second paragraph
   still wraps. No corpus document or record has the case.
+- `mb-studio-render`'s PDF backend writes glyph runs as text in their fonts
+  (story E4-24). Each run is shown in its face, a CID font (`Identity-H`)
+  that krilla from the MakersBrain fork subsets and embeds once for the
+  document, however many runs and pages draw it, with the `ToUnicode` map
+  of the run's clusters (E4-12), so that a reader selects, searches and
+  copies the text of the document's stories in outline faces, in the order
+  the pages draw it. A glyph carries its cluster's text, a ligature's every
+  character, less what it ends with that draws nothing: white space and
+  control characters, such as a tab, and soft hyphens where no line breaks.
+  A soft hyphen where a line breaks carries U+00AD, or "-" where it draws
+  the face's U+002D, which the text's own hyphens draw too. krilla maps a
+  glyph to the first text the document shows it with and writes
+  `/ActualText` for the glyph shown later with other text, and for glyphs
+  that share a cluster; a `.notdef` glyph carries no text the first time,
+  as krilla writes no `ToUnicode` entry for glyph 0. Text in the built-in
+  bitmap face, a barcode's human-readable line included, stays rectangles
+  of dots (decision 19) and gives no text until story E4-52 lays invisible
+  text over it (decision 24). The run's glyphs that turn alike and lie on
+  one baseline are one text object, each glyph placed by its offset from
+  the object's origin, the glyph furthest back, so no rounding adds up
+  along a line; its last glyph moves the pen past the glyph furthest along
+  by the farthest the face's glyphs reach (the `head` box), so that the box
+  krilla gives the object, to which a translucent element's transparency
+  group or a soft mask clips it, holds every glyph whole. A run set italic
+  in an upright face is skewed about its baseline by the transform of its
+  text object, as a skewed text matrix is; text along a path is positioned
+  glyphs, a text object for each turn; colour is the run's fill and an
+  underline stays the scene's shape.
+- `font_embedding::FontEmbedding`, in every build with `model` or `v5`,
+  reads a face's OS/2 `fsType` (X5): a face whose usage permissions are the
+  restricted licence (`fsType & 0x000E == 2`; bit 0 is reserved, so 0x0003
+  is restricted too) or that sets bit 8 (`0x0100`, no subsetting) or bit 9
+  (`0x0200`, bitmaps only) is drawn in the PDF as the outlines of its
+  glyphs, as E4-23 drew every run, and fonts of 0, 4 (preview and print)
+  and 8 (editable) are embedded (spike S4's rule, `embeds_in_pdf`). So is a
+  face krilla cannot read as the layout reads it or cannot subset: before
+  the page that first draws a face is drawn, krilla writes the glyphs that
+  page draws in it to a PDF that is dropped, and a face that krilla's font
+  reader would read otherwise or stop the export on, such as one with
+  malformed `head`, `name` or `fvar` tables or a malformed table
+  directory, is not given to krilla, nor one that its first page draws a
+  glyph past its glyphs in, which a malformed `cmap` can give. Should
+  krilla refuse a face with a glyph only a later page draws, `write_pdf`
+  writes the document again with that face as outlines;
+  `PdfWriter::finish` fails with `Write`. A glyph past the face's glyphs
+  that only a later page draws is shown as glyph 0. Not every malformed
+  font is guarded against: some malformed CFF and colour bitmap tables
+  still stop krilla or its subsetter as it writes the document, which
+  story E4-28 is to recover from.
+  `PdfWriter::finish` and `write_pdf` return a `PdfFile`, the bytes with
+  its `PdfNotice`s: `FontOutlined` with the family of each document font
+  whose face's licence forbids embedding it, and `FontUnembeddable` with
+  the family of each whose face the PDF cannot embed, once, in the order
+  the pages first draw it.
+- `tests/pdf_pages.rs` now also holds every corpus PDF's fonts (`pdffonts`:
+  each embedded, a subset, with `ToUnicode`, one for each face the glyph
+  runs draw) and each page's text (`pdftotext -raw`, word for word, white
+  space aside) to the text its glyph runs carry, in order
+  (`support/drawn_text.rs`): the `text` golden's `embedded` story, the
+  DejaVu Sans text of `leaflet-a5`, `price-tags-batch` and
+  `sticker-print-and-cut`, and the outline runs of the mixed frames of the
+  `text` and `resources` goldens (story E4-51), whose bitmap runs read as
+  gaps. The render comparison of every corpus page passes with text. The new
+  `tests/pdf_text.rs` writes E4-13's nine frames along paths, text along a
+  straight path that rises by 30 degrees with italic words, and two pages of
+  red, synthetic italic, underlined, turned, tabbed and wrapped runs as text
+  and as outlines, from copies of DejaVu Sans whose `fsType` it changes in
+  memory, and holds poppler's renders of the two alike at 300 and 600 dpi,
+  where the first page moved by 0.1 mm or its italic run upright is not;
+  holds the same of text at half opacity in frames of auto and of fixed
+  height, in a group at half opacity and in a soft mask, two of them ending
+  in a glyph that reaches past 1 em; reads the `ToUnicode` maps (`qpdf
+  --qdf`) of text with a tab and with soft hyphens at breaks, in faces with
+  and without U+2010, and finds no `/ActualText`; holds `fsType` 0, 4 and 8
+  embedded, and 2, 0x0102 and 0x0200 outlines with the notice, all six in
+  one document of two pages, which lists three fonts and the three families'
+  notices in first-use order, and two families of one restricted face; holds
+  faces krilla cannot read or subset, with malformed `post`, `head`, `hhea`,
+  `cmap`, `name` and `fvar` tables and table directories, drawn as outlines
+  with the unembeddable notice, and faces just inside each limit drawn as
+  text; holds a face that krilla cannot subset with a glyph only a second
+  page draws, drawn as outlines with the notice by `write_pdf` and refused
+  with `Write` by a `PdfWriter`, and a glyph past the face's glyphs that
+  only a second page draws, shown as glyph 0 in a face that stays text; and
+  holds a frame that mixes the bitmap face with an outline face to one
+  subset font whose `ToUnicode` map holds the outline text alone. The new
+  `tests/pdf_font_fuzz.rs` changes DejaVu Sans in memory at random from a
+  fixed seed, 3,000 faces in one or two tables each, and exports each in a
+  document of two pages through `write_pdf` and a `PdfWriter`, asserting
+  that none of its faces panics the export, which holds for the malformed
+  fonts the backend guards against and not for the CFF and bitmap tables
+  above; environment variables set more tries, another seed and more faces
+  for longer runs. The PDF export's subsetter and the glyph writer it uses
+  are built without overflow checks in the dev and test profiles too, as in
+  release, so that the tests meet a malformed font as the export does. No
+  fixture, scene record or golden changes, and no PDF or font is committed.
+  The PDF module keeps its bytes, 3,496,935 raw and 1,329,026 brotli; the
+  Studio module, which reaches no PDF backend yet, goes from 5,064,347 to
+  5,065,487 bytes raw (+1,140) and from 1,472,095 to 1,474,203 brotli
+  (+2,108), with the notices and the export's new result (CI's `npm run
+  build` of main at 2128957 and of this change at 48042e5, runs 52593992063
+  and 52628736130, each stamped with its commit).
+- `exportDocument` returns an `ExportedFile`, `{ bytes, notices }`, where it
+  returned the bytes (story E4-24, decision 23): `bytes` the file as a
+  `Uint8Array`, and `notices` what the file could not keep as the document
+  asks, each a `StudioNotice` in the shape of the wire error, `{ version:
+  1, code, message, details }`. Its codes, `export.font_outlined`, "Text
+  in {font} was turned into shapes, because the font does not allow
+  embedding.", and `export.font_unembeddable`, "Text in {font} was turned
+  into shapes, because the font could not be embedded.", for a font whose
+  licence allows embedding but which the file cannot embed, such as one
+  with malformed tables, have the family in `details.font` (at most 128
+  code points), a value from the document, which an error's details never
+  hold. In
+  Rust, `export_document` returns `ExportedFile`, and `Notice`,
+  `NoticeCode` and `NoticeDetails` are new, with `Notice::from_pdf` for the
+  PDF backend's notices. Today's export writes the pages v5 prints, which
+  embed no font, so its notices are empty until story E4-28 exports PDFs
+  from the page scenes, and the SVG of a page has none until story E4-30.
+  `fixtures/engine-errors.json` lists the notice codes under the new
+  `noticeCodes`, apart from `codes`, and `fixtures/engine-outputs.json`
+  records each export call's `notices`, which the Node and Chromium runs
+  hold the module to; the package types add `ExportedFile`,
+  `StudioNotice`, `StudioNoticeCode` and `StudioNoticeDetails`.
+  mb-studio's `Engine.export` must read `bytes` from the result at its next
+  pin of this SDK.
 
 ### Fixed
 

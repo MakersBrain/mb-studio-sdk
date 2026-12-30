@@ -87,6 +87,16 @@ opt-level = 3
 [profile.wasm-release.package.icu_segmenter]
 opt-level = 3
 
+# The PDF export's font subsetter and the glyph writer it draws outlines with
+# are built without overflow checks in the dev and test profiles too, as in
+# the release builds, so that the tests meet a malformed font as the export
+# does (story E4-24): the release builds wrap where these checks would stop.
+[profile.dev.package.subsetter]
+overflow-checks = false
+
+[profile.dev.package.write-fonts]
+overflow-checks = false
+
 [workspace.lints.rust]
 future-incompatible = "warn"
 nonstandard-style = "deny"

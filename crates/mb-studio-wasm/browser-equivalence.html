@@ -479,7 +479,8 @@ try {
   }
   // The outputs of a v6 document (story E3-05), as in Node: each call of
   // fixtures/engine-outputs.json returns the bytes, or the text, whose
-  // SHA-256 the fixture records natively.
+  // SHA-256 the fixture records natively, an export as an ExportedFile with
+  // the notices the fixture records (story E4-24).
   const engineOutputs = await fetch("../../fixtures/engine-outputs.json").then(response => response.json());
   for (const test of engineOutputs.calls) {
     const args = [];
@@ -490,7 +491,12 @@ try {
       else args.push(JSON.stringify(value.$json));
     }
     const output = wasm[test.export](...args);
-    if (await sha256(typeof output === "string" ? new TextEncoder().encode(output) : output) !== test.sha256) throw new Error(`v6 output ${test.name}`);
+    if (test.export === "exportDocument") {
+      if (!(output.bytes instanceof Uint8Array) || JSON.stringify(output.notices) !== JSON.stringify(test.notices)) throw new Error(`v6 output ${test.name}: not the ExportedFile recorded`);
+      if (await sha256(output.bytes) !== test.sha256) throw new Error(`v6 output ${test.name}`);
+      continue;
+    }
+    if (typeof output !== "string" || await sha256(new TextEncoder().encode(output)) !== test.sha256) throw new Error(`v6 output ${test.name}`);
   }
   result.textContent = "MB_WASM_BROWSER_PASS";
 } catch (error) {

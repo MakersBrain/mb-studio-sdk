@@ -332,7 +332,8 @@ fn every_corpus_page_draws_as_the_pdf_backend_s_page_and_holds_nothing_unsafe() 
         }
         let pdf = tools.as_ref().map(|_| {
             let bytes = write_pdf(&scenes, &pdf_sources, &PdfOptions::default())
-                .unwrap_or_else(|error| panic!("{}: {error}", named.name));
+                .unwrap_or_else(|error| panic!("{}: {error}", named.name))
+                .bytes;
             write(&folder, &format!("{}.pdf", named.name), &bytes)
         });
         for (page, scene) in scenes.iter().enumerate() {
@@ -424,7 +425,9 @@ fn inkscape_draws_the_pages_as_poppler_draws_the_pdf() {
             sources.text = Some(&engine);
             pdf_sources.text = Some(&engine);
         }
-        let bytes = write_pdf(&scenes, &pdf_sources, &PdfOptions::default()).unwrap();
+        let bytes = write_pdf(&scenes, &pdf_sources, &PdfOptions::default())
+            .unwrap()
+            .bytes;
         let pdf = write(&folder, &format!("{}.pdf", named.name), &bytes);
         for (page, scene) in scenes.iter().enumerate() {
             let name = format!("{}-{page}", named.name);
@@ -443,7 +446,8 @@ fn inkscape_draws_the_pages_as_poppler_draws_the_pdf() {
         &PdfSources::new(&document),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let pdf = write(&folder, "exotic.pdf", &bytes);
     compare("exotic", &scene, &svg, &pdf, 1);
     assert!(
@@ -1221,7 +1225,8 @@ fn clips_transforms_and_paints_no_golden_draws_draw_as_the_pdf_backend_draws_the
         &PdfSources::new(&page),
         &PdfOptions::default(),
     )
-    .unwrap();
+    .unwrap()
+    .bytes;
     let folder = pdf_support::scratch(test);
     let pdf = write(&folder, "exotic.pdf", &bytes);
     write(&folder, "exotic.svg", svg.as_bytes());

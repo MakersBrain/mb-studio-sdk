@@ -82,7 +82,8 @@ fn a_large_inline_image_exported_a_thousand_times_takes_bounded_memory() {
     let request = json!({ "format": "pdf", "profile": "sheet", "copies": 1000 });
     let before = peak_mib();
     let pdf = mb_studio_wasm::export_document(&bytes, &request.to_string())
-        .unwrap_or_else(|error| panic!("{}", error.text()));
+        .unwrap_or_else(|error| panic!("{}", error.text()))
+        .bytes;
     assert!(pdf.starts_with(b"%PDF-"));
     if let (Some(before), Some(after)) = (before, peak_mib()) {
         eprintln!("peak memory: {before} MiB before the export, {after} MiB after");
