@@ -250,19 +250,25 @@ fn families(hash: &str, sources: &PdfSources<'_>) -> Vec<String> {
 
 /// Whether krilla reads and subsets `sfnt` as the layout reads it.
 /// krilla's font reader, the read-fonts 0.39 under its skrifa, reads some
-/// malformed tables otherwise than the layout's read-fonts 0.47, or fails
-/// on them: a `post` table of version 2 too short to hold its glyph count,
-/// and malformed `head` values, which the layout reads as their defaults.
-/// subsetter 0.2.6, which krilla subsets with, reads malformed `name`
-/// records and a malformed `hhea` table with overflows that a debug build
-/// traps. A face with any of them is drawn as outlines, as one krilla
-/// cannot read, and as the layout drew it.
+/// malformed tables otherwise than the layout's read-fonts 0.47, and stops
+/// the export on some of them. A face with a malformed table directory, or
+/// malformed `head`, `hhea`, `post`, `name` or `fvar` tables of those
+/// kinds, is drawn as outlines, as one krilla cannot read, and as the
+/// layout drew it. What subsetter, which krilla subsets with, cannot
+/// subset, the trial finds ([`subsets`]); some malformed CFF tables stop
+/// subsetter itself, which no gate here catches.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 fn krilla_reads(sfnt: &[u8]) -> bool {
     use read_fonts::TableProvider as _;
     let Ok(font) = read_fonts::FontRef::from_index(sfnt, 0) else {
         return false;
     };
+    // Each table once, in order, so that every reader finds the same one.
+    let directory = font
+        .table_directory()
+        .table_records()
+        .windows(2)
+        .all(|pair| pair[0].tag() < pair[1].tag());
     let post = font.post().is_ok_and(|post| {
         post.version() == read_fonts::types::Version16Dot16::VERSION_2_0
             && post.num_glyphs().is_none()
@@ -271,11 +277,77 @@ fn krilla_reads(sfnt: &[u8]) -> bool {
         .head()
         .is_ok_and(|head| (16..=16_384).contains(&head.units_per_em()));
     let name = font.name().is_ok_and(|name| {
-        name.name_record()
-            .iter()
-            .any(|record| record.string_offset().to_u32() + u32::from(record.length()) > 0xFFFF)
+        krilla_postscript_name(&name).is_some_and(|name| cut_inside_a_character(&name))
     });
-    head && font.hhea().is_ok() && !post && !name
+    let axes = font
+        .data_for_tag(read_fonts::types::Tag::new(b"fvar"))
+        .and_then(|fvar| fvar.read_at::<u16>(8).ok())
+        .is_some_and(|count| count > 64);
+    directory && head && font.hhea().is_ok() && !post && !name && !axes
+}
+
+/// The PostScript name krilla gives a face whose `name` table is `name`:
+/// the first record of name ID 6 whose string lies in the table, decoded
+/// as the read-fonts 0.39 under krilla decodes it.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+fn krilla_postscript_name(name: &read_fonts::tables::name::Name<'_>) -> Option<String> {
+    use read_fonts::tables::name::{Encoding, MacRomanMapping};
+    let storage = name.string_data();
+    name.name_record().iter().find_map(|record| {
+        if record.name_id() != read_fonts::types::NameId::POSTSCRIPT_NAME {
+            return None;
+        }
+        let start = record.string_offset().to_u32() as usize;
+        let bytes = storage
+            .as_bytes()
+            .get(start..start + usize::from(record.length()))?;
+        Some(
+            match Encoding::new(record.platform_id(), record.encoding_id()) {
+                Encoding::Utf16Be => utf16_as_krilla_reads_it(bytes),
+                Encoding::MacRoman => bytes
+                    .iter()
+                    .map(|&byte| MacRomanMapping.decode(byte))
+                    .collect(),
+                Encoding::Unknown => String::new(),
+            },
+        )
+    })
+}
+
+/// The UTF-16BE string `bytes` as the read-fonts 0.39 under krilla decodes
+/// it: a high surrogate and the unit after it are one character, whatever
+/// that unit is.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+fn utf16_as_krilla_reads_it(bytes: &[u8]) -> String {
+    let mut units = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&pair| u32::from(u16::from_be_bytes(pair)));
+    let mut text = String::new();
+    while let Some(unit) = units.next() {
+        let scalar = if (0xD800..0xDC00).contains(&unit) {
+            units
+                .next()
+                .map_or(u32::from(char::REPLACEMENT_CHARACTER), |low| {
+                    ((unit & 0x3FF) << 10) + (low & 0x3FF) + 0x1_0000
+                })
+        } else {
+            unit
+        };
+        text.push(char::from_u32(scalar).unwrap_or(char::REPLACEMENT_CHARACTER));
+    }
+    text
+}
+
+/// Whether krilla, which shortens a face's PostScript name to the bytes
+/// the PDF's font name has room for, 109 for a face it embeds and 115 for
+/// one it draws as Type 3 glyphs, would cut `name` inside a character.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+fn cut_inside_a_character(name: &str) -> bool {
+    [109, 115]
+        .into_iter()
+        .any(|cut| name.len() > cut && !name.is_char_boundary(cut))
 }
 
 /// How many glyphs the face `sfnt` has, as its `maxp` table gives them; 0
@@ -412,4 +484,55 @@ fn read_image(
         _ => return Err(PdfErrorCode::Resource),
     };
     image.map_err(|_| PdfErrorCode::Resource)
+}
+
+#[cfg(all(test, feature = "text-layout", mb_studio_forks))]
+mod tests {
+    use super::{cut_inside_a_character, utf16_as_krilla_reads_it};
+
+    /// UTF-16BE `units`.
+    fn bytes(units: &[u16]) -> Vec<u8> {
+        units.iter().flat_map(|unit| unit.to_be_bytes()).collect()
+    }
+
+    #[test]
+    fn a_name_decodes_as_krilla_decodes_it() {
+        assert_eq!(
+            utf16_as_krilla_reads_it(&bytes(&[0x41, 0x666F])),
+            "A\u{666F}"
+        );
+        assert_eq!(
+            utf16_as_krilla_reads_it(&bytes(&[0xD83D, 0xDE00])),
+            "\u{1F600}"
+        );
+        // A high surrogate takes the unit after it, whatever it is.
+        assert_eq!(
+            utf16_as_krilla_reads_it(&bytes(&[0xD800, 0x41])),
+            "\u{10041}"
+        );
+        assert_eq!(
+            utf16_as_krilla_reads_it(&bytes(&[0x41, 0xD800])),
+            "A\u{FFFD}"
+        );
+        assert_eq!(
+            utf16_as_krilla_reads_it(&bytes(&[0xDC00, 0x41])),
+            "\u{FFFD}A"
+        );
+        // A last odd byte is left out.
+        assert_eq!(utf16_as_krilla_reads_it(&[0, 0x41, 0]), "A");
+    }
+
+    #[test]
+    fn krilla_cuts_a_long_name_between_characters_or_not_at_all() {
+        let name = |ascii: usize| format!("{}\u{666F}", "A".repeat(ascii));
+        assert!(!cut_inside_a_character(&name(100)));
+        assert!(cut_inside_a_character(&name(107)));
+        assert!(cut_inside_a_character(&name(108)));
+        assert!(!cut_inside_a_character(&name(109)));
+        assert!(!cut_inside_a_character(&name(112)));
+        assert!(cut_inside_a_character(&name(113)));
+        assert!(cut_inside_a_character(&name(114)));
+        assert!(!cut_inside_a_character(&name(115)));
+        assert!(!cut_inside_a_character(&"A".repeat(200)));
+    }
 }
