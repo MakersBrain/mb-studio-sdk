@@ -32,10 +32,9 @@ suffixes.
 The Studio document v6 schema (`schema/studio-v6.schema.json`, described in
 `schema/studio-v6.md`), the `.mbs` package contract
 (`schema/studio-package.md`), the output profile
-(`schema/studio-output-profile.md`) and their fixtures are contracts that no
-Studio release uses yet, so they may change, incompatibly too, in a minor
-version until epic E3 of the universal editor plan ships the editor that
-reads and writes them. From then on they follow the rules above.
+(`schema/studio-output-profile.md`) and their fixtures are public contracts
+too, and follow the rules above. mb-studio's story E3-23 shipped the editor
+that reads and writes them.
 
 ## Releases
 
