@@ -45,26 +45,25 @@
 //!   dots, which give no text (decision 24).
 //! - A face whose licence lets a PDF embed it but which krilla cannot read
 //!   as the layout does, or cannot subset, is drawn as outlines with the
-//!   notice `export.font_unembeddable`, and the PDF is written: faces whose
-//!   `post` table is of version 2 and too short for one, holds no glyph
-//!   names, or names every glyph the page draws but one, and faces with
-//!   malformed `head` values. Units per em at either end of OpenType's
-//!   range are text.
-//! - The face that names all glyphs but one, its named glyphs drawn on a
-//!   first page and its unnamed glyph on a second, which the trial of the
-//!   first page does not see, is drawn as outlines with the notice:
-//!   `write_pdf` writes the document again. A `PdfWriter` given the pages
-//!   one at a time refuses that document with `pdf.write`.
+//!   notice `export.font_unembeddable`, and the PDF is written: faces with
+//!   malformed `post`, `head`, `hhea`, `cmap`, `name` and `fvar` tables and
+//!   table directories. A face just inside each limit is text.
+//! - A face krilla cannot subset with a glyph that only a second page
+//!   draws, which the trial of the first page does not see, is drawn as
+//!   outlines with the notice: `write_pdf` writes the document again. A
+//!   `PdfWriter` given the pages one at a time refuses that document with
+//!   `pdf.write`. A glyph past the face's glyphs that only a second page
+//!   draws is shown as glyph 0, and the face stays text.
 //!
 //! The test fonts are DejaVu Sans Book and Bold from `fixtures/layout/fonts/`,
 //! and the Book face with only the space, `a` to `z`, U+002D and U+00AD
-//! (`dejavu-sans-no-u2010.ttf`), with the `fsType` of their OS/2 table, the
-//! units per em of their `head` table or the version of their `post` table
-//! changed, or another `post` table added in its place, in memory, and the
-//! table's checksum and the font's checksum adjustment written again
-//! ([`patched`], [`with_table`]); no changed font is committed. DejaVu's licence, which `NOTICE.md` gives,
+//! (`dejavu-sans-no-u2010.ttf`), with tables changed, replaced or added in
+//! memory, and the table's checksum and the font's checksum adjustment
+//! written again ([`patched`], [`with_table`], [`with_new_table`]); no
+//! changed font is committed. DejaVu's licence, which `NOTICE.md` gives,
 //! lets the fonts be changed under names without "Bitstream", "Vera",
-//! "Tavmjong Bah" or "Arev"; the copies keep DejaVu's names.
+//! "Tavmjong Bah" or "Arev"; the copies keep DejaVu's names, or, with a
+//! `name` table replaced, none.
 //!
 //! The PDF tools come from `PATH` (`tests/pdf_support`). The crate archive,
 //! which cannot build `pdf` or `text-layout`, leaves this file out.
@@ -1205,6 +1204,150 @@ fn with_em(sfnt: &[u8], units: u16) -> Vec<u8> {
     patched(sfnt, b"head", 18, &units.to_be_bytes())
 }
 
+/// `sfnt` with the table `tag`, which it does not have, added at its end,
+/// its record in the table directory in its place by tag, every other
+/// table 16 bytes further on, and the `head` table's checksum adjustment
+/// written again.
+fn with_new_table(sfnt: &[u8], tag: &[u8; 4], table: &[u8]) -> Vec<u8> {
+    let tables = usize::from(u16::from_be_bytes([sfnt[4], sfnt[5]]));
+    let end = 12 + 16 * tables;
+    let mut records: Vec<Vec<u8>> = sfnt[12..end]
+        .chunks(16)
+        .map(|record| {
+            let mut record = record.to_vec();
+            let offset = u32_at(&record, 8) + 16;
+            record[8..12].copy_from_slice(&offset.to_be_bytes());
+            record
+        })
+        .collect();
+    let mut data = sfnt[end..].to_vec();
+    data.resize(data.len().next_multiple_of(4), 0);
+    let offset = u32::try_from(end + 16 + data.len()).unwrap();
+    let length = u32::try_from(table.len()).unwrap();
+    let mut record = tag.to_vec();
+    for field in [checksum(table), offset, length] {
+        record.extend_from_slice(&field.to_be_bytes());
+    }
+    records.push(record);
+    records.sort();
+    let mut bytes = sfnt[..12].to_vec();
+    bytes[4..6].copy_from_slice(&u16::try_from(tables + 1).unwrap().to_be_bytes());
+    bytes.extend(records.concat());
+    bytes.extend(data);
+    bytes.extend_from_slice(table);
+    bytes.resize(bytes.len().next_multiple_of(4), 0);
+    // `patched` writes the checksum adjustment again.
+    patched(&bytes, tag, 0, &table[..4])
+}
+
+/// `sfnt` with the records `first` and `second` of its table directory in
+/// each other's places.
+fn with_records_swapped(sfnt: &[u8], first: usize, second: usize) -> Vec<u8> {
+    let mut bytes = sfnt.to_vec();
+    let (first, second) = (12 + 16 * first, 12 + 16 * second);
+    let record = bytes[first..first + 16].to_vec();
+    bytes.copy_within(second..second + 16, first);
+    bytes[second..second + 16].copy_from_slice(&record);
+    bytes
+}
+
+/// `sfnt` with its first table record's tag set to the second's, so that
+/// its table directory names one table twice.
+fn with_a_tag_twice(sfnt: &[u8]) -> Vec<u8> {
+    let mut bytes = sfnt.to_vec();
+    bytes.copy_within(28..32, 12);
+    bytes
+}
+
+/// `sfnt` with a `name` table of `records` in place of its own, each a
+/// platform, an encoding, a name ID and its string, the strings in order
+/// after `gap` bytes of storage.
+fn with_name_records(sfnt: &[u8], records: &[(u16, u16, u16, Vec<u8>)], gap: usize) -> Vec<u8> {
+    let count = u16::try_from(records.len()).unwrap();
+    let mut name = Vec::new();
+    for field in [0, count, 6 + 12 * count] {
+        name.extend_from_slice(&field.to_be_bytes());
+    }
+    let mut storage = vec![0; gap];
+    for (platform, encoding, id, string) in records {
+        let language = if *platform == 3 { 0x0409 } else { 0 };
+        let length = u16::try_from(string.len()).unwrap();
+        let offset = u16::try_from(storage.len()).unwrap();
+        for field in [*platform, *encoding, language, *id, length, offset] {
+            name.extend_from_slice(&field.to_be_bytes());
+        }
+        storage.extend_from_slice(string);
+    }
+    name.extend(storage);
+    with_table(sfnt, b"name", &name)
+}
+
+/// `text` in UTF-16BE, as a Windows name record holds it.
+fn utf16(text: &str) -> Vec<u8> {
+    text.encode_utf16().flat_map(u16::to_be_bytes).collect()
+}
+
+/// `sfnt` with a `name` table of one Windows record of name ID 0 in place
+/// of its own, whose string of 16 bytes ends at byte `end` of the table's
+/// storage.
+fn with_name_ending_at(sfnt: &[u8], end: usize) -> Vec<u8> {
+    with_name_records(sfnt, &[(3, 1, 0, utf16("Boundary"))], end - 16)
+}
+
+/// `sfnt` with a `name` table of one Windows PostScript name in place of
+/// its own: `ascii` letters, then U+666F.
+fn with_postscript_name(sfnt: &[u8], ascii: usize) -> Vec<u8> {
+    let name = format!("{}\u{666F}", "A".repeat(ascii));
+    with_name_records(sfnt, &[(3, 1, 6, utf16(&name))], 0)
+}
+
+/// `sfnt` with an `fvar` table of `axes` axes, each from 0 to 1, and no
+/// named instance.
+fn with_axes(sfnt: &[u8], axes: u16) -> Vec<u8> {
+    let mut fvar = Vec::new();
+    for field in [1, 0, 16, 2, axes, 20, 0, 4 + 4 * axes] {
+        fvar.extend_from_slice(&field.to_be_bytes());
+    }
+    for axis in 0..axes {
+        fvar.extend_from_slice(format!("X{axis:03}").as_bytes());
+        for value in [0_u32, 0, 0x0001_0000] {
+            fvar.extend_from_slice(&value.to_be_bytes());
+        }
+        fvar.extend_from_slice(&[0, 0, 1, 0]);
+    }
+    with_new_table(sfnt, b"fvar", &fvar)
+}
+
+/// `sfnt` with a `cmap` table of one format 12 subtable in place of its
+/// own, which maps the space and `a` to `z` to their glyphs in `sfnt`, but
+/// `letter`, which it maps to `glyph`.
+fn with_wide_map(sfnt: &[u8], letter: char, glyph: u32) -> Vec<u8> {
+    let outlines = GlyphOutlines::new(sfnt).unwrap();
+    let mut groups = Vec::new();
+    for character in std::iter::once(' ').chain('a'..='z') {
+        let to = if character == letter {
+            glyph
+        } else {
+            outlines.glyph_for(character).unwrap()
+        };
+        for field in [u32::from(character), u32::from(character), to] {
+            groups.extend_from_slice(&field.to_be_bytes());
+        }
+    }
+    let count = u32::try_from(groups.len() / 12).unwrap();
+    let mut cmap = Vec::new();
+    for field in [0_u16, 1, 3, 10] {
+        cmap.extend_from_slice(&field.to_be_bytes());
+    }
+    cmap.extend_from_slice(&12_u32.to_be_bytes());
+    cmap.extend_from_slice(&[0, 12, 0, 0]);
+    for field in [16 + 12 * count, 0, count] {
+        cmap.extend_from_slice(&field.to_be_bytes());
+    }
+    cmap.extend(groups);
+    with_table(sfnt, b"cmap", &cmap)
+}
+
 /// The scenes of a document of one page for each text of `pages`: a frame
 /// of the text at half opacity in the font of family `family`, whose face
 /// is `sfnt`, below a frame in DejaVu Sans Bold. With the document and the
@@ -1292,9 +1435,9 @@ fn last_glyph_text(book: &[u8]) -> (String, u32) {
 /// as the layout does, or cannot subset, is drawn as outlines with the
 /// notice that the PDF cannot embed it, and the PDF is written: krilla
 /// would otherwise refuse the whole export when it writes the document, or
-/// panic. A `post` table of version 2 too short for its glyph count, one
-/// without glyph names, one that names every glyph the page draws but its
-/// last, and malformed `head` values, each in a face of its own.
+/// stop it. Faces with malformed `post`, `head`, `hhea`, `name`, `fvar` and
+/// `cmap` tables, and with a malformed table directory, each in a face of
+/// its own.
 #[test]
 fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let test = "a_face_krilla_cannot_subset_is_outlines_with_a_notice";
@@ -1303,28 +1446,43 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     };
     let folder = pdf_support::scratch(test);
     // DejaVu's `post` table is of version 3, 32 bytes, without glyph names.
-    // One of version 2 must hold a glyph count after those 32 bytes, then a
-    // name for each glyph: krilla's reader fails on one without its count
-    // (`krilla_reads`), and krilla reads one with fewer names, but cannot
-    // subset a glyph past them.
+    // One of version 2 holds a glyph count after those 32 bytes, then a
+    // name for each glyph.
     let book = face(FACES[0]);
     let short = patched(&book, b"post", 0, &0x0002_0000_u32.to_be_bytes());
     let nameless = with_names(&book, 0);
     let (last_text, last) = last_glyph_text(&book);
     let few = with_names(&book, u16::try_from(last).unwrap());
     let (small, large) = (with_em(&book, 15), with_em(&book, 16_385));
-    let broken: [(&str, &[u8], &str); 5] = [
+    let hhea = with_table(&book, b"hhea", &table(&book, b"hhea")[..30]);
+    let wide = with_wide_map(&book, 'c', 70_000);
+    let (long, longer) = (
+        with_postscript_name(&book, 108),
+        with_postscript_name(&book, 114),
+    );
+    let past = with_name_ending_at(&book, 0x1_0000);
+    let axes = with_axes(&book, 65);
+    let (unsorted, twice) = (with_records_swapped(&book, 0, 1), with_a_tag_twice(&book));
+    let broken: [(&str, &[u8], &str); 13] = [
         ("Short Post", &short, "Short post"),
         ("Nameless Post", &nameless, "No names"),
         ("Few Names", &few, &last_text),
         ("Small Em", &small, "Small em"),
         ("Large Em", &large, "Large em"),
+        ("Short Hhea", &hhea, "Short hhea"),
+        ("Wide Map", &wide, "a b c"),
+        ("Long Name", &long, "Long name"),
+        ("Longer Name", &longer, "Longer name"),
+        ("Name Past", &past, "Name past"),
+        ("Many Axes", &axes, "Many axes"),
+        ("Unsorted", &unsorted, "Unsorted"),
+        ("Twice", &twice, "Twice"),
     ];
     for (family, sfnt, text) in broken {
         assert!(FontEmbedding::of(sfnt).embeds_in_pdf(), "{family}");
         let (scenes, document, store) = pages_of(family, sfnt, &[text]);
         let file = pdf(&scenes, &document, &store);
-        assert_eq!(file.notices, [unembeddable(family)]);
+        assert_eq!(file.notices, [unembeddable(family)], "{family}");
         let path = write(&folder, &format!("{family}.pdf"), &file.bytes);
         let fonts = tools.fonts(&path);
         assert_eq!(fonts.len(), 1, "{family}: {fonts:?}");
@@ -1332,18 +1490,31 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
         assert_eq!(words(&tools.text(&path, 1)), "Subset bold", "{family}");
     }
     // The face that names all but one of the glyphs the page draws is text
-    // where it draws only those.
+    // where it draws only those, as is the face whose character map maps a
+    // letter past its glyphs where the page draws only the others.
     let (scenes, document, store) = pages_of("Few Names", &few, &["a b c"]);
+    assert_eq!(pdf(&scenes, &document, &store).notices, []);
+    let (scenes, document, store) = pages_of("Wide Map", &wide, &["a b"]);
     assert_eq!(pdf(&scenes, &document, &store).notices, []);
 }
 
-/// Units per em at either end of OpenType's range are drawn as text.
+/// A face just inside each limit the faces above pass is drawn as text:
+/// units per em at either end of OpenType's range, a `name` record that
+/// ends at the last byte a 16-bit offset reaches, a long PostScript name
+/// that krilla shortens between two characters, and 64 axes.
 #[test]
-fn a_face_s_em_at_either_end_of_its_range_is_text() {
+fn a_face_just_inside_each_limit_is_text() {
     let book = face(FACES[0]);
-    for units in [16, 16_384] {
-        let (scenes, document, store) = pages_of("Em", &with_em(&book, units), &["Em"]);
-        assert_eq!(pdf(&scenes, &document, &store).notices, [], "{units}");
+    let faces = [
+        ("Em 16", with_em(&book, 16)),
+        ("Em 16384", with_em(&book, 16_384)),
+        ("Name End", with_name_ending_at(&book, 0xFFFF)),
+        ("Long Name", with_postscript_name(&book, 109)),
+        ("Axes", with_axes(&book, 64)),
+    ];
+    for (family, sfnt) in faces {
+        let (scenes, document, store) = pages_of(family, &sfnt, &["Inside"]);
+        assert_eq!(pdf(&scenes, &document, &store).notices, [], "{family}");
     }
 }
 
@@ -1374,4 +1545,9 @@ fn a_face_krilla_cannot_subset_on_a_later_page_is_outlines_with_a_notice() {
         let notices = pdf(&scenes, &document, &store).notices;
         assert_eq!(notices.is_empty(), page == before, "{page}");
     }
+    // A glyph past the face's glyphs that only a later page draws, from a
+    // malformed character map, is shown as glyph 0, and the face is text.
+    let wide = with_wide_map(&book, 'c', 70_000);
+    let (scenes, document, store) = pages_of("Wide Map", &wide, &["a b", "c"]);
+    assert_eq!(pdf(&scenes, &document, &store).notices, []);
 }
