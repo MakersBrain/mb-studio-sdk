@@ -4,10 +4,10 @@
 //!
 //! The backend sends a face krilla's font reader would panic on to outlines
 //! before krilla sees it, and shows a glyph past a face's glyphs as glyph
-//! 0. It does not guard against every panic of krilla's subsetter: some
-//! malformed CFF and CFF2 tables, which this test's TrueType faces do not
-//! have, still stop it, and story E4-28 is to recover from them. This test
-//! holds the rest.
+//! 0. It does not guard against every panic of krilla: some malformed CFF
+//! and CFF2 tables still stop its subsetter, and some malformed colour
+//! bitmap tables krilla itself. This test's faces have neither, and story
+//! E4-28 is to recover from them. This test holds the rest.
 //!
 //! The test changes faces at random, from a fixed seed, in memory: DejaVu
 //! Sans Book and its copy with only the space, `a` to `z`, U+002D and U+00AD,

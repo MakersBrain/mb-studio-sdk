@@ -262,7 +262,8 @@ fn families(hash: &str, sources: &PdfSources<'_>) -> Vec<String> {
 /// kinds, is drawn as outlines, as one krilla cannot read, and as the
 /// layout drew it. What subsetter, which krilla subsets with, cannot
 /// subset, the trial finds ([`subsets`]); some malformed CFF tables stop
-/// subsetter itself, which no gate here catches.
+/// subsetter itself, and some malformed colour bitmap tables krilla, which
+/// no gate here catches.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 fn krilla_reads(sfnt: &[u8]) -> bool {
     use read_fonts::TableProvider as _;

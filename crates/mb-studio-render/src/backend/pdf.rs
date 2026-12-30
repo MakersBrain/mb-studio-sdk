@@ -137,8 +137,9 @@
 //!   [`write_pdf`] writes the document again with the face as outlines,
 //!   and [`PdfWriter::finish`] returns [`PdfErrorCode::Write`]; one past
 //!   the face's glyphs is shown as glyph 0, `.notdef`. Some malformed CFF
-//!   tables still stop krilla's subsetter as it writes the document (story
-//!   E4-28). Each family of the document's fonts whose face is
+//!   and colour bitmap tables still stop krilla or its subsetter as it
+//!   writes the document (story E4-28). Each family of the document's
+//!   fonts whose face is
 //!   drawn as outlines is reported once, in the order the pages first draw
 //!   it, as [`PdfNotice::FontOutlined`] where its licence forbids embedding
 //!   it and as [`PdfNotice::FontUnembeddable`] otherwise, which
