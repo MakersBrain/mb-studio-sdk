@@ -1199,6 +1199,11 @@ fn with_names(sfnt: &[u8], names: u16) -> Vec<u8> {
     with_table(sfnt, b"post", &post)
 }
 
+/// `sfnt` with its `maxp` table's count of glyphs set to `glyphs`.
+fn with_glyph_count(sfnt: &[u8], glyphs: u16) -> Vec<u8> {
+    patched(sfnt, b"maxp", 4, &glyphs.to_be_bytes())
+}
+
 /// `sfnt` with its `head` table's units per em set to `units`.
 fn with_em(sfnt: &[u8], units: u16) -> Vec<u8> {
     patched(sfnt, b"head", 18, &units.to_be_bytes())
@@ -1316,6 +1321,59 @@ fn with_axes(sfnt: &[u8], axes: u16) -> Vec<u8> {
         fvar.extend_from_slice(&[0, 0, 1, 0]);
     }
     with_new_table(sfnt, b"fvar", &fvar)
+}
+
+/// How many glyphs the face `sfnt` has, as its `maxp` table gives them.
+fn glyphs_in(sfnt: &[u8]) -> u16 {
+    let maxp = table(sfnt, b"maxp");
+    u16::from_be_bytes([maxp[4], maxp[5]])
+}
+
+/// `sfnt` with a `CBLC` table that counts `count` bitmap sizes, followed
+/// by a size for each of `ppems`, of that many pixels per em, 32 bits deep
+/// and of no glyph, and no `CBDT` table.
+fn with_bitmap_sizes(sfnt: &[u8], count: u32, ppems: &[u8]) -> Vec<u8> {
+    let mut cblc = Vec::new();
+    for field in [3_u16, 0] {
+        cblc.extend_from_slice(&field.to_be_bytes());
+    }
+    cblc.extend_from_slice(&count.to_be_bytes());
+    // Each size's list of index subtables, of none, at the table's end.
+    let end = u32::try_from(8 + 48 * ppems.len()).unwrap();
+    for &ppem in ppems {
+        let mut size = [0; 48];
+        size[..4].copy_from_slice(&end.to_be_bytes());
+        size[44..].copy_from_slice(&[ppem, ppem, 32, 1]);
+        cblc.extend_from_slice(&size);
+    }
+    with_new_table(sfnt, b"CBLC", &cblc)
+}
+
+/// `sfnt` with an `sbix` table that counts `count` strikes, followed by a
+/// record for each of `ppems`, a strike of that many pixels per em and of
+/// no glyph.
+fn with_strikes(sfnt: &[u8], count: u32, ppems: &[u16]) -> Vec<u8> {
+    let records = u32::try_from(ppems.len()).unwrap();
+    let glyphs = glyphs_in(sfnt);
+    let length = 4 + 4 * (u32::from(glyphs) + 1);
+    let mut sbix = Vec::new();
+    for field in [1_u16, 1] {
+        sbix.extend_from_slice(&field.to_be_bytes());
+    }
+    sbix.extend_from_slice(&count.to_be_bytes());
+    for record in 0..records {
+        sbix.extend_from_slice(&(8 + 4 * records + length * record).to_be_bytes());
+    }
+    for &ppem in ppems {
+        for field in [ppem, 72] {
+            sbix.extend_from_slice(&field.to_be_bytes());
+        }
+        // Each glyph's data starts and ends at the strike's end.
+        for _ in 0..=glyphs {
+            sbix.extend_from_slice(&length.to_be_bytes());
+        }
+    }
+    with_new_table(sfnt, b"sbix", &sbix)
 }
 
 /// `sfnt` with a `cmap` table of one format 12 subtable in place of its
@@ -1436,8 +1494,10 @@ fn last_glyph_text(book: &[u8]) -> (String, u32) {
 /// notice that the PDF cannot embed it, and the PDF is written: krilla
 /// would otherwise refuse the whole export when it writes the document, or
 /// stop it. Faces with malformed `post`, `head`, `hhea`, `name`, `fvar` and
-/// `cmap` tables, and with a malformed table directory, each in a face of
-/// its own.
+/// `cmap` tables, one whose first page draws the glyph its `maxp` table's
+/// count of glyphs names, the first past them, and faces with a malformed
+/// table directory and with malformed colour bitmap strike sizes, each in
+/// a face of its own.
 #[test]
 fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let test = "a_face_krilla_cannot_subset_is_outlines_with_a_notice";
@@ -1456,6 +1516,7 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let (small, large) = (with_em(&book, 15), with_em(&book, 16_385));
     let hhea = with_table(&book, b"hhea", &table(&book, b"hhea")[..30]);
     let wide = with_wide_map(&book, 'c', 70_000);
+    let at_count = with_glyph_count(&book, u16::try_from(last).unwrap());
     let (long, longer) = (
         with_postscript_name(&book, 108),
         with_postscript_name(&book, 114),
@@ -1463,7 +1524,11 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let past = with_name_ending_at(&book, 0x1_0000);
     let axes = with_axes(&book, 65);
     let (unsorted, twice) = (with_records_swapped(&book, 0, 1), with_a_tag_twice(&book));
-    let broken: [(&str, &[u8], &str); 13] = [
+    let (sizes, strikes) = (
+        with_bitmap_sizes(&book, 2, &[1, 0]),
+        with_strikes(&book, 2, &[1, 0]),
+    );
+    let broken: [(&str, &[u8], &str); 16] = [
         ("Short Post", &short, "Short post"),
         ("Nameless Post", &nameless, "No names"),
         ("Few Names", &few, &last_text),
@@ -1471,12 +1536,15 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
         ("Large Em", &large, "Large em"),
         ("Short Hhea", &hhea, "Short hhea"),
         ("Wide Map", &wide, "a b c"),
+        ("At Count", &at_count, &last_text),
         ("Long Name", &long, "Long name"),
         ("Longer Name", &longer, "Longer name"),
         ("Name Past", &past, "Name past"),
         ("Many Axes", &axes, "Many axes"),
         ("Unsorted", &unsorted, "Unsorted"),
         ("Twice", &twice, "Twice"),
+        ("Bitmap Sizes", &sizes, "Bitmap sizes"),
+        ("Strikes", &strikes, "Strikes"),
     ];
     for (family, sfnt, text) in broken {
         assert!(FontEmbedding::of(sfnt).embeds_in_pdf(), "{family}");
@@ -1501,7 +1569,10 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
 /// A face just inside each limit the faces above pass is drawn as text:
 /// units per em at either end of OpenType's range, a `name` record that
 /// ends at the last byte a 16-bit offset reaches, a long PostScript name
-/// that krilla shortens between two characters, and 64 axes.
+/// that krilla shortens between two characters, 64 axes, `CBLC` and `sbix`
+/// tables of sized strikes, each with a record past the count it gives,
+/// which is not read, and a `CBLC` table that counts more sizes than it
+/// holds.
 #[test]
 fn a_face_just_inside_each_limit_is_text() {
     let book = face(FACES[0]);
@@ -1511,6 +1582,9 @@ fn a_face_just_inside_each_limit_is_text() {
         ("Name End", with_name_ending_at(&book, 0xFFFF)),
         ("Long Name", with_postscript_name(&book, 109)),
         ("Axes", with_axes(&book, 64)),
+        ("Bitmap Sizes", with_bitmap_sizes(&book, 1, &[1, 0])),
+        ("Many Sizes", with_bitmap_sizes(&book, u32::MAX, &[1])),
+        ("Strikes", with_strikes(&book, 1, &[1, 0])),
     ];
     for (family, sfnt) in faces {
         let (scenes, document, store) = pages_of(family, &sfnt, &["Inside"]);

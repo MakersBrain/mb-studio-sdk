@@ -126,25 +126,26 @@
 //!   is drawn as the outlines of its glyphs
 //!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), the curves every
 //!   backend draws, filled in the run's colour, and the PDF holds no font
-//!   of it. So is a face krilla cannot read as the layout reads it, such as
-//!   one with some malformed `head`, `name` or `fvar` tables, or cannot
-//!   subset: krilla subsets a face only when it writes the whole document,
-//!   so a face is tried, before the page that first draws it is drawn, in
-//!   a PDF of the glyphs that page draws in it, written and dropped, and a
-//!   face that page draws a glyph past the face's glyphs in, which a
-//!   malformed `cmap` can give, is not tried. A glyph only a later page
-//!   draws is not tried: should krilla refuse the face with it,
-//!   [`write_pdf`] writes the document again with the face as outlines,
-//!   and [`PdfWriter::finish`] returns [`PdfErrorCode::Write`]; one past
-//!   the face's glyphs is shown as glyph 0, `.notdef`. Some malformed CFF
-//!   and colour bitmap tables still stop krilla or its subsetter as it
-//!   writes the document (story E4-28). Each family of the document's
-//!   fonts whose face is
-//!   drawn as outlines is reported once, in the order the pages first draw
-//!   it, as [`PdfNotice::FontOutlined`] where its licence forbids embedding
-//!   it and as [`PdfNotice::FontUnembeddable`] otherwise, which
-//!   [`PdfWriter::finish`] returns beside the bytes. Outlines carry no
-//!   text. A build without the `text-layout` feature draws no glyph run.
+//!   of it. So is a face krilla cannot read or draw as the layout reads it,
+//!   such as one with some malformed `head`, `name` or `fvar` tables or
+//!   malformed colour bitmap strike sizes, or cannot subset: krilla subsets
+//!   a face only when it writes the whole document, so a face is tried,
+//!   before the page that first draws it is drawn, in a PDF of the glyphs
+//!   that page draws in it, written and dropped, and a face that page draws
+//!   a glyph past the face's glyphs in, which a malformed `cmap` can give,
+//!   is not tried. A glyph only a later page draws is not tried: should
+//!   krilla refuse the face with it, [`write_pdf`] writes the document
+//!   again with the face as outlines, and [`PdfWriter::finish`] returns
+//!   [`PdfErrorCode::Write`]; one past the face's glyphs is shown as glyph
+//!   0, `.notdef`. Some malformed CFF and CFF2 tables still stop krilla's
+//!   subsetter as it writes the document, and colour bitmap tables
+//!   malformed otherwise may stop krilla (story E4-28). Each family of the
+//!   document's fonts whose face is drawn as outlines is reported once, in
+//!   the order the pages first draw it, as [`PdfNotice::FontOutlined`]
+//!   where its licence forbids embedding it and as
+//!   [`PdfNotice::FontUnembeddable`] otherwise, which [`PdfWriter::finish`]
+//!   returns beside the bytes. Outlines carry no text. A build without the
+//!   `text-layout` feature draws no glyph run.
 //! - **Spot colours** are drawn in their colour, their swatch's, as process
 //!   colours, until story E4-26 keeps them on their own plates.
 //!
