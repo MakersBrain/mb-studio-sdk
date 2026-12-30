@@ -127,15 +127,18 @@
 //!   ([`GlyphOutlines`](crate::scene::GlyphOutlines)), the curves every
 //!   backend draws, filled in the run's colour, and the PDF holds no font
 //!   of it. So is a face krilla cannot read as the layout reads it, such as
-//!   one with malformed `head` values, or cannot subset: krilla subsets a
-//!   face only when it writes the whole document, so a face is tried,
-//!   before the page that first draws it is drawn, in a PDF of the glyphs
-//!   that page draws in it, written and dropped. A glyph only a later page
+//!   one with some malformed `head`, `name` or `fvar` tables, or cannot
+//!   subset: krilla subsets a face only when it writes the whole document,
+//!   so a face is tried, before the page that first draws it is drawn, in
+//!   a PDF of the glyphs that page draws in it, written and dropped, and a
+//!   face that page draws a glyph past the face's glyphs in, which a
+//!   malformed `cmap` can give, is not tried. A glyph only a later page
 //!   draws is not tried: should krilla refuse the face with it,
 //!   [`write_pdf`] writes the document again with the face as outlines,
-//!   and [`PdfWriter::finish`] returns [`PdfErrorCode::Write`]. A glyph
-//!   past the face's glyphs, which a malformed `cmap` can give, is shown as
-//!   glyph 0, `.notdef`. Each family of the document's fonts whose face is
+//!   and [`PdfWriter::finish`] returns [`PdfErrorCode::Write`]; one past
+//!   the face's glyphs is shown as glyph 0, `.notdef`. Some malformed CFF
+//!   tables still stop krilla's subsetter as it writes the document (story
+//!   E4-28). Each family of the document's fonts whose face is
 //!   drawn as outlines is reported once, in the order the pages first draw
 //!   it, as [`PdfNotice::FontOutlined`] where its licence forbids embedding
 //!   it and as [`PdfNotice::FontUnembeddable`] otherwise, which
