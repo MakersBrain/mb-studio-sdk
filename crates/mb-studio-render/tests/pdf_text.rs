@@ -1330,20 +1330,20 @@ fn glyphs_in(sfnt: &[u8]) -> u16 {
 }
 
 /// `sfnt` with a `CBLC` table that counts `count` bitmap sizes, followed
-/// by a size for each of `ppems`, of that many pixels per em, 32 bits deep
-/// and of no glyph, and no `CBDT` table.
-fn with_bitmap_sizes(sfnt: &[u8], count: u32, ppems: &[u8]) -> Vec<u8> {
+/// by a size for each of `sizes`, of that many pixels per em wide and
+/// high, 32 bits deep and of no glyph, and no `CBDT` table.
+fn with_bitmap_sizes(sfnt: &[u8], count: u32, sizes: &[(u8, u8)]) -> Vec<u8> {
     let mut cblc = Vec::new();
     for field in [3_u16, 0] {
         cblc.extend_from_slice(&field.to_be_bytes());
     }
     cblc.extend_from_slice(&count.to_be_bytes());
     // Each size's list of index subtables, of none, at the table's end.
-    let end = u32::try_from(8 + 48 * ppems.len()).unwrap();
-    for &ppem in ppems {
+    let end = u32::try_from(8 + 48 * sizes.len()).unwrap();
+    for &(wide, high) in sizes {
         let mut size = [0; 48];
         size[..4].copy_from_slice(&end.to_be_bytes());
-        size[44..].copy_from_slice(&[ppem, ppem, 32, 1]);
+        size[44..].copy_from_slice(&[wide, high, 32, 1]);
         cblc.extend_from_slice(&size);
     }
     with_new_table(sfnt, b"CBLC", &cblc)
@@ -1525,7 +1525,7 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
     let axes = with_axes(&book, 65);
     let (unsorted, twice) = (with_records_swapped(&book, 0, 1), with_a_tag_twice(&book));
     let (sizes, strikes) = (
-        with_bitmap_sizes(&book, 2, &[1, 0]),
+        with_bitmap_sizes(&book, 2, &[(1, 1), (1, 0)]),
         with_strikes(&book, 2, &[1, 0]),
     );
     let broken: [(&str, &[u8], &str); 16] = [
@@ -1571,8 +1571,9 @@ fn a_face_krilla_cannot_subset_is_outlines_with_a_notice() {
 /// ends at the last byte a 16-bit offset reaches, a long PostScript name
 /// that krilla shortens between two characters, 64 axes, `CBLC` and `sbix`
 /// tables of sized strikes, each with a record past the count it gives,
-/// which is not read, and a `CBLC` table that counts more sizes than it
-/// holds.
+/// which is not read, a `CBLC` table that counts more sizes than it holds,
+/// and a `CBLC` size whose width alone is unset, which krilla does not
+/// read.
 #[test]
 fn a_face_just_inside_each_limit_is_text() {
     let book = face(FACES[0]);
@@ -1582,8 +1583,12 @@ fn a_face_just_inside_each_limit_is_text() {
         ("Name End", with_name_ending_at(&book, 0xFFFF)),
         ("Long Name", with_postscript_name(&book, 109)),
         ("Axes", with_axes(&book, 64)),
-        ("Bitmap Sizes", with_bitmap_sizes(&book, 1, &[1, 0])),
-        ("Many Sizes", with_bitmap_sizes(&book, u32::MAX, &[1])),
+        (
+            "Bitmap Sizes",
+            with_bitmap_sizes(&book, 1, &[(1, 1), (1, 0)]),
+        ),
+        ("Many Sizes", with_bitmap_sizes(&book, u32::MAX, &[(1, 1)])),
+        ("Bitmap Width", with_bitmap_sizes(&book, 1, &[(0, 1)])),
         ("Strikes", with_strikes(&book, 1, &[1, 0])),
     ];
     for (family, sfnt) in faces {
