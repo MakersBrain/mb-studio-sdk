@@ -1673,17 +1673,18 @@ These changes make the first release, 0.1.0.
   face krilla cannot read as the layout reads it or cannot subset: before
   the page that first draws a face is drawn, krilla writes the glyphs that
   page draws in it to a PDF that is dropped, and a face that krilla's font
-  reader would read otherwise or stop the export on, such as one with
-  malformed `head`, `name` or `fvar` tables or a malformed table
-  directory, is not given to krilla, nor one that its first page draws a
-  glyph past its glyphs in, which a malformed `cmap` can give. Should
-  krilla refuse a face with a glyph only a later page draws, `write_pdf`
-  writes the document again with that face as outlines;
-  `PdfWriter::finish` fails with `Write`. A glyph past the face's glyphs
-  that only a later page draws is shown as glyph 0. Not every malformed
-  font is guarded against: some malformed CFF and colour bitmap tables
-  still stop krilla or its subsetter as it writes the document, which
-  story E4-28 is to recover from.
+  reader would read otherwise or that krilla would stop the export on,
+  such as one with malformed `head`, `name` or `fvar` tables, a malformed
+  table directory or malformed colour bitmap strike sizes, is not given to
+  krilla, nor one that its first page draws a glyph past its glyphs in,
+  which a malformed `cmap` or `maxp` can give. Should krilla refuse a face
+  with a glyph only a later page draws, `write_pdf` writes the document
+  again with that face as outlines; `PdfWriter::finish` fails with `Write`.
+  A glyph past the face's glyphs that only a later page draws is shown as
+  glyph 0. Not every malformed font is guarded against: some malformed CFF
+  and CFF2 tables still stop krilla's subsetter as it writes the document,
+  and colour bitmap tables malformed otherwise may stop krilla, which story
+  E4-28 is to recover from.
   `PdfWriter::finish` and `write_pdf` return a `PdfFile`, the bytes with
   its `PdfNotice`s: `FontOutlined` with the family of each document font
   whose face's licence forbids embedding it, and `FontUnembeddable` with
@@ -1712,31 +1713,33 @@ These changes make the first release, 0.1.0.
   embedded, and 2, 0x0102 and 0x0200 outlines with the notice, all six in
   one document of two pages, which lists three fonts and the three families'
   notices in first-use order, and two families of one restricted face; holds
-  faces krilla cannot read or subset, with malformed `post`, `head`, `hhea`,
-  `cmap`, `name` and `fvar` tables and table directories, drawn as outlines
-  with the unembeddable notice, and faces just inside each limit drawn as
-  text; holds a face that krilla cannot subset with a glyph only a second
-  page draws, drawn as outlines with the notice by `write_pdf` and refused
-  with `Write` by a `PdfWriter`, and a glyph past the face's glyphs that
-  only a second page draws, shown as glyph 0 in a face that stays text; and
-  holds a frame that mixes the bitmap face with an outline face to one
-  subset font whose `ToUnicode` map holds the outline text alone. The new
-  `tests/pdf_font_fuzz.rs` changes DejaVu Sans in memory at random from a
-  fixed seed, 3,000 faces in one or two tables each, and exports each in a
-  document of two pages through `write_pdf` and a `PdfWriter`, asserting
-  that none of its faces panics the export, which holds for the malformed
-  fonts the backend guards against and not for the CFF and bitmap tables
-  above; environment variables set more tries, another seed and more faces
-  for longer runs. The PDF export's subsetter and the glyph writer it uses
-  are built without overflow checks in the dev and test profiles too, as in
-  release, so that the tests meet a malformed font as the export does. No
-  fixture, scene record or golden changes, and no PDF or font is committed.
-  The PDF module keeps its bytes, 3,496,935 raw and 1,329,026 brotli; the
-  Studio module, which reaches no PDF backend yet, goes from 5,064,347 to
-  5,065,487 bytes raw (+1,140) and from 1,472,095 to 1,474,203 brotli
-  (+2,108), with the notices and the export's new result (CI's `npm run
-  build` of main at 2128957 and of this change at 48042e5, runs 52593992063
-  and 52628736130, each stamped with its commit).
+  faces krilla cannot read, draw or subset, with malformed `post`, `head`,
+  `hhea`, `cmap`, `name` and `fvar` tables, table directories and colour
+  bitmap strike sizes, and one whose first page draws the glyph its `maxp`
+  count names, drawn as outlines with the unembeddable notice, and faces
+  just inside each limit drawn as text; holds a face that krilla cannot
+  subset with a glyph only a second page draws, drawn as outlines with the
+  notice by `write_pdf` and refused with `Write` by a `PdfWriter`, and a
+  glyph past the face's glyphs that only a second page draws, shown as glyph
+  0 in a face that stays text; and holds a frame that mixes the bitmap face
+  with an outline face to one subset font whose `ToUnicode` map holds the
+  outline text alone. The new `tests/pdf_font_fuzz.rs` changes DejaVu Sans
+  in memory at random from a fixed seed, 3,000 faces in one or two tables
+  each, and exports each in a document of two pages through `write_pdf` and
+  a `PdfWriter`, asserting that none of its faces panics the export, which
+  holds for the malformed fonts the backend guards against and not for the
+  CFF, CFF2 and colour bitmap tables above; environment variables set more
+  tries, another seed and more faces for longer runs. The PDF export's
+  subsetter and the glyph writer it uses are built without overflow checks
+  in the dev and test profiles too, as in release, so that the tests meet a
+  malformed font as the export does. No fixture, scene record or golden
+  changes, and no PDF or font is committed. The PDF module keeps its bytes,
+  3,496,935 raw and 1,329,026 brotli; the Studio module, which reaches no
+  PDF backend yet, goes from 5,064,347 to 5,065,487 bytes raw (+1,140) and
+  from 1,472,095 to 1,474,203 brotli (+2,108), with the notices and the
+  export's new result (CI's `npm run build` of main at 2128957 and of this
+  change at 48042e5, runs 52593992063 and 52628736130, each stamped with its
+  commit).
 - `exportDocument` returns an `ExportedFile`, `{ bytes, notices }`, where it
   returned the bytes (story E4-24, decision 23): `bytes` the file as a
   `Uint8Array`, and `notices` what the file could not keep as the document

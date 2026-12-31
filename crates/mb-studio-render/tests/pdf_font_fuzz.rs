@@ -3,20 +3,20 @@
 //! backend guards against.
 //!
 //! The backend sends a face krilla's font reader would panic on to outlines
-//! before krilla sees it, and shows a glyph past a face's glyphs as glyph
-//! 0. It does not guard against every panic of krilla: some malformed CFF
-//! and CFF2 tables still stop its subsetter, and some malformed colour
-//! bitmap tables krilla itself. This test's faces have neither, and story
-//! E4-28 is to recover from them. This test holds the rest.
+//! before krilla sees it, as it does a face with malformed colour bitmap
+//! strike sizes, and shows a glyph past a face's glyphs as glyph 0. It does
+//! not guard against every panic of krilla: some malformed CFF and CFF2
+//! tables still stop its subsetter, and colour bitmap tables malformed
+//! otherwise may stop krilla itself. This test's faces have neither, and
+//! story E4-28 is to recover from them. This test holds the rest.
 //!
 //! The test changes faces at random, from a fixed seed, in memory: DejaVu
 //! Sans Book and its copy with only the space, `a` to `z`, U+002D and U+00AD,
 //! from `fixtures/layout/fonts/`. In one or two of a face's tables it flips
 //! bits, writes random bytes, shortens the table or moves it in the table
 //! directory, writes a 16-bit value at either end of its range, or writes a
-//! 32-bit value past the table's length where an offset or a length may
-//! be. Each
-//! changed face is the font of a document of two pages, text at half
+//! 32-bit value past the table's length where an offset or a length may be.
+//! Each changed face is the font of a document of two pages, text at half
 //! opacity on the first and text turned by 30 degrees on the second, each
 //! drawing letters the other does not, which is laid out, built into
 //! scenes, and written as a PDF by `write_pdf` and by a `PdfWriter` given

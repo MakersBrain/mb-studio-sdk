@@ -254,16 +254,18 @@ fn families(hash: &str, sources: &PdfSources<'_>) -> Vec<String> {
     families
 }
 
-/// Whether krilla reads and subsets `sfnt` as the layout reads it.
+/// Whether krilla reads, draws and subsets `sfnt` as the layout reads it.
 /// krilla's font reader, the read-fonts 0.39 under its skrifa, reads some
 /// malformed tables otherwise than the layout's read-fonts 0.47, and stops
-/// the export on some of them. A face with a malformed table directory, or
-/// malformed `head`, `hhea`, `post`, `name` or `fvar` tables of those
-/// kinds, is drawn as outlines, as one krilla cannot read, and as the
-/// layout drew it. What subsetter, which krilla subsets with, cannot
-/// subset, the trial finds ([`subsets`]); some malformed CFF tables stop
-/// subsetter itself, and some malformed colour bitmap tables krilla, which
-/// no gate here catches.
+/// the export on some of them, as krilla stops it on malformed colour
+/// bitmap strike sizes. A face with a malformed table directory, malformed
+/// `head`, `hhea`, `post`, `name` or `fvar` tables of those kinds, or
+/// malformed colour bitmap strike sizes ([`strikes_sized`]), is drawn as
+/// outlines, as one krilla cannot read, and as the layout drew it. What
+/// subsetter, which krilla subsets with, cannot subset, the trial finds
+/// ([`subsets`]). No gate here catches the rest: some malformed CFF and
+/// CFF2 tables stop subsetter itself, and colour bitmap tables malformed
+/// otherwise may stop krilla.
 #[cfg(all(feature = "text-layout", mb_studio_forks))]
 fn krilla_reads(sfnt: &[u8]) -> bool {
     use read_fonts::TableProvider as _;
@@ -290,7 +292,52 @@ fn krilla_reads(sfnt: &[u8]) -> bool {
         .data_for_tag(read_fonts::types::Tag::new(b"fvar"))
         .and_then(|fvar| fvar.read_at::<u16>(8).ok())
         .is_some_and(|count| count > 64);
-    directory && head && font.hhea().is_ok() && !post && !name && !axes
+    directory && head && font.hhea().is_ok() && !post && !name && !axes && strikes_sized(&font)
+}
+
+/// Whether no strike of `font`'s colour bitmap tables, `CBLC` and `sbix`,
+/// is malformed in its size: each read from its table's bytes, as far as
+/// the table reaches, whatever count of strikes it gives.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+fn strikes_sized(font: &read_fonts::FontRef<'_>) -> bool {
+    // A `CBLC` size's pixels per em high is byte 45 of its 48.
+    let cblc =
+        records(font, b"CBLC", 48).is_none_or(|(_, mut sizes)| sizes.all(|size| size[45] != 0));
+    // An `sbix` strike's pixels per em are its first 16 bits, at the
+    // 32-bit offset its record gives.
+    let sbix = records(font, b"sbix", 4).is_none_or(|(sbix, mut strikes)| {
+        strikes.all(|strike| {
+            let offset = u32::from_be_bytes([strike[0], strike[1], strike[2], strike[3]]);
+            usize::try_from(offset)
+                .ok()
+                .and_then(|offset| sbix.read_at::<u16>(offset).ok())
+                != Some(0)
+        })
+    });
+    cblc && sbix
+}
+
+/// The table `tag` of `font`, if it has one, with its records of `size`
+/// bytes from byte 8: as many as the 32-bit count at byte 4 gives that the
+/// table holds whole.
+#[cfg(all(feature = "text-layout", mb_studio_forks))]
+fn records<'a>(
+    font: &read_fonts::FontRef<'a>,
+    tag: &[u8; 4],
+    size: usize,
+) -> Option<(read_fonts::FontData<'a>, impl Iterator<Item = &'a [u8]>)> {
+    use read_fonts::TableProvider as _;
+    let table = font.data_for_tag(read_fonts::types::Tag::new(tag))?;
+    let count = table
+        .read_at::<u32>(4)
+        .map_or(0, |count| usize::try_from(count).unwrap_or(usize::MAX));
+    let records = table
+        .as_bytes()
+        .get(8..)
+        .unwrap_or_default()
+        .chunks_exact(size)
+        .take(count);
+    Some((table, records))
 }
 
 /// The PostScript name krilla gives a face whose `name` table is `name`:
